@@ -9,6 +9,7 @@ if(NOT TEST_BL1_1)
     return()
 endif()
 
+add_subdirectory(suites/crypto)
 
 add_library(bl1_1_tests STATIC)
 
@@ -28,4 +29,5 @@ target_link_libraries(bl1_1_tests
         platform_bl1
         bl1_1_shared_lib
         tfm_log
+        bl1_1_test_suite_crypto
 )
