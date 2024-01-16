@@ -8,65 +8,12 @@
 #include "dice_protection_environment.h"
 
 #include "dpe_client.h"
+#include "dpe_cmd_encode.h"
 #include "qcbor/qcbor_encode.h"
 #include "qcbor/qcbor_decode.h"
 #include "qcbor/qcbor_spiffy_decode.h"
 
 #define DPE_CERT_CHAIN_BUF_SIZE 4096
-
-struct derive_context_input_t {
-    int context_handle;
-    bool retain_parent_context;
-    bool allow_new_context_to_derive;
-    bool create_certificate;
-    const DiceInputValues *dice_inputs;
-    int32_t target_locality;
-    bool return_certificate;
-    bool allow_new_context_to_export;
-    bool export_cdi;
-};
-
-struct derive_context_output_t {
-    int new_context_handle;
-    int new_parent_context_handle;
-    const uint8_t *new_certificate;
-    size_t new_certificate_size;
-    const uint8_t *exported_cdi;
-    size_t exported_cdi_size;
-};
-
-struct destroy_context_input_t {
-    int context_handle;
-    bool destroy_recursively;
-};
-
-struct certify_key_input_t {
-    int context_handle;
-    bool retain_context;
-    const uint8_t *public_key;
-    size_t public_key_size;
-    const uint8_t *label;
-    size_t label_size;
-};
-
-struct certify_key_output_t {
-    const uint8_t *certificate_chain;
-    size_t certificate_chain_size;
-    const uint8_t *derived_public_key;
-    size_t derived_public_key_size;
-    int new_context_handle;
-};
-
-struct get_certificate_chain_input_t {
-    int context_handle;
-    bool retain_context;
-    bool clear_from_context;
-};
-struct get_certificate_chain_output_t {
-    const uint8_t *certificate_chain;
-    size_t certificate_chain_size;
-    int new_context_handle;
-};
 
 static void encode_dice_inputs(QCBOREncodeContext *encode_ctx,
                                const DiceInputValues *input)
