@@ -22,6 +22,7 @@
 #ifndef __HOST_BASE_ADDRESS_H__
 #define __HOST_BASE_ADDRESS_H__
 
+#include "host_ap_memory_map.h"
 #include "image_size_defs.h"
 #include "platform_base_address.h"
 
