@@ -26,5 +26,7 @@
 #define BOOT_FLASH_BASE_S       0xB0000000
 /* UART 0 Secure base address */
 #define LOCAL_UART0_BASE_S      0x58101000
+/* RSE Integration Layer register block */
+#define RSE_INTEG_LAYER_BASE_S  0x58100000
 
 #endif  /* __RSE_EXPANSION_BASE_ADDRESS_H__ */
