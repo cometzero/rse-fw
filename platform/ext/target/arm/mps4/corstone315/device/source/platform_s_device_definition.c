@@ -42,8 +42,8 @@ struct uart_cmsdk_dev_t UART0_CMSDK_DEV_NS = {
 
 /* Corstone-315 PPC driver structures */
 static struct ppc_corstone315_dev_cfg_t PPC_CORSTONE315_MAIN0_CFG_S = {
-    .sacfg_base  = CORSTONE315_SACFG_BASE_S,
-    .nsacfg_base = CORSTONE315_NSACFG_BASE_NS,
+    .sacfg_base  = MPS4_CORSTONE3XX_SACFG_BASE_S,
+    .nsacfg_base = MPS4_CORSTONE3XX_NSACFG_BASE_NS,
     .ppc_name = PPC_CORSTONE315_MAIN0};
 static struct ppc_corstone315_dev_data_t PPC_CORSTONE315_MAIN0_DATA_S = {
     .sacfg_ns_ppc  = 0,
@@ -56,8 +56,8 @@ struct ppc_corstone315_dev_t PPC_CORSTONE315_MAIN0_DEV_S = {
     &PPC_CORSTONE315_MAIN0_DATA_S };
 
 static struct ppc_corstone315_dev_cfg_t PPC_CORSTONE315_MAIN_EXP0_CFG_S = {
-    .sacfg_base  = CORSTONE315_SACFG_BASE_S,
-    .nsacfg_base = CORSTONE315_NSACFG_BASE_NS,
+    .sacfg_base  = MPS4_CORSTONE3XX_SACFG_BASE_S,
+    .nsacfg_base = MPS4_CORSTONE3XX_NSACFG_BASE_NS,
     .ppc_name = PPC_CORSTONE315_MAIN_EXP0};
 static struct ppc_corstone315_dev_data_t PPC_CORSTONE315_MAIN_EXP0_DATA_S = {
     .sacfg_ns_ppc  = 0,
@@ -70,8 +70,8 @@ struct ppc_corstone315_dev_t PPC_CORSTONE315_MAIN_EXP0_DEV_S = {
     &PPC_CORSTONE315_MAIN_EXP0_DATA_S };
 
 static struct ppc_corstone315_dev_cfg_t PPC_CORSTONE315_MAIN_EXP1_CFG_S = {
-    .sacfg_base  = CORSTONE315_SACFG_BASE_S,
-    .nsacfg_base = CORSTONE315_NSACFG_BASE_NS,
+    .sacfg_base  = MPS4_CORSTONE3XX_SACFG_BASE_S,
+    .nsacfg_base = MPS4_CORSTONE3XX_NSACFG_BASE_NS,
     .ppc_name = PPC_CORSTONE315_MAIN_EXP1};
 static struct ppc_corstone315_dev_data_t PPC_CORSTONE315_MAIN_EXP1_DATA_S = {
     .sacfg_ns_ppc  = 0,
@@ -84,8 +84,8 @@ struct ppc_corstone315_dev_t PPC_CORSTONE315_MAIN_EXP1_DEV_S = {
     &PPC_CORSTONE315_MAIN_EXP1_DATA_S };
 
 static struct ppc_corstone315_dev_cfg_t PPC_CORSTONE315_MAIN_EXP2_CFG_S = {
-    .sacfg_base  = CORSTONE315_SACFG_BASE_S,
-    .nsacfg_base = CORSTONE315_NSACFG_BASE_NS,
+    .sacfg_base  = MPS4_CORSTONE3XX_SACFG_BASE_S,
+    .nsacfg_base = MPS4_CORSTONE3XX_NSACFG_BASE_NS,
     .ppc_name = PPC_CORSTONE315_MAIN_EXP2};
 static struct ppc_corstone315_dev_data_t PPC_CORSTONE315_MAIN_EXP2_DATA_S = {
     .sacfg_ns_ppc  = 0,
@@ -98,8 +98,8 @@ struct ppc_corstone315_dev_t PPC_CORSTONE315_MAIN_EXP2_DEV_S = {
     &PPC_CORSTONE315_MAIN_EXP2_DATA_S };
 
 static struct ppc_corstone315_dev_cfg_t PPC_CORSTONE315_MAIN_EXP3_CFG_S = {
-    .sacfg_base  = CORSTONE315_SACFG_BASE_S,
-    .nsacfg_base = CORSTONE315_NSACFG_BASE_NS,
+    .sacfg_base  = MPS4_CORSTONE3XX_SACFG_BASE_S,
+    .nsacfg_base = MPS4_CORSTONE3XX_NSACFG_BASE_NS,
     .ppc_name = PPC_CORSTONE315_MAIN_EXP3};
 static struct ppc_corstone315_dev_data_t PPC_CORSTONE315_MAIN_EXP3_DATA_S = {
     .sacfg_ns_ppc  = 0,
@@ -112,8 +112,8 @@ struct ppc_corstone315_dev_t PPC_CORSTONE315_MAIN_EXP3_DEV_S = {
     &PPC_CORSTONE315_MAIN_EXP3_DATA_S };
 
 static struct ppc_corstone315_dev_cfg_t PPC_CORSTONE315_PERIPH0_CFG_S = {
-    .sacfg_base  = CORSTONE315_SACFG_BASE_S,
-    .nsacfg_base = CORSTONE315_NSACFG_BASE_NS,
+    .sacfg_base  = MPS4_CORSTONE3XX_SACFG_BASE_S,
+    .nsacfg_base = MPS4_CORSTONE3XX_NSACFG_BASE_NS,
     .ppc_name = PPC_CORSTONE315_PERIPH0};
 static struct ppc_corstone315_dev_data_t PPC_CORSTONE315_PERIPH0_DATA_S = {
     .sacfg_ns_ppc  = 0,
@@ -126,8 +126,8 @@ struct ppc_corstone315_dev_t PPC_CORSTONE315_PERIPH0_DEV_S = {
     &PPC_CORSTONE315_PERIPH0_DATA_S };
 
 static struct ppc_corstone315_dev_cfg_t PPC_CORSTONE315_PERIPH1_CFG_S = {
-    .sacfg_base  = CORSTONE315_SACFG_BASE_S,
-    .nsacfg_base = CORSTONE315_NSACFG_BASE_NS,
+    .sacfg_base  = MPS4_CORSTONE3XX_SACFG_BASE_S,
+    .nsacfg_base = MPS4_CORSTONE3XX_NSACFG_BASE_NS,
     .ppc_name = PPC_CORSTONE315_PERIPH1};
 static struct ppc_corstone315_dev_data_t PPC_CORSTONE315_PERIPH1_DATA_S = {
     .sacfg_ns_ppc  = 0,
@@ -140,8 +140,8 @@ struct ppc_corstone315_dev_t PPC_CORSTONE315_PERIPH1_DEV_S = {
     &PPC_CORSTONE315_PERIPH1_DATA_S };
 
 static struct ppc_corstone315_dev_cfg_t PPC_CORSTONE315_PERIPH_EXP0_CFG_S = {
-    .sacfg_base  = CORSTONE315_SACFG_BASE_S,
-    .nsacfg_base = CORSTONE315_NSACFG_BASE_NS,
+    .sacfg_base  = MPS4_CORSTONE3XX_SACFG_BASE_S,
+    .nsacfg_base = MPS4_CORSTONE3XX_NSACFG_BASE_NS,
     .ppc_name = PPC_CORSTONE315_PERIPH_EXP0};
 static struct ppc_corstone315_dev_data_t PPC_CORSTONE315_PERIPH_EXP0_DATA_S = {
     .sacfg_ns_ppc  = 0,
@@ -154,8 +154,8 @@ struct ppc_corstone315_dev_t PPC_CORSTONE315_PERIPH_EXP0_DEV_S = {
     &PPC_CORSTONE315_PERIPH_EXP0_DATA_S };
 
 static struct ppc_corstone315_dev_cfg_t PPC_CORSTONE315_PERIPH_EXP1_CFG_S = {
-    .sacfg_base  = CORSTONE315_SACFG_BASE_S,
-    .nsacfg_base = CORSTONE315_NSACFG_BASE_NS,
+    .sacfg_base  = MPS4_CORSTONE3XX_SACFG_BASE_S,
+    .nsacfg_base = MPS4_CORSTONE3XX_NSACFG_BASE_NS,
     .ppc_name = PPC_CORSTONE315_PERIPH_EXP1};
 static struct ppc_corstone315_dev_data_t PPC_CORSTONE315_PERIPH_EXP1_DATA_S = {
     .sacfg_ns_ppc  = 0,
@@ -168,8 +168,8 @@ struct ppc_corstone315_dev_t PPC_CORSTONE315_PERIPH_EXP1_DEV_S = {
     &PPC_CORSTONE315_PERIPH_EXP1_DATA_S };
 
 static struct ppc_corstone315_dev_cfg_t PPC_CORSTONE315_PERIPH_EXP2_CFG_S = {
-    .sacfg_base  = CORSTONE315_SACFG_BASE_S,
-    .nsacfg_base = CORSTONE315_NSACFG_BASE_NS,
+    .sacfg_base  = MPS4_CORSTONE3XX_SACFG_BASE_S,
+    .nsacfg_base = MPS4_CORSTONE3XX_NSACFG_BASE_NS,
     .ppc_name = PPC_CORSTONE315_PERIPH_EXP2};
 static struct ppc_corstone315_dev_data_t PPC_CORSTONE315_PERIPH_EXP2_DATA_S = {
     .sacfg_ns_ppc  = 0,
@@ -182,8 +182,8 @@ struct ppc_corstone315_dev_t PPC_CORSTONE315_PERIPH_EXP2_DEV_S = {
     &PPC_CORSTONE315_PERIPH_EXP2_DATA_S };
 
 static struct ppc_corstone315_dev_cfg_t PPC_CORSTONE315_PERIPH_EXP3_CFG_S = {
-    .sacfg_base  = CORSTONE315_SACFG_BASE_S,
-    .nsacfg_base = CORSTONE315_NSACFG_BASE_NS,
+    .sacfg_base  = MPS4_CORSTONE3XX_SACFG_BASE_S,
+    .nsacfg_base = MPS4_CORSTONE3XX_NSACFG_BASE_NS,
     .ppc_name = PPC_CORSTONE315_PERIPH_EXP3};
 static struct ppc_corstone315_dev_data_t PPC_CORSTONE315_PERIPH_EXP3_DATA_S = {
     .sacfg_ns_ppc  = 0,

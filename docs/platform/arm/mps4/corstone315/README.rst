@@ -38,16 +38,16 @@ Build instructions with platform name: arm/mps4/corstone315
 .. note::
 
    If ``-DTFM_DUMMY_PROVISIONING=ON`` then the keys in the
-   ``tf-M/platform/ext/target/arm/mps4/corstone315/provisioning/bundle_cm/cm_provisioning_config.cmake``,
-   ``tf-M/platform/ext/target/arm/mps4/corstone315/provisioning/bundle_dm/dm_provisioning_config.cmake`` and
+   ``tf-M/platform/ext/target/arm/mps4/common/provisioning/bundle_cm/cm_provisioning_config.cmake``,
+   ``tf-M/platform/ext/target/arm/mps4/common/provisioning/bundle_dm/dm_provisioning_config.cmake`` and
    default MCUBoot signing and encryption keys will be used for provisioning.
 
    If ``-DTFM_DUMMY_PROVISIONING=OFF`` is set then unique values can be used for provisioning. The keys
    and seeds can be changed by passing the new values to the build command, or by setting the
    ``-DDM_PROVISIONING_KEYS_CONFIG`` and  ``-DCM_PROVISIONING_KEYS_CONFIG` flag to the .cmake files
    which contain the keys. An example config cmake file can be seen at
-   ``tf-m/platform/ext/target/arm/mps4/corstone315/provisioning/bundle_cm/cm_provisioning_config.cmake``
-   and ``tf-m/platform/ext/target/arm/mps4/corstone315/provisioning/bundle_dm/dm_provisioning_config.cmake``.
+   ``tf-m/platform/ext/target/arm/mps4/common/provisioning/bundle_cm/cm_provisioning_config.cmake``
+   and ``tf-m/platform/ext/target/arm/mps4/common/provisioning/bundle_dm/dm_provisioning_config.cmake``.
    Otherwise new random values are going to be generated and used (or default values in some cases). For the image signing
    the ${MCUBOOT_KEY_S} and ${MCUBOOT_KEY_NS} will be used. These variables should point to
    .pem files that contain the code signing private keys. The public keys are going to be generated

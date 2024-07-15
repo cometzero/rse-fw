@@ -192,8 +192,8 @@ enum tfm_plat_err_t enable_fault_handlers(void)
 
 enum tfm_plat_err_t system_reset_cfg(void)
 {
-    struct corstone315_sysctrl_t *sysctrl =
-                            (struct corstone315_sysctrl_t *)CORSTONE315_SYSCTRL_BASE_S;
+    struct mps4_corstone3xx_sysctrl_t *sysctrl =
+                            (struct mps4_corstone3xx_sysctrl_t *)MPS4_CORSTONE3XX_SYSCTRL_BASE_S;
     uint32_t reg_value = SCB->AIRCR;
 
     /* Enable system reset request for CPU 0, to be triggered via
@@ -298,8 +298,8 @@ enum tfm_plat_err_t nvic_interrupt_enable(void)
 
 enum tfm_plat_err_t init_debug(void)
 {
-    struct corstone315_sysctrl_t *sysctrl =
-                            (struct corstone315_sysctrl_t *)CORSTONE315_SYSCTRL_BASE_S;
+    struct mps4_corstone3xx_sysctrl_t *sysctrl =
+                            (struct mps4_corstone3xx_sysctrl_t *)MPS4_CORSTONE3XX_SYSCTRL_BASE_S;
 
 #if defined(DAUTH_NONE)
     /* Set all the debug enable selector bits to 1 */
@@ -443,7 +443,7 @@ void sau_and_idau_cfg(void)
 0xD0000000+--------+------+  +--------+      |       | +------------+
           | DDR4 7 |   S  |  | DDR4 7 |      |       | |     S      |
 0xE0000000+--------+------+  +--------+------+-------+ +------------*/
-    struct corstone315_sacfg_t *sacfg = (struct corstone315_sacfg_t*)CORSTONE315_SACFG_BASE_S;
+    struct mps4_corstone3xx_sacfg_t *sacfg = (struct mps4_corstone3xx_sacfg_t*)MPS4_CORSTONE3XX_SACFG_BASE_S;
     /* Ensure all memory accesses are completed */
     __DMB();
     /* Allows IDAU to define the RAM region as a NSC */
@@ -683,8 +683,8 @@ void mpc_clear_irq(void)
 /*------------------- PPC configuration functions -------------------------*/
 enum tfm_plat_err_t ppc_init_cfg(void)
 {
-    struct corstone315_sacfg_t *sacfg =
-                                (struct corstone315_sacfg_t*)CORSTONE315_SACFG_BASE_S;
+    struct mps4_corstone3xx_sacfg_t *sacfg =
+                                (struct mps4_corstone3xx_sacfg_t*)MPS4_CORSTONE3XX_SACFG_BASE_S;
     int32_t err = ARM_DRIVER_OK;
 
     /* Grant non-secure access to peripherals on MAIN EXP0 */
@@ -700,6 +700,9 @@ enum tfm_plat_err_t ppc_init_cfg(void)
                                         ARM_PPC_CORSTONE315_NONSECURE_CONFIG);
     err |= Driver_MAIN_EXP0_PPC_CORSTONE315.ConfigSecurity(
                                         GPIO3_MAIN_PPCEXP0_POS_MASK,
+                                        ARM_PPC_CORSTONE315_NONSECURE_CONFIG);
+    err |= Driver_MAIN_EXP0_PPC_CORSTONE315.ConfigSecurity(
+                                        HDLCD_MAIN_PPCEXP0_POS_MASK,
                                         ARM_PPC_CORSTONE315_NONSECURE_CONFIG);
     err |= Driver_MAIN_EXP0_PPC_CORSTONE315.ConfigSecurity(
                                         USB_AND_ETHERNET_MAIN_PPCEXP0_POS_MASK,
