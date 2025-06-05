@@ -14,8 +14,14 @@
 
 #ifdef TFM_PARTITION_PROTECTED_STORAGE
 #define RSE_NV_COUNTER_PS_AMOUNT 3
+/*
+ * PS NV counters are longer to support more writes.
+ * Each PS NV counter occupies multiple NV counter slots.
+ */
+#define RSE_NV_COUNTER_PS_LENGTH_MULTIPLIER    2
 #else
 #define RSE_NV_COUNTER_PS_AMOUNT 0
+#define RSE_NV_COUNTER_PS_LENGTH_MULTIPLIER    1
 #endif
 
 #define RSE_NV_COUNTER_HOST_AMOUNT 3
