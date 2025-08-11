@@ -317,7 +317,6 @@ if(BL1 AND PLATFORM_DEFAULT_BL1)
                 ${CMAKE_SOURCE_DIR}/interface/include
                 ${CMAKE_SOURCE_DIR}/interface/include/psa
                 ${CMAKE_SOURCE_DIR}/platform/include
-                ${MBEDCRYPTO_PATH}/include
                 ${PLATFORM_DIR}/ext/target/arm/drivers/cc3xx/psa_driver_api/include
         )
 
@@ -343,7 +342,6 @@ if(BL1 AND PLATFORM_DEFAULT_BL1)
                 $<$<AND:$<BOOL:${CONFIG_TFM_BOOT_STORE_MEASUREMENTS}>,$<NOT:$<BOOL:${CONFIG_TFM_BOOT_STORE_ENCODED_MEASUREMENTS}>>>:TFM_MEASURED_BOOT_API>
                 $<$<AND:$<BOOL:${TFM_LOG_FATAL_ERRORS}>,$<NOT:$<STREQUAL:${TFM_BL1_LOG_LEVEL},"LOG_LEVEL_NONE">>>:LOG_FATAL_ERRORS>
                 $<$<AND:$<BOOL:${TFM_LOG_NONFATAL_ERRORS}>,$<NOT:$<STREQUAL:${TFM_BL1_LOG_LEVEL},"LOG_LEVEL_NONE">>>:LOG_NONFATAL_ERRORS>
-                MBEDTLS_CONFIG_FILE="mbedcrypto_base_config.h"
                 $<$<OR:$<STREQUAL:${CMAKE_SYSTEM_ARCHITECTURE},armv8-m.base>,$<STREQUAL:${CMAKE_SYSTEM_ARCHITECTURE},armv6-m>>:MULADDC_CANNOT_USE_R7>
         )
 

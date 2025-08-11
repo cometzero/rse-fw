@@ -131,8 +131,6 @@ target_compile_definitions(bl1_loader
         $<$<AND:$<BOOL:${TFM_LOG_FATAL_ERRORS}>,$<NOT:$<STREQUAL:${TFM_BL1_LOG_LEVEL},"LOG_LEVEL_NONE">>>:LOG_FATAL_ERRORS>
         $<$<AND:$<BOOL:${TFM_LOG_NONFATAL_ERRORS}>,$<NOT:$<STREQUAL:${TFM_BL1_LOG_LEVEL},"LOG_LEVEL_NONE">>>:LOG_NONFATAL_ERRORS>
         $<$<BOOL:${RSE_OTP_HAS_BL1_MAIN_HASH}>:RSE_OTP_HAS_BL1_MAIN_HASH>
-    PRIVATE
-        MBEDTLS_CONFIG_FILE="mbedcrypto_base_config.h"
 )
 
 add_library(bl1_loader_psa_crypto_interface INTERFACE)
@@ -143,8 +141,10 @@ target_include_directories(bl1_loader_psa_crypto_interface
         ${CMAKE_SOURCE_DIR}/interface/include
         ${CMAKE_SOURCE_DIR}/interface/include/psa
         ${CMAKE_SOURCE_DIR}/platform/include
-        ${MBEDCRYPTO_PATH}/library
         ${CMAKE_CURRENT_SOURCE_DIR}/crypto
+        ${TF_PSA_CRYPTO_PATH}/core
+        ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src
+        ${TF_PSA_CRYPTO_PATH}/drivers/builtin/include
 )
 
 target_link_libraries(bl1_loader_psa_crypto_interface
@@ -156,10 +156,10 @@ target_link_libraries(bl1_loader_psa_crypto_interface
 
 target_compile_definitions(bl1_loader_psa_crypto_interface
     INTERFACE
-        # This is the base Mbed TLS configuration file for all platforms,
-        # platforms may extend or override it by setting MBEDTLS_USER_CONFIG_FILE
+        # This is the base TF-PSA-Crypto configuration file for all platforms,
+        # platforms may extend or override it by setting TF_PSA_CRYPTO_USER_CONFIG_FILE
         # to the platform-specific configuration file.
-        MBEDTLS_CONFIG_FILE="mbedcrypto_base_config.h"
+        TF_PSA_CRYPTO_CONFIG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/crypto/tf_psa_crypto_base_config.h"
 
         # Workaround for https://github.com/ARMmbed/mbedtls/issues/1077
         $<$<OR:$<STREQUAL:${CMAKE_SYSTEM_ARCHITECTURE},armv8-m.base>,$<STREQUAL:${CMAKE_SYSTEM_ARCHITECTURE},armv6-m>>:MULADDC_CANNOT_USE_R7>
@@ -168,10 +168,10 @@ target_compile_definitions(bl1_loader_psa_crypto_interface
 target_sources(bl1_loader_psa_crypto
     PRIVATE
         ${CMAKE_SOURCE_DIR}/lib/ext/thin-psa-crypto-core/thin_psa_crypto_core.c
-        ${MBEDCRYPTO_PATH}/library/platform_util.c
-        ${MBEDCRYPTO_PATH}/library/psa_util.c
-        ${MBEDCRYPTO_PATH}/library/psa_crypto_hash.c
-        ${MBEDCRYPTO_PATH}/library/sha512.c
+        ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/platform_util.c
+        ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_util.c
+        ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_crypto_hash.c
+        ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/sha512.c
 )
 
 target_link_libraries(bl1_loader_psa_crypto
