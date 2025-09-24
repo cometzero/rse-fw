@@ -219,6 +219,8 @@ target_include_directories(platform_s
         ${PLATFORM_DIR}/ext/target/arm/drivers/gpio/pl061
         ${PLATFORM_DIR}/ext/target/arm/drivers/ppu
         ${PLATFORM_DIR}/ext/target/arm/drivers/watchdog
+        $<$<BOOL:${TFM_PARTITION_DTPM_CLIENT}>:${PLATFORM_DIR}/ext/driver/tpm_client>
+        $<$<BOOL:${TFM_PARTITION_DTPM_CLIENT}>:${PLATFORM_DIR}/ext/driver/spi>
         ./bringup_helpers
         ./cc3xx
         ./runtime/cc3xx
@@ -229,6 +231,8 @@ target_include_directories(platform_s
         ${PLATFORM_DIR}/ext/target/arm/drivers/dcsu/default_config
         ${PLATFORM_DIR}/ext/common/scmi
         ${PLATFORM_DIR}/ext/common/scmi/protocols
+    PRIVATE
+        $<$<BOOL:${TFM_PARTITION_DTPM_CLIENT}>:${LIB_DTPM_PATH}/include/>
 )
 
 target_sources(platform_s
@@ -301,6 +305,9 @@ target_sources(platform_s
         $<$<BOOL:${TFM_PARTITION_SCMI_COMMS}>:${PLATFORM_DIR}/ext/common/scmi/protocols/scmi_system_power.c>
         $<$<BOOL:${TFM_PARTITION_SCMI_COMMS}>:${PLATFORM_DIR}/ext/common/scmi/scmi_common.c>
         $<$<BOOL:${RSE_PROVISION_RSE_ID}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_get_rse_id.c>
+        $<$<BOOL:${TFM_PARTITION_DTPM_CLIENT}>:${CMAKE_CURRENT_SOURCE_DIR}/dtpm_dummy_spi.c>
+        $<$<BOOL:${TFM_PARTITION_DTPM_CLIENT}>:${CMAKE_CURRENT_SOURCE_DIR}/dtpm_dummy_boot_measurement_metadata.c>
+
 )
 
 target_sources(tfm_sprt
@@ -321,6 +328,14 @@ target_compile_definitions(platform_s
         $<$<BOOL:${RSE_USE_SDS_LIB}>:RSE_USE_SDS_LIB>
         RSE_SUBPLATFORM_PAL_DEFAULT_IOCTL=${RSE_SUBPLATFORM_PAL_DEFAULT_IOCTL}
         CC3XX_CLOCK_DIVIDER_SELECT=${CC3XX_CLOCK_DIVIDER_SELECT}
+    PUBLIC
+        $<$<BOOL:${TFM_PARTITION_DTPM_CLIENT}>:CS_GPIO=${CS_GPIO}>
+        $<$<BOOL:${TFM_PARTITION_DTPM_CLIENT}>:MISO_GPIO=${MISO_GPIO}>
+        $<$<BOOL:${TFM_PARTITION_DTPM_CLIENT}>:MOSI_GPIO=${MOSI_GPIO}>
+        $<$<BOOL:${TFM_PARTITION_DTPM_CLIENT}>:SCLK_GPIO=${SCLK_GPIO}>
+        $<$<BOOL:${TFM_PARTITION_DTPM_CLIENT}>:RESET_GPIO=${RESET_GPIO}>
+        $<$<BOOL:${TFM_PARTITION_DTPM_CLIENT}>:SPI_MODE=${SPI_MODE}>
+        $<$<BOOL:${TFM_PARTITION_DTPM_CLIENT}>:SPI_DELAY_US=${SPI_DELAY_US}>
 )
 
 target_compile_options(platform_s

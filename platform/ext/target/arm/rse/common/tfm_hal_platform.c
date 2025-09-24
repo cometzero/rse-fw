@@ -16,6 +16,10 @@
 #include "atu_config.h"
 #include "atu_rse_lib.h"
 
+#ifdef TFM_PARTITION_DTPM_CLIENT
+#include "spi/spi.h"
+#endif /*TFM_PARTITION_DTPM_CLIENT*/
+
 #ifdef TFM_PARTITION_PROTECTED_STORAGE
 #define RSE_ATU_REGION_PS_SLOT  1
 #endif /* TFM_PARTITION_PROTECTED_STORAGE */
@@ -52,6 +56,19 @@ enum tfm_hal_status_t tfm_hal_platform_init(void)
     if (err != ATU_ERR_NONE) {
         return err;
     }
+
+#ifdef TFM_PARTITION_DTPM_CLIENT
+    const struct spi_gpio_data spi_data = {
+        .cs_gpio = CS_GPIO,
+        .miso_gpio = MISO_GPIO,
+        .mosi_gpio = MOSI_GPIO,
+        .sclk_gpio = SCLK_GPIO,
+        .reset_gpio = RESET_GPIO,
+        .spi_mode = SPI_MODE,
+    };
+
+    spi_platform_init(&spi_data);
+#endif /*TFM_PARTITION_DTPM_CLIENT*/
 
     __enable_irq();
     stdio_init();

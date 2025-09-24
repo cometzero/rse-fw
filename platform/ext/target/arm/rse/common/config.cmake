@@ -292,17 +292,31 @@ set(MCUBOOT_UPGRADE_STRATEGY            "RAM_LOAD" CACHE STRING   "Upgrade strat
 set(DEFAULT_MCUBOOT_FLASH_MAP           OFF        CACHE BOOL     "Whether to use the default flash map defined by TF-M project")
 set(MCUBOOT_S_IMAGE_FLASH_AREA_NUM      2          CACHE STRING   "ID of the flash area containing the primary Secure image")
 set(MCUBOOT_NS_IMAGE_FLASH_AREA_NUM     3          CACHE STRING   "ID of the flash area containing the primary Non-Secure image")
+set(TFM_PARTITION_DTPM_CLIENT           OFF          CACHE BOOL   "Enable dTPM client partition")
+
+if (TFM_PARTITION_DTPM_CLIENT)
+# Dummy values
+    set(TFM_PARTITION_MEASURED_BOOT         ON)
+    set(CS_GPIO       25  CACHE STRING "CS GPIO pin number")
+    set(MISO_GPIO     23  CACHE STRING "MISO GPIO pin number")
+    set(MOSI_GPIO     20  CACHE STRING "MOSI GPIO pin number")
+    set(SCLK_GPIO     22  CACHE STRING "SCLK GPIO pin number")
+    set(RESET_GPIO    5   CACHE STRING "RESET GPIO pin number")
+    set(SPI_MODE      0   CACHE STRING "SPI mode")
+    set(SPI_DELAY_US 1000 CACHE STRING "SPI delay (us)")
+endif()
 
 set(TFM_MBEDCRYPTO_PLATFORM_EXTRA_CONFIG_PATH               ${CMAKE_CURRENT_LIST_DIR}/mbedtls_extra_config.h            CACHE PATH "Config to append to standard Mbed Crypto config, used by platforms to configure feature support")
 set(TFM_MBEDCRYPTO_PSA_CRYPTO_PLATFORM_EXTRA_CONFIG_PATH    ${CMAKE_CURRENT_LIST_DIR}/mbedtls_psa_crypto_extra_config.h CACHE PATH "Config to append to standard PSA Crypto setting for Mbed Crypto, used by platforms to configure cryptographic feature support.")
 
-set(TFM_EXTRAS_REPO_EXTRA_PARTITIONS    "measured_boot;delegated_attestation;dice_protection_environment;\
+set(TFM_EXTRAS_REPO_EXTRA_PARTITIONS    "dtpm_client;measured_boot;delegated_attestation;dice_protection_environment;\
 scmi;adac;runtime_provisioning;rse_image_verification;rse_bootloader_service" CACHE STRING "List of extra secure partition directory name(s)")
 # Below TFM_EXTRAS_REPO_EXTRA_MANIFEST_LIST path is relative to tf-m-extras repo
 set(TFM_EXTRAS_REPO_EXTRA_MANIFEST_LIST "partitions/measured_boot/measured_boot_manifest_list.yaml;\
 partitions/delegated_attestation/delegated_attestation_manifest_list.yaml;partitions/dice_protection_environment/dpe_manifest_list.yaml;partitions/adac/adac_manifest_list.yaml;\
 partitions/runtime_provisioning/runtime_provisioning_manifest_list.yaml;\
 partitions/rse_image_verification/rse_image_verification_manifest_list.yaml;\
+partitions/dtpm_client/dtpm_client_manifest_list.yaml;\
 partitions/rse_bootloader_service/rse_bootloader_service_manifest_list.yaml" CACHE STRING "List of extra secure partition manifests")
 
 set(TFM_PLAT_SPECIFIC_MULTI_CORE_COMM   ON         CACHE BOOL     "Whether to use a platform specific inter-core communication instead of mailbox in dual-cpu topology")

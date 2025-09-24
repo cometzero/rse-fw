@@ -412,3 +412,17 @@ enum tfm_plat_err_t tfm_plat_get_security_config_data(struct security_config **s
 
     return TFM_PLAT_ERR_SUCCESS;
 }
+
+/* Stub function */
+int tpm_plat_get_tpm_platform_config(struct tpm_timeout_ops *timeout_ops,
+                                     const struct tpm_spi_plat **spi_plat, uint8_t tpm_instance_id)
+{
+    if (tpm_instance_id > 0) {
+        return -1;
+    }
+
+    (void)timeout_ops;
+    (void)spi_plat;
+
+    return 0;
+}
