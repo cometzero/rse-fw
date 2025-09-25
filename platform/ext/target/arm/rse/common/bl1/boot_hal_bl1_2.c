@@ -45,6 +45,9 @@
 #include "sku_se_dev.h"
 #include "tfm_utils.h"
 #include "rse_postcodes.h"
+#ifdef RSE_SUBPLATFORM_BOOT_HAL_HOOKS
+#include "rse_boot_hal_bl1_2.h"
+#endif /* RSE_SUBPLATFORM_BOOT_HAL_HOOKS */
 
 #define __CONCAT_(a, b) a##b
 #define _CONCAT(a, b)  __CONCAT_(a, b)
@@ -395,6 +398,13 @@ int32_t boot_platform_post_init(void)
         return plat_err;
     }
 #endif /* TFM_LOAD_NS_IMAGE */
+
+#ifdef RSE_SUBPLATFORM_BOOT_HAL_HOOKS
+    plat_err = bl1_2_rse_subplatform_post_init();
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
+#endif /* RSE_SUBPLATFORM_BOOT_HAL_HOOKS */
 
     return 0;
 }
