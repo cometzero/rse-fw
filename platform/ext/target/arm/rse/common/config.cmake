@@ -306,8 +306,8 @@ if (TFM_PARTITION_DTPM_CLIENT)
     set(SPI_DELAY_US 1000 CACHE STRING "SPI delay (us)")
 endif()
 
-set(TFM_MBEDCRYPTO_PLATFORM_EXTRA_CONFIG_PATH               ${CMAKE_CURRENT_LIST_DIR}/mbedtls_extra_config.h            CACHE PATH "Config to append to standard Mbed Crypto config, used by platforms to configure feature support")
-set(TFM_MBEDCRYPTO_PSA_CRYPTO_PLATFORM_EXTRA_CONFIG_PATH    ${CMAKE_CURRENT_LIST_DIR}/mbedtls_psa_crypto_extra_config.h CACHE PATH "Config to append to standard PSA Crypto setting for Mbed Crypto, used by platforms to configure cryptographic feature support.")
+set(TFM_TF_PSA_CRYPTO_PLATFORM_EXTRA_CONFIG_PATH   ${CMAKE_CURRENT_LIST_DIR}/tf_psa_crypto_extra_config.h
+                                                   CACHE FILEPATH "Config to append to standard TF-PSA-Crypto config, used by platforms to configure cryptographic feature support")
 
 set(TFM_EXTRAS_REPO_EXTRA_PARTITIONS    "dtpm_client;measured_boot;delegated_attestation;dice_protection_environment;\
 scmi;adac;runtime_provisioning;rse_image_verification;rse_bootloader_service" CACHE STRING "List of extra secure partition directory name(s)")
