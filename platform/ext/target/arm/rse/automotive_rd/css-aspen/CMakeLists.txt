@@ -109,10 +109,13 @@ target_include_directories(platform_s
     PUBLIC
         cmsis_drivers
         device
+        scmi
         ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi
         ${PLATFORM_DIR}/ext/target/arm/drivers/flash/common
         ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata
         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011>
+        ${PLATFORM_DIR}/ext/common/scmi
+        ${PLATFORM_DIR}/ext/common/scmi/protocols
 )
 
 target_sources(platform_s
@@ -126,9 +129,29 @@ target_sources(platform_s
         ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c
         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c>
         $<$<BOOL:${RSE_USE_HOST_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_pl011.c>
+        ${PLATFORM_DIR}/ext/common/scmi/scmi_common.c
+        ${PLATFORM_DIR}/ext/common/scmi/protocols/scmi_system_power.c
 )
 
 target_compile_definitions(platform_s
     PUBLIC
         SFCP_ATU_REGION_SIZE=${SFCP_ATU_REGION_SIZE}
+        SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS
 )
+
+#========================= SCMI Hardware Abstraction Layer ====================#
+
+if (TFM_PARTITION_SCMI_COMMS)
+    # Overwrite interface lib include and source from the common cmake file
+    # to use platform specific scmi_plat_defs.h and scmi_hal.c
+    set_property(TARGET scmi_hal PROPERTY INTERFACE_INCLUDE_DIRECTORIES
+        "${CMAKE_CURRENT_SOURCE_DIR}/scmi"
+        "${TFM_EXTRAS_REPO_PATH}/partitions/scmi"
+        "${PLATFORM_DIR}/ext/common/scmi"
+        "${PLATFORM_DIR}/ext/common/scmi/protocols"
+    )
+
+    set_property(TARGET scmi_hal PROPERTY INTERFACE_SOURCES
+        "${CMAKE_CURRENT_SOURCE_DIR}/scmi/scmi_hal.c"
+    )
+endif()
