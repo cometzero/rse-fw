@@ -62,6 +62,11 @@ target_sources(platform_bl2
         device/tfm_plat_boot_measurement.c
         $<$<BOOL:${PLATFORM_HOST_HAS_SI_CL}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/ppu_drv.c>
         $<$<BOOL:${PLATFORM_HOST_HAS_SI_CL}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/scr_drv.c>
+        scmi/scmi_comms_plat.c
+        scmi/scmi_hal.c
+        scmi/scmi_power_domain_ext.c
+        ${PLATFORM_DIR}/ext/common/scmi/scmi_common.c
+        ${PLATFORM_DIR}/ext/common/scmi/protocols/scmi_power_domain.c
         ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi/cfi_drv.c
         ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c
         ${PLATFORM_DIR}/ext/target/arm/rse/common/fip_parser/fip_parser.c
@@ -75,6 +80,10 @@ target_include_directories(platform_bl2
         cmsis_drivers
         device
         host_drivers
+        scmi
+        ${PLATFORM_DIR}/ext/common/scmi
+        ${PLATFORM_DIR}/ext/common/scmi/protocols
+        ${TFM_EXTRAS_REPO_PATH}/partitions/scmi
         ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi
         ${PLATFORM_DIR}/ext/target/arm/drivers/flash/common
         ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata
@@ -86,6 +95,7 @@ target_compile_definitions(platform_bl2
     PRIVATE
         $<$<BOOL:${PLATFORM_HOST_HAS_SI_CL}>:PLATFORM_HOST_HAS_SI_CL>
         $<$<BOOL:${PLATFORM_RSE_HAS_ATU_OWNERSHIP}>:PLATFORM_RSE_HAS_ATU_OWNERSHIP>
+        SCMI_COMMS_FOR_BL2_POLLING_MODE
 )
 
 target_sources(bootutil
