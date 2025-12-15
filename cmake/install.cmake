@@ -27,8 +27,7 @@ if (CONFIG_TFM_USE_TRUSTZONE)
 endif()
 
 # export cmake scripts
-install(FILES       ${CMAKE_SOURCE_DIR}/cmake/remote_library.cmake
-                    ${CMAKE_SOURCE_DIR}/cmake/utils.cmake
+install(FILES       ${CMAKE_SOURCE_DIR}/cmake/utils.cmake
         DESTINATION ${INSTALL_CMAKE_DIR})
 
 ####################### export headers #########################################
@@ -288,9 +287,6 @@ endif()
 install(FILES       ${CMAKE_SOURCE_DIR}/config/cp_check.cmake
         DESTINATION ${INSTALL_CONFIG_DIR})
 
-################### Read recommended tf-m-tests version ########################
-
-include(${CMAKE_SOURCE_DIR}/lib/ext/tf-m-tests/read_version.cmake)
 
 ###################### Install NS platform sources #############################
 

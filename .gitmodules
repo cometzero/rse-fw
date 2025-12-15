@@ -1,0 +1,41 @@
+[submodule "lib/ext/mbedtls/repo"]
+	path = lib/ext/mbedtls/repo
+	url = ../ext/mbedtls
+	branch = main
+[submodule "lib/ext/tf-m-extras/repo"]
+	path = lib/ext/tf-m-extras/repo
+	url = https://github.com/TrustedFirmware-M/tf-m-extras.git
+	branch = main
+[submodule "lib/ext/t_cose/repo"]
+	path = lib/ext/t_cose/repo
+	url = ../ext/t_cose
+	branch = main
+[submodule "lib/ext/qcbor/repo"]
+	path = lib/ext/qcbor/repo
+	url = ../ext/qcbor
+	branch = main
+[submodule "lib/ext/eventlog/repo"]
+	path = lib/ext/eventlog/repo
+	url = https://git.trustedfirmware.org/shared/libEventLog
+[submodule "lib/ext/psa-adac/repo"]
+	path = lib/ext/psa-adac/repo
+	url = ../ext/psa-adac
+	branch = main
+[submodule "lib/ext/mcuboot/repo"]
+	path = lib/ext/mcuboot/repo
+	url = ../ext/mcuboot
+	branch = main
+[submodule "lib/ext/mbedcrypto/repo"]
+	path = lib/ext/mbedcrypto/repo
+	url = ../ext/mbedtls
+	branch = main
+[submodule "lib/ext/cmsis/repo"]
+	path = lib/ext/cmsis/repo
+	url = ../ext/cmsis_6.git
+	branch = main
+[submodule "lib/ext/tf-m-tests/repo"]
+	path = lib/ext/tf-m-tests/repo
+	url = ../tf-m-tests.git
+	branch = main
+[submodule "mcuboot"]
+	shallow = true

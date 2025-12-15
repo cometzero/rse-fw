@@ -13,7 +13,6 @@ list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 include(platform/ext/target/${TFM_PLATFORM}/patch.cmake OPTIONAL)
 
 include(version)
-include(remote_library)
 include(utils)
 
 if(EXISTS ${CMAKE_SOURCE_DIR}/localrepos.cmake)

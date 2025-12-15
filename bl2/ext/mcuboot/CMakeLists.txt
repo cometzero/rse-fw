@@ -9,19 +9,6 @@ cmake_minimum_required(VERSION 3.21)
 
 include(hex_generator)
 
-fetch_remote_library(
-    LIB_NAME                mcuboot
-    LIB_SOURCE_PATH_VAR     MCUBOOT_PATH
-    LIB_PATCH_DIR           ${CMAKE_SOURCE_DIR}/lib/ext/mcuboot
-    LIB_FORCE_PATCH         ${MCUBOOT_FORCE_PATCH}
-    FETCH_CONTENT_ARGS
-        GIT_REPOSITORY      https://github.com/mcu-tools/mcuboot.git
-        GIT_TAG             ${MCUBOOT_VERSION}
-        GIT_PROGRESS        TRUE
-        GIT_SHALLOW         TRUE
-        GIT_SUBMODULES      "docs"
-)
-
 # FIXME: There's a bug in CMake which causes the empty value of GIT_SUBMODULES to be handled
 # incorrectly (https://gitlab.kitware.com/cmake/cmake/-/issues/20579,
 # https://gitlab.kitware.com/cmake/cmake/-/issues/25972). As a result Git submodules are still

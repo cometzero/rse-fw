@@ -5,23 +5,7 @@
 #
 #-------------------------------------------------------------------------------
 
-cmake_minimum_required(VERSION 3.21)
-
-# Default configuration of CMSIS repository
-set(CMSIS_PATH     "DOWNLOAD"       CACHE PATH      "Path to cmsis (or DOWNLOAD to fetch automatically")
-set(CMSIS_TAG      "v6.2.0"         CACHE STRING    "The version of cmsis to use")
-
-fetch_remote_library(
-    LIB_NAME                cmsis
-    LIB_SOURCE_PATH_VAR     CMSIS_PATH
-    LIB_PATCH_DIR           ${CMAKE_CURRENT_LIST_DIR}
-    LIB_BASE_DIR            "${CMAKE_BINARY_DIR}/lib/ext"
-    FETCH_CONTENT_ARGS
-        GIT_REPOSITORY      https://github.com/ARM-software/CMSIS_6.git
-        GIT_TAG             ${CMSIS_TAG}
-        GIT_SHALLOW         TRUE
-        GIT_PROGRESS        TRUE
-)
+set(CMSIS_PATH ${CMAKE_CURRENT_SOURCE_DIR}/repo CACHE PATH "Path to CMSIS")
 
 add_library(cmsis INTERFACE)
 
