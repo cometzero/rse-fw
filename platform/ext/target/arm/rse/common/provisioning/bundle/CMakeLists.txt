@@ -340,6 +340,18 @@ if (TFM_DUMMY_PROVISIONING)
         --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_1 RSE_ROTPK_HASH_ALG_${MCUBOOT_ROTPK_HASH_ALG}
     )
 
+    if (DEFINED TFA_ROTPK_HASH_PATH)
+        list(APPEND CM_BUNDLE_SCRIPT_ARGS
+            # TF-A ROTPK hash
+            # Either the public key or the hash of the public key can be passed to TFA_ROTPK_HASH_PATH in a raw binary file.
+            --non_secret_cm:cm.rotpk_areas_0.rotpk_2=${TFA_ROTPK_HASH_PATH}
+            --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_2 RSE_ROTPK_HASH_ALG_${MCUBOOT_ROTPK_HASH_ALG}
+            # Unused parameters for simply exporting ROPTK hash
+            --non_secret_cm:cm.rotpk_areas_0.rotpk_policy_2 RSE_ROTPK_POLICY_SIG_REQUIRED
+            --non_secret_cm:cm.rotpk_areas_0.rotpk_type_2 RSE_ROTPK_TYPE_ECDSA
+        )
+    endif()
+
     if (${RSE_PROVISIONING_DM_SIGNATURE_CONFIG} STREQUAL "ROTPK_NOT_IN_ROM"
         OR RSE_NON_ENDORSED_DM_PROVISIONING OR RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING)
         set(CM_BUNDLE_SCRIPT_ARGS
