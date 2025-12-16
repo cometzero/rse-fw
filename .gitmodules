@@ -10,9 +10,12 @@
 	path = lib/ext/qcbor/repo
 	url = ../ext/qcbor
 	branch = main
+[submodule "lib/ext/dtpm/repo"]
+	path = lib/ext/dtpm/repo
+	url = ../ext/libtpm.git
 [submodule "lib/ext/eventlog/repo"]
 	path = lib/ext/eventlog/repo
-	url = https://git.trustedfirmware.org/shared/libEventLog
+	url = ../ext/libeventlog.git
 [submodule "lib/ext/psa-adac/repo"]
 	path = lib/ext/psa-adac/repo
 	url = ../ext/psa-adac
