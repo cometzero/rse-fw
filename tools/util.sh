@@ -95,6 +95,11 @@ wait_until_end()
     fi
 }
 
+get_unused_port()
+{
+    ruby -e 'require "socket"; puts Addrinfo.tcp("", 0).bind {|s| s.local_address.ip_port }'
+}
+
 set_default LOG_DIR $(mktemp -d)
 mkdir -p ${LOG_DIR}
 set_default LOG_PATH ${LOG_DIR}/log.txt

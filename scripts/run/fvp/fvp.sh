@@ -141,7 +141,11 @@ configure_one_rse() {
     fvp_add_param_if_exists "${rse_prefix}.GP_AON_0_INIT_VAL"             "0x80000000"
 
     # Add per-instance bundles + always-needed args
-    FVP_ARGS="${FVP_ARGS} ${prov_bundles}"
+    if test -z ${NO_PROVISIONING_PRELOAD}
+    then
+        FVP_ARGS="${FVP_ARGS} ${prov_bundles}"
+    fi
+
     fvp_add_param_if_exists "${FLASHLOADER_COMPONENT}.fname" "${FLASH_IMAGE}"
     fvp_add_param_if_exists "${rse_prefix}.rom.raw_image" "${BUILD_DIR}/bin/rom.bin"
 }
@@ -176,6 +180,29 @@ then
     done
 fi
 
+if ! test -z "${IRIS}"
+then
+    set_default IRIS_PORT 7100
+    if lsof -i ":${IRIS_PORT}" &>/dev/null
+    then
+        new_port=$(get_unused_port)
+        echo "IRIS port ${IRIS_PORT} is in use, using IRIS_PORT=${new_port}"
+        IRIS_PORT=${new_port}
+    fi
+    export IRIS_PORT
+
+    FVP_ARGS="${FVP_ARGS} \
+        --iris-server \
+        --iris-port ${IRIS_PORT} \
+    "
+    if test -z "${IRIS_START_PAUSED}"
+    then
+        FVP_ARGS="${FVP_ARGS} \
+            --run \
+        "
+    fi
+fi
+
 # ---- Main ------------------------------------------------------------------
 
 set_default FLASHLOADER_COMPONENT board.flashloader0
@@ -194,6 +221,13 @@ echo "====================== Starting output ======================"
 
 stdbuf -o L ${FVP} ${FVP_ARGS} | stdbuf -o 0 awk '{print "\033[35m[FVP]: " $0 "\033[0m"}' &
 
+if ! test -z "${COMPANION_SCRIPT}"
+then
+    echo "Running ${COMPANION_SCRIPT}"
+    env LOG_PATH=${LOG_DIR}/script.log \
+        stdbuf -o L ${COMPANION_SCRIPT} | stdbuf -o 0 awk '{print "\033[36m[Script]: " $0 "\033[0m"}'&
+fi
+
 wait_until_end ${LOG_DIR}/uart.txt
 
 cat ${LOG_DIR}/uart.txt >> ${LOG_PATH}
@@ -202,6 +236,11 @@ printf "\e[0m"
 echo "====================== Finished output ======================"
 
 if grep FAIL ${LOG_DIR}/uart.txt &>/dev/null
+then
+    exit 1
+fi
+
+if ! test -z "${COMPANION_SCRIPT}" && grep FAIL ${LOG_DIR}/script.log &>/dev/null
 then
     exit 1
 fi
