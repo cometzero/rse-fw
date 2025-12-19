@@ -139,6 +139,7 @@ configure_one_rse() {
     fvp_add_param_if_exists "${rse_prefix}.GRETREG_RESET"                 "0x2"
     fvp_add_param_if_exists "${rse_prefix}.RESET_SYNDROME_INIT_VAL"       "0x80000000"
     fvp_add_param_if_exists "${rse_prefix}.GP_AON_0_INIT_VAL"             "0x80000000"
+    fvp_add_param_if_exists "socket0.css0.sysctrl.otpw.GP_AON_0_INIT_VAL" "0x80000000"
 
     # Add per-instance bundles + always-needed args
     if test -z ${NO_PROVISIONING_PRELOAD}
@@ -189,7 +190,6 @@ then
         echo "IRIS port ${IRIS_PORT} is in use, using IRIS_PORT=${new_port}"
         IRIS_PORT=${new_port}
     fi
-    export IRIS_PORT
 
     FVP_ARGS="${FVP_ARGS} \
         --iris-server \
@@ -225,7 +225,7 @@ if ! test -z "${COMPANION_SCRIPT}"
 then
     echo "Running ${COMPANION_SCRIPT}"
     env LOG_PATH=${LOG_DIR}/script.log \
-        stdbuf -o L ${COMPANION_SCRIPT} | stdbuf -o 0 awk '{print "\033[36m[Script]: " $0 "\033[0m"}'&
+        stdbuf -o L bash -c "${COMPANION_SCRIPT}" | stdbuf -o 0 awk '{print "\033[36m[Script]: " $0 "\033[0m"}'&
 fi
 
 wait_until_end ${LOG_DIR}/uart.txt

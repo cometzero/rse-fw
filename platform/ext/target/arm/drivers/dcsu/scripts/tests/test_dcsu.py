@@ -311,7 +311,7 @@ if __name__ == "__main__":
     backend.add_args(parser)
 
     args = parser.parse_args()
-    logging.basicConfig(level='DEBUG')
+    logging.basicConfig(level='WARN')
 
     logger.info("Using {} backend".format(backend_name))
 
