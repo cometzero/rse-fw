@@ -28,7 +28,6 @@ git config --file "${GITMODULES_FILE}" --get-regexp '^submodule\..*\.path$' \
         name="${name%.path}"       # <name>
 
         url="$(git config --file "${GITMODULES_FILE}" "submodule.${name}.url" || true)"
-        branch="$(git config --file "${GITMODULES_FILE}" "submodule.${name}.branch" || true)"
 
         if [ -z "${url}" ]; then
             echo "WARNING: No URL for submodule '${name}' (path: ${path}); skipping."
@@ -49,20 +48,7 @@ git config --file "${GITMODULES_FILE}" --get-regexp '^submodule\..*\.path$' \
         rm -rf "${path}"
 
         # Shallow clone, including submodules (also shallow)
-        if [ -n "${branch}" ]; then
-            git clone \
-                --depth 1 \
-                --recurse-submodules \
-                --shallow-submodules \
-                --branch "${branch}" \
-                "${url}" "${path}"
-        else
-            git clone \
-                --depth 1 \
-                --recurse-submodules \
-                --shallow-submodules \
-                "${url}" "${path}"
-        fi
+        git submodule update --init --recursive -- ${path}
 
         (
             cd "${path}"
