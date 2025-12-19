@@ -18,11 +18,10 @@ if [ ! -f "${GITMODULES_FILE}" ]; then
     exit 0
 fi
 
-echo "Pulling submodules based on ${GITMODULES_FILE}"
-
 # Enumerate all submodule paths from .gitmodules
 git config --file "${GITMODULES_FILE}" --get-regexp '^submodule\..*\.path$' \
   | while read -r key path; do
+        path="${SOURCE_DIR}/${path}"
         # key:  submodule.<name>.path
         # path: relative path to the submodule working tree
         name="${key#submodule.}"   # <name>.path
@@ -36,23 +35,18 @@ git config --file "${GITMODULES_FILE}" --get-regexp '^submodule\..*\.path$' \
             continue
         fi
 
-        echo "Submodule '${name}' at path '${path}' (url: ${url}${branch:+, branch: ${branch}})"
-
         # Consider the submodule "checked out" if the directory exists and is non-empty.
         if [ -d "${path}" ] && [ -n "$(ls -A "${path}" 2>/dev/null || true)" ]; then
-            echo "  - Already checked out; skipping clone."
             continue
         fi
 
-        echo "  - Not checked out; cloning..."
+        echo "  - ${name} at ${path} Not checked out; cloning..."
 
         # Ensure parent directory exists
         mkdir -p "$(dirname "${path}")"
 
         # Remove any empty / partial directory
         rm -rf "${path}"
-
-        git clone "${url}" "${path}"
 
         # Shallow clone, including submodules (also shallow)
         if [ -n "${branch}" ]; then

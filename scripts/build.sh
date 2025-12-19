@@ -15,6 +15,8 @@ fi
 mkdir -p ${BUILD_DIR}
 mkdir -p ${NS_BUILD_DIR}
 
+${SOURCE_DIR}/scripts/pull_submodules.sh
+
 if test -z "${SERIAL}"
 then
     PARALLEL_FLAG="-j"

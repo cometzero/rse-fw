@@ -1,150 +1,195 @@
+set -eo pipefail
+
 echo "Running $FVP: $(${FVP} --version | head -n 2)"
 
-set_default FLASHLOADER_COMPONENT board.flashloader0
+# Cache params once
+FVP_LIST_PARAMS="$(${FVP} --list-params)"
 
-RSE_PREFIXES=$($FVP --list-params | grep "\.rse\.CFGDTCMSZ" | sed 's/\.rse\..*/.rse/g')
+# Discover RSE prefixes once
+RSE_PREFIXES="$(printf '%s\n' "${FVP_LIST_PARAMS}" \
+  | grep "\.rse\.CFGDTCMSZ" \
+  | sed 's/\.rse\..*/.rse/g')"
 
-for diag in $(${FVP} --list-params | awk '{print $1}' | grep "${rse_prefix}.*diagnostics=" | sed 's/=.*//g')
-do
-    d=$(echo $diag | sed "s/${rse_prefix}.//g" | tr '[:lower:]' '[:upper:]' | tr '.' '_')
-    if ! test -z $d && ! test -z "$(eval echo '$'$d)"
-    then
-        FVP_ARGS="$FVP_ARGS \
-            --parameter ${diag}=$(eval echo '$'$d) \
-        "
+# ---- Helpers ---------------------------------------------------------------
+
+# True if parameter exists in --list-params output as "<name>=..."
+fvp_param_exists() {
+    local name="$1"
+    printf '%s\n' "${FVP_LIST_PARAMS}" | awk '{print $1}' | grep "${name}" &>/dev/null
+}
+
+# Append "--parameter name=value" if param exists and value is non-empty
+fvp_add_param_if_exists() {
+    local name="$1"
+    local value="$2"
+
+    test -n "${value}" || return 0
+    if fvp_param_exists "${name}"; then
+        FVP_ARGS="${FVP_ARGS} --parameter ${name}=${value}"
+    else
+        echo Not setting $name to $value
     fi
-done
+}
 
-set_default SIC $(parse_from_cmakecache RSE_XIP)
-for rse_prefix in ${RSE_PREFIXES}
-do
-    PROV_BUNDLES=""
-    if test "$SIC" != "OFF"
-    then
-        if test "$SIC" == "encrypted"
-        then
-            FVP_ARGS="$FVP_ARGS \
-                --parameter ${rse_prefix}.sic.SIC_AUTH_ENABLE=1 \
-                --parameter ${rse_prefix}.sic.SIC_DECRYPT_ENABLE=1 \
-            "
+# Append "--data target=file@addr" (no reliable existence check for many --data endpoints)
+fvp_add_data() {
+    local target="$1"
+    local spec="$2"
+    FVP_ARGS="${FVP_ARGS} --data ${target}=${spec}"
+}
+
+# Apply a parameter to every discovered RSE instance
+# Usage: rse_add_param_all "<suffix>" "<value>"
+# Example: rse_add_param_all "unmapped_range.warn_on_reads" "1"
+rse_add_param_all() {
+    local suffix="$1"
+    local value="$2"
+
+    local rse_prefix
+    for rse_prefix in ${RSE_PREFIXES}; do
+        fvp_add_param_if_exists "${rse_prefix}.${suffix}" "${value}"
+    done
+}
+
+# ---- Diagnostics -----------------------------------------------------------
+
+configure_rse_diagnostics() {
+    local rse_prefix diag d val
+
+    for rse_prefix in ${RSE_PREFIXES}; do
+        for diag in $(printf '%s\n' "${FVP_LIST_PARAMS}" \
+            | awk '{print $1}' \
+            | grep "${rse_prefix}.*diagnostics=" \
+            | sed 's/=.*//g'); do
+
+            d="$(printf '%s\n' "${diag}" \
+                | sed "s/${rse_prefix}.//g" \
+                | tr '[:lower:]' '[:upper:]' \
+                | tr '.' '_')"
+
+            test -n "${d}" || continue
+            eval "val=\${${d}:-}"
+            fvp_add_param_if_exists "${diag}" "${val}"
+        done
+    done
+}
+
+# ---- RSE configuration -----------------------------------------------------
+
+configure_one_rse() {
+    local rse_prefix="$1"
+    local rse_id=$(echo $rse_prefix | sed -n 's/.*\([0-9]\+\)[^.]*$/\1/p')
+    local prov_bundles=""
+    local combined_bundle=$(find ${BUILD_DIR}/bin -name "combined_provisioning_*${rse_id}*message.bin" | sort | head -n 1)
+
+    if test "${SIC}" != "OFF"; then
+        if test "${SIC}" = "encrypted"; then
+            fvp_add_param_if_exists "${rse_prefix}.sic.SIC_AUTH_ENABLE"   "1"
+            fvp_add_param_if_exists "${rse_prefix}.sic.SIC_DECRYPT_ENABLE" "1"
         fi
+
         set_default VMADDRWIDTH 16
-        FVP_ARGS="$FVP_ARGS \
-            --parameter ${rse_prefix}.VMADDRWIDTH=16 \
-        "
-        PROV_BUNDLES="$PROV_BUNDLES \
-            --data ${rse_prefix}.sram1=${BUILD_DIR}/bin/provisioning/combined_provisioning_message.bin@0x5000 \
-        "
+        fvp_add_param_if_exists "${rse_prefix}.VMADDRWIDTH" "16"
+
+        prov_bundles="${prov_bundles} --data ${rse_prefix}.sram1=${combined_bundle}@0x5000"
     else
         set_default VMADDRWIDTH 19
-        PROV_BUNDLES="$PROV_BUNDLES \
-            --data ${rse_prefix}.sram1=${BUILD_DIR}/bin/provisioning/combined_provisioning_message.bin@0x60000 \
-        "
+        prov_bundles="${prov_bundles} --data ${rse_prefix}.sram1=${combined_bundle}@0x60000"
     fi
 
-    FVP_ARGS="$FVP_ARGS \
-        --parameter ${rse_prefix}.VMADDRWIDTH=${VMADDRWIDTH} \
-    "
+    # Ensure VMADDRWIDTH is set to selected default
+    fvp_add_param_if_exists "${rse_prefix}.VMADDRWIDTH" "${VMADDRWIDTH}"
 
-    if test -n "$OTP_FILE"
-    then
-        FVP_ARGS="$FVP_ARGS \
-            --parameter ${rse_prefix}.lcm_nvm.raw_image=${OTP_FILE} \
-            --parameter ${rse_prefix}.lcm_nvm.update_raw_image=1 \
-            --parameter ${rse_prefix}.lcm_nvm.read_from_file=1 \
-            --parameter ${rse_prefix}.lcm_nvm.use_image_file=1 \
-        "
+    # OTP/NVM
+    if test -n "${OTP_FILE:-}"; then
+        fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.raw_image"       "${OTP_FILE}"
+        fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.update_raw_image" "1"
+        fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.read_from_file"   "1"
+        fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.use_image_file"   "1"
         echo "Using NVM image at $(pwd)/nvm_image.bin"
     else
-        FVP_ARGS="$FVP_ARGS \
-            --parameter ${rse_prefix}.lcm_nvm.use_image_file=0 \
-        "
+        fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.use_image_file" "0"
     fi
 
-    if ! test -z ${ECC}
-    then
-        FVP_ARGS="$FVP_ARGS \
-            --parameter ${rse_prefix}.cpu.rse_ecc_support=2 \
-            --parameter ${rse_prefix}.ecc_checker_0.enable_ecc_check=1 \
-            --parameter ${rse_prefix}.ecc_checker_1.enable_ecc_check=1 \
-        "
+    # ECC
+    if test -n "${ECC:-}"; then
+        fvp_add_param_if_exists "${rse_prefix}.cpu.rse_ecc_support"            "2"
+        fvp_add_param_if_exists "${rse_prefix}.ecc_checker_0.enable_ecc_check" "1"
+        fvp_add_param_if_exists "${rse_prefix}.ecc_checker_1.enable_ecc_check" "1"
     fi
 
-    if test -e ${BUILD_DIR}/bin/rse_bl1_tests.bin && \
-       test $(parse_from_cmakecache RSE_TEST_BINARY_IN_SRAM) != "ON"
-    then
-        FVP_ARGS="$FVP_ARGS \
-            --data ${rse_prefix}.sram0=${BUILD_DIR}/bin/rse_bl1_tests.bin@0x400 \
-        "
+    # BL1 tests in SRAM
+    if test -e "${BUILD_DIR}/bin/rse_bl1_tests.bin" && \
+       test "$(parse_from_cmakecache RSE_TEST_BINARY_IN_SRAM)" = "ON"; then
+        fvp_add_data "${rse_prefix}.sram0" "${BUILD_DIR}/bin/rse_bl1_tests.bin@0x400"
     fi
 
+    # Common RSE settings (per-instance)
+    fvp_add_param_if_exists "${rse_prefix}.unmapped_range.warn_on_reads"  "1"
+    fvp_add_param_if_exists "${rse_prefix}.unmapped_range.warn_on_writes" "1"
+    fvp_add_param_if_exists "${rse_prefix}.atu.ATUPAW"                    "5"
+    fvp_add_param_if_exists "${rse_prefix}.atu.ATUPS"                     "13"
+    fvp_add_param_if_exists "${rse_prefix}.cpu.ITGUMAXBLKS"               "5"
+    fvp_add_param_if_exists "${rse_prefix}.cpu.DTGUMAXBLKS"               "5"
+    fvp_add_param_if_exists "${rse_prefix}.intchecker.ICBC_RESET_VALUE"   "0x0000011B"
+    fvp_add_param_if_exists "${rse_prefix}.ROM_SIZE"                      "18"
+    fvp_add_param_if_exists "${rse_prefix}.CMU0_NUM_DB_CH"                "16"
+    fvp_add_param_if_exists "${rse_prefix}.CFGDTCMSZ"                     "8"
+    fvp_add_param_if_exists "${rse_prefix}.CFGITCMSZ"                     "8"
+    fvp_add_param_if_exists "${rse_prefix}.GRETREG_RESET"                 "0x2"
+    fvp_add_param_if_exists "${rse_prefix}.RESET_SYNDROME_INIT_VAL"       "0x80000000"
+    fvp_add_param_if_exists "${rse_prefix}.GP_AON_0_INIT_VAL"             "0x80000000"
 
-    FVP_ARGS="$FVP_ARGS \
-        --parameter ${rse_prefix}.unmapped_range.warn_on_reads=1 \
-        --parameter ${rse_prefix}.unmapped_range.warn_on_writes=1 \
-        --parameter ${rse_prefix}.atu.ATUPAW=5 \
-        --parameter ${rse_prefix}.atu.ATUPS=13 \
-        --parameter ${rse_prefix}.cpu.ITGUMAXBLKS=5 \
-        --parameter ${rse_prefix}.cpu.DTGUMAXBLKS=5 \
-        --parameter ${rse_prefix}.intchecker.ICBC_RESET_VALUE=0x0000011B \
-        --parameter ${rse_prefix}.ROM_SIZE=18 \
-        --parameter ${rse_prefix}.CMU0_NUM_DB_CH=16 \
-        --parameter ${rse_prefix}.CFGDTCMSZ=8 \
-        --parameter ${rse_prefix}.CFGITCMSZ=8 \
-        ${PROV_BUNDLES} \
-        --parameter ${FLASHLOADER_COMPONENT}.fname=${FLASH_IMAGE} \
-        --parameter ${rse_prefix}.rom.raw_image=${BUILD_DIR}/bin/rom.bin \
-    "
-done
+    # Add per-instance bundles + always-needed args
+    FVP_ARGS="${FVP_ARGS} ${prov_bundles}"
+    fvp_add_param_if_exists "${FLASHLOADER_COMPONENT}.fname" "${FLASH_IMAGE}"
+    fvp_add_param_if_exists "${rse_prefix}.rom.raw_image" "${BUILD_DIR}/bin/rom.bin"
+}
+
+configure_rse_instances() {
+    local rse_prefix
+    for rse_prefix in ${RSE_PREFIXES}; do
+        configure_one_rse "${rse_prefix}"
+    done
+}
 
 UARTS=$(${FVP} --list-params | awk '{print $1}' | grep -i "uart.*out_file" | sed 's/.out_file=.*//g')
-
-GRETREGS=$(${FVP} --list-params | awk '{print $1}' | grep -i "GRETREG_RESET" | sed 's/=.*//g') || true
-for g in ${GRETREGS}
-do
-    FVP_ARGS="$FVP_ARGS \
-        --parameter ${g}=0x2 \
-    "
-done
-
-RESET_SYNDROME_INIT_VALS=$(${FVP} --list-params | awk '{print $1}' | grep -i "RESET_SYNDROME_INIT_VAL" | sed 's/=.*//g') || true
-for v in ${RESET_SYNDROME_INIT_VALS}
-do
-    FVP_ARGS="$FVP_ARGS \
-        --parameter ${v}=0x80000000 \
-    "
-done
-
-TTY_PID=""
 for uart in ${UARTS}
 do
-    FVP_ARGS="$FVP_ARGS \
-        --parameter ${uart}.out_file=${LOG_DIR}/${uart}_output.txt \
-        --parameter ${uart}.unbuffered_output=1 \
-    "
+    fvp_add_param_if_exists "${uart}.out_file" "${LOG_DIR}/${uart}_output.txt"
+    fvp_add_param_if_exists "${uart}.unbuffered_output" "1"
     touch ${LOG_DIR}/${uart}_output.txt
     stdbuf -o L tail -f ${LOG_DIR}/${uart}_output.txt | stdbuf -o 0 awk "{print \"[${uart}]: \" \$0 }" | tee -a ${LOG_DIR}/uart.txt &
-    TTY_PID="${TTY_PID} $!"
 done
 
 for terminal in $(${FVP} --list-params | awk '{print $1}' | grep "start_telnet=" | sed 's/.start_telnet=.*//g')
 do
-    FVP_ARGS="$FVP_ARGS \
-        --parameter ${terminal}.quiet=1 \
-        --parameter ${terminal}.start_telnet=0 \
-    "
+    fvp_add_param_if_exists "${terminal}.quiet" "1"
+    fvp_add_param_if_exists "${terminal}.start_telnet" "0"
 done
 
 if test -z ${VISUALIZE}
 then
-    for vis in $(${FVP} --list-params | awk '{print $1}' | grep "disable[-_]visualisation=" | sed 's/=.*//g')
+    for disable_vis in $(${FVP} --list-params | awk '{print $1}' | grep "disable[-_]visualisation=" | sed 's/=.*//g')
     do
-        FVP_ARGS="$FVP_ARGS \
-            --parameter ${vis}=1 \
-        "
+        fvp_add_param_if_exists "${disable_vis}" "1"
     done
 fi
 
+# ---- Main ------------------------------------------------------------------
+
+set_default FLASHLOADER_COMPONENT board.flashloader0
+set_default SIC "$(parse_from_cmakecache RSE_XIP)"
+
+configure_rse_diagnostics
+configure_rse_instances
+
+# Example: apply something across all RSE instances using the new helper:
+# rse_add_param_all "some.param.path" "1"
+
+# (The remainder of your script—UART discovery, telnet disabling, VISUALIZE handling—can stay as-is.)
+#
+#
 echo "====================== Starting output ======================"
 
 stdbuf -o L ${FVP} ${FVP_ARGS} | stdbuf -o 0 awk '{print "\033[35m[FVP]: " $0 "\033[0m"}' &
@@ -156,4 +201,7 @@ cat ${LOG_DIR}/uart.txt >> ${LOG_PATH}
 printf "\e[0m"
 echo "====================== Finished output ======================"
 
-! grep FAIL ${LOG_DIR}/uart.sh &>/dev/null
+if grep FAIL ${LOG_DIR}/uart.txt &>/dev/null
+then
+    exit 1
+fi

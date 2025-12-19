@@ -1,10 +1,6 @@
-[submodule "lib/ext/mbedtls/repo"]
-	path = lib/ext/mbedtls/repo
-	url = ../ext/mbedtls
-	branch = main
 [submodule "lib/ext/tf-m-extras/repo"]
 	path = lib/ext/tf-m-extras/repo
-	url = https://github.com/TrustedFirmware-M/tf-m-extras.git
+	url = ../tf-m-extras.git
 	branch = main
 [submodule "lib/ext/t_cose/repo"]
 	path = lib/ext/t_cose/repo

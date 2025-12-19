@@ -68,7 +68,13 @@ parse_from_cmakecache()
 
 wait_until_end()
 {
-    if test "$(parse_from_cmakecache TEST_NS)" == "ON"
+    if test "$(parse_from_cmakecache TEST_BL1_2)" == "ON"
+    then
+        ENDMARKER="*** End of BL1_2 test suites ***"
+    elif test "$(parse_from_cmakecache TEST_BL1_1)" == "ON"
+    then
+        ENDMARKER="*** End of BL1_1 test suites ***"
+    elif test "$(parse_from_cmakecache TEST_NS)" == "ON"
     then
         ENDMARKER="*** End of Non-secure test suites ***"
     elif test "$(parse_from_cmakecache TEST_S)" == "ON"
@@ -78,7 +84,7 @@ wait_until_end()
         set_default ENDMARKER "Non-Secure system starting..."
     fi
 
-    while (! grep "${ENDMARKER}" $1 &>/dev/null) && ! (! test -z "$FVP_PID" && ! test -e /proc/${FVP_PID})
+    while (! grep "${ENDMARKER}" $1 &>/dev/null)
     do
         sleep 0.1
     done
@@ -92,7 +98,11 @@ wait_until_end()
 set_default LOG_DIR $(mktemp -d)
 mkdir -p ${LOG_DIR}
 set_default LOG_PATH ${LOG_DIR}/log.txt
-echo "Logging to ${LOG_PATH}"
+export LOG_PATH
+if ! test -e ${LOG_PATH}
+then
+    log_cmd echo "Logging to ${LOG_PATH}"
+fi
 
 TESTS=()
 set_default TEST_DIR $(mktemp -d)
@@ -113,3 +123,9 @@ TEST_DIR=$(realpath ${TEST_DIR})
 SOURCE_DIR=$(realpath ${SOURCE_DIR})
 BUILD_DIR=$(realpath ${BUILD_DIR})
 NS_BUILD_DIR=$(realpath ${NS_BUILD_DIR})
+
+export CACHE_DIR
+export TEST_DIR
+export SOURCE_DIR
+export BUILD_DIR
+export NS_BUILD_DIR
