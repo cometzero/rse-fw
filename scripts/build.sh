@@ -41,6 +41,8 @@ echo "#!/bin/bash
 ${SCRIPT_DIR}/build.sh $@
 " > ${BUILD_DIR}/rebuild.sh
 
+export CLICOLOR_FORCE=1
+
 log_cmd cmake -S ${SOURCE_DIR}/lib/ext/tf-m-tests/repo/tests_reg/spe -B $(realpath ${BUILD_DIR}) \
          -DCONFIG_TFM_SOURCE_PATH=${SOURCE_DIR} \
          ${CCACHE_ARGS} \
