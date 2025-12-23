@@ -22,3 +22,14 @@ rse_setup_iak_seed
 _fih_ret_mask
 fih_delay_platform
 bl1_ecc_derive_key
+psa_import_key
+psa_cipher_encrypt_setup
+psa_cipher_decrypt_setup
+psa_cipher_set_iv
+psa_cipher_update
+psa_cipher_finish
+psa_destroy_key
+psa_cipher_abort
+psa_destroy_key
+cc3xx_lowlevel_init
+psa_generate_random

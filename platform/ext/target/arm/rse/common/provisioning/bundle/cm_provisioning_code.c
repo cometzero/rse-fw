@@ -27,8 +27,8 @@
 extern uint32_t Image$$DATA$$Limit[];
 
 #ifndef RSE_COMBINED_PROVISIONING_BUNDLES
-static const struct rse_non_secret_cm_provisioning_values_t *values =
-    (const struct rse_non_secret_cm_provisioning_values_t *)Image$$DATA$$Limit;
+static struct rse_non_secret_cm_provisioning_values_t *values =
+    (struct rse_non_secret_cm_provisioning_values_t *)Image$$DATA$$Limit;
 
 static const struct rse_secret_cm_provisioning_values_t *secret_values =
     (const struct rse_secret_cm_provisioning_values_t *)PROVISIONING_BUNDLE_VALUES_START;
@@ -36,12 +36,83 @@ static const struct rse_secret_cm_provisioning_values_t *secret_values =
 /* This is a stub to make the linker happy */
 void __Vectors(){}
 #else
-static const struct rse_non_secret_cm_provisioning_values_t *values =
-    &((const struct rse_non_secret_combined_provisioning_values_t *)Image$$DATA$$Limit)->cm;
+static struct rse_non_secret_cm_provisioning_values_t *values =
+    &((struct rse_non_secret_combined_provisioning_values_t *)Image$$DATA$$Limit)->cm;
 
 static const struct rse_secret_cm_provisioning_values_t *secret_values =
     &((const struct rse_secret_combined_provisioning_values_t *)PROVISIONING_BUNDLE_VALUES_START)->cm;
 #endif /* RSE_COMBINED_PROVISIONING_BUNDLES */
+
+static enum tfm_plat_err_t encrypt_secret_keys(const uint8_t *key, size_t key_size)
+{
+    psa_key_attributes_t key_attr = psa_key_attributes_init();
+    psa_cipher_operation_t op = psa_cipher_operation_init();
+    psa_key_id_t psa_key_id;
+    size_t output_length = 0;
+    uint32_t iv[4] = {0};
+    psa_status_t status;
+
+    INFO("Encrypting CM secret keys\n");
+
+    iv[0] = values->cm_area_info.offset +
+            offsetof(struct rse_otp_cm_area_t, secret_keys);
+
+    psa_set_key_type(&key_attr, PSA_KEY_TYPE_AES);
+    psa_set_key_algorithm(&key_attr, PSA_ALG_CTR);
+    psa_set_key_usage_flags(&key_attr, PSA_KEY_USAGE_ENCRYPT);
+    psa_set_key_lifetime(&key_attr, PSA_KEY_LIFETIME_VOLATILE);
+    psa_set_key_bits(&key_attr, key_size * 8);
+
+    status = psa_import_key(&key_attr, key, key_size, &psa_key_id);
+    if (status != PSA_SUCCESS) {
+        return (enum tfm_plat_err_t)status;
+    }
+
+    /**
+     * Single-part CTR cannot be used because the OTP layout does not place
+     * the IV before the data to encrypt, thus use multi-part CTR.
+     */
+    status = psa_cipher_encrypt_setup(&op, psa_key_id, PSA_ALG_CTR);
+    if (status != PSA_SUCCESS) {
+        (void)psa_destroy_key(psa_key_id);
+        return (enum tfm_plat_err_t)status;
+    }
+
+    status = psa_cipher_set_iv(&op, (const uint8_t *)iv, sizeof(iv));
+    if (status != PSA_SUCCESS) {
+        (void)psa_cipher_abort(&op);
+        (void)psa_destroy_key(psa_key_id);
+        return (enum tfm_plat_err_t)status;
+    }
+
+    status = psa_cipher_update(&op,
+                               (uint8_t *)&secret_values->secret_keys,
+                               sizeof(secret_values->secret_keys),
+                               (uint8_t *)&values->cm.secret_keys,
+                               sizeof(values->cm.secret_keys),
+                               &output_length);
+    if (status != PSA_SUCCESS) {
+        (void)psa_cipher_abort(&op);
+        (void)psa_destroy_key(psa_key_id);
+        return (enum tfm_plat_err_t)status;
+    }
+
+    status = psa_cipher_finish(&op,
+                               NULL,
+                               0,
+                               &output_length);
+    if (status != PSA_SUCCESS) {
+        (void)psa_destroy_key(psa_key_id);
+        return (enum tfm_plat_err_t)status;
+    }
+
+    status = psa_destroy_key(psa_key_id);
+    if (status != PSA_SUCCESS) {
+        return (enum tfm_plat_err_t)status;
+    }
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
 
 /*
  * The maximum possible value for the KRTL usage counter is 64. As per the current CC3XX
@@ -56,7 +127,7 @@ static const struct rse_secret_cm_provisioning_values_t *secret_values =
 #define RSE_ACCEPTABLE_MAX_KRTL_USAGE_VALUE (6)
 #endif /* RSE_ACCEPTABLE_MAX_KRTL_USAGE_VALUE */
 
-#if !defined(RSE_CM_PROVISION_GUK) || !defined(RSE_CM_PROVISION_KP_CM) || !defined(RSE_CM_PROVISION_KCE_CM)
+#if !defined(RSE_CM_PROVISION_GUK)
 static enum tfm_plat_err_t provision_derived_key(enum kmu_hardware_keyslot_t input_key,
                                                  uint32_t *input_key_buf,
                                                  uint8_t *label, size_t label_len,
@@ -113,7 +184,7 @@ out:
 
     return err;
 }
-#endif /* !RSE_CM_PROVISION_GUK || !RSE_CM_PROVISION_KP_CM || ! !RSE_CM_PROVISION_KCE_CM */
+#endif /* !RSE_CM_PROVISION_GUK */
 
 #ifndef RSE_COMBINED_PROVISIONING_BUNDLES
 __attribute__((section("DO_PROVISION"))) enum tfm_plat_err_t do_provision(void) {
@@ -128,7 +199,6 @@ enum tfm_plat_err_t do_cm_provision(void) {
     uint32_t krtl_usage_counter;
 #ifdef RSE_ENABLE_CHIP_OUTPUT_DATA
     FIH_DECLARE(fih_rc, FIH_FAILURE);
-    struct rse_otp_cm_area_t cm_area_temp;
     struct rse_chip_output_data_fields_t __ALIGNED(4) cod_fields = {0};
     uint32_t rak[48 / sizeof(uint32_t)]; /* ECDSA, P-384 private key */
     cc3xx_err_t cc_err;
@@ -170,20 +240,6 @@ enum tfm_plat_err_t do_cm_provision(void) {
     err = provision_derived_key(KMU_HW_SLOT_KRTL, NULL,
                                 (uint8_t *)"GUK", sizeof("GUK"), NULL, 0,
                                 PLAT_OTP_ID_GUK, 32);
-#endif
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
-    }
-
-    INFO("Provisioning KP_CM\n");
-#ifdef RSE_CM_PROVISION_KP_CM
-    err = tfm_plat_otp_write(PLAT_OTP_ID_CM_PROVISIONING_KEY,
-                             sizeof(secret_values->kp_cm),
-                             secret_values->kp_cm);
-#else
-    err = provision_derived_key(KMU_HW_SLOT_KRTL, NULL,
-                                (uint8_t *)"KP_CM", sizeof("KP_CM"), NULL, 0,
-                                PLAT_OTP_ID_CM_PROVISIONING_KEY, 32);
 #endif
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
@@ -269,6 +325,26 @@ enum tfm_plat_err_t do_cm_provision(void) {
         return (enum tfm_plat_err_t)lcm_err;
     }
 
+    if (sizeof(secret_values->secret_keys) != 0) {
+        INFO("Generating CM key encryption key\n");
+        psa_status_t status = psa_generate_random((uint8_t *)generated_key_buf,
+                                                  sizeof(generated_key_buf));
+        if (status != PSA_SUCCESS) {
+            return (enum tfm_plat_err_t)status;
+        }
+
+        err = tfm_plat_otp_write(PLAT_OTP_ID_CM_OTP_KEY_ENCRYPTION_KEY,
+                                 sizeof(generated_key_buf), (uint8_t *)generated_key_buf);
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            return err;
+        }
+
+        err = encrypt_secret_keys((const uint8_t *)generated_key_buf, sizeof(generated_key_buf));
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            return err;
+        }
+    }
+
     /* Generate the HUK */
     (void)rse_bl1_random_generate_fast((uint8_t *)generated_key_buf, sizeof(generated_key_buf));
 
@@ -280,9 +356,6 @@ enum tfm_plat_err_t do_cm_provision(void) {
     }
 
 #ifdef RSE_ENABLE_CHIP_OUTPUT_DATA
-    /* Copy the CM provisioning values into a temporary local buffer */
-    memcpy(&cm_area_temp, &(values->cm), sizeof(cm_area_temp));
-
     INFO("Deriving IAK_seed\r\n");
     /* Derive IAK seed from HUK, which is passed as raw bytes input as just generated */
     err = rse_setup_iak_seed(generated_key_buf, sizeof(generated_key_buf));
@@ -314,14 +387,14 @@ enum tfm_plat_err_t do_cm_provision(void) {
      *        by importing the private rak key and exporting the public key. The
      *        thin layer needs to be extended to support such export feature
      */
-    cc_err = cc3xx_lowlevel_ecdsa_getpub(CC3XX_EC_CURVE_SECP_384_R1, rak, sizeof(rak),
+    cc_err = cc3xx_lowlevel_ecdsa_getpub(CC3XX_EC_CURVE_SECP_384_R1, (uint32_t *)rak, sizeof(rak),
                                          (uint32_t *)&cod_fields.rak_pub[0], 48, NULL,
                                          (uint32_t *)&(cod_fields.rak_pub[48]), 48, NULL);
     if (cc_err != CC3XX_ERR_SUCCESS) {
         return (enum tfm_plat_err_t)cc_err;
     }
 
-    memcpy(cm_area_temp.cod.rak_pub, cod_fields.rak_pub, sizeof(cm_area_temp.cod.rak_pub));
+    memcpy(values->cm.cod.rak_pub, cod_fields.rak_pub, sizeof(values->cm.cod.rak_pub));
 
     /* Clear the RAK private key as is not needed anymore */
     (void)rse_bl1_random_generate_fast((uint8_t *)rak, sizeof(rak));
@@ -338,36 +411,18 @@ enum tfm_plat_err_t do_cm_provision(void) {
         return err;
     }
 
-    err = rse_generate_chip_output_data(&cod_fields, cm_area_temp.cod.cod_cmac,
-                                        sizeof(cm_area_temp.cod.cod_cmac));
+    err = rse_generate_chip_output_data(&cod_fields, values->cm.cod.cod_cmac,
+                                        sizeof(values->cm.cod.cod_cmac));
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
+#endif /* RSE_ENABLE_CHIP_OUTPUT_DATA */
 
-    INFO("Writing CM provisioning values\n");
-    lcm_err = lcm_otp_write(&LCM_DEV_S, values->cm_area_info.offset,
-                            sizeof(cm_area_temp), (uint8_t *)(&cm_area_temp));
-#else
     INFO("Writing CM provisioning values\n");
     lcm_err = lcm_otp_write(&LCM_DEV_S, values->cm_area_info.offset,
                             sizeof(values->cm), (uint8_t *)(&values->cm));
-#endif /* RSE_ENABLE_CHIP_OUTPUT_DATA */
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
-    }
-
-#ifdef RSE_CM_PROVISION_KCE_CM
-    INFO("Provisioning KCE_CM\n");
-    err = tfm_plat_otp_write(PLAT_OTP_ID_CM_CODE_ENCRYPTION_KEY,
-                             sizeof(secret_values->kce_cm),
-                             secret_values->kce_cm);
-#else
-    err = provision_derived_key(0, generated_key_buf,
-                                (uint8_t *)"KCE_CM", sizeof("KCE_CM"), NULL, 0,
-                                PLAT_OTP_ID_CM_CODE_ENCRYPTION_KEY, 32);
-#endif /* RSE_CM_PROVISION_KCE_CM */
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
     }
 
     message_handling_status_report_continue(PROVISIONING_REPORT_STEP_CM_PROVISIONING);

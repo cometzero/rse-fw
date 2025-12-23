@@ -7,7 +7,7 @@
 
 #include <assert.h>
 
-#include "lcm_drv.h"
+#include "device_definition.h"
 #include "rse_otp_dev.h"
 #include "tfm_plat_otp.h"
 #include "tfm_hal_platform.h"
@@ -15,10 +15,9 @@
 #include "rse_permanently_disable_device.h"
 #include "rse_zero_count.h"
 #include "rse_zero_count_regions.h"
+#include "rse_kmu_slot_ids.h"
 
-#ifdef RSE_ENCRYPTED_OTP_KEYS
 #include "cc3xx_drv.h"
-#endif
 
 static const __ALIGNED(4) struct rse_otp_area_info_t lcm_hardware_area_info = {
     .offset = offsetof(struct rse_otp_header_area_t, lcm_hardware_area),
@@ -70,11 +69,11 @@ const struct __ALIGNED(4) rse_otp_area_info_t soc_area_info = {
         sizeof(((struct rse_otp_ ## area ## _area_t *)(0)) -> item), \
     }
 
-#define ENCRYPTED_USER_AREA_MAPPING(area, item, key) \
+#define USER_AREA_SECRET_KEY_MAPPING(cm_or_dm, item, key) \
     { \
-        & area ## _area_info, \
-        offsetof(struct rse_otp_ ## area ## _area_t, item), \
-        sizeof(((struct rse_otp_ ## area ## _area_t *)(0)) -> item), \
+        &cm_or_dm ## _area_info, \
+        offsetof(struct rse_otp_ ## cm_or_dm ## _area_t, secret_keys. item), \
+        sizeof(((struct rse_otp_ ## cm_or_dm ## _area_t *)(0))->secret_keys. item), \
         true, \
         key, \
     }
@@ -119,11 +118,18 @@ struct otp_mapping_t{
 
     [PLAT_OTP_ID_DMA_ICS] = HEADER_MAPPING(dma_ics),
 
-    [PLAT_OTP_ID_CM_CODE_ENCRYPTION_KEY] = OTP_MAPPING(kce_cm),
-    [PLAT_OTP_ID_CM_PROVISIONING_KEY] = OTP_MAPPING(kp_cm),
+#ifdef RSE_OTP_HAS_CM_IMAGE_ENCRYPTION_KEYS
+    [PLAT_OTP_ID_CM_IMAGE_ENCRYPTION_KEY] = USER_AREA_SECRET_KEY_MAPPING(cm, image_encryption_key,
+                                                RSE_KMU_SLOT_CM_OTP_KEY_ENCRYPTION_KEY),
+#endif
+#ifdef RSE_OTP_HAS_DM_IMAGE_ENCRYPTION_KEYS
+    [PLAT_OTP_ID_DM_IMAGE_ENCRYPTION_KEY] = USER_AREA_SECRET_KEY_MAPPING(dm, image_encryption_key,
+                                                RSE_KMU_SLOT_DM_OTP_KEY_ENCRYPTION_KEY),
+#endif
 
-    [PLAT_OTP_ID_DM_CODE_ENCRYPTION_KEY] = OTP_MAPPING(kce_dm),
-    [PLAT_OTP_ID_DM_PROVISIONING_KEY] = OTP_MAPPING(kp_dm),
+    [PLAT_OTP_ID_CM_OTP_KEY_ENCRYPTION_KEY] = OTP_MAPPING(kce_cm),
+
+    [PLAT_OTP_ID_DM_OTP_KEY_ENCRYPTION_KEY] = OTP_MAPPING(kce_dm),
 
     [PLAT_OTP_ID_DEVICE_STATUS] = HEADER_MAPPING(device_status),
 
@@ -170,10 +176,8 @@ static enum tfm_plat_err_t otp_read_encrypted(uint32_t offset, uint32_t len,
                                               uint32_t buf_len, uint8_t *buf,
                                               enum kmu_hardware_keyslot_t key)
 {
-#ifndef RSE_ENCRYPTED_OTP_KEYS
-    return otp_read(offset, len, buf_len, buf);
-#else
-    /* This is designed for keys, so 32 is a sane limit */
+    enum tfm_plat_err_t plat_err;
+    uint8_t tmp[32];
     uint32_t iv[4] = {offset, 0, 0, 0};
     cc3xx_err_t cc_err;
 
@@ -188,9 +192,20 @@ static enum tfm_plat_err_t otp_read_encrypted(uint32_t offset, uint32_t len,
         return (enum tfm_plat_err_t)cc_err;
     }
 
+    /**
+     * FIXME remove this once the FVP is fixed. CC3XX DMA is currently unable
+     * to access OTP address map, thus an intermediate copy to a scratch buffer
+     * is necessary.
+     */
+    plat_err = otp_read(offset, len, sizeof(tmp), tmp);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        cc3xx_lowlevel_aes_uninit();
+        return TFM_PLAT_ERR_SUCCESS;
+    }
+
     cc3xx_lowlevel_aes_set_output_buffer(buf, buf_len);
 
-    cc_err = cc3xx_lowlevel_aes_update((void *)(OTP_BASE_S + offset), len);
+    cc_err = cc3xx_lowlevel_aes_update(tmp, len);
     if (cc_err != CC3XX_ERR_SUCCESS) {
         cc3xx_lowlevel_aes_uninit();
         return (enum tfm_plat_err_t)cc_err;
@@ -199,7 +214,6 @@ static enum tfm_plat_err_t otp_read_encrypted(uint32_t offset, uint32_t len,
     cc3xx_lowlevel_aes_finish(NULL, NULL);
 
     return TFM_PLAT_ERR_SUCCESS;
-#endif /* RSE_ENCRYPTED_OTP_KEYS */
 }
 
 static enum tfm_plat_err_t otp_write(uint32_t offset, uint32_t len,
@@ -224,10 +238,6 @@ static enum tfm_plat_err_t otp_write_encrypted(uint32_t offset, uint32_t len,
                                                const uint8_t *buf,
                                                enum kmu_hardware_keyslot_t key)
 {
-#ifndef RSE_ENCRYPTED_OTP_KEYS
-    return otp_write(offset, len, buf_len, buf);
-#else
-    /* This is designed for keys, so 32 is a sane limit */
     uint32_t iv[4] = {offset, 0, 0, 0};
     cc3xx_err_t cc_err;
 
@@ -249,7 +259,6 @@ static enum tfm_plat_err_t otp_write_encrypted(uint32_t offset, uint32_t len,
     cc3xx_lowlevel_aes_finish(NULL, NULL);
 
     return TFM_PLAT_ERR_SUCCESS;
-#endif /* RSE_ENCRYPTED_OTP_KEYS */
 }
 
 static enum tfm_plat_err_t load_area_info(enum lcm_lcs_t lcs)

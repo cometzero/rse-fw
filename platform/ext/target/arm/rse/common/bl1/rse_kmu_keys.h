@@ -195,20 +195,20 @@ enum tfm_plat_err_t rse_setup_provisioning_key(const uint8_t *label, size_t labe
                                                const uint8_t *context, size_t context_len);
 
 /**
- * \brief                     Setup the runtime secure image decryption key, and
+ * \brief                     Setup the CM image decryption keys, and
  *                            lock in a KMU slot.
  *
  * \return                    TFM_PLAT_ERR_SUCCESS on success, non-zero on error.
  */
-enum tfm_plat_err_t rse_setup_runtime_secure_image_encryption_key(void);
+enum tfm_plat_err_t rse_setup_cm_image_encryption_keys(void);
 
 /**
- * \brief                     Setup the runtime non-secure image decryption key,
- *                            and lock in a KMU slot.
+ * \brief                     Setup the DM image decryption keys, and
+ *                            lock in a KMU slot.
  *
  * \return                    TFM_PLAT_ERR_SUCCESS on success, non-zero on error.
  */
-enum tfm_plat_err_t rse_setup_runtime_non_secure_image_encryption_key(void);
+enum tfm_plat_err_t rse_setup_dm_image_encryption_keys(void);
 
 /**
  * \brief                     Setup the CC3XX PKA SRAM encryption key, and lock

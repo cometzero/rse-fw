@@ -12,27 +12,98 @@
 #include "region_defs.h"
 #include "tfm_log.h"
 #include "rse_provisioning_message_handler.h"
+#include "psa/crypto.h"
 
 /* Non secret provisioning values are placed directly after the
  * blob code DATA section */
 extern uint32_t Image$$DATA$$Limit[];
 
 #ifndef RSE_COMBINED_PROVISIONING_BUNDLES
-static const struct rse_non_secret_dm_provisioning_values_t *values =
-    (const struct rse_non_secret_dm_provisioning_values_t *)Image$$DATA$$Limit;
+static struct rse_non_secret_dm_provisioning_values_t *values =
+    (struct rse_non_secret_dm_provisioning_values_t *)Image$$DATA$$Limit;
 
-static const struct rse_secret_dm_provisioning_values_t *secret_values =
-    (const struct rse_secret_dm_provisioning_values_t *)PROVISIONING_BUNDLE_VALUES_START;;
+static struct rse_secret_dm_provisioning_values_t *secret_values =
+    (struct rse_secret_dm_provisioning_values_t *)PROVISIONING_BUNDLE_VALUES_START;
 
 /* This is a stub to make the linker happy */
 void __Vectors(){}
 #else
-static const struct rse_non_secret_dm_provisioning_values_t *values =
-    &((const struct rse_non_secret_combined_provisioning_values_t *)Image$$DATA$$Limit)->dm;
+static struct rse_non_secret_dm_provisioning_values_t *values =
+    &((struct rse_non_secret_combined_provisioning_values_t *)Image$$DATA$$Limit)->dm;
 
-static const struct rse_secret_dm_provisioning_values_t *secret_values =
-    &((const struct rse_secret_combined_provisioning_values_t *)PROVISIONING_BUNDLE_VALUES_START)->dm;
+static struct rse_secret_dm_provisioning_values_t *secret_values =
+    &((struct rse_secret_combined_provisioning_values_t *)PROVISIONING_BUNDLE_VALUES_START)->dm;
 #endif
+
+static enum tfm_plat_err_t encrypt_secret_keys(const uint8_t *key, size_t key_size)
+{
+    psa_key_attributes_t key_attr = psa_key_attributes_init();
+    psa_cipher_operation_t op = psa_cipher_operation_init();
+    psa_key_id_t psa_key_id;
+    size_t output_length = 0;
+    uint32_t iv[4] = {0};
+    psa_status_t status;
+
+    INFO("Encrypting DM secret keys\n");
+
+    iv[0] = dm_area_info.offset + offsetof(struct rse_otp_dm_area_t, secret_keys);
+
+    psa_set_key_type(&key_attr, PSA_KEY_TYPE_AES);
+    psa_set_key_algorithm(&key_attr, PSA_ALG_CTR);
+    psa_set_key_usage_flags(&key_attr, PSA_KEY_USAGE_ENCRYPT);
+    psa_set_key_lifetime(&key_attr, PSA_KEY_LIFETIME_VOLATILE);
+    psa_set_key_bits(&key_attr, key_size * 8);
+
+    status = psa_import_key(&key_attr, key, key_size, &psa_key_id);
+    if (status != PSA_SUCCESS) {
+        return (enum tfm_plat_err_t)status;
+    }
+
+    /**
+     * Single-part CTR cannot be used because the OTP layout does not place
+     * the IV before the data to encrypt, thus use multi-part CTR.
+     */
+    status = psa_cipher_encrypt_setup(&op, psa_key_id, PSA_ALG_CTR);
+    if (status != PSA_SUCCESS) {
+        (void)psa_destroy_key(psa_key_id);
+        return (enum tfm_plat_err_t)status;
+    }
+
+    status = psa_cipher_set_iv(&op, (const uint8_t *)iv, sizeof(iv));
+    if (status != PSA_SUCCESS) {
+        (void)psa_cipher_abort(&op);
+        (void)psa_destroy_key(psa_key_id);
+        return (enum tfm_plat_err_t)status;
+    }
+
+    status = psa_cipher_update(&op,
+                               (uint8_t *)&secret_values->secret_keys,
+                               sizeof(secret_values->secret_keys),
+                               (uint8_t *)&values->dm.secret_keys,
+                               sizeof(values->dm.secret_keys),
+                               &output_length);
+    if (status != PSA_SUCCESS) {
+        (void)psa_cipher_abort(&op);
+        (void)psa_destroy_key(psa_key_id);
+        return (enum tfm_plat_err_t)status;
+    }
+
+    status = psa_cipher_finish(&op,
+                               NULL,
+                               0,
+                               &output_length);
+    if (status != PSA_SUCCESS) {
+        (void)psa_destroy_key(psa_key_id);
+        return (enum tfm_plat_err_t)status;
+    }
+
+    status = psa_destroy_key(psa_key_id);
+    if (status != PSA_SUCCESS) {
+        return (enum tfm_plat_err_t)status;
+    }
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
 
 #ifndef RSE_COMBINED_PROVISIONING_BUNDLES
 __attribute__((section("DO_PROVISION"))) enum tfm_plat_err_t do_provision(void) {
@@ -40,25 +111,13 @@ __attribute__((section("DO_PROVISION"))) enum tfm_plat_err_t do_provision(void) 
 enum tfm_plat_err_t do_dm_provision(void) {
 #endif
     enum tfm_plat_err_t err;
+    psa_status_t status;
     uint32_t new_lcs;
+    uint32_t generated_key_buf[32 / sizeof(uint32_t)];
     enum lcm_error_t lcm_err;
-
-    INFO("Provisioning KP_DM\n");
-    err = tfm_plat_otp_write(PLAT_OTP_ID_DM_PROVISIONING_KEY,
-                             sizeof(secret_values->kp_dm),
-                             secret_values->kp_dm);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
-    }
-
-
-    INFO("Provisioning KCE_DM\n");
-    err = tfm_plat_otp_write(PLAT_OTP_ID_DM_CODE_ENCRYPTION_KEY,
-                             sizeof(secret_values->kce_dm),
-                             secret_values->kce_dm);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
-    }
+#ifdef OTP_CONFIG_DM_SETS_DM_AND_DYNAMIC_AREA_SIZE
+    uint32_t zero_count;
+#endif
 
     /* The OTP system hasn't got the area_infos set up yet, so this has to
      * bypass the OTP HAL and directly use the LCM.
@@ -114,6 +173,26 @@ enum tfm_plat_err_t do_dm_provision(void) {
 
     if (sizeof(values->dm) != dm_area_info.size) {
         return TFM_PLAT_ERR_DM_PROVISIONING_INVALID_DM_AREA_SIZE;
+    }
+
+    if (sizeof(secret_values->secret_keys) != 0) {
+        INFO("Generating DM key encryption key\n");
+        status = psa_generate_random((uint8_t *)generated_key_buf,
+                                     sizeof(generated_key_buf));
+        if (status != PSA_SUCCESS) {
+            return (enum tfm_plat_err_t)status;
+        }
+
+        err = tfm_plat_otp_write(PLAT_OTP_ID_DM_OTP_KEY_ENCRYPTION_KEY,
+                                 sizeof(generated_key_buf), (uint8_t *)generated_key_buf);
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            return err;
+        }
+
+        err = encrypt_secret_keys((const uint8_t *)generated_key_buf, sizeof(generated_key_buf));
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            return err;
+        }
     }
 
     INFO("Writing DM provisioning values\n");

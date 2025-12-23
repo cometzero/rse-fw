@@ -21,7 +21,7 @@ set(RSE_SUBPLATFORM_PAL_PERSISTENT_DATA     OFF            CACHE BOOL      "Incl
 set(RSE_SUBPLATFORM_PAL_DEFAULT_NV_COUNTERS ON             CACHE BOOL      "Use default subplatform PAL nv counters mapping")
 set(RSE_SUBPLATFORM_PAL_DEFAULT_ROTPK       ON             CACHE BOOL      "Use default subplatform PAL rotpk mapping")
 set(RSE_SUBPLATFORM_PAL_CONFIG_DIR "${CMAKE_CURRENT_LIST_DIR}/subplatform_pal_default_config/default_rse_100" CACHE PATH "path where subplatform PAL config headers can be found")
-set(RSE_ENCRYPTED_OTP_KEYS              OFF        CACHE BOOL "Whether keys in OTP are encrypted")
+
 set(RSE_BIT_PROGRAMMABLE_OTP            ON         CACHE BOOL "Whether RSE OTP words can be programmed bit by bit, or whole words must be programmed at once")
 
 set(PLAT_MHU_VERSION                    2          CACHE STRING  "Supported MHU version by platform")
@@ -156,10 +156,12 @@ set(MCUBOOT_IMAGE_MULTI_SIG_SUPPORT     OFF        CACHE BOOL     "Whether to en
 set(MCUBOOT_IMAGE_BINDING               OFF        CACHE BOOL     "Whether to enable image binding support in MCUBoot")
 set(PLATFORM_DEFAULT_IMAGE_ENCRYPTION        OFF         CACHE BOOL "Whether to use platform-specific code encryption keys")
 
-if (MCUBOOT_ENCRYPT_KW)
-    set(MCUBOOT_KEY_ENC "${CMAKE_BINARY_DIR}/bin/enc_key_s.b64" CACHE FILEPATH "Path to key with which to encrypt Secure firmware")
-    set(MCUBOOT_KEY_ENC_NS "${CMAKE_BINARY_DIR}/bin/enc_key_ns.b64" CACHE FILEPATH "Path to key with which to encrypt non secure firmware")
-endif()
+set(RSE_CM_IMAGE_ENCRYPTION_KEY_PATH "${CMAKE_CURRENT_LIST_DIR}/development_keys/cm_image_enc_key.bin" CACHE FILEPATH "Key to encrypt CM images with")
+set(RSE_DM_IMAGE_ENCRYPTION_KEY_PATH "${CMAKE_CURRENT_LIST_DIR}/development_keys/dm_image_enc_key.bin" CACHE FILEPATH "Key to encrypt DM images with")
+
+set(TFM_BL2_ENCRYPTION_KEY_PATH ${RSE_CM_IMAGE_ENCRYPTION_KEY_PATH} CACHE FILEPATH "" FORCE)
+set(MCUBOOT_KEY_ENC ${CMAKE_BINARY_DIR}/bin/keys/rse_cm_image_encryption_key_mcuboot.b64 CACHE FILEPATH "" FORCE)
+set(MCUBOOT_KEY_ENC_NS ${CMAKE_BINARY_DIR}/bin/keys/rse_dm_image_encryption_key_mcuboot.b64 CACHE FILEPATH "" FORCE)
 
 ######################### Provisioning #########################################
 

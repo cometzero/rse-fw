@@ -108,10 +108,21 @@ __PACKED_STRUCT rse_otp_entropy_config_t {
     uint32_t repetition_count;
 };
 
+__PACKED_STRUCT rse_otp_cm_secret_keys_area_t {
+#ifdef RSE_OTP_HAS_CM_IMAGE_ENCRYPTION_KEYS
+    uint8_t image_encryption_key[RSE_OTP_CM_IMAGE_ENCRYPTION_KEY_SIZE];
+#endif
+#ifdef RSE_OTP_CM_SUBPLATFORM_SECRET_KEYS
+    struct rse_otp_subplatform_cm_secret_keys_area_t subplatform;
+#endif
+};
+
 __PACKED_STRUCT rse_otp_cm_area_t {
     uint32_t zero_count;
     uint32_t provisioning_blob_version;
     uint32_t cm_policies;
+
+    __PACKED_STRUCT rse_otp_cm_secret_keys_area_t secret_keys;
 
 #ifdef RSE_OTP_HAS_CCA_ITEMS
     uint32_t cca_system_properties;
@@ -162,6 +173,15 @@ struct rse_otp_dm_rotpk_area_t {
     uint8_t rotpk[RSE_OTP_DM_ROTPK_AMOUNT][RSE_OTP_DM_ROTPK_SIZE];
 };
 
+__PACKED_STRUCT rse_otp_dm_secret_keys_area_t {
+#ifdef RSE_OTP_HAS_DM_IMAGE_ENCRYPTION_KEYS
+    uint8_t image_encryption_key[RSE_OTP_CM_IMAGE_ENCRYPTION_KEY_SIZE];
+#endif
+#ifdef RSE_OTP_DM_SUBPLATFORM_SECRET_KEYS
+    struct rse_otp_subplatform_dm_secret_keys_area_t subplatform;
+#endif
+};
+
 __PACKED_STRUCT rse_otp_dm_area_t {
     uint32_t zero_count;
     uint32_t provisioning_blob_version;
@@ -170,6 +190,8 @@ __PACKED_STRUCT rse_otp_dm_area_t {
 #ifdef RSE_OTP_HAS_ROUTING_TABLES
     struct rse_single_node_routing_tables_t routing_tables;
 #endif
+
+    __PACKED_STRUCT rse_otp_dm_secret_keys_area_t secret_keys;
 
 #ifdef RSE_OTP_DM_SUBPLATFORM_ITEMS
     struct rse_otp_subplatform_dm_area_t subplatform;

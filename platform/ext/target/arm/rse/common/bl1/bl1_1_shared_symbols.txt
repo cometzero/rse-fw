@@ -39,6 +39,7 @@ bl1_random_generate_fast
 psa_generate_random
 psa_hash_compute
 psa_import_key
+psa_cipher_encrypt_setup
 psa_cipher_decrypt_setup
 psa_cipher_set_iv
 psa_cipher_update
@@ -58,6 +59,7 @@ host_flash_atu_setup_image_input_slots
 host_flash_atu_setup_image_input_slots_by_type_uuid
 host_flash_atu_free_input_image_regions
 kmu_init
+kmu_set_key
 kmu_get_key_buffer_ptr
 kmu_set_key_locked
 kmu_set_slot_invalid
@@ -86,8 +88,8 @@ rse_setup_image_binding_key
 rse_setup_session_key
 rse_setup_vhuk
 rse_derive_vhuk_seed
-rse_setup_runtime_secure_image_encryption_key
-rse_setup_runtime_non_secure_image_encryption_key
+rse_setup_cm_image_encryption_keys
+rse_setup_dm_image_encryption_keys
 rse_sam_finish
 rse_generate_chip_output_data
 rse_chip_output_data_setup_key

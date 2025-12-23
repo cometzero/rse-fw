@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <assert.h>
+#include "rse_kmu_slot_ids.h"
 
 #include "region_defs.h"
 #include "tfm_plat_defs.h"
@@ -51,7 +52,7 @@ static fih_ret bl1_key_to_kmu_key(enum tfm_bl1_key_id_t key_id,
         *key_buf = NULL;
         break;
     case TFM_BL1_KEY_BL2_ENCRYPTION:
-        *cc3xx_key_type = KMU_HW_SLOT_KCE_CM;
+        *cc3xx_key_type = (enum kmu_hardware_keyslot_t)RSE_KMU_SLOT_CM_IMAGE_ENCRYPTION_KEY;
         *key_buf = NULL;
         break;
     case TFM_BL1_KEY_IAK_SEED:

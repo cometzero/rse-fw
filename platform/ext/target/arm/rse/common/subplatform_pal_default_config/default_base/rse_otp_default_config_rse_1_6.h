@@ -43,6 +43,7 @@
  */
 #define RSE_OTP_HAS_CCA_ITEMS
 #define RSE_OTP_HAS_CC_TRNG_CONFIG
+#define RSE_OTP_HAS_CM_IMAGE_ENCRYPTION_KEYS
 
 /* DCU Debug for DM and debug reset policies */
 #define RSE_OTP_HAS_DEBUG_POLICY
@@ -78,6 +79,8 @@
 #define RSE_OTP_CM_RESERVED_SIZE 4
 #define RSE_OTP_COD_CMAC_SIZE 16
 
+#define RSE_OTP_CM_IMAGE_ENCRYPTION_KEY_SIZE 32
+
 /* The following options control the BL1_Patch area, and can be changed without
  * altering the ROM.
  */
@@ -92,6 +95,8 @@
 /* The following options control the DM area, and can be changed without
  * altering the ROM.
  */
+#define RSE_OTP_HAS_DM_IMAGE_ENCRYPTION_KEYS
+
 /* DM ROTPK size must be equal to the MCUBoot hash alg size */
 #define RSE_OTP_DM_ROTPK_SIZE RSE_OTP_CONFIG_MCUBOOT_ROTPK_HASH_ALG_SIZE
 
@@ -99,6 +104,8 @@
 #define RSE_OTP_DM_ROTPK_IS_HASH_NOT_KEY
 #define RSE_OTP_DM_ROTPK_MAX_REVOCATIONS 7
 #define RSE_OTP_DM_RESERVED_SIZE 0
+
+#define RSE_OTP_DM_IMAGE_ENCRYPTION_KEY_SIZE 32
 
 /* The following options control the Dynamic area, and can be changed without
  * altering the ROM.

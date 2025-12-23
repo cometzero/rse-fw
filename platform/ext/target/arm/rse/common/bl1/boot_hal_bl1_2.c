@@ -399,17 +399,19 @@ int32_t boot_platform_post_init(void)
     }
 #endif /* RSE_BOOT_KEYS_BINDING */
 
-    plat_err = rse_setup_runtime_secure_image_encryption_key();
+#ifdef RSE_OTP_HAS_CM_IMAGE_ENCRYPTION_KEYS
+    plat_err = rse_setup_cm_image_encryption_keys();
     if (plat_err) {
         return plat_err;
     }
+#endif
 
-#ifdef TFM_LOAD_NS_IMAGE
-    plat_err = rse_setup_runtime_non_secure_image_encryption_key();
+#ifdef RSE_OTP_HAS_DM_IMAGE_ENCRYPTION_KEYS
+    plat_err = rse_setup_dm_image_encryption_keys();
     if (plat_err) {
         return plat_err;
     }
-#endif /* TFM_LOAD_NS_IMAGE */
+#endif
 
 #ifdef RSE_SUBPLATFORM_BOOT_HAL_HOOKS
     plat_err = bl1_2_rse_subplatform_post_init();

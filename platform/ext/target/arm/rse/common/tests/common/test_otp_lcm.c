@@ -47,17 +47,18 @@ static const struct test_otp_info read_test_info[] = {
     {"ID_DMA_ICS", PLAT_OTP_ID_DMA_ICS},
 
 
-    {"ID_CM_CODE_ENCRYPTION_KEY", PLAT_OTP_ID_CM_CODE_ENCRYPTION_KEY},
-    {"ID_CM_PROVISIONING_KEY", PLAT_OTP_ID_CM_PROVISIONING_KEY},
-
-    {"ID_DM_CODE_ENCRYPTION_KEY", PLAT_OTP_ID_DM_CODE_ENCRYPTION_KEY},
-    {"ID_DM_PROVISIONING_KEY", PLAT_OTP_ID_DM_PROVISIONING_KEY},
-
 #ifdef RSE_OTP_HAS_ROUTING_TABLES
     {"ID_RSE_TO_RSE_ROUTING_TABLE", PLAT_OTP_ID_RSE_TO_RSE_ROUTING_TABLE},
 #endif
 };
 static const uint32_t otp_read_test_info_len = ARRAY_SIZE(read_test_info);
+
+static const struct test_otp_info read_enc_test_info[] = {
+    {"ID_CM_IMAGE_ENCRYPTION_KEY", PLAT_OTP_ID_CM_IMAGE_ENCRYPTION_KEY},
+    {"ID_DM_IMAGE_ENCRYPTION_KEY", PLAT_OTP_ID_DM_IMAGE_ENCRYPTION_KEY},
+};
+
+static const uint32_t otp_read_enc_test_info_len = ARRAY_SIZE(read_enc_test_info);
 
 static const struct test_otp_info write_test_info[] = {
     {"ID_DEVICE_STATUS", PLAT_OTP_ID_DEVICE_STATUS},
@@ -94,11 +95,9 @@ static const struct test_otp_info getsize_test_info[] = {
 
     {"ID_DMA_ICS", PLAT_OTP_ID_DMA_ICS},
 
-    {"ID_CM_CODE_ENCRYPTION_KEY", PLAT_OTP_ID_CM_CODE_ENCRYPTION_KEY},
-    {"ID_CM_PROVISIONING_KEY", PLAT_OTP_ID_CM_PROVISIONING_KEY},
+    {"ID_CM_IMAGE_ENCRYPTION_KEY", PLAT_OTP_ID_CM_IMAGE_ENCRYPTION_KEY},
 
-    {"ID_DM_CODE_ENCRYPTION_KEY", PLAT_OTP_ID_DM_CODE_ENCRYPTION_KEY},
-    {"ID_DM_PROVISIONING_KEY", PLAT_OTP_ID_DM_PROVISIONING_KEY},
+    {"ID_DM_IMAGE_ENCRYPTION_KEY", PLAT_OTP_ID_DM_IMAGE_ENCRYPTION_KEY},
 
     {"ID_DEVICE_STATUS", PLAT_OTP_ID_DEVICE_STATUS},
 
@@ -173,6 +172,25 @@ static void test_common_otp_read_invalid_mapping(struct test_result_t *ret)
 
     TEST_FMT_ASSERT(err == TFM_PLAT_ERR_OTP_ID_NOT_SET_UP,
             " > otp: %s -- Failed invalid otp mapping\r\n", info.name);
+
+    ret->val = TEST_PASSED;
+}
+
+static void test_common_otp_read_encrypted(struct test_result_t *ret)
+{
+    enum tfm_plat_err_t err = TFM_PLAT_ERR_FORCE_UINT_SIZE;
+
+    uint32_t output;
+
+    for (uint32_t i = 0; i < otp_read_enc_test_info_len; i++) {
+        struct test_otp_info info = read_enc_test_info[i];
+
+        err = tfm_plat_otp_read(info.id,
+                sizeof(output), (uint8_t *) &output);
+
+        TEST_FMT_ASSERT(err == TFM_PLAT_ERR_SUCCESS,
+                " > otp: %s -- Failed read\r\n", info.name);
+    }
 
     ret->val = TEST_PASSED;
 }
@@ -519,6 +537,16 @@ static struct conditional_test_t tests[] = {
             &test_common_otp_read_lcs_decommissioned,
             "OTP_LCM_TEST_16",
             "OTP read LCS decommissioned"
+        },
+    },
+    {
+        .any_tp_mode  = true,
+        .any_sp_state = true,
+        .lcs          = LCM_LCS_SE,
+        .test         = {
+            &test_common_otp_read_encrypted,
+            "OTP_LCM_TEST_17",
+            "Check OTP read encrypted functionality"
         },
     },
 };

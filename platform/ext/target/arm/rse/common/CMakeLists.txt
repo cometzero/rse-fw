@@ -663,7 +663,6 @@ target_compile_definitions(platform_bl1_main_interface
         $<$<BOOL:${TFM_PARTITION_DPE}>:RSE_BOOT_KEYS_DPE>
         $<$<OR:$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_IMAGE_BINDING}>>:RSE_BOOT_KEYS_BINDING>
         KMU_CONFIG_EXTERNAL_SECURE_WORD_COPY
-        $<$<BOOL:${RSE_ENCRYPTED_OTP_KEYS}>:RSE_ENCRYPTED_OTP_KEYS>
 )
 
 target_link_libraries(platform_s
@@ -825,26 +824,20 @@ target_sources(tfm_s
 
 if (MCUBOOT_ENCRYPT_KW)
     add_custom_command(OUTPUT ${MCUBOOT_KEY_ENC}
-
-            COMMAND ${Python3_EXECUTABLE}  ${CMAKE_CURRENT_SOURCE_DIR}/provisioning/bl2_key_derivation.py
-                    --key_file "${CMAKE_SOURCE_DIR}/bl1/bl1_1/dummy_guk.bin"
-                    --key_select "kce:cm"
-                    --tp_mode "${RSE_TP_MODE}"
-                    --output_key_file "enc_key_s.b64"
-            COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/enc_key_s.b64 $<TARGET_FILE_DIR:bl2>
+        COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${CMAKE_SOURCE_DIR}/tools/modules
+                 ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/encode_mcuboot_enc_key.py
+                --input_key "${RSE_CM_IMAGE_ENCRYPTION_KEY_PATH}"
+                --output_key_file ${CMAKE_BINARY_DIR}/bin/keys/rse_cm_image_encryption_key_mcuboot.b64
     )
 
     add_custom_command(OUTPUT ${MCUBOOT_KEY_ENC_NS}
-
-            COMMAND ${Python3_EXECUTABLE}  ${CMAKE_CURRENT_SOURCE_DIR}/provisioning/bl2_key_derivation.py
-                    --key_file "${CMAKE_SOURCE_DIR}/bl1/bl1_1/dummy_guk.bin"
-                    --key_select "kce:dm"
-                    --tp_mode "${RSE_TP_MODE}"
-                    --output_key_file "enc_key_ns.b64"
-            COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/enc_key_ns.b64 $<TARGET_FILE_DIR:bl2>
+        COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${CMAKE_SOURCE_DIR}/tools/modules
+                 ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/encode_mcuboot_enc_key.py
+                --input_key "${RSE_DM_IMAGE_ENCRYPTION_KEY_PATH}"
+                --output_key_file ${MCUBOOT_KEY_ENC_NS}
     )
 
-    add_custom_target(BL2_encryption_keys ALL
+    add_custom_target(mcuboot_enc_keys ALL
             SOURCES
                 ${MCUBOOT_KEY_ENC}
                 ${MCUBOOT_KEY_ENC_NS}

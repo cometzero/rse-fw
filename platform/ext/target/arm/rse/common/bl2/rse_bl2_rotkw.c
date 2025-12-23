@@ -18,9 +18,9 @@ uint32_t get_enc_key_id_for_image(uint32_t image_id)
     uint32_t res;
 
     if (image_id == 0) {
-        res = cc3xx_get_opaque_key(RSE_KMU_SLOT_SECURE_ENCRYPTION_KEY);
+        res = cc3xx_get_opaque_key(RSE_KMU_SLOT_CM_IMAGE_ENCRYPTION_KEY);
     } else {
-        res = cc3xx_get_opaque_key(RSE_KMU_SLOT_NON_SECURE_ENCRYPTION_KEY);
+        res = cc3xx_get_opaque_key(RSE_KMU_SLOT_DM_IMAGE_ENCRYPTION_KEY);
     }
 
     return res;

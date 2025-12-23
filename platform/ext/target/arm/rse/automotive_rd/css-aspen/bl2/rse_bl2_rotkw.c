@@ -22,7 +22,7 @@ uint32_t get_enc_key_id_for_image(uint32_t image_id)
     case RSE_FIRMWARE_AP_BL2_ID:
     case RSE_FIRMWARE_SI_CL0_ID:
     case RSE_FIRMWARE_SI_CL1_ID:
-        res = cc3xx_get_opaque_key(RSE_KMU_SLOT_SECURE_ENCRYPTION_KEY);
+        res = cc3xx_get_opaque_key(RSE_KMU_SLOT_CM_IMAGE_ENCRYPTION_KEY);
         break;
     default:
         res = CC3XX_OPAQUE_KEY_ID_INVALID;

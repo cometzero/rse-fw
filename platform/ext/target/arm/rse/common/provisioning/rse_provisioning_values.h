@@ -33,9 +33,11 @@ struct __attribute__((__packed__)) rse_non_secret_cm_provisioning_values_t {
 };
 
 struct __attribute__((__packed__)) rse_secret_cm_provisioning_values_t {
+#ifdef RSE_CM_PROVISION_GUK
     uint8_t guk[32];
-    uint8_t kp_cm[32];
-    uint8_t kce_cm[32];
+#endif /* RSE_CM_PROVISION_GUK */
+
+    struct rse_otp_cm_secret_keys_area_t secret_keys;
 };
 
 struct __attribute__((__packed__)) rse_non_secret_dm_provisioning_values_t {
@@ -48,8 +50,7 @@ struct __attribute__((__packed__)) rse_non_secret_dm_provisioning_values_t {
 };
 
 struct __attribute__((__packed__)) rse_secret_dm_provisioning_values_t {
-    uint8_t kp_dm[32];
-    uint8_t kce_dm[32];
+    struct rse_otp_dm_secret_keys_area_t secret_keys;
 };
 
 #ifdef RSE_COMBINED_PROVISIONING_BUNDLES

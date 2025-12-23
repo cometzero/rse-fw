@@ -11,7 +11,6 @@
 #include <string.h>
 #include "device_definition.h"
 #include "dpa_hardened_word_copy.h"
-#include "cc3xx_drv.h"
 #include "fatal_error.h"
 #include "bl1_crypto.h"
 #include "psa/crypto.h"
@@ -266,6 +265,7 @@ enum tfm_plat_err_t setup_key_from_otp(enum rse_kmu_slot_id_t slot,
     }
 
     if (key_size > kmu_slot_size) {
+        FATAL_ERR(TFM_PLAT_ERR_KEY_DERIVATION_OTP_SLOT_TOO_SMALL);
         return TFM_PLAT_ERR_KEY_DERIVATION_OTP_SLOT_TOO_SMALL;
     }
 
@@ -768,83 +768,72 @@ enum tfm_plat_err_t rse_setup_provisioning_key(const uint8_t *label, size_t labe
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-enum tfm_plat_err_t rse_setup_runtime_secure_image_encryption_key(void)
+enum tfm_plat_err_t rse_setup_cm_image_encryption_keys(void)
 {
     enum tfm_plat_err_t plat_err;
     enum kmu_error_t kmu_err;
-    const uint8_t label[] = "RUNTIME_SECURE_ENCRYPTION_KEY";
-    const boot_state_include_mask_t boot_state_config =
-        RSE_BOOT_STATE_INCLUDE_TP_MODE |
-        RSE_BOOT_STATE_INCLUDE_REPROVISIONING_BITS;
+
+    plat_err =  setup_key_from_otp(RSE_KMU_SLOT_CM_IMAGE_ENCRYPTION_KEY,
+                                   PLAT_OTP_ID_CM_IMAGE_ENCRYPTION_KEY,
+                                   &aes_key0_export_config, NULL, false);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
+
+    /* TODO FIXME remove this when all keys can be locked. */
+    kmu_err = kmu_set_key_locked(&KMU_DEV_S, RSE_KMU_SLOT_CM_IMAGE_ENCRYPTION_KEY);
+    if (kmu_err != KMU_ERROR_NONE) {
+        return (enum tfm_plat_err_t)kmu_err;
+    }
 
 #ifdef RSE_XIP
-    plat_err = setup_key_from_derivation(KMU_HW_SLOT_KCE_CM, NULL,
-                                            label, sizeof(label), NULL, 0,
-                                            RSE_KMU_SLOT_SECURE_SIC_ENCRYPTION_KEY,
-                                            &sic_dr0_export_config, NULL, false,
-                                            boot_state_config);
+    plat_err =  setup_key_from_otp(RSE_KMU_SLOT_SECURE_SIC_ENCRYPTION_KEY,
+                                   PLAT_OTP_ID_CM_IMAGE_ENCRYPTION_KEY,
+                                   &sic_dr0_export_config, NULL, false);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
+
+    /* TODO FIXME remove this when all keys can be locked. */
     kmu_err = kmu_set_key_locked(&KMU_DEV_S, RSE_KMU_SLOT_SECURE_SIC_ENCRYPTION_KEY);
     if (kmu_err != KMU_ERROR_NONE) {
-        return (enum tfm_plat_err_t) kmu_err;
+        return (enum tfm_plat_err_t)kmu_err;
     }
 #endif /* RSE_XIP */
-
-    plat_err = setup_key_from_derivation(KMU_HW_SLOT_KCE_CM, NULL,
-                                         label, sizeof(label), NULL, 0,
-                                         RSE_KMU_SLOT_SECURE_ENCRYPTION_KEY,
-                                         &aes_key0_export_config, NULL, false,
-                                         boot_state_config);
-    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        return plat_err;
-    }
-
-    kmu_err = kmu_set_key_locked(&KMU_DEV_S, RSE_KMU_SLOT_SECURE_ENCRYPTION_KEY);
-    if (kmu_err != KMU_ERROR_NONE) {
-        return (enum tfm_plat_err_t) kmu_err;
-    }
 
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-enum tfm_plat_err_t rse_setup_runtime_non_secure_image_encryption_key(void)
+enum tfm_plat_err_t rse_setup_dm_image_encryption_keys(void)
 {
     enum tfm_plat_err_t plat_err;
     enum kmu_error_t kmu_err;
-    const uint8_t label[] = "RUNTIME_NON_SECURE_ENCRYPTION_KEY";
-    const boot_state_include_mask_t boot_state_config =
-        RSE_BOOT_STATE_INCLUDE_TP_MODE |
-        RSE_BOOT_STATE_INCLUDE_REPROVISIONING_BITS;
 
-    plat_err = setup_key_from_derivation(KMU_HW_SLOT_KCE_DM, NULL,
-                                         label, sizeof(label), NULL, 0,
-                                         RSE_KMU_SLOT_NON_SECURE_ENCRYPTION_KEY,
-                                         &aes_key0_export_config, NULL, false,
-                                         boot_state_config);
+    plat_err =  setup_key_from_otp(RSE_KMU_SLOT_DM_IMAGE_ENCRYPTION_KEY,
+                                   PLAT_OTP_ID_DM_IMAGE_ENCRYPTION_KEY,
+                                   &aes_key0_export_config, NULL, false);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
 
-    kmu_err = kmu_set_key_locked(&KMU_DEV_S, RSE_KMU_SLOT_NON_SECURE_ENCRYPTION_KEY);
+    /* TODO FIXME remove this when all keys can be locked. */
+    kmu_err = kmu_set_key_locked(&KMU_DEV_S, RSE_KMU_SLOT_DM_IMAGE_ENCRYPTION_KEY);
     if (kmu_err != KMU_ERROR_NONE) {
-        return (enum tfm_plat_err_t) kmu_err;
+        return (enum tfm_plat_err_t)kmu_err;
     }
 
 #ifdef RSE_XIP
-    plat_err = setup_key_from_derivation(KMU_HW_SLOT_KCE_DM, NULL,
-                                         label, sizeof(label), NULL, 0,
-                                         RSE_KMU_SLOT_NON_SECURE_SIC_ENCRYPTION_KEY,
-                                         &sic_dr1_export_config, NULL, false,
-                                         boot_state_config);
+    plat_err =  setup_key_from_otp(RSE_KMU_SLOT_NON_SECURE_SIC_ENCRYPTION_KEY,
+                                   PLAT_OTP_ID_DM_IMAGE_ENCRYPTION_KEY,
+                                   &sic_dr1_export_config, NULL, false);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
 
+    /* TODO FIXME remove this when all keys can be locked. */
     kmu_err = kmu_set_key_locked(&KMU_DEV_S, RSE_KMU_SLOT_NON_SECURE_SIC_ENCRYPTION_KEY);
     if (kmu_err != KMU_ERROR_NONE) {
-        return (enum tfm_plat_err_t) kmu_err;
+        return (enum tfm_plat_err_t)kmu_err;
     }
 #endif /* RSE_XIP */
 
