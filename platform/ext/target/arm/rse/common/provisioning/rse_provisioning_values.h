@@ -78,10 +78,12 @@ struct __attribute__((__packed__)) rse_rotpk_revocation_dm_provisioning_values_t
     uint8_t rotpk[RSE_OTP_DM_ROTPK_AMOUNT][RSE_OTP_DM_ROTPK_SIZE];
 };
 
+#ifdef RSE_OTP_HAS_ENDORSEMENT_CERTIFICATE
 struct __attribute__((packed)) rse_endorsement_certificate_provisioning_values_t {
     uint8_t endorsement_certificate_signature[RSE_OTP_ENDORSEMENT_CERTIFICATE_SIGNATURE_SIZE];
     uint8_t endorsement_certificate_parameters[RSE_OTP_ENDORSEMENT_CERTIFICATE_PARAMETERS_SIZE];
 };
+#endif
 
 #ifdef __cplusplus
 }

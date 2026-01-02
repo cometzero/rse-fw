@@ -171,10 +171,12 @@ __PACKED_STRUCT rse_otp_dm_area_t {
     struct rse_otp_dm_rotpk_area_t rotpk_areas[RSE_OTP_DM_ROTPK_MAX_REVOCATIONS + 1];
 };
 
+#if defined(RSE_HAS_SE_DEV_SOFT_LCS) || defined(RSE_SKU_ENABLED)
 __PACKED_STRUCT rse_otp_se_dev_control_ps_fc_t {
     uint8_t se_dev_control;
     uint8_t ps_fc[RSE_PS_FC_HANDLERS_NUM];
 };
+#endif
 
 __PACKED_STRUCT rse_otp_dynamic_area_t {
     uint8_t cm_reprovisioning[COUNTER_BYTES(RSE_OTP_MAX_REPROVISIONINGS)];
