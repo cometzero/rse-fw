@@ -67,6 +67,7 @@ target_include_directories(platform_region_defs
     INTERFACE
         partition
         config
+        config/subplatform_pal_config
         bl1_2_config
 )
 

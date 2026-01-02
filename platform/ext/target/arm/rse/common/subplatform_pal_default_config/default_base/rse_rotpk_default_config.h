@@ -5,8 +5,8 @@
  *
  */
 
-#ifndef __RSE_ROTPK_CONFIG_H__
-#define __RSE_ROTPK_CONFIG_H__
+#ifndef __RSE_ROTPK_DEFAULT_CONFIG_H__
+#define __RSE_ROTPK_DEFAULT_CONFIG_H__
 
 enum rse_host_rotpk_id {
     RSE_HOST_ROTPK_S,
@@ -65,4 +65,4 @@ enum rse_host_rotpk_id {
     (RSE_ROTPK_DM_SUBPLATFORM_AMOUNT ? DM_ROTPK_SUBPLATFORM_0 + (id) : PLAT_OTP_ID_INVALID - PLAT_OTP_ID_DM_ROTPK)
 
 
-#endif /* __RSE_ROTPK_CONFIG_H__ */
+#endif /* __RSE_ROTPK_DEFAULT_CONFIG_H__ */

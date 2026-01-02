@@ -1191,8 +1191,12 @@ if (TFM_LOAD_NS_IMAGE)
             DESTINATION ${INSTALL_PLATFORM_NS_DIR}
     )
 
+    install(DIRECTORY   subplatform_pal_default_config/default_base/
+            DESTINATION ${INSTALL_PLATFORM_NS_DIR}/config/default_base
+    )
+
     install(DIRECTORY   ${RSE_SUBPLATFORM_PAL_CONFIG_DIR}/
-            DESTINATION ${INSTALL_PLATFORM_NS_DIR}/config
+            DESTINATION ${INSTALL_PLATFORM_NS_DIR}/config/subplatform_pal_config
     )
 
     install(DIRECTORY   ${BL1_1_CONFIG_DIR}/
@@ -1201,14 +1205,6 @@ if (TFM_LOAD_NS_IMAGE)
 
     install(DIRECTORY   ${BL1_2_CONFIG_DIR}/
             DESTINATION ${INSTALL_PLATFORM_NS_DIR}/bl1_2_config
-    )
-
-    install(FILES       rse_otp_check_config.h
-            DESTINATION ${INSTALL_PLATFORM_NS_DIR}/config
-    )
-
-    install(FILES       rse_rotpk_auto_generated_mappings.h
-            DESTINATION ${INSTALL_PLATFORM_NS_DIR}/config
     )
 
     install(FILES       target_cfg.h

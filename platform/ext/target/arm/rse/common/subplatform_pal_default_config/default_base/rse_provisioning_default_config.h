@@ -5,8 +5,8 @@
  *
  */
 
-#ifndef __RSE_PROVISIONING_CONFIG_H__
-#define __RSE_PROVISIONING_CONFIG_H__
+#ifndef __RSE_PROVISIONING_DEFAULT_CONFIG_H__
+#define __RSE_PROVISIONING_DEFAULT_CONFIG_H__
 
 #define RSE_PROVISIONING_ISSUE_SELF_RESET
 
@@ -43,4 +43,4 @@
 
 #include "rse_provisioning_check_config.h"
 
-#endif /* __RSE_PROVISIONING_CONFIG_H__ */
+#endif /* __RSE_PROVISIONING_DEFAULT_CONFIG_H__ */

@@ -5,8 +5,8 @@
  *
  */
 
-#ifndef __RSE_OTP_CONFIG_H__
-#define __RSE_OTP_CONFIG_H__
+#ifndef __RSE_OTP_DEFAULT_CONFIG_RSE_100_H__
+#define __RSE_OTP_DEFAULT_CONFIG_RSE_100_H__
 
 #include "rse_nv_counter_config.h"
 #include "rse_rotpk_policy.h"
@@ -155,4 +155,4 @@
 
 #include "rse_otp_check_config.h"
 
-#endif /* __RSE_OTP_CONFIG_H__ */
+#endif /* __RSE_OTP_DEFAULT_CONFIG_RSE_100_H__ */

@@ -5,8 +5,8 @@
  *
  */
 
-#ifndef __RSE_NV_COUNTER_CONFIG_H__
-#define __RSE_NV_COUNTER_CONFIG_H__
+#ifndef __RSE_NV_COUNTER_DEFAULT_CONFIG_H__
+#define __RSE_NV_COUNTER_DEFAULT_CONFIG_H__
 
 #define RSE_NV_COUNTER_BL1_AMOUNT 1
 
@@ -28,4 +28,4 @@
                             + RSE_NV_COUNTER_HOST_AMOUNT \
                             + RSE_NV_COUNTER_SUBPLATFORM_AMOUNT
 
-#endif /* __RSE_NV_COUNTER_CONFIG_H__ */
+#endif /* __RSE_NV_COUNTER_DEFAULT_CONFIG_H__ */
