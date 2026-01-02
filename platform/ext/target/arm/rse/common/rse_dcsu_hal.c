@@ -82,19 +82,21 @@ enum dcsu_error_t dcsu_hal_get_field_offset(enum dcsu_otp_field_t field, uint32_
         *offset = OTP_OFFSET(P_RSE_OTP_DYNAMIC->iak_endorsement_certificate_signature);
         break;
 #endif /* RSE_OTP_HAS_ENDORSEMENT_CERTIFICATE */
-#ifdef RSE_SKU_ENABLED
+#ifdef RSE_OTP_HAS_FEATURE_CONTROL
     case DCSU_OTP_FIELD_FEATURE_CTRL:
         *offset = OTP_OFFSET(P_RSE_OTP_DYNAMIC->feature_control);
         break;
+#endif /* RSE_OTP_HAS_FEATURE_CONTROL */
+#ifdef RSE_OTP_HAS_PS_FC
     case DCSU_OTP_FIELD_PS_FC:
         *offset = OTP_OFFSET(P_RSE_OTP_DYNAMIC->se_dev_control_ps_fc.ps_fc);
         break;
-#endif /* RSE_SKU_ENABLED */
-#ifdef RSE_HAS_SE_DEV_SOFT_LCS
+#endif /* RSE_OTP_HAS_PS_FC */
+#ifdef RSE_OTP_HAS_SE_DEV_CONTROL
     case DCSU_OTP_FIELD_SE_DEV_CONTROL:
         *offset = OTP_OFFSET(P_RSE_OTP_DYNAMIC->se_dev_control_ps_fc.se_dev_control);
         break;
-#endif /* RSE_HAS_SE_DEV_SOFT_LCS */
+#endif /* RSE_OTP_HAS_SE_DEV_CONTROL */
     default:
         *offset = 0;
         return DCSU_ERROR_RX_MSG_INVALID_OTP_FIELD;
@@ -142,19 +144,21 @@ enum dcsu_error_t dcsu_hal_get_field_size(enum dcsu_otp_field_t field, uint32_t 
                 sizeof(P_RSE_OTP_DYNAMIC->iak_endorsement_certificate_parameters);
         break;
 #endif /* RSE_OTP_HAS_ENDORSEMENT_CERTIFICATE */
-#ifdef RSE_SKU_ENABLED
+#ifdef RSE_OTP_HAS_FEATURE_CONTROL
     case DCSU_OTP_FIELD_FEATURE_CTRL:
         *size = sizeof(P_RSE_OTP_DYNAMIC->feature_control);
         break;
+#endif /* RSE_OTP_HAS_FEATURE_CONTROL */
+#ifdef RSE_OTP_HAS_PS_FC
     case DCSU_OTP_FIELD_PS_FC:
         *size = sizeof(P_RSE_OTP_DYNAMIC->se_dev_control_ps_fc.ps_fc);
         break;
-#endif /* RSE_SKU_ENABLED */
-#ifdef RSE_HAS_SE_DEV_SOFT_LCS
+#endif /* RSE_OTP_HAS_PS_FC */
+#ifdef RSE_OTP_HAS_SE_DEV_CONTROL
     case DCSU_OTP_FIELD_SE_DEV_CONTROL:
         *size = sizeof(P_RSE_OTP_DYNAMIC->se_dev_control_ps_fc.se_dev_control);
         break;
-#endif /* RSE_HAS_SE_DEV_SOFT_LCS */
+#endif /* RSE_OTP_HAS_SE_DEV_CONTROL */
     default:
         *size = 0;
         return DCSU_ERROR_RX_MSG_INVALID_OTP_FIELD;

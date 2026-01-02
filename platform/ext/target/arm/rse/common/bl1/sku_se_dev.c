@@ -107,7 +107,7 @@ static enum tfm_plat_err_t apply_otp_feature_control_ps_fc(uint32_t *dcsu_swdefi
     uint32_t dcu_lines[LCM_DCU_WIDTH_IN_BYTES / sizeof(uint32_t)];
     uint8_t dcu_override_field = 0;
     struct rse_otp_se_dev_control_ps_fc_t se_dev_control_ps_fc;
-    enum tfm_plat_err_t (*const ps_fc_ptr[RSE_PS_FC_HANDLERS_NUM])(void) = {
+    enum tfm_plat_err_t (*const ps_fc_ptr[RSE_OTP_PS_FC_HANDLERS_NUM])(void) = {
         product_specific_feature_control_handler_0,
         product_specific_feature_control_handler_1,
         product_specific_feature_control_handler_2
@@ -180,7 +180,7 @@ static enum tfm_plat_err_t apply_otp_feature_control_ps_fc(uint32_t *dcsu_swdefi
         return (enum tfm_plat_err_t)lcm_err;
     }
 
-    for (uint8_t i = 0; i < RSE_PS_FC_HANDLERS_NUM; i++) {
+    for (uint8_t i = 0; i < RSE_OTP_PS_FC_HANDLERS_NUM; i++) {
         /* Update the DCSU status info with the policy-specific feature control */
         *dcsu_swdefined0 |= (se_dev_control_ps_fc.ps_fc[i] & DCSU_SW_DEFINED0_PS_FC_MASK)
                             << DCSU_SW_DEFINED0_PS_FC_OFFSET(i);
