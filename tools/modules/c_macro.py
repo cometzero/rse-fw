@@ -347,6 +347,10 @@ class C_macro():
         h_file = h_file.replace("\"", "")
         h_file = self._search_paths(h_file)
 
+        # Directory of header is also a valid include path
+        # and is placed first to match the compiler search order
+        self._include_paths = [os.path.dirname(h_file)] + self._include_paths
+
         with open(h_file, "rt") as f:
             self.parse_text(f.read())
         pass
