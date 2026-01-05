@@ -42,6 +42,7 @@
  * altering the ROM.
  */
 #define RSE_OTP_HAS_CCA_ITEMS
+#define RSE_OTP_HAS_CC_TRNG_CONFIG
 
 /* CM ROTPK size must be largest of BL1_2 hash alg size, MCUBoot hash alg size
  * and (if present) DM sign key hash alg size */
