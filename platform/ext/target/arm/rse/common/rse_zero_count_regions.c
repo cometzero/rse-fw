@@ -114,13 +114,14 @@ static enum tfm_plat_err_t get_zero_count_region(enum zero_count_regions_t regio
 #ifdef RSE_OTP_HAS_SOC_AREA
     case ZC_OTP_SOC_AREA_UID:
         region_details->region_start_offset = soc_area_info.offset + offsetof(struct rse_otp_soc_area_t, soc_id_area.unique_id);
-        region_details->region_size = sizeof(P_RSE_OTP_SOC->soc_id_area.unique_id);
+        region_details->region_size = sizeof(P_RSE_OTP_SOC_ID->unique_id);
         region_details->zero_count_offset = soc_area_info.offset + offsetof(struct rse_otp_soc_area_t, soc_id_area.zero_count_unique_id);
         break;
 
     case ZC_OTP_SOC_AREA_IDS:
         region_details->region_start_offset = soc_area_info.offset + offsetof(struct rse_otp_soc_area_t, soc_id_area.family_id);
-        region_details->region_size = sizeof(P_RSE_OTP_SOC->soc_id_area.family_id) + sizeof(P_RSE_OTP_SOC->soc_id_area.ieee_ecid);
+        region_details->region_size =
+            sizeof(P_RSE_OTP_SOC_ID->family_id) + sizeof(P_RSE_OTP_SOC_ID->ieee_ecid);
         region_details->zero_count_offset = soc_area_info.offset + offsetof(struct rse_otp_soc_area_t, soc_id_area.zero_count_id);
         break;
 
@@ -129,7 +130,24 @@ static enum tfm_plat_err_t get_zero_count_region(enum zero_count_regions_t regio
         region_details->region_size = sizeof(P_RSE_OTP_SOC->soc_cfg_area) - sizeof(uint32_t);
         region_details->zero_count_offset = soc_area_info.offset + offsetof(struct rse_otp_soc_area_t, soc_cfg_area.soc_cfg_data_zc);
         break;
-#endif /*RSE_OTP_HAS_SOC_AREA*/
+#endif /* RSE_OTP_HAS_SOC_AREA */
+#ifdef RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER
+    case ZC_OTP_SOC_AREA_UID:
+        region_details->region_start_offset =
+            offsetof(struct rse_otp_header_area_t, soc_id_area.unique_id);
+        region_details->region_size = sizeof(P_RSE_OTP_SOC_ID->unique_id);
+        region_details->zero_count_offset =
+            offsetof(struct rse_otp_header_area_t, soc_id_area.zero_count_unique_id);
+        break;
+
+    case ZC_OTP_SOC_AREA_IDS:
+        region_details->region_start_offset =
+            offsetof(struct rse_otp_header_area_t, soc_id_area.family_id);
+        region_details->region_size =
+            sizeof(P_RSE_OTP_SOC_ID->family_id) + sizeof(P_RSE_OTP_SOC_ID->ieee_ecid);
+        region_details->zero_count_offset =
+            offsetof(struct rse_otp_header_area_t, soc_id_area.zero_count_id);
+#endif /* RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER */
     default:
         return TFM_PLAT_ERR_UNSUPPORTED;
     }

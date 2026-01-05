@@ -32,4 +32,8 @@
 #error "RSE_OTP_DM_ROTPK_IS_HASH_NOT_KEY requires TFM_BL1_2_EMBED_ROTPK_IN_IMAGE"
 #endif
 
+#if defined(RSE_OTP_HAS_SOC_AREA) && defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
+#error "Cannot have separate SoC area and area in header"
+#endif
+
 #endif /* __RSE_OTP_CHECK_CONFIG_H__ */

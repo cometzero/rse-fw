@@ -205,7 +205,7 @@ handle_endorsement_certificate(const struct rse_provisioning_message_plain_t *pl
     static struct rse_asn1_iak_endorsement_cert_provisioned_params_s provisioned_params;
     static struct rse_asn1_iak_endorsement_cert_dynamic_params_s dynamic_params;
     static struct rse_asn1_pk_s signing_params;
-    static uint32_t soc_uid[sizeof(P_RSE_OTP_SOC->soc_id_area.unique_id) / sizeof(uint32_t)];
+    static uint32_t soc_uid[sizeof(P_RSE_OTP_SOC_ID->unique_id) / sizeof(uint32_t)];
     static uint32_t rak_pub[sizeof(P_RSE_OTP_CM->cod.rak_pub) / sizeof(uint32_t)];
 
     if (data_size < (96 + ENDORSEMENT_CERT_SKI_LENGTH)) {
@@ -229,14 +229,14 @@ handle_endorsement_certificate(const struct rse_provisioning_message_plain_t *pl
         return plat_err;
     }
 
-    lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_SOC->soc_id_area.unique_id),
-                           sizeof(soc_uid), (uint8_t *)soc_uid);
+    lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_SOC_ID->unique_id), sizeof(soc_uid),
+                           (uint8_t *)soc_uid);
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }
 
     dynamic_params.soc_uid = (uint8_t *)soc_uid;
-    dynamic_params.soc_uid_size = sizeof(P_RSE_OTP_SOC->soc_id_area.unique_id);
+    dynamic_params.soc_uid_size = sizeof(P_RSE_OTP_SOC_ID->unique_id);
 
     lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_CM->cod.rak_pub), sizeof(rak_pub),
                            (uint8_t *)rak_pub);

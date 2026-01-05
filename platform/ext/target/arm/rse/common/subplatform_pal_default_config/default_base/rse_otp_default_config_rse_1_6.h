@@ -21,11 +21,11 @@
 /* The following options control the ROM view of the OTP. They must remain
  * constant for a given ROM
  */
+#define RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER
 #define RSE_OTP_HAS_CM_AREA
 #define RSE_OTP_HAS_BL1_2
 #define RSE_OTP_HAS_DM_AREA
 #define RSE_OTP_HAS_DYNAMIC_AREA
-#define RSE_OTP_HAS_SOC_AREA
 #define RSE_OTP_HAS_KRTL_USAGE_COUNTER
 #define RSE_OTP_HAS_LFT_COUNTER
 

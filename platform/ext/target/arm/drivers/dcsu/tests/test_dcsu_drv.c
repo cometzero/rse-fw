@@ -125,8 +125,8 @@ static void dcsu_drv_test_0100(struct test_result_t *ret)
     TEST_ASSERT(wait_run_command(DCSU_RX_COMMAND_GENERATE_SOC_UNIQUE_ID) == DCSU_ERROR_NONE,
                 "Failed to handle SoC UID command");
 
-    TEST_ASSERT(check_otp_area_correct(OTP_OFFSET(P_RSE_OTP_SOC->soc_id_area.unique_id),
-                                       sizeof(P_RSE_OTP_SOC->soc_id_area.unique_id), NULL,
+    TEST_ASSERT(check_otp_area_correct(OTP_OFFSET(P_RSE_OTP_SOC_ID->unique_id),
+                                       sizeof(P_RSE_OTP_SOC_ID->unique_id), NULL,
                                        &correct_otp_val) == LCM_ERROR_NONE,
                 "Failed to read SoC UID");
     TEST_ASSERT(correct_otp_val, "SoC UID value incorrect");
@@ -157,18 +157,16 @@ static void dcsu_drv_test_0101(struct test_result_t *ret)
 {
     test_write_read_otp_field(ret, DCSU_RX_COMMAND_WRITE_SOC_FAMILY_ID,
                               DCSU_RX_COMMAND_READ_SOC_FAMILY_ID,
-                              OTP_OFFSET(P_RSE_OTP_SOC->soc_id_area.family_id),
-                              sizeof(P_RSE_OTP_SOC->soc_id_area.family_id),
-                              (uint8_t *)SOC_FAMILY_ID_BYTES);
+                              OTP_OFFSET(P_RSE_OTP_SOC_ID->family_id),
+                              sizeof(P_RSE_OTP_SOC_ID->family_id), (uint8_t *)SOC_FAMILY_ID_BYTES);
 }
 
 static void dcsu_drv_test_0102(struct test_result_t *ret)
 {
     test_write_read_otp_field(ret, DCSU_RX_COMMAND_WRITE_SOC_IEEE_ECID,
                               DCSU_RX_COMMAND_READ_SOC_IEEE_ECID,
-                              OTP_OFFSET(P_RSE_OTP_SOC->soc_id_area.ieee_ecid),
-                              sizeof(P_RSE_OTP_SOC->soc_id_area.ieee_ecid),
-                              (uint8_t *)IEEE_ECID_BYTES);
+                              OTP_OFFSET(P_RSE_OTP_SOC_ID->ieee_ecid),
+                              sizeof(P_RSE_OTP_SOC_ID->ieee_ecid), (uint8_t *)IEEE_ECID_BYTES);
 }
 
 static void dcsu_drv_test_0103(struct test_result_t *ret)
@@ -176,11 +174,10 @@ static void dcsu_drv_test_0103(struct test_result_t *ret)
     TEST_ASSERT(wait_run_command(DCSU_RX_COMMAND_COMPUTE_ZC_SOC_IDS) == DCSU_ERROR_NONE,
                 "Failed to handle compute SoC ID zero count command");
 
-    TEST_ASSERT(rse_check_zero_bit_count((uint8_t *)&P_RSE_OTP_SOC->soc_id_area.family_id,
-                                         sizeof(P_RSE_OTP_SOC->soc_id_area.family_id) +
-                                             sizeof(P_RSE_OTP_SOC->soc_id_area.ieee_ecid),
-                                         P_RSE_OTP_SOC->soc_id_area.zero_count_id) ==
-                    TFM_PLAT_ERR_SUCCESS,
+    TEST_ASSERT(rse_check_zero_bit_count((uint8_t *)&P_RSE_OTP_SOC_ID->family_id,
+                                         sizeof(P_RSE_OTP_SOC_ID->family_id) +
+                                             sizeof(P_RSE_OTP_SOC_ID->ieee_ecid),
+                                         P_RSE_OTP_SOC_ID->zero_count_id) == TFM_PLAT_ERR_SUCCESS,
                 "SoC Config area zero count failed");
 }
 

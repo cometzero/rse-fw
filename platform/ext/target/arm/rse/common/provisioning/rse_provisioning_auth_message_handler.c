@@ -744,9 +744,9 @@ enum tfm_plat_err_t default_blob_handler(const struct rse_provisioning_message_b
     }
 
     if (is_message_personalized(&blob->header)) {
-#ifdef RSE_OTP_HAS_SOC_AREA
-        if (memcmp(blob->header.soc_uid, (void *)P_RSE_OTP_SOC->soc_id_area.unique_id,
-                   sizeof(P_RSE_OTP_SOC->soc_id_area.unique_id)) != 0) {
+#if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
+        if (memcmp(blob->header.soc_uid, (void *)P_RSE_OTP_SOC_ID->unique_id,
+                   sizeof(P_RSE_OTP_SOC_ID->unique_id)) != 0) {
             FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_INVALID_BLOB_PERSONALIZATION);
             return TFM_PLAT_ERR_PROVISIONING_INVALID_BLOB_PERSONALIZATION;
         }
@@ -754,7 +754,7 @@ enum tfm_plat_err_t default_blob_handler(const struct rse_provisioning_message_b
         /* Cannot accept personalized blobs for OTP without SoC Area*/
         FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_INVALID_BLOB_PERSONALIZATION);
         return TFM_PLAT_ERR_PROVISIONING_INVALID_BLOB_PERSONALIZATION;
-#endif /* RSE_OTP_HAS_SOC_AREA */
+#endif /* RSE_OTP_HAS_SOC_AREA || RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER */
 
     } else {
 #if RSE_CM_REQUIRES_PERSONALIZED_BLOBS

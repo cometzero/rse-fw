@@ -70,10 +70,10 @@ static bool is_rse_chip_output_data_available_in_otp(void)
     }
 }
 
-#if defined(RSE_OTP_HAS_SOC_AREA)
+#if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
 static bool rse_soc_ieee_ecid_is_generated(void) {
-    for (uint32_t idx = 0; idx < sizeof(P_RSE_OTP_SOC->soc_id_area.ieee_ecid) / sizeof(uint32_t); idx++) {
-        if (0 != ((uint32_t *)P_RSE_OTP_SOC->soc_id_area.ieee_ecid)[idx]) {
+    for (uint32_t idx = 0; idx < sizeof(P_RSE_OTP_SOC_ID->ieee_ecid) / sizeof(uint32_t); idx++) {
+        if (0 != ((uint32_t *)P_RSE_OTP_SOC_ID->ieee_ecid)[idx]) {
             return true;
         }
     }
@@ -82,13 +82,13 @@ static bool rse_soc_ieee_ecid_is_generated(void) {
 }
 
 static bool rse_soc_family_id_is_generated(void) {
-    if (*((uint32_t *)P_RSE_OTP_SOC->soc_id_area.family_id) != 0) {
+    if (*((uint32_t *)P_RSE_OTP_SOC_ID->family_id) != 0) {
         return true;
     }
 
     return false;
 }
-#endif /* RSE_OTP_HAS_SOC_AREA */
+#endif /* RSE_OTP_HAS_SOC_AREA || RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER */
 
 enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
     struct rse_chip_output_data_fields_t *cod_fields,
@@ -100,23 +100,20 @@ enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
     uint8_t otp_dma_ics[RSE_OTP_DMA_ICS_SIZE];
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
 
-#ifdef RSE_OTP_HAS_SOC_AREA
-    lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_SOC->
-                                                    soc_id_area.unique_id),
-                           sizeof(P_RSE_OTP_SOC->soc_id_area.unique_id),
-                           (uint8_t *)cod_fields->soc_uid);
+#if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
+    lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_SOC_ID->unique_id),
+                           sizeof(P_RSE_OTP_SOC_ID->unique_id), (uint8_t *)cod_fields->soc_uid);
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }
 
-    lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_SOC->
-                                                    soc_id_area.ieee_ecid),
-                           sizeof(P_RSE_OTP_SOC->soc_id_area.ieee_ecid),
+    lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_SOC_ID->ieee_ecid),
+                           sizeof(P_RSE_OTP_SOC_ID->ieee_ecid),
                            (uint8_t *)cod_fields->soc_ieee_ecid);
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }
-#endif /* RSE_OTP_HAS_SOC_AREA */
+#endif /* RSE_OTP_HAS_SOC_AREA || RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER */
 
     lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_BL1_2->bl1_2_hash),
                            sizeof(P_RSE_OTP_BL1_2->bl1_2_hash),
@@ -198,17 +195,27 @@ rse_get_chip_output_data(struct rse_chip_output_data_structure_t *cod_data)
         return TFM_PLAT_ERR_COD_DATA_NOT_PROVISIONED;
     }
 
-#if defined(RSE_OTP_HAS_SOC_AREA)
-    if (!rse_soc_uid_is_generated()) {
-        ERROR("SoC UID not generated\r\n");
-        return TFM_PLAT_ERR_SOC_UID_NOT_GENERATED;
+#if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
+    {
+        enum tfm_plat_err_t plat_err;
+        bool soc_uid_generated;
+
+        plat_err = rse_soc_uid_is_generated(&soc_uid_generated);
+        if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+            return plat_err;
+        }
+
+        if (!soc_uid_generated) {
+            ERROR("SoC UID not generated\r\n");
+            return TFM_PLAT_ERR_SOC_UID_NOT_GENERATED;
+        }
     }
 
     if (!rse_soc_ieee_ecid_is_generated()) {
         ERROR("SoC IEEE ECID not generated");
         return TFM_PLAT_ERR_NOT_PERMITTED;
     }
-#endif /* RSE_OTP_HAS_SOC_AREA */
+#endif /* RSE_OTP_HAS_SOC_AREA || RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER */
 
     lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_CM->cod.cod_cmac),
                            sizeof(P_RSE_OTP_CM->cod.cod_cmac),
@@ -223,11 +230,11 @@ rse_get_chip_output_data(struct rse_chip_output_data_structure_t *cod_data)
 enum tfm_plat_err_t rse_chip_output_data_setup_key(void)
 {
     enum tfm_plat_err_t err;
-#ifdef RSE_OTP_HAS_SOC_AREA
+#if defined(RSE_OTP_HAS_SOC_AREA)
     const uint32_t soc_family_id =
-        P_RSE_OTP_SOC_IS_VALID
-            ? *((uint32_t *)P_RSE_OTP_SOC->soc_id_area.family_id)
-            : 0;
+        P_RSE_OTP_SOC_IS_VALID ? *((uint32_t *)P_RSE_OTP_SOC_ID->family_id) : 0;
+#elif defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
+    const uint32_t soc_family_id = *((uint32_t *)P_RSE_OTP_SOC_ID->family_id);
 #else
     const uint32_t soc_family_id = 0;
 #endif /* RSE_OTP_HAS_SOC_AREA */

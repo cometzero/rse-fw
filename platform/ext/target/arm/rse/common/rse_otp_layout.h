@@ -50,6 +50,14 @@ __PACKED_STRUCT rse_otp_area_info_t {
     };
 };
 
+__PACKED_STRUCT rse_soc_id_area_t {
+    uint32_t zero_count_unique_id;
+    uint8_t unique_id[12];
+    uint32_t zero_count_id;
+    uint8_t family_id[4];
+    uint8_t ieee_ecid[16];
+};
+
 __PACKED_STRUCT rse_otp_header_area_t {
     struct lcm_otp_hardware_area_t lcm_hardware_area;
 
@@ -79,6 +87,10 @@ __PACKED_STRUCT rse_otp_header_area_t {
 
     uint32_t dma_ics_size;
     uint8_t dma_ics[RSE_OTP_DMA_ICS_SIZE];
+
+#ifdef RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER
+    struct rse_soc_id_area_t soc_id_area;
+#endif
 };
 
 struct rse_otp_cm_rotpk_area_t {
@@ -211,13 +223,7 @@ __PACKED_STRUCT rse_otp_dynamic_area_t {
 };
 
 __PACKED_STRUCT rse_otp_soc_area_t {
-    __PACKED_STRUCT {
-        uint32_t zero_count_unique_id;
-        uint8_t unique_id[12];
-        uint32_t zero_count_id;
-        uint8_t family_id[4];
-        uint8_t ieee_ecid[16];
-    } soc_id_area;
+    struct rse_soc_id_area_t soc_id_area;
 
     __PACKED_STRUCT {
         uint32_t soc_cfg_data_zc;

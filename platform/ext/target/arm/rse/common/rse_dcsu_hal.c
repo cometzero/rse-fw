@@ -53,19 +53,21 @@ enum dcsu_error_t dcsu_hal_get_field_offset(enum dcsu_otp_field_t field, uint32_
     }
 
     switch (field) {
-#ifdef RSE_OTP_HAS_SOC_AREA
+#if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
     case DCSU_OTP_FIELD_SOC_ID_BASE:
-        *offset = OTP_OFFSET(P_RSE_OTP_SOC->soc_id_area);
+        *offset = OTP_OFFSET(*P_RSE_OTP_SOC_ID);
         break;
     case DCSU_OTP_FIELD_FAMILY_ID:
-        *offset = OTP_OFFSET(P_RSE_OTP_SOC->soc_id_area.family_id);
+        *offset = OTP_OFFSET(P_RSE_OTP_SOC_ID->family_id);
         break;
     case DCSU_OTP_FIELD_IEEE_ECID:
-        *offset = OTP_OFFSET(P_RSE_OTP_SOC->soc_id_area.ieee_ecid);
+        *offset = OTP_OFFSET(P_RSE_OTP_SOC_ID->ieee_ecid);
         break;
     case DCSU_OTP_FIELD_SOC_ID_ZC:
-        *offset = OTP_OFFSET(P_RSE_OTP_SOC->soc_id_area.zero_count_id);
+        *offset = OTP_OFFSET(P_RSE_OTP_SOC_ID->zero_count_id);
         break;
+#endif /* defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER) */
+#ifdef RSE_OTP_HAS_SOC_AREA
     case DCSU_OTP_FIELD_SOC_CFG_BASE:
         *offset = OTP_OFFSET(P_RSE_OTP_SOC->soc_cfg_area);
         break;
@@ -113,19 +115,21 @@ enum dcsu_error_t dcsu_hal_get_field_size(enum dcsu_otp_field_t field, uint32_t 
     }
 
     switch (field) {
-#ifdef RSE_OTP_HAS_SOC_AREA
+#if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
     case DCSU_OTP_FIELD_SOC_ID_BASE:
-        *size = sizeof(P_RSE_OTP_SOC->soc_id_area);
+        *size = sizeof(*P_RSE_OTP_SOC_ID);
         break;
     case DCSU_OTP_FIELD_FAMILY_ID:
-        *size = sizeof(P_RSE_OTP_SOC->soc_id_area.family_id);
+        *size = sizeof(P_RSE_OTP_SOC_ID->family_id);
         break;
     case DCSU_OTP_FIELD_IEEE_ECID:
-        *size = sizeof(P_RSE_OTP_SOC->soc_id_area.ieee_ecid);
+        *size = sizeof(P_RSE_OTP_SOC_ID->ieee_ecid);
         break;
     case DCSU_OTP_FIELD_SOC_ID_ZC:
-        *size = sizeof(P_RSE_OTP_SOC->soc_id_area.zero_count_id);
+        *size = sizeof(P_RSE_OTP_SOC_ID->zero_count_id);
         break;
+#endif /* defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER) */
+#ifdef RSE_OTP_HAS_SOC_AREA
     case DCSU_OTP_FIELD_SOC_CFG_BASE:
         *size = sizeof(P_RSE_OTP_SOC->soc_cfg_area);
         break;
