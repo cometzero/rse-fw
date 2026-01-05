@@ -15,10 +15,10 @@ then
     exit 0
 fi
 
-set_default TAG HEAD
-set_default END_TAG ${TAG}~1
+set_default GIT_TAG HEAD
+set_default GIT_END_TAG ${TAG}~1
 
-git -C ${SOURCE_DIR} diff --no-ext-diff ${TAG}..${END_TAG} -- $PATCHFILES | \
+git -C ${SOURCE_DIR} diff --no-ext-diff ${GIT_TAG}..${GIT_END_TAG} -- $PATCHFILES | \
     $CHECKPATCH \
         --terse \
         --no-tree \
