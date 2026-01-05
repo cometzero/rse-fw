@@ -260,7 +260,9 @@ static struct test_t dcsu_drv_tests[] = {
 
 void add_dcsu_drv_tests_to_testsuite(struct test_suite_t *p_ts, uint32_t ts_size)
 {
+    enum tfm_plat_err_t plat_err;
     const size_t num_tests = ARRAY_SIZE(dcsu_drv_tests);
+    bool soc_uid_generated;
 
     assert(p_ts->list_size + num_tests <= ts_size);
 
@@ -268,7 +270,9 @@ void add_dcsu_drv_tests_to_testsuite(struct test_suite_t *p_ts, uint32_t ts_size
      * run more than once (as they will fail to write to the OTP a second time). Check if the
      * SoC UID has already been generated (is non-zero) and do not add the tests to the suite
      * if so */
-    if (rse_soc_uid_is_generated()) {
+    plat_err = rse_soc_uid_is_generated(&soc_uid_generated);
+    assert(plat_err == TFM_PLAT_ERR_SUCCESS);
+    if (soc_uid_generated) {
         return;
     }
 

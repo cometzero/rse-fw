@@ -16,26 +16,35 @@
 
 #ifdef RSE_OTP_HAS_SOC_AREA
 
-bool rse_soc_uid_is_generated(void)
+enum tfm_plat_err_t rse_soc_uid_is_generated(bool *generated)
 {
     uint32_t all_zero_uid[sizeof(P_RSE_OTP_SOC->soc_id_area.unique_id) / sizeof(uint32_t)] = {0};
 
     for (uint32_t idx = 0; idx < sizeof(all_zero_uid) / sizeof(uint32_t); idx++) {
         if (all_zero_uid[idx] != ((uint32_t *)P_RSE_OTP_SOC->soc_id_area.unique_id)[idx]) {
-            return true;
+            *generated = true;
+            return TFM_PLAT_ERR_SUCCESS;
         }
     }
 
-    return false;
+    *generated = false;
+    return TFM_PLAT_ERR_SUCCESS;
 }
 
 enum tfm_plat_err_t rse_generate_soc_uid(void)
 {
+    enum tfm_plat_err_t plat_err;
     uint8_t soc_uid[sizeof(P_RSE_OTP_SOC->soc_id_area.unique_id)];
     cc3xx_err_t cc_err;
     enum lcm_error_t lcm_err;
+    bool soc_uid_generated;
 
-    if (rse_soc_uid_is_generated()) {
+    plat_err = rse_soc_uid_is_generated(&soc_uid_generated);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
+
+    if (soc_uid_generated) {
         return TFM_PLAT_ERR_SOC_UID_ALREADY_GENERATED;
     }
 
@@ -59,8 +68,14 @@ enum tfm_plat_err_t rse_lock_soc_uid(void)
 {
     enum tfm_plat_err_t err;
     uint32_t zero_count;
+    bool soc_uid_generated;
 
-    if (!rse_soc_uid_is_generated()) {
+    err = rse_soc_uid_is_generated(&soc_uid_generated);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    if (!soc_uid_generated) {
         FATAL_ERR(TFM_PLAT_ERR_SOC_UID_NOT_GENERATED);
         return TFM_PLAT_ERR_SOC_UID_NOT_GENERATED;
     }
@@ -82,6 +97,24 @@ enum tfm_plat_err_t rse_lock_soc_uid(void)
                                         sizeof(P_RSE_OTP_SOC->soc_id_area.unique_id),
                                         P_RSE_OTP_SOC->soc_id_area.zero_count_unique_id);
     }
+}
+
+#else /* !RSE_OTP_HAS_SOC_AREA */
+
+enum tfm_plat_err_t rse_soc_uid_is_generated(bool *generated)
+{
+    *generated = false;
+    return TFM_PLAT_ERR_SOC_UID_NOT_SUPPORTED;
+}
+
+enum tfm_plat_err_t rse_generate_soc_uid(void)
+{
+    return TFM_PLAT_ERR_SOC_UID_NOT_SUPPORTED;
+}
+
+enum tfm_plat_err_t rse_lock_soc_uid(void)
+{
+    return TFM_PLAT_ERR_SOC_UID_NOT_SUPPORTED;
 }
 
 #endif /* RSE_OTP_HAS_SOC_AREA */

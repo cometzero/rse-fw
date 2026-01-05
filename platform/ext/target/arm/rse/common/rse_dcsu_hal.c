@@ -39,6 +39,8 @@ static inline enum dcsu_rx_msg_response_t rse_dcsu_hal_resp_mapping(uint32_t err
         return DCSU_RX_MSG_RESP_OTP_WRITE_FAILED;
     case LCM_ERROR_OTP_WRITE_INVALID_ALIGNMENT:
         return DCSU_RX_MSG_RESP_TOO_LARGE_OFFSET_PARAM;
+    case TFM_PLAT_ERR_SOC_UID_NOT_SUPPORTED:
+        return DCSU_RX_MSG_RESP_INVALID_COMMAND;
     default:
         return DCSU_RX_MSG_RESP_GENERIC_ERROR;
     }
@@ -168,18 +170,20 @@ enum dcsu_error_t dcsu_hal_get_field_size(enum dcsu_otp_field_t field, uint32_t 
 
 enum dcsu_error_t dcsu_hal_generate_soc_unique_id(enum dcsu_rx_msg_response_t *response)
 {
+    enum tfm_plat_err_t err;
+
     if (response == NULL) {
         return DCSU_ERROR_INVALID_POINTER;
     }
 
-#ifdef RSE_OTP_HAS_SOC_AREA
-    enum tfm_plat_err_t err = rse_generate_soc_uid();
+    err = rse_generate_soc_uid();
     *response = rse_dcsu_hal_resp_mapping(err);
-    return DCSU_ERROR_NONE;
-#else
-    *response = DCSU_RX_MSG_RESP_INVALID_COMMAND;
-    return DCSU_ERROR_RX_MSG_INVALID_OTP_FIELD;
-#endif /* RSE_OTP_HAS_SOC_AREA */
+
+    if (err == TFM_PLAT_ERR_SOC_UID_NOT_SUPPORTED) {
+        return DCSU_ERROR_RX_MSG_INVALID_OTP_FIELD;
+    } else {
+        return DCSU_ERROR_NONE;
+    }
 }
 
 enum dcsu_error_t dcsu_hal_read_cod_data(uint32_t cod_offset, uint32_t read_size,
@@ -303,17 +307,24 @@ enum dcsu_error_t dcsu_hal_write_otp(enum dcsu_otp_field_t otp_field, uint32_t o
                                      uint32_t *data, size_t data_size, bool clean_write,
                                      enum dcsu_rx_msg_response_t *response)
 {
+    enum tfm_plat_err_t plat_err;
+    enum dcsu_error_t msg_err;
+    uint32_t field_offset;
+    uint32_t field_max_size;
+    bool soc_uid_generated;
+
     if ((data == NULL) || (response == NULL)) {
         return DCSU_ERROR_INVALID_POINTER;
     }
 
-#ifdef RSE_OTP_HAS_SOC_AREA
-    enum dcsu_error_t msg_err;
-    uint32_t field_offset;
-    uint32_t field_max_size;
-
     /* DCSU can't write to OTP until SoC Unique ID generated */
-    if (!rse_soc_uid_is_generated()) {
+    plat_err = rse_soc_uid_is_generated(&soc_uid_generated);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        *response = DCSU_RX_MSG_RESP_INVALID_COMMAND;
+        return DCSU_ERROR_RX_MSG_INVALID_OTP_FIELD;
+    }
+
+    if (!soc_uid_generated) {
         *response = DCSU_RX_MSG_RESP_GENERATE_SOC_UNIQUE_ID_NI;
         return DCSU_ERROR_NONE;
     }
@@ -349,10 +360,6 @@ enum dcsu_error_t dcsu_hal_write_otp(enum dcsu_otp_field_t otp_field, uint32_t o
     }
 
     return __dcsu_hal_read_write_otp(otp_field_write_offset, data, data_size, true, response);
-#else
-    *response = DCSU_RX_MSG_RESP_INVALID_COMMAND;
-    return DCSU_ERROR_RX_MSG_INVALID_OTP_FIELD;
-#endif /* RSE_OTP_HAS_SOC_AREA */
 }
 
 enum dcsu_error_t dcsu_hal_read_otp(enum dcsu_otp_field_t otp_field, uint32_t otp_field_read_offset,
@@ -398,11 +405,6 @@ enum dcsu_error_t dcsu_hal_write_zero_count(enum dcsu_otp_field_t otp_field,
                                             uint32_t otp_field_zero_count_start_offset,
                                             size_t data_size, enum dcsu_rx_msg_response_t *response)
 {
-    if (response == NULL) {
-        return DCSU_ERROR_INVALID_POINTER;
-    }
-
-#ifdef RSE_OTP_HAS_SOC_AREA
     enum lcm_error_t lcm_err;
     enum tfm_plat_err_t plat_err;
     enum dcsu_error_t msg_err;
@@ -410,6 +412,10 @@ enum dcsu_error_t dcsu_hal_write_zero_count(enum dcsu_otp_field_t otp_field,
     uint32_t zc_field_size = sizeof(zero_count);
     uint32_t field_offset;
     uint32_t field_max_size;
+
+    if (response == NULL) {
+        return DCSU_ERROR_INVALID_POINTER;
+    }
 
     msg_err = dcsu_hal_get_field_offset(otp_field, &field_offset);
     if (msg_err != DCSU_ERROR_NONE) {
@@ -479,10 +485,6 @@ enum dcsu_error_t dcsu_hal_write_zero_count(enum dcsu_otp_field_t otp_field,
 
     *response = DCSU_RX_MSG_RESP_SUCCESS;
     return DCSU_ERROR_NONE;
-#else
-    *response = DCSU_RX_MSG_RESP_INVALID_COMMAND;
-    return DCSU_ERROR_RX_MSG_INVALID_OTP_FIELD;
-#endif /* RSE_OTP_HAS_SOC_AREA */
 }
 
 uint32_t dcsu_hal_checksum_data(uint32_t *data, uint32_t word_count)

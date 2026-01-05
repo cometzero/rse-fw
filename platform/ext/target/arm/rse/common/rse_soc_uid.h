@@ -19,12 +19,16 @@ extern "C" {
 /**
  * \brief Checks if the SoC UID has already been generated.
  *
- * This function determines whether a unique identifier (UID) for SOC
- * has been previously generated and stored.
+ * This function determines whether a unique identifier (UID) for the SoC
+ * has been previously generated and stored in OTP.
  *
- * \return true if the UID has been generated, false otherwise.
+ * \param[out] generated  Set to true when a UID already exists in OTP.
+ *
+ * \retval TFM_PLAT_ERR_SUCCESS          The check completed successfully.
+ * \retval TFM_PLAT_ERR_SOC_UID_NOT_SUPPORTED  UID storage is not supported on this SoC.
+ * \retval Other platform-specific errors.
  */
-bool rse_soc_uid_is_generated(void);
+enum tfm_plat_err_t rse_soc_uid_is_generated(bool *generated);
 
 /**
  * \brief Generates a unique identifier (UID) for the SoC.
