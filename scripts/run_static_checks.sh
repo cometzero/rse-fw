@@ -10,7 +10,7 @@ exit_code=0
 
 while IFS= read -r script; do
   echo "Running $script"
-  source "$script" || exit_code=1
+  source "$script"  "$@" || exit_code=1
 done < <(find "${SOURCE_DIR}/scripts/static_checks/" -name "*.sh")
 
 exit $exit_code

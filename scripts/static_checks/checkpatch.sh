@@ -9,23 +9,14 @@ source ${SOURCE_DIR}/tools/util.sh
 # Set the chechpatch executable
 set_default CHECKPATCH "/opt/checkpatch/checkpatch.pl"
 
-if ! test -e ${chechpatch}
+if ! test -e ${CHECKPATCH}
 then
     echo "Skipped - checkpatch.pl not found at ${CHECKPATCH}"
-    exit
+    exit 0
 fi
 
 set_default TAG HEAD
 set_default END_TAG ${TAG}~1
-
-YEAR=$(date +%Y)
-
-if test "${TAG}" = "STAGED"
-then
-    PATCHFILES=$(git diff --staged --name-only)
-else
-    PATCHFILES=$(git diff ${TAG}..${END_TAG} --name-only)
-fi
 
 git -C ${SOURCE_DIR} diff --no-ext-diff ${TAG}..${END_TAG} -- $PATCHFILES | \
     $CHECKPATCH \
@@ -53,3 +44,9 @@ git -C ${SOURCE_DIR} diff --no-ext-diff ${TAG}..${END_TAG} -- $PATCHFILES | \
         --ignore PREFER_SECTION \
         --show-types \
         --showfile
+if test $? -eq 2
+then
+    return 1
+else
+    return 0
+fi
