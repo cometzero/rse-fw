@@ -19,7 +19,7 @@ if [ ! -f "${GITMODULES_FILE}" ]; then
 fi
 
 # Enumerate all submodule paths from .gitmodules
-git config --file "${GITMODULES_FILE}" --get-regexp '^submodule\..*\.path$' \
+git -C ${SOURCE_DIR} config --file "${GITMODULES_FILE}" --get-regexp '^submodule\..*\.path$' \
   | while read -r key path; do
         path="${SOURCE_DIR}/${path}"
         # key:  submodule.<name>.path
@@ -48,11 +48,11 @@ git config --file "${GITMODULES_FILE}" --get-regexp '^submodule\..*\.path$' \
         rm -rf "${path}"
 
         # Shallow clone, including submodules (also shallow)
-        git submodule update --init --recursive -- ${path}
+        git -C ${SOURCE_DIR} submodule update --init --recursive -- ${path}
 
         (
             cd "${path}"
-            git clean -fdx || true
+            git -C ${SOURCE_DIR} clean -fdx || true
         )
 
         echo "  - Submodule '${name}' initialized at '${path}'"
