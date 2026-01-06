@@ -8,8 +8,8 @@ source ${SOURCE_DIR}/tools/util.sh
 
 if ! test -z "${CLEAN}"
 then
-    echo rm -rf ${NS_BUILD_DIR}
-    echo rm -rf ${BUILD_DIR}
+    log_cmd rm -rf ${NS_BUILD_DIR}/*
+    log_cmd rm -rf ${BUILD_DIR}/*
 fi
 
 mkdir -p ${BUILD_DIR}
