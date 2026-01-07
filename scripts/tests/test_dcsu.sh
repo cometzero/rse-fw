@@ -15,4 +15,4 @@ COMPANION_SCRIPT="sleep 5; python3 ${SOURCE_DIR}/platform/ext/target/arm/drivers
 
 env IRIS=1 \
     IRIS_PORT=${IRIS_PORT} \
-    COMPANION_SCRIPT="${COMPANION_SCRIPT}" ${SOURCE_DIR}/scripts/run.sh
+    COMPANION_SCRIPT="${COMPANION_SCRIPT}" ${SOURCE_DIR}/scripts/run.sh "$@"
