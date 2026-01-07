@@ -52,16 +52,16 @@ then
         --inline-suppr \
         --project=${FILTERED_COMMANDS_FILE} \
         --quiet \
-        --suppress=checkersReport
-        --suppress=variableScope
-        --suppress=preprocessorErrorDirective:*/tfm_spm_log.h:34
-        --suppress=preprocessorErrorDirective:*/cmsis_compiler.h:279
-        --suppress=missingIncludeSystem
-        --suppress=unmatchedSuppression
-        --suppress=missingInclude:*/tfm_core.h:11
-        --suppress=missingInclude:*/tfm_secure_api.h:11
-        --suppress=unusedFunction
-        --suppress=redundantInitialization:*/security_cnt.c
-        --suppress=unreadVariable:*/tfm_crypto_func_api.c
+        --suppress=checkersReport \
+        --suppress=variableScope \
+        --suppress=preprocessorErrorDirective:*/tfm_spm_log.h:34 \
+        --suppress=preprocessorErrorDirective:*/cmsis_compiler.h:279 \
+        --suppress=missingIncludeSystem \
+        --suppress=unmatchedSuppression \
+        --suppress=missingInclude:*/tfm_core.h:11 \
+        --suppress=missingInclude:*/tfm_secure_api.h:11 \
+        --suppress=unusedFunction \
+        --suppress=redundantInitialization:*/security_cnt.c \
+        --suppress=unreadVariable:*/tfm_crypto_func_api.c \
         --suppress=unreadVariable:*/tfm_crypto_secure_api.c
 fi
