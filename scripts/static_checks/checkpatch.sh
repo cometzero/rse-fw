@@ -16,7 +16,7 @@ then
 fi
 
 set_default GIT_TAG HEAD
-set_default GIT_END_TAG ${TAG}~1
+set_default GIT_END_TAG ${GIT_TAG}~1
 
 git -C ${SOURCE_DIR} diff --no-ext-diff ${GIT_TAG}..${GIT_END_TAG} -- $PATCHFILES | \
     $CHECKPATCH \
@@ -46,7 +46,7 @@ git -C ${SOURCE_DIR} diff --no-ext-diff ${GIT_TAG}..${GIT_END_TAG} -- $PATCHFILE
         --showfile
 if test $? -eq 2
 then
-    return 1
+    exit 1
 else
-    return 0
+    exit 0
 fi
