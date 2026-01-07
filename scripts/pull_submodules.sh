@@ -183,8 +183,9 @@ while IFS= read -r line; do
         continue
     fi
 
-    # Consider the submodule "checked out" if the directory exists and is non-empty.
-    if [ -d "${sub_path}" ] && [ -n "$(ls -A "${sub_path}" 2>/dev/null || true)" ]; then
+    # Consider the submodule "checked out" if the directory contains a .git dir
+    if test -e "${sub_path}/.git"
+    then
         continue
     fi
 
