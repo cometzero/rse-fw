@@ -329,6 +329,7 @@ if (TFM_DUMMY_PROVISIONING)
         ${CMAKE_BINARY_DIR}/bin/bl1_2_padded_hash.bin
         ${CMAKE_BINARY_DIR}/bin/bl1_2_padded.bin
         ${CMAKE_BINARY_DIR}/bin/otp_dma_ics.bin
+        dma_icses
         ${TFM_BL2_ENCRYPTION_KEY_PATH}
     )
 
