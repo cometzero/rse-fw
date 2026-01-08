@@ -140,6 +140,8 @@ configure_one_rse() {
     fvp_add_param_if_exists "${rse_prefix}.RESET_SYNDROME_INIT_VAL"       "0x80000000"
     fvp_add_param_if_exists "${rse_prefix}.GP_AON_0_INIT_VAL"             "0x80000000"
     fvp_add_param_if_exists "socket0.css0.sysctrl.otpw.GP_AON_0_INIT_VAL" "0x80000000"
+    fvp_add_param_if_exists "socket0.board0.rse2rse_mhu0.NUM_CH"          "16"
+    fvp_add_param_if_exists "socket0.board1.rse2rse_mhu0.NUM_CH"          "16"
 
     # Add per-instance bundles + always-needed args
     if test -z ${NO_PROVISIONING_PRELOAD}
