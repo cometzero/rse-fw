@@ -131,7 +131,7 @@ else
             ${BUILD_DIR}/bin/bl2_signed.bin -Binary -offset 0x20000 \
             ${BUILD_DIR}/bin/tfm_s_signed.bin -Binary -offset 0x40000 \
             ${BUILD_DIR}/bin/tfm_s_signed.bin -Binary -offset 0x100000 \
-            -o ${BUILD_DIR}/bin/flash.bin
+            -o ${BUILD_DIR}/bin/flash.bin -Binary
 fi
 
 if ! test -z "${FIP_GPT}"
