@@ -18,9 +18,6 @@ then
     exit 0
 fi
 
-set_default GIT_TAG HEAD
-set_default GIT_END_TAG ${GIT_TAG}~1
-
 if ! command -v cppcheck &> /dev/null
 then
     echo "Skipped - cppcheck not found"
@@ -28,15 +25,9 @@ then
 fi
 
 FILTERED_COMMANDS_FILE=$(mktemp --suffix='.json')
+CHANGED_FILES="$(get_repo_changes name-only "${GIT_BEFORE_TAG}" "${GIT_TAG}")"
 
-if ! test -z "${USE_DOT_CHANGED_FILES_FILE}" && test -e ${SOURCE_DIR}/.changed_files
-then
-    set_default CHANGED_FILES "$(cat ${SOURCE_DIR}/.changed_files)"
-else
-    set_default CHANGED_FILES "$(git diff --name-only ${GIT_TAG}..${GIT_END_TAG})"
-fi
-
-jq --rawfile files <(echo "$CHANGED_FILES") '
+jq --rawfile files <(echo "${CHANGED_FILES}") '
       ($files | gsub("\r";"") | split("\n") | map(select(length>0))) as $paths
       | map(select(
           .file as $f

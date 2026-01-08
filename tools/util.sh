@@ -100,6 +100,118 @@ get_unused_port()
     ruby -e 'require "socket"; puts Addrinfo.tcp("", 0).bind {|s| s.local_address.ip_port }'
 }
 
+# Usage:
+#   get_repo_changes name-only   "$GIT_BEFORE_TAG" "$GIT_TAG"
+#   get_repo_changes full        "$GIT_BEFORE_TAG" "$GIT_TAG"
+#
+# Output:
+#   - name-only: newline-separated paths (repo-relative), with submodule paths expanded
+#   - full: unified diff, including submodule diffs with headers/prefixes adjusted
+get_repo_changes() {
+  local mode="${1:?mode must be 'name-only' or 'full'}"
+  local before_ref="${2:?before ref required}"
+  local after_ref="${3:?after ref required}"
+
+  local empty_tree="4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+
+  # ---------- helpers ----------
+
+  _is_submodule_path() {
+    local p="$1"
+    [ -f "${SOURCE_DIR}/.gitmodules" ] || return 1
+    git -C "${SOURCE_DIR}" config -f .gitmodules --get-regexp '^submodule\..*\.path$' 2>/dev/null \
+      | awk '{print $2}' \
+      | grep -Fxq -- "$p"
+  }
+
+  # Resolve gitlink SHA for a submodule at a superproject ref
+  _sub_sha_at_ref() {
+    local ref="$1" path_rel="$2"
+    git -C "${SOURCE_DIR}" ls-tree -z "$ref" -- "$path_rel" 2>/dev/null \
+      | tr '\0' '\n' \
+      | awk -v p="$path_rel" '
+          $1=="160000" && $2=="commit" && $4==p { print $3 }
+        '
+  }
+
+  _sub_has_obj() {
+    local subdir="$1" obj="$2"
+    [ "$obj" = "$empty_tree" ] && return 0
+    git -C "$subdir" cat-file -e "${obj}^{commit}" 2>/dev/null
+  }
+
+  _emit_submodule_name_only() {
+    local path_rel="$1"
+    local subdir="${SOURCE_DIR}/${path_rel}"
+
+    local a b
+    a="$(_sub_sha_at_ref "$before_ref" "$path_rel")"
+    b="$(_sub_sha_at_ref "$after_ref"  "$path_rel")"
+
+    a="${a:-$empty_tree}"
+    b="${b:-$empty_tree}"
+    [ "$a" = "$b" ] && return 0
+
+    [ -e "${subdir}/.git" ] || return 0
+    _sub_has_obj "$subdir" "$a" || return 0
+    _sub_has_obj "$subdir" "$b" || return 0
+
+    git -C "$subdir" diff --name-only --no-ext-diff "$a" "$b" \
+      | awk -v root="$SOURCE_DIR" -v p="$path_rel" 'NF { print root "/" p "/" $0 }'
+  }
+
+  _emit_submodule_full_diff() {
+    local path_rel="$1"
+    local subdir="${SOURCE_DIR}/${path_rel}"
+
+    local a b
+    a="$(_sub_sha_at_ref "$before_ref" "$path_rel")"
+    b="$(_sub_sha_at_ref "$after_ref"  "$path_rel")"
+
+    a="${a:-$empty_tree}"
+    b="${b:-$empty_tree}"
+    [ "$a" = "$b" ] && return 0
+
+    [ -e "${subdir}/.git" ] || return 0
+    _sub_has_obj "$subdir" "$a" || return 0
+    _sub_has_obj "$subdir" "$b" || return 0
+
+    git -C "$subdir" diff --no-ext-diff "$a" "$b" \
+      | sed -E "s~^([+-]{3}[[:space:]]+)(a/|b/)?~\1\2${SOURCE_DIR}/${path_rel}/~"
+  }
+
+  # ---------- driver ----------
+
+  case "$mode" in
+    name-only)
+      git -C "${SOURCE_DIR}" diff --name-only "${before_ref}..${after_ref}" \
+      | while IFS= read -r p; do
+          [ -n "$p" ] || continue
+          if _is_submodule_path "$p"; then
+            _emit_submodule_name_only "$p"
+          elif [ -f "${SOURCE_DIR}/$p" ]; then
+            printf '%s\n' "${SOURCE_DIR}/$p"
+          fi
+        done
+      ;;
+    full)
+      git -C "${SOURCE_DIR}" diff --no-ext-diff "${before_ref}..${after_ref}" \
+        | sed -E "s~^([+-]{3}[[:space:]]+)(a/|b/)?~\1\2${SOURCE_DIR}/~"
+
+      git -C "${SOURCE_DIR}" diff --name-only "${before_ref}..${after_ref}" \
+      | while IFS= read -r p; do
+          [ -n "$p" ] || continue
+          _is_submodule_path "$p" || continue
+          _emit_submodule_full_diff "$p"
+        done
+      ;;
+    *)
+      echo "ERROR: unknown mode '$mode'" >&2
+      return 2
+      ;;
+  esac
+}
+
 set_default LOG_DIR $(mktemp -d)
 mkdir -p ${LOG_DIR}
 set_default LOG_PATH ${LOG_DIR}/log.txt
@@ -134,3 +246,6 @@ export TEST_DIR
 export SOURCE_DIR
 export BUILD_DIR
 export NS_BUILD_DIR
+
+set_default GIT_TAG HEAD
+set_default GIT_BEFORE_TAG ${GIT_TAG}~1

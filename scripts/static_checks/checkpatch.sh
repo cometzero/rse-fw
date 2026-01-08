@@ -15,11 +15,8 @@ then
     exit 0
 fi
 
-set_default GIT_TAG HEAD
-set_default GIT_END_TAG ${GIT_TAG}~1
-
 set +e
-git -C ${SOURCE_DIR} diff --no-ext-diff ${GIT_TAG}..${GIT_END_TAG} -- $PATCHFILES | \
+get_repo_changes full "${GIT_BEFORE_TAG}" "${GIT_TAG}" | \
     $CHECKPATCH \
         --terse \
         --no-tree \
