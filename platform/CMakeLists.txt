@@ -30,7 +30,7 @@ endif()
 
 set(PLATFORM_DIR ${CMAKE_CURRENT_LIST_DIR} CACHE PATH "Path to platform directory")
 
-add_subdirectory(ext/target/${TFM_PLATFORM} target)
+add_subdirectory(${TARGET_PLATFORM_PATH} target)
 
 #====================== CMSIS stack override interface ========================#
 

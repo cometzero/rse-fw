@@ -71,7 +71,12 @@ then
     log_cmd cmake --build ${NS_BUILD_DIR} ${PARALLEL_FLAG}
 fi
 
-source $(find ${SOURCE_DIR}/scripts/build/ -wholename "*$(parse_from_cmakecache TFM_PLATFORM).sh")
+if test -e "${SOURCE_DIR}/platform/ext/target/$(parse_from_cmakecache TFM_PLATFORM)/build.sh"
+then
+    source "${SOURCE_DIR}/platform/ext/target/$(parse_from_cmakecache TFM_PLATFORM)/build.sh"
+else
+    source $(find ${SOURCE_DIR}/scripts/build/ -wholename "*$(parse_from_cmakecache TFM_PLATFORM).sh")
+fi
 
 if test -e ${BUILD_DIR}/bin/rse_bl1_tests.bin && \
    test $(parse_from_cmakecache RSE_TEST_BINARY_IN_SRAM) != "ON"

@@ -13,6 +13,11 @@ fi
 
 set_default RUN_PLATFORM fvp
 
-source $(find ${SOURCE_DIR}/scripts/run/${RUN_PLATFORM}/ -wholename "*$(parse_from_cmakecache TFM_PLATFORM).sh")
+if test -e "${SOURCE_DIR}/platform/ext/target/$(parse_from_cmakecache TFM_PLATFORM)/run/${RUN_PLATFORM}.sh"
+then
+    source "${SOURCE_DIR}/platform/ext/target/$(parse_from_cmakecache TFM_PLATFORM)/run/${RUN_PLATFORM}.sh"
+else
+    source $(find ${SOURCE_DIR}/scripts/run/${RUN_PLATFORM}/ -wholename "*$(parse_from_cmakecache TFM_PLATFORM).sh")
+fi
 
 source ${SOURCE_DIR}/scripts/run/${RUN_PLATFORM}/${RUN_PLATFORM}.sh
