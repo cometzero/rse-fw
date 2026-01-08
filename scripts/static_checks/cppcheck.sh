@@ -56,6 +56,7 @@ then
         --suppress=variableScope \
         --suppress=preprocessorErrorDirective:*/tfm_spm_log.h:34 \
         --suppress=preprocessorErrorDirective:*/cmsis_compiler.h:279 \
+        --suppress=preprocessorErrorDirective:*/check_config.h:35 \
         --suppress=missingIncludeSystem \
         --suppress=unmatchedSuppression \
         --suppress=missingInclude:*/tfm_core.h:11 \
