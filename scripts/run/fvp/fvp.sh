@@ -212,6 +212,7 @@ set_default SIC "$(parse_from_cmakecache RSE_XIP)"
 
 configure_rse_diagnostics
 configure_rse_instances
+FVP_ARGS="${FVP_ARGS} ${RSE_EXTRA_FVP_ARGS}"
 
 # Example: apply something across all RSE instances using the new helper:
 # rse_add_param_all "some.param.path" "1"
