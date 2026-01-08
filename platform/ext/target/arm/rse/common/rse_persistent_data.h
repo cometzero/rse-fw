@@ -22,6 +22,10 @@
 #include "rse_provisioning_message.h"
 #endif /* RSE_ENABLE_CHIP_OUTPUT_DATA */
 
+#ifdef RSE_SUBPLATFORM_PAL_PERSISTENT_DATA
+#include "rse_subplatform_persistent_data.h"
+#endif /* RSE_SUBPLATFORM_PAL_PERSISTENT_DATA */
+
 #define RSE_PERSISTENT_DATA ((struct rse_persistent_data *)PERSISTENT_DATA_BASE)
 
 /**
@@ -100,6 +104,11 @@ struct rse_persistent_data {
         };
 #endif /* RSE_ENABLE_CHIP_OUTPUT_DATA */
     } bl1_data;
+
+#ifdef RSE_SUBPLATFORM_PAL_PERSISTENT_DATA
+    /* Subplatform-defined data structure for communication between boot stages and runtime software */
+    struct rse_subplatform_persistent_data subplatform_data;
+#endif /* RSE_SUBPLATFORM_PAL_PERSISTENT_DATA */
 
     /* Data shared between bootloaders and runtime */
     struct rse_persistent_shared_data {

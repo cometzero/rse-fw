@@ -17,6 +17,7 @@ set(RSE_ENABLE_DCSU_PROVISIONING_COMMS  OFF        CACHE BOOL     "Whether the R
 
 set(RSE_DEFAULT_CLOCK_CONFIG            ON         CACHE BOOL "Use default RSE clock config implementation")
 
+set(RSE_SUBPLATFORM_PAL_PERSISTENT_DATA     OFF            CACHE BOOL      "Include subplatform-specific segment in the persistent data block")
 set(RSE_SUBPLATFORM_PAL_DEFAULT_NV_COUNTERS ON             CACHE BOOL      "Use default subplatform PAL nv counters mapping")
 set(RSE_SUBPLATFORM_PAL_DEFAULT_ROTPK       ON             CACHE BOOL      "Use default subplatform PAL rotpk mapping")
 set(RSE_SUBPLATFORM_PAL_CONFIG_DIR "${CMAKE_CURRENT_LIST_DIR}/subplatform_pal_default_config" CACHE PATH "path where subplatform PAL config headers can be found")
