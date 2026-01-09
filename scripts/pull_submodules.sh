@@ -20,149 +20,40 @@ if [ ! -f "${GITMODULES_FILE}" ]; then
     exit 0
 fi
 
-in_gitlab_ci() {
-    [[ -n "${GITLAB_CI:-}" ]]
-}
-
-# Convert common SSH Git URL forms to HTTPS.
-# Supports:
-#   git@gitlab.com:group/proj.git
-#   ssh://git@gitlab.com/group/proj.git
-#   git@gitlab.example.com:group/proj
-to_https_url() {
-    local url="$1" host path
-
-    # ssh://git@host/group/proj(.git)
-    if [[ "$url" =~ ^ssh://git@([^/]+)/(.+)$ ]]; then
-        host="${BASH_REMATCH[1]}"
-        path="${BASH_REMATCH[2]}"
-        echo "https://${host}/${path}"
-        return 0
-    fi
-
-    # git@host:group/proj(.git)
-    if [[ "$url" =~ ^git@([^:]+):(.+)$ ]]; then
-        host="${BASH_REMATCH[1]}"
-        path="${BASH_REMATCH[2]}"
-        echo "https://${host}/${path}"
-        return 0
-    fi
-
-    # Already https/http (or other); return as-is
-    echo "$url"
-}
-
-# Inject CI job token into an https URL in a GitLab-compatible way.
-# Prefer gitlab-ci-token as username. Token is in CI_JOB_TOKEN.
-with_job_token() {
-    local https_url="$1"
-
-    # If not https, do nothing
-    if [[ ! "$https_url" =~ ^https:// ]]; then
-        echo "$https_url"
-        return 0
-    fi
-
-    # If already has credentials, leave it alone
-    if [[ "$https_url" =~ ^https://[^/@]+@ ]]; then
-        echo "$https_url"
-        return 0
-    fi
-
-    # If token absent, leave it alone (may still work via preconfigured creds)
-    if [[ -z "${CI_JOB_TOKEN:-}" ]]; then
-        echo "$https_url"
-        return 0
-    fi
-
-    # Insert credentials after scheme:
-    # https://gitlab-ci-token:CI_JOB_TOKEN@host/group/proj.git
-    echo "${https_url/https:\/\//https:\/\/gitlab-ci-token:${CI_JOB_TOKEN}@}"
-}
-
-# If in GitLab CI, ensure git will use the job token for HTTPS access.
-# This avoids needing to embed the token directly into every URL by using an insteadOf rule.
-configure_gitlab_ci_auth() {
-    if ! in_gitlab_ci; then
-        return 0
-    fi
-
-    if [[ -z "${CI_JOB_TOKEN:-}" ]]; then
-        echo "WARNING: GITLAB_CI is set but CI_JOB_TOKEN is empty; submodule auth may fail."
-        return 0
-    fi
-
-    # Configure a global rewrite:
-    # any https://<host>/... becomes https://gitlab-ci-token:<token>@<host>/...
-    # Use CI_SERVER_HOST when available; fall back to parsing CI_SERVER_URL.
-    local host="${CI_SERVER_HOST:-}"
-    if [[ -z "$host" && -n "${CI_SERVER_URL:-}" ]]; then
-        host="${CI_SERVER_URL#https://}"
-        host="${host#http://}"
-        host="${host%%/*}"
-    fi
-
-    if [[ -n "$host" ]]; then
-        git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@${host}/".insteadOf "https://${host}/"
-    fi
-
-    # Make sure git does not prompt in CI
-    export GIT_TERMINAL_PROMPT=0
-}
-
-configure_gitlab_ci_auth
-
-# Generate .submodule_status when we have a git checkout
-if test -e "${SOURCE_DIR}/.git"; then
-    git -C "${SOURCE_DIR}" submodule status > "${SOURCE_DIR}/.submodule_status"
+if ! test -e ${SOURCE_DIR}/.git && test -e ${SOURCE_DIR}/.submodule_status
+then
+    SUBMODULE_STATUS="$(cat ${SOURCE_DIR}/.submodule_status)"
+else
+    SUBMODULE_STATUS="$(git -C ${SOURCE_DIR} submodule status)"
 fi
 
-SUBMODULE_STATUS_FILE="${SOURCE_DIR}/.submodule_status"
+git_with_rewrite() {
+    # Wraps `git clone` so SSH-style GitLab URLs are rewritten to HTTPS with CI_JOB_TOKEN.
+    #
+    # Usage:
+    #   git_clone_with_insteadof --filter=blob:none -- "$url" "$dest"
+    #
+    # Notes:
+    # - Does not modify global/system git config.
+    # - In CI, rewrites:
+    #     git@<host>:...        -> https://gitlab-ci-token:<token>@<host>/...
+    #     ssh://git@<host>/...  -> https://gitlab-ci-token:<token>@<host>/...
+    # - Outside CI (or without token), just runs `git clone` unchanged.
 
-# -----------------------------
-# Parse .gitmodules once (no git calls in loop)
-# Build maps:
-#   SUBMODULE_URL_BY_PATH["path/rel"] = "url"
-# -----------------------------
-declare -A SUBMODULE_URL_BY_PATH
+    local host="${CI_SERVER_HOST:-}"
+    local token="${CI_JOB_TOKEN:-}"
 
-# This awk parses blocks like:
-# [submodule "name"]
-#   path = foo/bar
-#   url  = git@host:group/repo.git
-#
-# It emits: <path>\t<url>
-while IFS=$'\t' read -r _path _url; do
-    [ -n "${_path}" ] && [ -n "${_url}" ] && SUBMODULE_URL_BY_PATH["${_path}"]="${_url}"
-done < <(
-    awk '
-        BEGIN { name=""; path=""; url="" }
-        /^\[submodule[[:space:]]+"[^"]+"\]$/ {
-            # flush previous block if complete
-            if (path != "" && url != "") {
-                printf "%s\t%s\n", path, url
-            }
-            name=$0
-            path=""; url=""
-            next
-        }
-        /^[[:space:]]*path[[:space:]]*=/ {
-            sub(/^[[:space:]]*path[[:space:]]*=[[:space:]]*/, "", $0)
-            path=$0
-            next
-        }
-        /^[[:space:]]*url[[:space:]]*=/ {
-            sub(/^[[:space:]]*url[[:space:]]*=[[:space:]]*/, "", $0)
-            url=$0
-            next
-        }
-        END {
-            if (path != "" && url != "") {
-                printf "%s\t%s\n", path, url
-            }
-        }
-    ' "${GITMODULES_FILE}"
-)
+    # If we cannot apply auth rewrite, fall back to plain clone
+    if [[ -z "$host" || -z "$token" ]]; then
+      git "$@"
+      return $?
+    fi
+
+    git \
+        -c "url.https://gitlab-ci-token:${token}@${host}/.insteadOf=git@${host}:" \
+        -c "url.https://gitlab-ci-token:${token}@${host}/.insteadOf=ssh://git@${host}/" \
+        "$@"
+}
 
 # -----------------------------
 # Iterate through .submodule_status
@@ -171,17 +62,16 @@ done < <(
 while IFS= read -r line; do
     [ -z "${line}" ] && continue
 
+    # version is the first whitespace-separated token in `git submodule status`
+    version="$(printf '%s\n' "${line}" | awk '{print $1}' | sed 's/-//g')"
+
     # Path is the second whitespace-separated token in `git submodule status`
     path_rel="$(printf '%s\n' "${line}" | awk '{print $2}')"
     [ -z "${path_rel}" ] && continue
 
     sub_path="${SOURCE_DIR}/${path_rel}"
 
-    url="${SUBMODULE_URL_BY_PATH[${path_rel}]:-}"
-    if [ -z "${url}" ]; then
-        echo "WARNING: No URL found in .gitmodules for submodule path '${path_rel}'; skipping."
-        continue
-    fi
+    url=$(git config -f ${SOURCE_DIR}/.gitmodules --get submodule.${path_rel}.url)
 
     # Consider the submodule "checked out" if the directory contains a .git dir
     if test -e "${sub_path}/.git"
@@ -194,14 +84,15 @@ while IFS= read -r line; do
     mkdir -p "$(dirname "${sub_path}")"
     rm -rf "${sub_path}"
 
-    if in_gitlab_ci; then
-        https_url="$(to_https_url "$url")"
-        auth_url="$(with_job_token "$https_url")"
-        git -C "${SOURCE_DIR}" clone "${auth_url}" -- "${path_rel}"
-        git -C "${SOURCE_DIR}/path_rel" submodule update --init --recursive
+    if test -e ${SOURCE_DIR}/.git
+    then
+        git_with_rewrite -C "${SOURCE_DIR}" submodule update --init --recursive -- "${path_rel}"
     else
-        git -C "${SOURCE_DIR}" submodule update --init --recursive -- "${path_rel}"
+        git_with_rewrite -C "${SOURCE_DIR}" clone --filter=blob:none -- "$url" "$path_rel"
+        git_with_rewrite -C "${SOURCE_DIR}/${path_rel}" fetch --depth=1 origin "${version}"
+        git_with_rewrite -C "${SOURCE_DIR}/${path_rel}" checkout --detach "${version}"
+        git_with_rewrite -C "${SOURCE_DIR}/${path_rel}" submodule update --init --recursive
     fi
 
     echo "  - Submodule '${path_rel}' initialized at '${sub_path}'"
-done < "${SUBMODULE_STATUS_FILE}"
+done <<< "${SUBMODULE_STATUS}"
