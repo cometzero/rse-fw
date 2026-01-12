@@ -16,6 +16,10 @@
 #include "tfm_plat_nv_counters.h"
 #endif /* !PLATFORM_NV_COUNTER_MODULE_DISABLED */
 
+#ifdef TFM_PLATFORM_SERVICE_EXTENSION
+#include "platform-service-extension/tfm_hal_subplatform.h"
+#endif /* TFM_PLATFORM_SERVICE_EXTENSION */
+
 #include "psa/client.h"
 #include "psa/service.h"
 #include "region_defs.h"
@@ -37,6 +41,17 @@ enum tfm_platform_err_t platform_sp_system_reset(void)
     tfm_platform_hal_system_reset();
 
     return TFM_PLATFORM_ERR_SUCCESS;
+}
+
+static psa_status_t platform_sp_handle_extended_requests(const psa_msg_t *msg)
+{
+#ifdef TFM_PLATFORM_SERVICE_EXTENSION
+    return tfm_plat_handle_extended_requests(msg);
+#else /* TFM_PLATFORM_SERVICE_EXTENSION */
+    (void)msg;
+
+    return PSA_ERROR_NOT_SUPPORTED;
+#endif /* TFM_PLATFORM_SERVICE_EXTENSION */
 }
 
 static psa_status_t platform_sp_system_reset_psa_api(const psa_msg_t *msg)
@@ -228,21 +243,30 @@ psa_status_t tfm_platform_service_sfn(const psa_msg_t *msg)
     case TFM_PLATFORM_API_ID_IOCTL:
         return platform_sp_ioctl_psa_api(msg);
     default:
-        return PSA_ERROR_NOT_SUPPORTED;
+        return platform_sp_handle_extended_requests(msg);
     }
 }
 
 psa_status_t platform_sp_init(void)
 {
-#if !PLATFORM_NV_COUNTER_MODULE_DISABLED
     /* Initialise the non-volatile counters */
     enum tfm_plat_err_t err;
 
+    (void)err; /* Mitigate compiler warning if no service requires initialization. */
+#if !PLATFORM_NV_COUNTER_MODULE_DISABLED
     err = tfm_plat_init_nv_counter();
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return PSA_ERROR_HARDWARE_FAILURE;
     }
 #endif /* PLATFORM_NV_COUNTER_MODULE_DISABLED */
+
+#ifdef TFM_PLATFORM_SERVICE_EXTENSION
+    /* Initialise subplatform services */
+    err = tfm_plat_init_extended_services();
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return PSA_ERROR_GENERIC_ERROR;
+    }
+#endif /* TFM_PLATFORM_SERVICE_EXTENSION */
 
     return PSA_SUCCESS;
 }

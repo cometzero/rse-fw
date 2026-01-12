@@ -45,6 +45,11 @@ target_link_libraries(tfm_psa_rot_partition_platform
         tfm_sprt
 )
 
+target_compile_definitions(tfm_psa_rot_partition_platform
+    PRIVATE
+        $<$<BOOL:${TFM_PLATFORM_SERVICE_EXTENSION}>:TFM_PLATFORM_SERVICE_EXTENSION>
+)
+
 ############################ Partition Defs ####################################
 
 target_link_libraries(tfm_partitions
