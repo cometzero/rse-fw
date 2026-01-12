@@ -155,6 +155,7 @@ set(ATTEST_KEY_BITS                     256         CACHE STRING    "The size of
 set(PSA_INITIAL_ATTEST_MAX_TOKEN_SIZE   0x250       CACHE STRING    "The maximum possible size of a token")
 
 set(TFM_PARTITION_PLATFORM              OFF         CACHE BOOL      "Enable Platform partition")
+set(TFM_PLATFORM_SERVICE_EXTENSION      OFF         CACHE BOOL      "Enable subplatform specific Platform Partition services")
 
 set(TFM_TZ_REENTRANCY_CHECK             OFF         CACHE BOOL      "Enable check on Armv8-M integrity signature to prevent reentrancy")
 
