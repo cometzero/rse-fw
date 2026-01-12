@@ -20,12 +20,7 @@ if [ ! -f "${GITMODULES_FILE}" ]; then
     exit 0
 fi
 
-if ! test -e ${SOURCE_DIR}/.git && test -e ${SOURCE_DIR}/.submodule_status
-then
-    SUBMODULE_STATUS="$(cat ${SOURCE_DIR}/.submodule_status)"
-else
-    SUBMODULE_STATUS="$(git -C ${SOURCE_DIR} submodule status)"
-fi
+set_default SUBMODULE_STATUS "$(git -C ${SOURCE_DIR} submodule status)"
 
 git_with_rewrite() {
     # Wraps `git clone` so SSH-style GitLab URLs are rewritten to HTTPS with CI_JOB_TOKEN.

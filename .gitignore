@@ -6,8 +6,6 @@
 .pydevproject
 .settings/
 
-.submodule_status
-
 # Visual Studio Code
 .vscode/
 
