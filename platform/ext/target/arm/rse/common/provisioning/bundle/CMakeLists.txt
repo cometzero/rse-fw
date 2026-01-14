@@ -127,6 +127,7 @@ function(generate_provisioning_bundle bundle_type script exe_target blob_version
 
     set(CUSTOM_COMMAND_DEPENDENCIES
         ${script}
+        provisioning_tooling_message_config
         ${CMAKE_CURRENT_BINARY_DIR}/config/message_config.pickle
         ${exe_target}
         ${ELF_FILE_NAME}
@@ -150,6 +151,7 @@ function(generate_provisioning_bundle bundle_type script exe_target blob_version
             ${CUSTOM_COMMAND_DEPENDENCIES}
             otp_config
             ${CMAKE_CURRENT_BINARY_DIR}/../../config/otp_config.pickle
+            provisioning_tooling_provisioning_config
             ${CMAKE_CURRENT_BINARY_DIR}/config/provisioning_config.pickle
         )
 
