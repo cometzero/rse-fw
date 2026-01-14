@@ -10,4 +10,4 @@ capture:
 
   build:
     clean-command: test -e "${BUILD_DIR}" && rm -rf ${BUILD_DIR} || true
-    build-command: ${SOURCE_DIR}/scripts/build.sh ${CONFIG}
+    build-command: ${SOURCE_DIR}/${BUILD_SCRIPT} ${CONFIG}
