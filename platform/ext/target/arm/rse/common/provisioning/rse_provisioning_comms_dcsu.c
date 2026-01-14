@@ -75,6 +75,14 @@ enum tfm_plat_err_t provisioning_comms_receive_command_non_blocking(enum rx_comm
                 break;
             case DCSU_RX_COMMAND_COMPLETE_IMPORT_DATA:
                 *rx_command_type = RX_COMMAND_TYPE_HANDLED_DATA_COMPLETE;
+                /*
+                 * After the DCSU transfer completes, flush the CPU D-cache to ensure the
+                 * received blob is fully written back to SRAM. This guarantees that the
+                 * blob is preserved correctly across any subsequent resets that may occur
+                 * after the host has finished transferring the data via the DCSU.
+                 */
+                SCB_CleanDCache_by_Addr((uint32_t *)DCSU_DEV_S.rx_buf,
+                                        (int32_t)DCSU_DEV_S.rx_buf_len);
                 break;
             case DCSU_RX_COMMAND_SET_PS_FC:
             case DCSU_RX_COMMAND_SET_FEATURE_CTRL:
@@ -111,6 +119,15 @@ enum tfm_plat_err_t provisioning_comms_receive_commands_blocking(void)
             return (enum tfm_plat_err_t)err;
         }
     }
+
+    /*
+     * After the DCSU transfer completes, flush the CPU D-cache to ensure the
+     * received blob is fully written back to SRAM. This guarantees that the
+     * blob is preserved correctly across any subsequent resets that may occur
+     * after the host has finished transferring the data via the DCSU.
+     */
+    SCB_CleanDCache_by_Addr((uint32_t *)DCSU_DEV_S.rx_buf,
+                            (int32_t)DCSU_DEV_S.rx_buf_len);
 
     return TFM_PLAT_ERR_SUCCESS;
 }
