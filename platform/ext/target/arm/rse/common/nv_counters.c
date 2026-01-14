@@ -131,7 +131,8 @@ static enum tfm_plat_err_t get_otp_id(enum tfm_nv_counter_t counter_id,
     }
 #endif /* RSE_NV_COUNTER_BL2_AMOUNT > 0 */
 
-#ifdef TFM_PARTITION_PROTECTED_STORAGE
+#if defined(TFM_PARTITION_PROTECTED_STORAGE) || \
+    (defined(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE) && !defined(INTERNAL_FLASH_AVAILABLE))
     if (counter_id >= PLAT_NV_COUNTER_PS_0 && counter_id <= PLAT_NV_COUNTER_PS_2) {
         *otp_id = rse_get_ps_counter(counter_id - PLAT_NV_COUNTER_PS_0);
     }
@@ -295,7 +296,15 @@ enum tfm_plat_err_t tfm_plat_nv_counter_permissions_check(int32_t client_id,
 {
     (void)is_read;
 
-#ifdef TFM_PARTITION_PROTECTED_STORAGE
+#if defined(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE) && !defined(INTERNAL_FLASH_AVAILABLE)
+    if (nv_counter_no >= PLAT_NV_COUNTER_PS_0 && nv_counter_no <= PLAT_NV_COUNTER_PS_2) {
+        if (client_id == TFM_SP_ITS) {
+            return TFM_PLAT_ERR_SUCCESS;
+        } else {
+            return TFM_PLAT_ERR_UNSUPPORTED;
+        }
+    }
+#elif defined(TFM_PARTITION_PROTECTED_STORAGE)
     if (nv_counter_no >= PLAT_NV_COUNTER_PS_0 && nv_counter_no <= PLAT_NV_COUNTER_PS_2) {
         if (client_id == TFM_SP_PS) {
             return TFM_PLAT_ERR_SUCCESS;
@@ -303,7 +312,7 @@ enum tfm_plat_err_t tfm_plat_nv_counter_permissions_check(int32_t client_id,
             return TFM_PLAT_ERR_UNSUPPORTED;
         }
     }
-#endif /* TFM_PARTITION_PROTECTED_STORAGE */
+#endif
 
     if (nv_counter_no >= PLAT_NV_COUNTER_HOST_0 && nv_counter_no < PLAT_NV_COUNTER_HOST_MAX) {
         /* TODO how does this interact with the ns_ctx extension? */

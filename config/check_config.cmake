@@ -68,7 +68,8 @@ tfm_invalid_config(TFM_PARTITION_FIRMWARE_UPDATE AND NOT MCUBOOT_DATA_SHARING)
 
 ####################### Internal Trusted Storage Partition ########################
 
-tfm_invalid_config(ITS_ENCRYPTION AND PSA_FRAMEWORK_HAS_MM_IOVEC )
+tfm_invalid_config(ITS_ENCRYPTION AND PSA_FRAMEWORK_HAS_MM_IOVEC)
+tfm_invalid_config(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE AND NOT INTERNAL_FLASH_AVAILABLE AND NOT TFM_PARTITION_PLATFORM)
 
 ####################### Protected Storage Partition ###############################
 
