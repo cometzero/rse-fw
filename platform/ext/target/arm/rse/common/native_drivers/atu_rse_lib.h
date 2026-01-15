@@ -39,16 +39,59 @@ enum atu_log_type_t {
 
 #if ATU_DYNAMIC_CFG_ENABLED
 
+#define ATU_DYN_BANK_COUNT         4U
+
 /**
- * \brief ATU logical address space bank context
+ * \brief ATU logical address space (LAS) context
+ *
+ * One instance per security domain (secure / non-secure).
+ * Windows are laid out contiguously in logical address order.
+ *
+ * Window IDs are monotonic across all banks:
+ *   window_id = sum_{b < bank_idx}(banks[b].window_amount) + window_idx
  */
-struct atu_bank_ctx_t {
-    uint8_t bank_cnt_max;           /*!< Maximum bank count supported */
-    uint32_t bank_size_max;         /*!< Maximum bank size supported */
-    uint16_t bank_align;            /*!< Bank alignment required based on ATU page size */
-    uint8_t mem_chunk_parts;        /*!< Number of parts in each bank (Dynamic ATU slot count) */
-    uint32_t mem_start;             /*!< Memory start - logical address start */
-    uint32_t mem_size;              /*!< Total Memory size - logical address space size */
+struct atu_las_ctx_t {
+    uint8_t  bank_cnt_max;     /*!< Number of banks in use */
+    uint32_t bank_size_max;    /*!< Maximum single window size across all banks */
+    uint16_t bank_align;       /*!< Alignment required (ATU page size) */
+
+    uint32_t mem_start;        /*!< Logical address space start */
+    uint32_t mem_size;         /*!< Logical address space size */
+
+    /**
+     * Per-bank configuration
+     */
+    struct {
+        uint32_t mem_start;      /*!< Start address of this bank */
+        uint32_t window_size;    /*!< Size of each window in this bank */
+        uint32_t window_amount;  /*!< Number of windows in this bank */
+    } banks[ATU_DYN_BANK_COUNT];
+
+    /**
+     * Per-window usage tracking (window_id indexed)
+     *
+     * window_refcnt:
+     *   Number of active ATU slots whose logical range intersects this window
+     *
+     * window_manual_refcnt:
+     *   Subset of window_refcnt corresponding to manually-addressed mappings
+     */
+    uint8_t window_refcnt[ATU_DYN_SLOT_COUNT];
+    uint8_t window_manual_refcnt[ATU_DYN_SLOT_COUNT];
+
+    /**
+     * Per-slot tracking (slot-local index = hw_slot - ATU_DYN_SLOT_START)
+     *
+     * slot_start_win:
+     *   Packed start window ID.
+     *   MSB (0x80) indicates manual mapping.
+     *   Lower bits encode window ID (0..ATU_DYN_SLOT_COUNT-1).
+     *
+     * slot_end_win:
+     *   End window ID (inclusive).
+     */
+    uint8_t slot_start_win[ATU_DYN_SLOT_COUNT];
+    uint8_t slot_end_win[ATU_DYN_SLOT_COUNT];
 };
 
 #endif /* ATU_DYNAMIC_CFG_ENABLED */
@@ -60,7 +103,7 @@ struct atu_bank_ctx_t {
 struct atu_lib_t {
     struct atu_dev_t      *dev;                        /*!< ATU device */
 #if ATU_DYNAMIC_CFG_ENABLED
-    struct atu_bank_ctx_t bank[ATU_LOG_ADDR_TYPE_MAX]; /*!< Structure to store the context of
+    struct atu_las_ctx_t las[ATU_LOG_ADDR_TYPE_MAX]; /*!< Structure to store the context of
                                                           memory bank; number of atu memory bank
                                                           context depends on the Security type
                                                           (Secure/Non-Secure) */
