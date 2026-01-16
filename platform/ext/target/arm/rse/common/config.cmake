@@ -39,6 +39,8 @@ set(TFM_DEBUG_OPTIMISATION              ON         CACHE BOOL      "Add basic -O
 
 set(RSE_SUBPLATFORM_PAL_DEFAULT_IOCTL   OFF        CACHE BOOL      "Enable subplatform specific IOCTL service implementation")
 
+set(LCM_VERSION                         0          CACHE STRING    "The version of the LCM driver to use [0 (RSE100/RSE1.5), 1 (RSE1.6)]")
+
 # Clock divider for CC3XX:
 # 0: 1/1    (No division)
 # 1: 1/2

@@ -22,9 +22,13 @@
 #include <stdint.h>
 #include <assert.h>
 
-#if LCM_VERSION == 0
+#if (LCM_VERSION == 0) || (LCM_VERSION == 1)
 #define LCM_DCU_PARITY
 #define LCM_DCU_PAIR_COUNT 13
+#endif
+
+#if LCM_VERSION == 1
+#define LCM_HAS_WRITE_HW_KEY_VERIFY
 #endif
 
 #ifdef LCM_DCU_PARITY
@@ -36,6 +40,11 @@
 /* 4 DCU words, 16 pair each */
 #define LCM_DCU_PAIR_COUNT (PAIRS_PER_WORD*4)
 #endif /* LCM_DCU_PAIR_COUNT */
+#endif
+
+#ifdef LCM_HAS_WRITE_HW_KEY_VERIFY
+#define LCM_WRITE_HW_KEY_VERIFY_ENABLE_OFFSET 0
+#define LCM_WRITE_HW_KEY_VERIFY_FAILED_OFFSET 16
 #endif
 
 #ifdef INTEGRITY_CHECKER_S
@@ -64,7 +73,15 @@ struct _lcm_reg_map_t {
     volatile uint32_t gppc;
                 /*!< Offset: 0x020 (R/ ) LCM General Purpose Persistent
                  *                       Configuration Register */
-    volatile uint32_t reserved_0[55];
+#ifdef LCM_HAS_WRITE_HW_KEY_VERIFY
+    volatile uint32_t write_hw_key_verify;
+                /*!< Offset: 0x024 (R/W) LCM Write HW key verification
+                                          control and status register */
+#else
+    volatile uint32_t reserved_0;
+                /*!< Offset: 0x024 Reserved */
+#endif /* LCM_HAS_WRITE_HW_KEY_VERIFY */
+    volatile uint32_t reserved_1[54];
                 /*!< Offset: 0x024-0x0FC Reserved */
     volatile uint32_t dcu_en[4];
                 /*!< Offset: 0x100 (R/W) LCM DCU enable Registers */
@@ -74,11 +91,11 @@ struct _lcm_reg_map_t {
                 /*!< Offset: 0x120 (R/ ) LCM DCU SP disable mask Registers */
     volatile uint32_t dcu_disable_mask[4];
                 /*!< Offset: 0x130 (R/ ) LCM DCU disable mask Registers */
-    volatile uint32_t reserved_1[932];
+    volatile uint32_t reserved_2[932];
                 /*!< Offset: 0x140-0xFCC Reserved */
     volatile uint32_t pidr4;
                 /*!< Offset: 0xFD0 (R/ ) Peripheral ID 4 */
-    volatile uint32_t reserved_2[3];
+    volatile uint32_t reserved_3[3];
                 /*!< Offset: 0xFD4-0xFDC Reserved */
     volatile uint32_t pidr0;
                 /*!< Offset: 0xFE0 (R/ ) Peripheral ID 0 */
@@ -829,6 +846,35 @@ static enum lcm_error_t write_zero_count_if_needed(struct lcm_dev_t *dev,
     return LCM_ERROR_NONE;
 }
 
+#ifdef LCM_HAS_WRITE_HW_KEY_VERIFY
+static enum lcm_error_t otp_write_hw_key_with_verify(struct lcm_dev_t *dev, uint32_t offset,
+                                                     uint32_t len, uint32_t *p_buf_word)
+{
+    struct _lcm_reg_map_t *p_lcm = (struct _lcm_reg_map_t *)dev->cfg->base;
+
+    /* Clear verify field and disable hw key writes verified to allow actual write */
+    p_lcm->write_hw_key_verify = 0 << LCM_WRITE_HW_KEY_VERIFY_ENABLE_OFFSET;
+
+    otp_write_unchecked(dev, offset, len, p_buf_word);
+
+    /* Clear any pending failure */
+    p_lcm->write_hw_key_verify = 1 << LCM_WRITE_HW_KEY_VERIFY_FAILED_OFFSET;
+
+    /* Enable hw key writes verified to check write. We
+     * cannot read back the key
+     */
+    p_lcm->write_hw_key_verify = 1 << LCM_WRITE_HW_KEY_VERIFY_ENABLE_OFFSET;
+
+    otp_write_unchecked(dev, offset, len, p_buf_word);
+
+    if (p_lcm->write_hw_key_verify & (1 << LCM_WRITE_HW_KEY_VERIFY_FAILED_OFFSET)) {
+        return LCM_ERROR_OTP_WRITE_WRITE_VERIFY_FAIL;
+    }
+
+    return LCM_ERROR_NONE;
+}
+#endif
+
 /* Armclang attempts to inline this function, which causes huge code size
  * increases. It is marked as __attribute__((noinline)) explicitly to prevent
  * this.
@@ -877,6 +923,12 @@ enum lcm_error_t lcm_otp_write(struct lcm_dev_t *dev, uint32_t offset, uint32_t 
     if (err != LCM_ERROR_NONE) {
         return err;
     }
+
+#ifdef LCM_HAS_WRITE_HW_KEY_VERIFY
+    if (offset <= offsetof(struct lcm_otp_layout_t, kce_dm)) {
+        return otp_write_hw_key_with_verify(dev, offset, len, p_buf_word);
+    }
+#endif
 
     /* Perform the actual write */
     otp_write_unchecked(dev, offset, len, p_buf_word);
