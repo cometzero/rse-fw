@@ -1760,4 +1760,108 @@ EXTERNAL_PSA_API(psa_aead_abort,
 
     FIH_RET(PSA_SUCCESS);
 }
+
+EXTERNAL_PSA_API(psa_aead_encrypt,
+        (psa_key_id_t key, psa_algorithm_t alg, const uint8_t *nonce, size_t nonce_length,
+         const uint8_t *additional_data, size_t additional_data_length,
+         const uint8_t *plaintext, size_t plaintext_length, uint8_t *ciphertext,
+         size_t ciphertext_size, size_t *ciphertext_length),
+        key, alg, nonce, nonce_length, additional_data, additional_data_length,
+        plaintext, plaintext_length, ciphertext, ciphertext_size, ciphertext_length)
+{
+    psa_status_t status;
+    psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+    const uint8_t *key_buffer = NULL;
+    size_t key_buffer_size = 0;
+
+    /* Parameter sanity checks */
+    assert(nonce != NULL);
+    assert(nonce_length != 0);
+    assert(ciphertext_length != NULL);
+    /* Allow zero-length AD/plaintext with NULL pointers, but require a pointer if length > 0. */
+    assert((additional_data_length == 0) == (additional_data == NULL));
+    assert((plaintext_length == 0) == (plaintext == NULL));
+    assert((ciphertext_size == 0) == (ciphertext == NULL));
+    assert(PSA_ALG_IS_AEAD(alg));
+
+    /* Check if the key is valid */
+    if (g_key_slot.is_valid && (g_key_slot.key_id == key)) {
+        status = psa_get_key_attributes(key, &attributes);
+        if (status != PSA_SUCCESS) {
+            FATAL_ERR(status);
+            FIH_RET(status);
+        }
+        key_buffer      = g_key_slot.buf;
+        key_buffer_size = g_key_slot.len;
+    } else {
+        FATAL_ERR(PSA_ERROR_INVALID_HANDLE);
+        FIH_RET(PSA_ERROR_INVALID_HANDLE);
+    }
+
+    status = psa_driver_wrapper_aead_encrypt(&attributes,
+                                             key_buffer, key_buffer_size,
+                                             alg,
+                                             nonce, nonce_length,
+                                             additional_data, additional_data_length,
+                                             plaintext, plaintext_length,
+                                             ciphertext, ciphertext_size, ciphertext_length);
+    if (status != PSA_SUCCESS) {
+        FATAL_ERR(status);
+    }
+
+    FIH_RET(status);
+}
+
+
+EXTERNAL_PSA_API(psa_aead_decrypt,
+        (psa_key_id_t key, psa_algorithm_t alg, const uint8_t *nonce, size_t nonce_length,
+         const uint8_t *additional_data, size_t additional_data_length,
+         const uint8_t *ciphertext, size_t ciphertext_length, uint8_t *plaintext,
+         size_t plaintext_size, size_t *plaintext_length),
+        key, alg, nonce, nonce_length, additional_data, additional_data_length,
+        ciphertext, ciphertext_length, plaintext, plaintext_size, plaintext_length)
+{
+    psa_status_t status;
+    psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+    const uint8_t *key_buffer = NULL;
+    size_t key_buffer_size = 0;
+
+    /* Parameter sanity checks */
+    assert(nonce != NULL);
+    assert(nonce_length != 0);
+    assert(ciphertext != NULL);
+    assert(ciphertext_length != 0);
+    assert(plaintext_length != NULL);
+    /* Allow zero-length plaintext with NULL pointer, but require a pointer if size > 0. */
+    assert((plaintext_size == 0) == (plaintext == NULL));
+    assert(PSA_ALG_IS_AEAD(alg));
+
+    /* Check if the key is valid */
+    if (g_key_slot.is_valid && (g_key_slot.key_id == key)) {
+        status = psa_get_key_attributes(key, &attributes);
+        if (status != PSA_SUCCESS) {
+            FATAL_ERR(status);
+            FIH_RET(status);
+        }
+        key_buffer      = g_key_slot.buf;
+        key_buffer_size = g_key_slot.len;
+    } else {
+        FATAL_ERR(PSA_ERROR_INVALID_HANDLE);
+        FIH_RET(PSA_ERROR_INVALID_HANDLE);
+    }
+
+    status = psa_driver_wrapper_aead_decrypt(&attributes,
+                                             key_buffer, key_buffer_size,
+                                             alg,
+                                             nonce, nonce_length,
+                                             additional_data, additional_data_length,
+                                             ciphertext, ciphertext_length,
+                                             plaintext, plaintext_size, plaintext_length);
+    if ((status != PSA_SUCCESS) &&
+        (status != PSA_ERROR_INVALID_SIGNATURE)) {
+        FATAL_ERR(status);
+    }
+
+    FIH_RET(status);
+}
 /*!@}*/
