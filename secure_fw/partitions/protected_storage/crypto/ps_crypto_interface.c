@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2017-2022, Arm Limited. All rights reserved.
+ * Copyright (c) 2017-2026, Arm Limited. All rights reserved.
  * Copyright (c) 2024 Cypress Semiconductor Corporation (an Infineon company)
  * or an affiliate of Cypress Semiconductor Corporation. All rights reserved.
  *
@@ -20,6 +20,14 @@
 
 #ifndef PS_CRYPTO_AEAD_ALG
 #define PS_CRYPTO_AEAD_ALG PSA_ALG_GCM
+#endif
+
+#if defined(PS_CRYPTO_KEY_DERIVATION_ALG_HKDF)
+#define PS_CRYPTO_KEY_DERIVATION_ALG PSA_ALG_HKDF(PSA_ALG_SHA_256)
+#define PS_CRYPTO_KEY_DERIVATION_INPUT_STEP PSA_KEY_DERIVATION_INPUT_INFO
+#elif defined(PS_CRYPTO_KEY_DERIVATION_ALG_CMAC)
+#define PS_CRYPTO_KEY_DERIVATION_ALG PSA_ALG_SP800_108_COUNTER_CMAC
+#define PS_CRYPTO_KEY_DERIVATION_INPUT_STEP PSA_KEY_DERIVATION_INPUT_LABEL
 #endif
 
 /* The PSA key type used by this implementation */
@@ -83,10 +91,17 @@ static psa_status_t ps_crypto_setkey(psa_key_id_t *ps_key,
     psa_set_key_type(&attributes, PS_KEY_TYPE);
     psa_set_key_bits(&attributes, PSA_BYTES_TO_BITS(PS_KEY_LEN_BYTES));
 
-    status = psa_key_derivation_setup(&op, PSA_ALG_HKDF(PSA_ALG_SHA_256));
+    status = psa_key_derivation_setup(&op, PS_CRYPTO_KEY_DERIVATION_ALG);
     if (status != PSA_SUCCESS) {
         return status;
     }
+
+#if defined(PS_CRYPTO_KEY_DERIVATION_ALG_CMAC)
+    status = psa_key_derivation_set_capacity(&op, PS_KEY_LEN_BYTES);
+    if (status != PSA_SUCCESS) {
+        goto err_release_op;
+    }
+#endif
 
     /* Set up a key derivation operation with HUK  */
     status = psa_key_derivation_input_key(&op, PSA_KEY_DERIVATION_INPUT_SECRET,
@@ -96,7 +111,7 @@ static psa_status_t ps_crypto_setkey(psa_key_id_t *ps_key,
     }
 
     /* Supply the PS key label as an input to the key derivation */
-    status = psa_key_derivation_input_bytes(&op, PSA_KEY_DERIVATION_INPUT_INFO,
+    status = psa_key_derivation_input_bytes(&op, PS_CRYPTO_KEY_DERIVATION_INPUT_STEP,
                                             key_label,
                                             key_label_len);
     if (status != PSA_SUCCESS) {

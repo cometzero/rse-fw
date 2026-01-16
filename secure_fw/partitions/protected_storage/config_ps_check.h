@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2023, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -22,6 +22,11 @@
 #if (!PS_ROLLBACK_PROTECTION) && defined(PS_ENCRYPTION) && \
     (defined(PS_CRYPTO_AEAD_ALG_GCM) || defined(PS_CRYPTO_AEAD_ALG_CCM))
 #error "Invalid config: NOT PS_ROLLBACK_PROTECTION and PS_ENCRYPTION and PSA_ALG_GCM or PSA_ALG_CCM!"
+#endif
+
+#if defined(PS_ENCRYPTION) && !defined(PS_CRYPTO_KEY_DERIVATION_ALG_HKDF) && \
+   !defined(PS_CRYPTO_KEY_DERIVATION_ALG_CMAC)
+#error "Invalid config: PS_ENCRYPTION and NOT PS_CRYPTO_KEY_DERIVATION_ALG_HKDF and NOT PS_CRYPTO_KEY_DERIVATION_ALG_CMAC!"
 #endif
 
 /*
