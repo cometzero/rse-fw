@@ -130,13 +130,23 @@
  */
 
 /**
+ * @brief Maximum number of bytes we may need to store in
+ *        the thin key slot backing buffer. This value can be
+ *        different in the bootloader stages and in runtime.
+ */
+#define THINCORE_SLOT_DATA_MAX_BYTES \
+    ((PSA_EXPORT_PUBLIC_KEY_MAX_SIZE) > (PSA_CIPHER_MAX_KEY_LENGTH) ? \
+    (PSA_EXPORT_PUBLIC_KEY_MAX_SIZE) : (PSA_CIPHER_MAX_KEY_LENGTH))
+
+/**
  * @brief Static local buffer that holds enough data for the key material
  *        provisioned bundle to be retrieved from the platform.
  *
  * @note  The buffer is rounded to a 4-byte size to match the requirements on the
  *        alignment for the underlying OTP memory
  */
-static uint32_t g_pubkey_data[ROUND_UP(PSA_EXPORT_PUBLIC_KEY_MAX_SIZE,  sizeof(uint32_t)) / sizeof(uint32_t)];
+static uint32_t g_key_data[ROUND_UP(THINCORE_SLOT_DATA_MAX_BYTES, sizeof(uint32_t)) / sizeof(uint32_t)];
+
 #if defined(MCUBOOT_ENC_IMAGES)
 static uint8_t g_symkey_data[PSA_CIPHER_MAX_KEY_LENGTH];
 #endif
@@ -203,9 +213,9 @@ psa_status_t cc3xx_opaque_keys_attr_init(psa_key_attributes_t *attributes,
 
     psa_set_key_type(attributes, key_type);
 
-    g_pubkey_data[0] = cc3xx_get_builtin_key(key_id);
+    g_key_data[0] = cc3xx_get_builtin_key(key_id);
 
-    *key_buffer = (const uint8_t*)g_pubkey_data;
+    *key_buffer = (const uint8_t *)g_key_data;
     *key_buffer_size = key_size;
 
     return PSA_SUCCESS;
@@ -240,11 +250,11 @@ static psa_status_t get_builtin_key(psa_key_id_t key_id)
             enum tfm_plat_err_t plat_err;
 
             /* Bind the local storage to the key slot */
-            g_key_slot.buf = (uint8_t *)g_pubkey_data;
+            g_key_slot.buf = (uint8_t *)g_key_data;
 
             /* Load key */
             plat_err = desc_table[idx].loader_key_func(
-                desc_table[idx].loader_key_ctx, g_key_slot.buf, sizeof(g_pubkey_data), &g_key_slot.len, &key_bits, &alg, &key_type);
+                desc_table[idx].loader_key_ctx, g_key_slot.buf, sizeof(g_key_data), &g_key_slot.len, &key_bits, &alg, &key_type);
 
             if (plat_err != TFM_PLAT_ERR_SUCCESS) {
                 return PSA_ERROR_GENERIC_ERROR;
@@ -839,6 +849,47 @@ EXTERNAL_PSA_API(psa_key_derivation_output_bytes,
     return PSA_SUCCESS;
 }
 
+psa_status_t psa_key_derivation_output_key(const psa_key_attributes_t *attributes,
+                                           psa_key_derivation_operation_t *operation,
+                                           psa_key_id_t *key)
+{
+    psa_status_t status;
+
+    assert(attributes != NULL);
+    assert(operation != NULL);
+    assert(key != NULL);
+    /* Thin PSA core only supports SP800-108 counter CMAC for derivation */
+    assert(operation->alg == PSA_ALG_SP800_108_COUNTER_CMAC);
+
+#ifdef PSA_WANT_ALG_SP800_108_COUNTER_CMAC
+
+    /* Ensure we have enough capacity and storage */
+    const size_t key_bytes = PSA_BITS_TO_BYTES(psa_get_key_bits(attributes));
+    assert(key_bytes <= operation->capacity);
+
+    status = psa_key_derivation_output_bytes(operation,
+                                             (uint8_t *)g_key_data,
+                                             key_bytes);
+    if (status != PSA_SUCCESS) {
+        psa_key_derivation_abort(operation);
+        return status;
+    }
+
+    /* Import the freshly-derived key into the thin core slot */
+    status = psa_import_key(attributes, (uint8_t *)g_key_data, key_bytes, key);
+    if (status != PSA_SUCCESS) {
+        psa_key_derivation_abort(operation);
+        return status;
+    }
+
+    return PSA_SUCCESS;
+
+#else  /* PSA_WANT_ALG_SP800_108_COUNTER_CMAC */
+    (void)status;
+    return PSA_ERROR_NOT_SUPPORTED;
+#endif /* PSA_WANT_ALG_SP800_108_COUNTER_CMAC */
+}
+
 psa_status_t psa_key_derivation_abort(psa_key_derivation_operation_t *operation)
 {
     assert(operation != NULL);
@@ -968,9 +1019,9 @@ psa_status_t psa_get_key_attributes(psa_key_id_t key,
 
 psa_status_t psa_destroy_key(psa_key_id_t key)
 {
-    if (is_key_builtin(key)) {
-        memset(g_pubkey_data, 0, sizeof(g_pubkey_data));
-    } else {
+    psa_status_t status;
+
+    if (!is_key_builtin(key)) {
         /* This will keep the value of the key_id so that a new import will
          * just use the next key_id. This allows to keep track of potential
          * clients trying to reuse a deleted key ID
@@ -978,6 +1029,10 @@ psa_status_t psa_destroy_key(psa_key_id_t key)
         assert(g_key_slot.is_valid && (g_key_slot.key_id == key));
     }
 
+    status = psa_generate_random((uint8_t *)g_key_data, sizeof(g_key_data));
+    if (status != PSA_SUCCESS) {
+        memset(g_key_data, 0, sizeof(g_key_data));
+    }
     g_key_slot.buf = NULL;
     g_key_slot.len = 0;
     g_key_slot.attr = psa_key_attributes_init();
