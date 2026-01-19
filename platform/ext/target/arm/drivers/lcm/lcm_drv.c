@@ -568,10 +568,8 @@ static enum lcm_error_t cm_to_dm(struct lcm_dev_t *dev, uint16_t gppc_val)
 
     config_val |= (zero_bits & 0xFF) << 0;
     config_val |= ((uint32_t)gppc_val) << 8;
-#if LCM_VERSION == 0
     /* The upper bit has been used to trigger the DM->CM transition already */
     config_val |= 0x800;
-#endif /* LCM_VERSION == 0 */
 
     err = lcm_otp_write(dev, offsetof(struct lcm_otp_layout_t, cm_config_2),
                         sizeof(uint32_t), (uint8_t *)&config_val);
@@ -764,37 +762,6 @@ static const struct lcm_hw_slot_zero_count_mapping {
     uint32_t shift;
     uint32_t bit_size;
 } zero_count_mappings[] = {
-#if (LCM_VERSION == 1)
-    {
-        offsetof(struct lcm_otp_layout_t, huk),
-        sizeof(((struct lcm_otp_layout_t*)0)->huk),
-        offsetof(struct lcm_otp_layout_t, cm_config_1),
-        0,
-        8,
-    },
-    {
-        offsetof(struct lcm_otp_layout_t, guk),
-        sizeof(((struct lcm_otp_layout_t*)0)->guk),
-        offsetof(struct lcm_otp_layout_t, cm_config_1),
-        8,
-        8,
-    },
-    {
-        offsetof(struct lcm_otp_layout_t, kp_cm),
-        sizeof(((struct lcm_otp_layout_t*)0)->kp_cm),
-        offsetof(struct lcm_otp_layout_t, cm_config_1),
-        16,
-        8,
-    },
-    {
-        offsetof(struct lcm_otp_layout_t, kce_cm),
-        sizeof(((struct lcm_otp_layout_t*)0)->kce_cm),
-        offsetof(struct lcm_otp_layout_t, cm_config_1),
-        24,
-        8,
-    },
-#endif /* (LCM_VERSION == 1) */
-
     {
         offsetof(struct lcm_otp_layout_t, rotpk),
         sizeof(((struct lcm_otp_layout_t*)0)->rotpk),
@@ -802,23 +769,6 @@ static const struct lcm_hw_slot_zero_count_mapping {
         0,
         8,
     },
-
-#if (LCM_VERSION == 1)
-    {
-        offsetof(struct lcm_otp_layout_t, kp_dm),
-        sizeof(((struct lcm_otp_layout_t*)0)->kp_dm),
-        offsetof(struct lcm_otp_layout_t, dm_config),
-        0,
-        8,
-    },
-    {
-        offsetof(struct lcm_otp_layout_t, kce_dm),
-        sizeof(((struct lcm_otp_layout_t*)0)->kce_dm),
-        offsetof(struct lcm_otp_layout_t, dm_config),
-        8,
-        8,
-    },
-#endif /* (LCM_VERSION == 1) */
 };
 
 static enum lcm_error_t write_zero_count_if_needed(struct lcm_dev_t *dev,
