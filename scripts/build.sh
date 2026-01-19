@@ -104,30 +104,30 @@ then
     cp ${FIP} ${BUILD_DIR}/bin/fip.bin
     if test "$SIC" == "encrypted"
     then
-        fiptool update --align 8192 --rss-bl2 ${BUILD_DIR}/bin/bl2_signed.bin ${BUILD_DIR}/bin/fip.bin
-        fiptool update --align 8192 --rss-s ${BUILD_DIR}/bin/tfm_s_encrypted.bin ${BUILD_DIR}/bin/fip.bin
-        fiptool update --align 8192 --rss-sic-tables-s ${BUILD_DIR}/bin/tfm_s_sic_tables_signed.bin ${BUILD_DIR}/bin/fip.bin
+        fiptool update --align 8192 --rse-bl2 ${BUILD_DIR}/bin/bl2_signed.bin ${BUILD_DIR}/bin/fip.bin
+        fiptool update --align 8192 --rse-s ${BUILD_DIR}/bin/tfm_s_encrypted.bin ${BUILD_DIR}/bin/fip.bin
+        fiptool update --align 8192 --rse-sic-tables-s ${BUILD_DIR}/bin/tfm_s_sic_tables_signed.bin ${BUILD_DIR}/bin/fip.bin
         if test -e ${NS_BUILD_DIR}/bin/tfm_ns_encrypted.bin
         then
-            fiptool update --align 8192 --rss-ns ${NS_BUILD_DIR}/bin/tfm_ns_encrypted.bin ${BUILD_DIR}/bin/fip.bin
-            fiptool update --align 8192 --rss-sic-tables-ns ${NS_BUILD_DIR}/bin/tfm_ns_sic_tables_signed.bin ${BUILD_DIR}/bin/fip.bin
+            fiptool update --align 8192 --rse-ns ${NS_BUILD_DIR}/bin/tfm_ns_encrypted.bin ${BUILD_DIR}/bin/fip.bin
+            fiptool update --align 8192 --rse-sic-tables-ns ${NS_BUILD_DIR}/bin/tfm_ns_sic_tables_signed.bin ${BUILD_DIR}/bin/fip.bin
         fi
     elif test "$SIC" != "OFF"
     then
-        fiptool update --align 8192 --rss-bl2 ${BUILD_DIR}/bin/bl2_signed.bin ${BUILD_DIR}/bin/fip.bin
-        fiptool update --align 8192 --rss-s ${BUILD_DIR}/bin/tfm_s.bin ${BUILD_DIR}/bin/fip.bin
-        fiptool update --align 8192 --rss-sic-tables-s ${BUILD_DIR}/bin/tfm_s_sic_tables_signed.bin ${BUILD_DIR}/bin/fip.bin
+        fiptool update --align 8192 --rse-bl2 ${BUILD_DIR}/bin/bl2_signed.bin ${BUILD_DIR}/bin/fip.bin
+        fiptool update --align 8192 --rse-s ${BUILD_DIR}/bin/tfm_s.bin ${BUILD_DIR}/bin/fip.bin
+        fiptool update --align 8192 --rse-sic-tables-s ${BUILD_DIR}/bin/tfm_s_sic_tables_signed.bin ${BUILD_DIR}/bin/fip.bin
         if test -e ${NS_BUILD_DIR}/bin/tfm_ns.bin
         then
-            fiptool update --align 8192 --rss-ns ${NS_BUILD_DIR}/bin/tfm_ns.bin ${BUILD_DIR}/bin/fip.bin
-            fiptool update --align 8192 --rss-sic-tables-ns ${NS_BUILD_DIR}/bin/tfm_ns_sic_tables_signed.bin ${BUILD_DIR}/bin/fip.bin
+            fiptool update --align 8192 --rse-ns ${NS_BUILD_DIR}/bin/tfm_ns.bin ${BUILD_DIR}/bin/fip.bin
+            fiptool update --align 8192 --rse-sic-tables-ns ${NS_BUILD_DIR}/bin/tfm_ns_sic_tables_signed.bin ${BUILD_DIR}/bin/fip.bin
         fi
     else
-        fiptool update --align 8192 --rss-bl2 ${BUILD_DIR}/bin/bl2_signed.bin ${BUILD_DIR}/bin/fip.bin
-        fiptool update --align 8192 --rss-s ${BUILD_DIR}/bin/tfm_s_signed.bin ${BUILD_DIR}/bin/fip.bin
+        fiptool update --align 8192 --rse-bl2 ${BUILD_DIR}/bin/bl2_signed.bin ${BUILD_DIR}/bin/fip.bin
+        fiptool update --align 8192 --rse-s ${BUILD_DIR}/bin/tfm_s_signed.bin ${BUILD_DIR}/bin/fip.bin
         if test -e ${NS_BUILD_DIR}/bin/tfm_ns_signed.bin
         then
-            fiptool update --align 8192 --rss-ns ${NS_BUILD_DIR}/bin/tfm_ns_signed.bin ${BUILD_DIR}/bin/fip.bin
+            fiptool update --align 8192 --rse-ns ${NS_BUILD_DIR}/bin/tfm_ns_signed.bin ${BUILD_DIR}/bin/fip.bin
         fi
     fi
 else
