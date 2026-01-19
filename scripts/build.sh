@@ -6,15 +6,6 @@ SCRIPT_DIR=$(dirname $(realpath "${BASH_SOURCE[0]}"))
 SOURCE_DIR=$(realpath ${SOURCE_DIR:-"$SCRIPT_DIR/.."})
 source ${SOURCE_DIR}/tools/util.sh
 
-if ! test -z "${CLEAN}"
-then
-    log_cmd rm -rf ${NS_BUILD_DIR}/*
-    log_cmd rm -rf ${BUILD_DIR}/*
-fi
-
-mkdir -p ${BUILD_DIR}
-mkdir -p ${NS_BUILD_DIR}
-
 ${SOURCE_DIR}/scripts/pull_submodules.sh
 
 if test -z "${SERIAL}"

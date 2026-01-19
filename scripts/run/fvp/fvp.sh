@@ -1,4 +1,4 @@
-set -eo pipefail
+set -emo pipefail
 
 echo "Running $FVP: $(${FVP} --version | head -n 2)"
 
@@ -11,6 +11,10 @@ RSE_PREFIXES="$(printf '%s\n' "${FVP_PARAM_NAMES}" \
   | grep -E '(\.rse\.|rseil\.|rseil\.rse\.)' \
   | sed -E 's/(.*rseil\.rse)\..*/\1/; t; s/(.*rseil)\..*/\1/; t; s/(.*\.rse)\..*/\1/' \
   | sort -u)"
+set_default PRIMARY_RSE_PREFIX $(echo "$RSE_PREFIXES" | head -n 1)
+
+# Expand any parameters passed in
+eval "FVP_ARGS=\"$FVP_ARGS\""
 
 # ---- Helpers ---------------------------------------------------------------
 
@@ -168,6 +172,7 @@ do
     fvp_add_param_if_exists "${uart}.unbuffered_output" "1"
     touch ${LOG_DIR}/${uart}_output.txt
     stdbuf -o L tail -f ${LOG_DIR}/${uart}_output.txt | stdbuf -o 0 awk "{print \"[${uart}]: \" \$0 }" | tee -a ${LOG_DIR}/uart.txt &
+    PGRPS+=("$!")
 done
 
 for terminal in $(printf '%s\n' "${FVP_PARAM_NAMES}" | grep "start_telnet=" | sed 's/.start_telnet=.*//g')
@@ -216,24 +221,40 @@ configure_rse_diagnostics
 configure_rse_instances
 FVP_ARGS="${FVP_ARGS} ${RSE_EXTRA_FVP_ARGS}"
 
-# Example: apply something across all RSE instances using the new helper:
-# rse_add_param_all "some.param.path" "1"
-
-# (The remainder of your script—UART discovery, telnet disabling, VISUALIZE handling—can stay as-is.)
-#
-#
 echo "====================== Starting output ======================"
 
 stdbuf -o L ${FVP} ${FVP_ARGS} | stdbuf -o 0 awk '{print "\033[35m[FVP]: " $0 "\033[0m"}' &
+FVP_PID="$!"
+
+cleanup() {
+    set +m
+    for pg in "${PGRPS[@]}"; do kill -TERM -- "-$pg" &>/dev/null || true; done
+    kill -9 ${FVP_PID} &>/dev/null
+}
+
+trap cleanup EXIT
 
 if ! test -z "${COMPANION_SCRIPT}"
 then
     echo "Running ${COMPANION_SCRIPT}"
-    env LOG_PATH=${LOG_DIR}/script.log \
-        stdbuf -o L bash -c "${COMPANION_SCRIPT}" | stdbuf -o 0 awk '{print "\033[36m[Script]: " $0 "\033[0m"}'&
+    if test -z "${INTERACTIVE_COMPANION_SCRIPT}"
+    then
+        env LOG_PATH=${LOG_DIR}/script.log \
+            stdbuf -o L bash -c "${COMPANION_SCRIPT}" | stdbuf -o 0 awk '{print "\033[36m[Script]: " $0 "\033[0m"}'&
+            PGRPS+=("$!")
+    else
+        bash -c "${COMPANION_SCRIPT}"
+    fi
 fi
 
-wait_until_end ${LOG_DIR}/uart.txt
+if test -z "${INTERACTIVE_COMPANION_SCRIPT}"
+then
+    wait_until_end ${LOG_DIR}/uart.txt
+fi
+
+trap - EXIT
+
+cleanup
 
 cat ${LOG_DIR}/uart.txt >> ${LOG_PATH}
 

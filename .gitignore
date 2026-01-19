@@ -5,6 +5,7 @@
 *.cproject
 .pydevproject
 .settings/
+.gdb_history
 
 # Visual Studio Code
 .vscode/

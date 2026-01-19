@@ -14,49 +14,6 @@ log_cmd()
     stdbuf -o L -e L $@ 2>&1 | tee -a ${LOG_PATH} 1>&2
 }
 
-run_tests()
-{
-    mkdir ${TEST_DIR}/passed -p
-    mkdir ${TEST_DIR}/failed -p
-    for c in "${TESTS[@]}"
-    do
-        cmd=$(echo "$c" | sed 's/ \+/ /g')
-        echo "Running $cmd"
-        BUILD_DIR=${TEST_DIR}/$(echo $c | sed "s/ \+/_/g" | sed "s/-D//g" | sed "s/[\/=]/_/g" | head -c 255)
-        mkdir -p ${BUILD_DIR}
-
-        echo "#!/bin/bash
-        scripts/build.sh $c \
-        " | sed 's/ \+/ /g' > ${BUILD_DIR}/repro.sh
-
-        chmod +x ${BUILD_DIR}/repro.sh
-
-        set +e
-        env \
-            BUILD_DIR=${BUILD_DIR} \
-            CI_USE_HTTPS=${CI_USE_HTTPS} \
-            SOURCE_DIR=${SOURCE_DIR} \
-            LOG_PATH=${BUILD_DIR}/log.txt \
-            BUILD_SCRIPT=${BUILD_DIR}/repro.sh \
-            ${SOURCE_DIR}/scripts/build_in_docker.sh
-
-        if test "$?" == 0
-        then
-            mv ${BUILD_DIR} ${TEST_DIR}/passed/$(basename ${BUILD_DIR})
-        else
-            mv ${BUILD_DIR} ${TEST_DIR}/failed/$(basename ${BUILD_DIR})
-        fi
-        set -e
-    done
-
-    if test -z "$(ls ${BUILD_DIR}/failed)"
-    then
-        exit 0
-    else
-        exit 1
-    fi
-}
-
 parse_from_cmakecache()
 {
     CMAKECACHE_PATH=${BUILD_DIR}/build-spe/CMakeCache.txt
@@ -212,6 +169,25 @@ get_repo_changes() {
   esac
 }
 
+wait_for_gdb() {
+    local host="$1"
+    local port="$2"
+    local timeout="${3:-30}"   # seconds (default 30)
+    local interval="${4:-1}"   # seconds (default 1)
+
+    local elapsed=0
+
+    while [ "$elapsed" -lt "$timeout" ]; do
+        if gdb-multiarch -q --batch -ex "target remote $host:$port" --ex "disconnect" &>/dev/null; then
+            return 0
+        fi
+        sleep "$interval"
+        elapsed=$((elapsed + interval))
+    done
+
+    return 1
+}
+
 set_default LOG_DIR $(mktemp -d)
 mkdir -p ${LOG_DIR}
 set_default LOG_PATH ${LOG_DIR}/log.txt
@@ -221,8 +197,8 @@ then
     log_cmd echo "Logging to ${LOG_PATH}"
 fi
 
-TESTS=()
-set_default TEST_DIR $(mktemp -d)
+set_default HOST "127.0.0.1"
+
 set_default CACHE_DIR /tmp/tfm/cache
 set_default FVP_BIN_DIR /opt/arm/fvp/bin
 
@@ -230,22 +206,28 @@ set_default BUILD_DIR ${SOURCE_DIR}/build
 set_default NS_BUILD_DIR ${BUILD_DIR}/build_test
 
 mkdir -p ${CACHE_DIR}
-mkdir -p ${TEST_DIR}
 mkdir -p ${SOURCE_DIR}
 mkdir -p ${BUILD_DIR}
 mkdir -p ${NS_BUILD_DIR}
 
 CACHE_DIR=$(realpath ${CACHE_DIR})
-TEST_DIR=$(realpath ${TEST_DIR})
 SOURCE_DIR=$(realpath ${SOURCE_DIR})
 BUILD_DIR=$(realpath ${BUILD_DIR})
 NS_BUILD_DIR=$(realpath ${NS_BUILD_DIR})
 
 export CACHE_DIR
-export TEST_DIR
 export SOURCE_DIR
 export BUILD_DIR
 export NS_BUILD_DIR
+
+if ! test -z "${CLEAN}"
+then
+    rm -rf ${NS_BUILD_DIR}/*
+    rm -rf ${BUILD_DIR}/*
+fi
+
+mkdir -p ${BUILD_DIR}
+mkdir -p ${NS_BUILD_DIR}
 
 set_default GIT_TAG HEAD
 set_default GIT_BEFORE_TAG ${GIT_TAG}~1
