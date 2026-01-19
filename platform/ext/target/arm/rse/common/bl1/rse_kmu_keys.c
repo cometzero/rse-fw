@@ -640,6 +640,7 @@ static enum tfm_plat_err_t derive_using_krtl_or_zero_key(const uint8_t *label,
     enum rse_kmu_slot_id_t input_slot;
     enum lcm_error_t lcm_err;
     uint32_t *key_buf;
+    bool use_zero_key;
 
     lcm_err = lcm_get_tp_mode(&LCM_DEV_S, &tp_mode);
     if (lcm_err != LCM_ERROR_NONE) {
@@ -655,18 +656,26 @@ static enum tfm_plat_err_t derive_using_krtl_or_zero_key(const uint8_t *label,
         return TFM_PLAT_ERR_SYSTEM_ERR;
     }
 
-    switch(tp_mode) {
-    case LCM_TP_MODE_PCI:
-        input_slot = (enum rse_kmu_slot_id_t)KMU_HW_SLOT_KRTL;
-        key_buf = NULL;
-        break;
-    case LCM_TP_MODE_TCI:
-        input_slot = (enum rse_kmu_slot_id_t)0;
-        key_buf = zero_key;
-        break;
-    default:
+    if ((tp_mode != LCM_TP_MODE_TCI) && (tp_mode != LCM_TP_MODE_PCI)) {
         FATAL_ERR(TFM_PLAT_ERR_KEY_DERIVATION_INVALID_TP_MODE);
         return (enum tfm_plat_err_t) TFM_PLAT_ERR_KEY_DERIVATION_INVALID_TP_MODE;
+    }
+
+#if LCM_VERSION == 1
+    /* RSE1.6 LCM has a dummy RTL key which
+     * can be used in the same way as the PCI key
+     */
+    use_zero_key = false;
+#elif LCM_VERSION == 0
+    use_zero_key = (tp_mode == LCM_TP_MODE_TCI);
+#endif
+
+    if (use_zero_key) {
+        input_slot = (enum rse_kmu_slot_id_t)0;
+        key_buf = zero_key;
+    } else {
+        input_slot = (enum rse_kmu_slot_id_t)KMU_HW_SLOT_KRTL;
+        key_buf = NULL;
     }
 
     plat_err = setup_key_from_derivation((enum kmu_hardware_keyslot_t)input_slot,

@@ -155,7 +155,14 @@ endif()
 ######################### Provisioning #########################################
 
 if (RSE_TP_MODE STREQUAL TCI)
-    set(RSE_RTL_KEY_PATH ${CMAKE_CURRENT_LIST_DIR}/provisioning/keys/krtl/tci_krtl.bin CACHE FILEPATH "Path to binary RTL key for encrypting provisioning bundles")
+    if (LCM_VERSION EQUAL 1)
+        # RSE1.6 uses a non-zero dummy TCI key which is accessible in the same way as the
+        # PCI key
+        set(RSE_RTL_KEY_PATH ${CMAKE_CURRENT_LIST_DIR}/provisioning/keys/krtl/tci_krtl_lcmv1.bin CACHE FILEPATH "Path to binary RTL key for encrypting provisioning bundles")
+    else ()
+        # For pre-RSE1.6 LCM, TCI key is not accessible and zero key is used instead
+        set(RSE_RTL_KEY_PATH ${CMAKE_CURRENT_LIST_DIR}/provisioning/keys/krtl/tci_krtl_lcmv0.bin CACHE FILEPATH "Path to binary RTL key for encrypting provisioning bundles")
+    endif()
 elseif (RSE_TP_MODE STREQUAL PCI AND TFM_DUMMY_PROVISIONING)
     set(RSE_RTL_KEY_PATH ${CMAKE_CURRENT_LIST_DIR}/provisioning/keys/krtl/pci_krtl_dummy.bin CACHE FILEPATH "Path to binary RTL key for encrypting provisioning bundles")
 endif()

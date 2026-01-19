@@ -70,15 +70,26 @@ static enum tfm_plat_err_t provision_derived_key(enum kmu_hardware_keyslot_t inp
     enum lcm_tp_mode_t tp_mode;
     uint32_t all_zero_key[32 / sizeof(uint32_t)] = {0};
     enum lcm_error_t lcm_err;
+    bool use_zero_key;
 
-    /* In TCI mode the KRTL isn't available, so substitute for the all-zero key
+    /* In LCM pre-RSE1.6 TCI mode the KRTL isn't available, so substitute for the all-zero key
      */
     lcm_err = lcm_get_tp_mode(&LCM_DEV_S, &tp_mode);
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }
 
-    if ((input_key == KMU_HW_SLOT_KRTL) && (tp_mode == LCM_TP_MODE_TCI) && (input_key_buf == NULL)) {
+#if LCM_VERSION == 1
+    /* RSE1.6 LCM has a dummy RTL key which
+     * can be used in the same way as the PCI key
+     */
+    use_zero_key = false;
+#elif LCM_VERSION == 0
+    use_zero_key = (input_key == KMU_HW_SLOT_KRTL) && (tp_mode == LCM_TP_MODE_TCI) &&
+                   (input_key_buf == NULL);
+#endif
+
+    if (use_zero_key) {
         input_key_buf = all_zero_key;
     }
 
