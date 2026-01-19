@@ -22,6 +22,11 @@
 #include <stdint.h>
 #include <assert.h>
 
+#if LCM_VERSION == 0
+#define LCM_DCU_PARITY
+#define LCM_DCU_PAIR_COUNT 13
+#endif
+
 #ifdef LCM_DCU_PARITY
 #define DCU_PARITY_ENABLED_MASK     0x55555555
 #define DCU_PARITY_DISABLED_MASK    0xAAAAAAAA
