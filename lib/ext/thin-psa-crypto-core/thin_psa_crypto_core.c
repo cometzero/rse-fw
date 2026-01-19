@@ -23,11 +23,12 @@
 #ifdef ALIASED_ITS_PARTITION_IS_BEING_BUILT
 #include "thin_psa_crypto_rename.h"
 #endif
+#include "dpa_hardened_word_copy.h"
 
 #include "psa/crypto.h"
 #include "psa_crypto_driver_wrappers.h"
 #include "psa_crypto_driver_wrappers_no_static.h"
-#if defined(MCUBOOT_BUILTIN_KEY)
+#if defined(MCUBOOT_BUILTIN_KEY) || defined(ALIASED_ITS_PARTITION_IS_BEING_BUILT)
 #include "tfm_plat_crypto_keys.h"
 #endif /* MCUBOOT_BUILTIN_KEY */
 #ifdef PSA_WANT_ALG_LMS
@@ -248,7 +249,7 @@ psa_status_t cc3xx_opaque_keys_attr_init(psa_key_attributes_t *attributes,
  */
 static psa_status_t get_builtin_key(psa_key_id_t key_id)
 {
-#if defined(MCUBOOT_BUILTIN_KEY)
+#if defined(MCUBOOT_BUILTIN_KEY) || defined(ALIASED_ITS_PARTITION_IS_BEING_BUILT)
     const tfm_plat_builtin_key_descriptor_t *desc_table = NULL;
     size_t number_of_keys = tfm_plat_builtin_key_get_desc_table_ptr(&desc_table);
     size_t idx;
@@ -265,7 +266,9 @@ static psa_status_t get_builtin_key(psa_key_id_t key_id)
 
             /* Load key */
             plat_err = desc_table[idx].loader_key_func(
-                desc_table[idx].loader_key_ctx, g_key_slot.buf, sizeof(g_key_data), &g_key_slot.len, &key_bits, &alg, &key_type);
+                desc_table[idx].loader_key_ctx, g_key_slot.buf,
+                sizeof(g_key_data), &g_key_slot.len,
+                &key_bits, &alg, &key_type);
 
             if (plat_err != TFM_PLAT_ERR_SUCCESS) {
                 return PSA_ERROR_GENERIC_ERROR;
@@ -719,6 +722,18 @@ EXTERNAL_PSA_API(psa_key_derivation_input_key,
     assert(!ctx->label_provided);
     assert(!ctx->context_provided);
 
+#ifdef ALIASED_ITS_PARTITION_IS_BEING_BUILT
+    if (is_key_builtin(key)) {
+        psa_status_t status = get_builtin_key(key);
+        if (status != PSA_SUCCESS) {
+            return status;
+        }
+
+        g_key_slot.is_valid = true;
+        g_key_slot.key_id = key;
+    }
+#endif
+
     ctx->key_provided = true;
     ctx->key = key;
 
@@ -878,13 +893,23 @@ psa_status_t psa_key_derivation_output_key(const psa_key_attributes_t *attribute
     const size_t key_bytes = PSA_BITS_TO_BYTES(psa_get_key_bits(attributes));
     assert(key_bytes <= operation->capacity);
 
+    /* Ensure do not overwrite g_key_data, because it stores the seed key */
+    uint32_t output_key_data[ROUND_UP(THINCORE_SLOT_DATA_MAX_BYTES, sizeof(uint32_t)) / sizeof(uint32_t)];
+    memset(output_key_data, 0, sizeof(output_key_data));
+
     status = psa_key_derivation_output_bytes(operation,
-                                             (uint8_t *)g_key_data,
+                                             (uint8_t *)output_key_data,
                                              key_bytes);
     if (status != PSA_SUCCESS) {
         psa_key_derivation_abort(operation);
         return status;
     }
+
+    psa_destroy_key(g_key_slot.key_id);
+
+    /* Overwrite the g_key_data with the derived key */
+    assert((key_bytes / sizeof(uint32_t)) % sizeof(uint32_t) == 0);
+    dpa_hardened_word_copy(g_key_data, output_key_data, key_bytes / sizeof(uint32_t));
 
     /* Import the freshly-derived key into the thin core slot */
     status = psa_import_key(attributes, (uint8_t *)g_key_data, key_bytes, key);
