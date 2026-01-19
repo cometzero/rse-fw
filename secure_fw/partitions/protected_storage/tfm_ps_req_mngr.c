@@ -21,7 +21,7 @@
 
 static const psa_msg_t *p_msg;
 
-static psa_status_t tfm_ps_set_req(const psa_msg_t *msg)
+psa_status_t tfm_ps_set_req(const psa_msg_t *msg)
 {
     psa_storage_uid_t uid;
     int32_t client_id;
@@ -55,7 +55,7 @@ static psa_status_t tfm_ps_set_req(const psa_msg_t *msg)
     return tfm_ps_set(client_id, uid, msg->in_size[1], create_flags);
 }
 
-static psa_status_t tfm_ps_get_req(const psa_msg_t *msg)
+psa_status_t tfm_ps_get_req(const psa_msg_t *msg)
 {
     psa_storage_uid_t uid;
     uint32_t data_offset;
@@ -88,7 +88,7 @@ static psa_status_t tfm_ps_get_req(const psa_msg_t *msg)
                       &p_data_length);
 }
 
-static psa_status_t tfm_ps_get_info_req(const psa_msg_t *msg)
+psa_status_t tfm_ps_get_info_req(const psa_msg_t *msg)
 {
     psa_storage_uid_t uid;
 
@@ -115,7 +115,7 @@ static psa_status_t tfm_ps_get_info_req(const psa_msg_t *msg)
     return status;
 }
 
-static psa_status_t tfm_ps_remove_req(const psa_msg_t *msg)
+psa_status_t tfm_ps_remove_req(const psa_msg_t *msg)
 {
     psa_storage_uid_t uid;
     size_t num = 0;

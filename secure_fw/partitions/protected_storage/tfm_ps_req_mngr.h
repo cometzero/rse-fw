@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2022, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -12,10 +12,92 @@
 
 #include "psa/client.h"
 #include "psa/protected_storage.h"
+#include "psa/service.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/**
+ * \brief Handles a Protected Storage set (write/create) service request.
+ *
+ * \param[in] msg  PSA message for the request.
+ *
+ * \note Expected iovec layout:
+ *       - invec[0]: psa_storage_uid_t uid (msg->in_size[0] == sizeof(uid))
+ *       - invec[1]: asset data (msg->in_size[1] bytes)
+ *       - invec[2]: psa_storage_create_flags_t create_flags
+ *                  (msg->in_size[2] == sizeof(create_flags))
+ *
+ * \return A status indicating the success/failure of the operation as specified
+ *         in \ref psa_status_t.
+ *
+ * \retval PSA_ERROR_PROGRAMMER_ERROR  The message iovec sizes are invalid or
+ *                                    the input arguments could not be read.
+ *
+ * \see tfm_ps_set() for additional possible return values.
+ */
+psa_status_t tfm_ps_set_req(const psa_msg_t *msg);
+
+/**
+ * \brief Handles a Protected Storage get (read) service request.
+ *
+ * \param[in] msg  PSA message for the request.
+ *
+ * \note Expected iovec layout:
+ *       - invec[0]: psa_storage_uid_t uid (msg->in_size[0] == sizeof(uid))
+ *       - invec[1]: uint32_t data_offset (msg->in_size[1] == sizeof(uint32_t))
+ *       - outvec[0]: output buffer for asset data (msg->out_size[0] bytes)
+ *
+ * \return A status indicating the success/failure of the operation as specified
+ *         in \ref psa_status_t.
+ *
+ * \retval PSA_ERROR_PROGRAMMER_ERROR  The message iovec sizes are invalid or
+ *                                    the input arguments could not be read.
+ *
+ * \see tfm_ps_get() for additional possible return values.
+ */
+psa_status_t tfm_ps_get_req(const psa_msg_t *msg);
+
+/**
+ * \brief Handles a Protected Storage get_info (metadata) service request.
+ *
+ * \param[in] msg  PSA message for the request.
+ *
+ * \note Expected iovec layout:
+ *       - invec[0]: psa_storage_uid_t uid (msg->in_size[0] == sizeof(uid))
+ *       - outvec[0]: struct psa_storage_info_t info
+ *                    (msg->out_size[0] == sizeof(struct psa_storage_info_t))
+ *
+ * \note On success, the \c info structure is written to outvec[0].
+ *
+ * \return A status indicating the success/failure of the operation as specified
+ *         in \ref psa_status_t.
+ *
+ * \retval PSA_ERROR_PROGRAMMER_ERROR  The message iovec sizes are invalid or
+ *                                    the input arguments could not be read.
+ *
+ * \see tfm_ps_get_info() for additional possible return values.
+ */
+psa_status_t tfm_ps_get_info_req(const psa_msg_t *msg);
+
+/**
+ * \brief Handles a Protected Storage remove (delete) service request.
+ *
+ * \param[in] msg  PSA message for the request.
+ *
+ * \note Expected iovec layout:
+ *       - invec[0]: psa_storage_uid_t uid (msg->in_size[0] == sizeof(uid))
+ *
+ * \return A status indicating the success/failure of the operation as specified
+ *         in \ref psa_status_t.
+ *
+ * \retval PSA_ERROR_PROGRAMMER_ERROR  The message iovec sizes are invalid or
+ *                                    the input arguments could not be read.
+ *
+ * \see tfm_ps_remove() for additional possible return values.
+ */
+psa_status_t tfm_ps_remove_req(const psa_msg_t *msg);
 
 /**
  * \brief Takes an input buffer containing asset data and writes
