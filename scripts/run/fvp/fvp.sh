@@ -196,6 +196,7 @@ then
     FVP_ARGS="${FVP_ARGS} \
         --iris-server \
         --iris-port ${IRIS_PORT} \
+        --print-port-number \
     "
     if test -z "${IRIS_START_PAUSED}"
     then
