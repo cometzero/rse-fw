@@ -35,3 +35,9 @@
 	branch = main
 [submodule "mcuboot"]
 	shallow = true
+[submodule "platform/ext/target/arm/rse/common/unittests/framework/cmock/repo"]
+	path = platform/ext/target/arm/rse/common/unittests/framework/cmock/repo
+	url = ../ext/cmock.git
+[submodule "platform/ext/target/arm/rse/common/unittests/framework/unity/repo"]
+	path = platform/ext/target/arm/rse/common/unittests/framework/unity/repo
+	url = ../ext/unity.git

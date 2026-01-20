@@ -15,7 +15,6 @@ if (NOT DEFINED TFM_ROOT_DIR)
 endif()
 
 list(APPEND CMAKE_MODULE_PATH ${TFM_ROOT_DIR}/cmake)
-include(remote_library)
 
 project(
     "Unit Tests"

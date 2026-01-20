@@ -65,7 +65,7 @@ Building all available tests
 ----------------------------
 
 .. code:: sh
-
+       $ git -C <tfm-root-dir> submodule update --init --recursive
        $ cmake -GNinja -S unittests -B <build-dir> \
                        -DTFM_ROOT_DIR=<tfm-root-dir> \
                        -DTFM_UNITTESTS_PATHS=<path1;path2;...>
