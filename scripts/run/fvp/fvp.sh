@@ -4,18 +4,20 @@ echo "Running $FVP: $(${FVP} --version | head -n 2)"
 
 # Cache params once
 FVP_LIST_PARAMS="$(${FVP} --list-params)"
+FVP_PARAM_NAMES="$(printf '%s\n' "${FVP_LIST_PARAMS}" | awk '{print $1}')"
 
 # Discover RSE prefixes once
-RSE_PREFIXES="$(printf '%s\n' "${FVP_LIST_PARAMS}" \
-  | grep "\.rse\.CFGDTCMSZ" \
-  | sed 's/\.rse\..*/.rse/g')"
+RSE_PREFIXES="$(printf '%s\n' "${FVP_PARAM_NAMES}" \
+  | grep -E '(\.rse\.|rseil\.|rseil\.rse\.)' \
+  | sed -E 's/(.*rseil\.rse)\..*/\1/; t; s/(.*rseil)\..*/\1/; t; s/(.*\.rse)\..*/\1/' \
+  | sort -u)"
 
 # ---- Helpers ---------------------------------------------------------------
 
 # True if parameter exists in --list-params output as "<name>=..."
 fvp_param_exists() {
     local name="$1"
-    printf '%s\n' "${FVP_LIST_PARAMS}" | awk '{print $1}' | grep "${name}" &>/dev/null
+    printf '%s\n' "${FVP_PARAM_NAMES}" | grep "${name}" &>/dev/null
 }
 
 # Append "--parameter name=value" if param exists and value is non-empty
@@ -57,8 +59,7 @@ configure_rse_diagnostics() {
     local rse_prefix diag d val
 
     for rse_prefix in ${RSE_PREFIXES}; do
-        for diag in $(printf '%s\n' "${FVP_LIST_PARAMS}" \
-            | awk '{print $1}' \
+        for diag in $(printf '%s\n' "${FVP_PARAM_NAMES}" \
             | grep "${rse_prefix}.*diagnostics=" \
             | sed 's/=.*//g'); do
 
@@ -160,7 +161,7 @@ configure_rse_instances() {
     done
 }
 
-UARTS=$(${FVP} --list-params | awk '{print $1}' | grep -i "uart.*out_file" | sed 's/.out_file=.*//g')
+UARTS=$(printf '%s\n' "${FVP_PARAM_NAMES}" | grep -i "uart.*out_file" | sed 's/.out_file=.*//g')
 for uart in ${UARTS}
 do
     fvp_add_param_if_exists "${uart}.out_file" "${LOG_DIR}/${uart}_output.txt"
@@ -169,7 +170,7 @@ do
     stdbuf -o L tail -f ${LOG_DIR}/${uart}_output.txt | stdbuf -o 0 awk "{print \"[${uart}]: \" \$0 }" | tee -a ${LOG_DIR}/uart.txt &
 done
 
-for terminal in $(${FVP} --list-params | awk '{print $1}' | grep "start_telnet=" | sed 's/.start_telnet=.*//g')
+for terminal in $(printf '%s\n' "${FVP_PARAM_NAMES}" | grep "start_telnet=" | sed 's/.start_telnet=.*//g')
 do
     fvp_add_param_if_exists "${terminal}.quiet" "1"
     fvp_add_param_if_exists "${terminal}.start_telnet" "0"
@@ -177,7 +178,7 @@ done
 
 if test -z ${VISUALIZE}
 then
-    for disable_vis in $(${FVP} --list-params | awk '{print $1}' | grep "disable[-_]visualisation=" | sed 's/=.*//g')
+    for disable_vis in $(printf '%s\n' "${FVP_PARAM_NAMES}" | grep "disable[-_]visualisation=" | sed 's/=.*//g')
     do
         fvp_add_param_if_exists "${disable_vis}" "1"
     done
