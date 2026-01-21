@@ -38,6 +38,7 @@ jq --rawfile files <(echo "${CHANGED_FILES}") '
 if test "$(jq length ${FILTERED_COMMANDS_FILE})" -ne 0
 then
     cppcheck \
+        --error-exitcode=1 \
         --enable=all \
         --library=${SCRIPT_DIR}/arm-cortex-m.cfg \
         --inline-suppr \
