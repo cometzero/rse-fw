@@ -178,3 +178,8 @@ out_err:
 
     return TFM_PLAT_ERR_UNSUPPORTED;
 }
+
+uint32_t comms_get_bus_attr(uint64_t phys_addr)
+{
+    return ATU_ENCODE_ATTRIBUTES_SECURE_PAS;
+}

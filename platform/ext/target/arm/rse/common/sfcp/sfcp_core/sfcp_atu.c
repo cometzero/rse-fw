@@ -13,6 +13,7 @@
 #include "platform_base_address.h"
 #include "prix64.h"
 #include "tfm_utils.h"
+#include "sfcp_permissions_hal.h"
 
 struct comms_atu_region_params_t {
     uint32_t log_addr;
@@ -105,7 +106,8 @@ static enum tfm_plat_err_t setup_region_for_host_buf(uint64_t host_addr, uint32_
         return TFM_PLAT_ERR_INVALID_INPUT;
     }
 
-    region_params->out_bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS;
+    region_params->out_bus_attr = comms_get_bus_attr(region_params->phys_addr);
+
     atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S, region_params->phys_addr,
                                              region_params->size, region_params->out_bus_attr,
                                              &region_params->log_addr, &region_params->size);

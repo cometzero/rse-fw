@@ -10,6 +10,8 @@
 
 #include <assert.h>
 
+#include "host_device_definition.h"
+
 #include "psa/client.h"
 #include "tfm_plat_defs.h"
 #include "sfcp_atu_hal.h"
@@ -130,6 +132,14 @@ enum tfm_plat_err_t comms_permissions_memory_check(sfcp_node_id_t node_id, uint6
  */
 enum tfm_plat_err_t comms_permissions_service_check(psa_handle_t handle, const psa_invec *in_vec,
                                                     size_t in_len, int32_t type);
+
+/**
+ * \brief API to get the bus attribute for a given physical address
+ *
+ * \param[in] phys_addr    Physical address
+ * \retval    bus attribute
+ */
+uint32_t comms_get_bus_attr(uint64_t phys_addr);
 
 #ifdef __cplusplus
 }
