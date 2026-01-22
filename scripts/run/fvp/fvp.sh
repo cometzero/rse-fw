@@ -165,6 +165,22 @@ configure_rse_instances() {
     done
 }
 
+configure_tarmac_trace_args () {
+    local trace_name
+    local base_fvp_name
+
+    set_default TARMAC_TRACE_PLUGIN "${FVP}_plugins/TarmacTrace.so"
+    base_fvp_name="$(basename ${FVP})"
+    # Strip FVP_ and only configure tracing for primary RSE
+    trace_name="${base_fvp_name#FVP_}.${PRIMARY_RSE_PREFIX}.cpu"
+
+    FVP_ARGS="${FVP_ARGS} \
+        --plugin ${TARMAC_TRACE_PLUGIN} \
+        -C TRACE.TarmacTrace.trace-inst-stem=${trace_name} \
+        -C TRACE.TarmacTrace.trace-file=${TARMAC_TRACE_OUTPUT_FILE_RAW} \
+    "
+}
+
 UARTS=$(printf '%s\n' "${FVP_PARAM_NAMES}" | grep -i "uart.*out_file" | sed 's/.out_file=.*//g')
 for uart in ${UARTS}
 do
@@ -187,6 +203,10 @@ then
     do
         fvp_add_param_if_exists "${disable_vis}" "1"
     done
+fi
+
+if ! test -z "${COLLECT_CODE_COVERAGE}"; then
+    configure_tarmac_trace_args
 fi
 
 if ! test -z "${IRIS}"

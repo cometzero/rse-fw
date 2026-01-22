@@ -211,6 +211,10 @@ then
     log_cmd echo "Logging to ${LOG_PATH}"
 fi
 
+set_default TARMAC_TRACE_OUTPUT_FILE_RAW "${LOG_DIR}/tarmac_trace_output_raw.txt"
+set_default TARMAC_TRACE_OUTPUT_FILE_SHORT "${LOG_DIR}/tarmac_trace_output_short.txt"
+set_default CODE_COVERAGE_HTML_OUTPUT_DIR "${LOG_DIR}/html"
+
 set_default HOST "127.0.0.1"
 
 set_default CACHE_DIR /tmp/tfm/cache
