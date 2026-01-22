@@ -33,6 +33,9 @@
 	path = lib/ext/tf-m-tests/repo
 	url = ../tf-m-tests.git
 	branch = main
+[submodule "lib/ext/tf-m-tools/repo"]
+	path = lib/ext/tf-m-tools/repo
+	url = https://review.trustedfirmware.org/TF-M/tf-m-tools
 [submodule "mcuboot"]
 	shallow = true
 [submodule "platform/ext/target/arm/rse/common/unittests/framework/cmock/repo"]

@@ -9,6 +9,12 @@ source ${SOURCE_DIR}/tools/util.sh
 # Set the chechpatch executable
 set_default CHECKPATCH "/opt/checkpatch/checkpatch.pl"
 
+# Directories that should be excluded from the checkpatch
+# run
+CHECKPATCH_EXCLUDE_DIRS=(   \
+    "lib/ext/tf-m-tools"    \
+)
+
 if ! test -e ${CHECKPATCH}
 then
     echo "Skipped - checkpatch.pl not found at ${CHECKPATCH}"
@@ -16,7 +22,7 @@ then
 fi
 
 set +e
-get_repo_changes full "${GIT_BEFORE_TAG}" "${GIT_TAG}" | \
+get_repo_changes full "${GIT_BEFORE_TAG}" "${GIT_TAG}" "${CHECKPATCH_EXCLUDE_DIRS[@]}" | \
     $CHECKPATCH \
         --terse \
         --no-tree \

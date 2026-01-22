@@ -18,7 +18,14 @@ get_changed_paths() {
     git -C ${SOURCE_DIR} diff --name-only "${GIT_BEFORE_TAG}..${GIT_TAG}"
 }
 
-set_default CHANGED_FILES "$(get_repo_changes name-only "${GIT_BEFORE_TAG}" "${GIT_TAG}")"
+# tf-m-tools contains binary files which generate false positives
+# in agrep search
+BANNED_STRINGS_EXCLUDE_DIRS=(   \
+    "lib/ext/tf-m-tools"        \
+)
+
+set_default CHANGED_FILES \
+"$(get_repo_changes name-only "${GIT_BEFORE_TAG}" "${GIT_TAG}" "${BANNED_STRINGS_EXCLUDE_DIRS[@]}")"
 
 COMMIT_FILE=$(mktemp)
 git -C ${SOURCE_DIR} log ${GIT_BEFORE_TAG}..${GIT_TAG} > ${COMMIT_FILE}

@@ -58,8 +58,8 @@ get_unused_port()
 }
 
 # Usage:
-#   get_repo_changes name-only   "$GIT_BEFORE_TAG" "$GIT_TAG"
-#   get_repo_changes full        "$GIT_BEFORE_TAG" "$GIT_TAG"
+#   get_repo_changes name-only   "$GIT_BEFORE_TAG" "$GIT_TAG" [EXCLUDE_PATH ...]
+#   get_repo_changes full        "$GIT_BEFORE_TAG" "$GIT_TAG" [EXCLUDE_PATH ...]
 #
 # Output:
 #   - name-only: newline-separated paths (repo-relative), with submodule paths expanded
@@ -68,6 +68,20 @@ get_repo_changes() {
   local mode="${1:?mode must be 'name-only' or 'full'}"
   local before_ref="${2:?before ref required}"
   local after_ref="${3:?after ref required}"
+  shift 3
+
+  local exclude_specs=()
+  while [ "$#" -gt 0 ]; do
+    if [ -n "$1" ]; then
+      exclude_specs+=(":(exclude)$1")
+    fi
+    shift
+  done
+
+  local diff_pathspec=()
+  if [ "${#exclude_specs[@]}" -gt 0 ]; then
+    diff_pathspec+=(-- . "${exclude_specs[@]}")
+  fi
 
   local empty_tree="4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
@@ -141,7 +155,7 @@ get_repo_changes() {
 
   case "$mode" in
     name-only)
-      git -C "${SOURCE_DIR}" diff --name-only "${before_ref}..${after_ref}" \
+      git -C "${SOURCE_DIR}" diff --name-only "${before_ref}..${after_ref}" "${diff_pathspec[@]}" \
       | while IFS= read -r p; do
           [ -n "$p" ] || continue
           if _is_submodule_path "$p"; then
@@ -152,10 +166,10 @@ get_repo_changes() {
         done
       ;;
     full)
-      git -C "${SOURCE_DIR}" diff --no-ext-diff "${before_ref}..${after_ref}" \
+      git -C "${SOURCE_DIR}" diff --no-ext-diff "${before_ref}..${after_ref}" "${diff_pathspec[@]}" \
         | sed -E "s~^([+-]{3}[[:space:]]+)(a/|b/)?~\1\2${SOURCE_DIR}/~"
 
-      git -C "${SOURCE_DIR}" diff --name-only "${before_ref}..${after_ref}" \
+      git -C "${SOURCE_DIR}" diff --name-only "${before_ref}..${after_ref}" "${diff_pathspec[@]}" \
       | while IFS= read -r p; do
           [ -n "$p" ] || continue
           _is_submodule_path "$p" || continue
