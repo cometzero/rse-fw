@@ -224,12 +224,12 @@ FVP_ARGS="${FVP_ARGS} ${RSE_EXTRA_FVP_ARGS}"
 echo "====================== Starting output ======================"
 
 stdbuf -o L ${FVP} ${FVP_ARGS} | stdbuf -o 0 awk '{print "\033[35m[FVP]: " $0 "\033[0m"}' &
-FVP_PID="$!"
+FVP_PGRP="$!"
 
 cleanup() {
     set +m
     for pg in "${PGRPS[@]}"; do kill -TERM -- "-$pg" &>/dev/null || true; done
-    kill -9 ${FVP_PID} &>/dev/null
+    kill -9 -- "-${FVP_PGRP}" &>/dev/null
 }
 
 trap cleanup EXIT
