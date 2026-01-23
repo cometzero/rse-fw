@@ -36,7 +36,8 @@ target_link_libraries(tfm_test_suite_extra_bl1_1
 
 if(RSE_HAS_SE_DEV_SOFT_LCS)
     set(PLAT_RSE_DCU_SE_DEV_ENABLE_DEFS
-        PLAT_RSE_DCU_SE_DEV_ENABLE0_VALUE=0x55555555 # Do not set parity bits
+        # Do not set parity bits, make sure to work both for TCI and PCI
+        PLAT_RSE_DCU_SE_DEV_ENABLE0_VALUE=0x54555555
         PLAT_RSE_DCU_SE_DEV_ENABLE1_VALUE=0xAAAAAAAA
         PLAT_RSE_DCU_SE_DEV_ENABLE2_VALUE=0x01234567
         PLAT_RSE_DCU_SE_DEV_ENABLE3_VALUE=0x89ABCDEF

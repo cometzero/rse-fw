@@ -452,6 +452,18 @@ static struct conditional_test_t state_transitions[] = {
             "Provisioning transition from Virgin TP mode to TCI or PCI mode"
         },
     },
+#ifdef RSE_SKU_ENABLED
+    {
+        .any_tp_mode = true,
+        .lcs = LCM_LCS_CM,
+        .sp_enabled = LCM_FALSE,
+        .test = {
+            &test_bl1_rse_sku_set_cm_policies,
+            "RSE_BL1_1_SKU_SET_CM_POLICIES",
+            "Setting test values for cm policies"
+        },
+    },
+#endif /* RSE_SKU_ENABLED */
     {
         .any_tp_mode = true,
         .lcs = LCM_LCS_CM,
@@ -473,16 +485,6 @@ static struct conditional_test_t state_transitions[] = {
         },
     },
 #ifdef RSE_SKU_ENABLED
-    {
-        .any_tp_mode = true,
-        .lcs = LCM_LCS_CM,
-        .sp_enabled = LCM_FALSE,
-        .test = {
-            &test_bl1_rse_sku_set_cm_policies,
-            "RSE_BL1_1_SKU_SET_CM_POLICIES",
-            "Setting test values for cm policies"
-        },
-    },
     {
         .any_tp_mode = true,
         .lcs = LCM_LCS_DM,

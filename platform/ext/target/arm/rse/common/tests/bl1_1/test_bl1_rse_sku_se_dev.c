@@ -25,12 +25,14 @@
  */
 void test_bl1_rse_sku_set_cm_policies(struct test_result_t *ret)
 {
-    enum tfm_plat_err_t plat_err;
+    enum lcm_error_t lcm_err;
     uint32_t policies_flags = TEST_FEATURE_CONTROL_BITS << 8;
+    uint32_t offset =
+        sizeof(struct rse_otp_header_area_t) + offsetof(struct rse_otp_cm_area_t, cm_policies);
 
-    plat_err = lcm_otp_write(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_CM->cm_policies),
-                             sizeof(policies_flags), (uint8_t *)&policies_flags);
-    TEST_ASSERT(plat_err == TFM_PLAT_ERR_SUCCESS,
+    lcm_err = lcm_otp_write(&LCM_DEV_S, offset, sizeof(policies_flags),
+                            (uint8_t *)&policies_flags);
+    TEST_ASSERT(lcm_err == LCM_ERROR_NONE,
                 "Failed to write cm policies to otp");
 
     ret->val = TEST_PASSED;
@@ -186,8 +188,10 @@ void test_bl1_rse_sku_se_dev(struct test_result_t *ret)
                         "DCU lines has been changed unexpectedly");
             TEST_ASSERT(new_dcu_lines[2] == orig_dcu_lines[2],
                         "DCU lines has been changed unexpectedly");
-            TEST_ASSERT(new_dcu_lines[3] == orig_dcu_lines[3],
-                        "DCU lines has been changed unexpectedly");
+            /*
+             * Feature control and CM_POLICICIES are set in OTP, which affects DCU line 3.
+             * Do not test that line in this case.
+             */
         }
     }
 
