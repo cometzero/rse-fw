@@ -1,11 +1,12 @@
 /*
- * Copyright (c) 2022-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
  */
 
 #include <assert.h>
+#include "cmsis.h"
 #include "tfm_hal_device_header.h"
 #include "rse_persistent_data.h"
 
@@ -30,6 +31,9 @@ __NO_RETURN void tfm_hal_system_reset(uint32_t sw_reset_syn_value)
     /* Persistent data should be initialised before the first reset */
     assert(RSE_GET_PERSISTENT_DATA_INITIALIZED_FLAG());
 #endif
+
+    /* Write persistent data back from the dcache prior to reset to avoid data loss.*/
+    SCB_CleanDCache_by_Addr((void *)RSE_PERSISTENT_DATA, sizeof(*RSE_PERSISTENT_DATA));
 
     __DSB();
     rse_sysctrl->swreset = SYSCTRL_SWRESET_SWRESETREQ_MASK |
