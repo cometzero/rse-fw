@@ -245,7 +245,7 @@ set(RSE_PROVISION_TRNG_CONFIG               ON  CACHE BOOL   "Whether the TRNG c
 set(RSE_TRNG_DEFAULT 0 32 32 32 32)
 set(RSE_TRNG_CONFIG "${RSE_TRNG_DEFAULT}"       CACHE STRING "[0]: ROSC in use [1-4]: Subsample count for each ROSC, Maximum 4 ROSCs")
 
-set(RSE_PROVISION_SP800_90B_ENTROPY_PARAMS  ON  CACHE BOOL   "Whether the SP800-90B entropy test thresholds are provisioned in OTP")
+set(RSE_PROVISION_SP800_90B_ENTROPY_PARAMS  OFF CACHE BOOL   "Whether the SP800-90B entropy test thresholds are provisioned in OTP")
 # Default config values do not matter on FVP, assume H = 0.5 bits/sample for consistency
 set(RSE_ENTROPY_DEFAULT 821 81)
 set(RSE_ENTROPY_PARAMS "${RSE_ENTROPY_DEFAULT}" CACHE STRING "[0]: high_threshold, [1]: repetition_count")
