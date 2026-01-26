@@ -241,6 +241,8 @@ configure_rse_diagnostics
 configure_rse_instances
 FVP_ARGS="${FVP_ARGS} ${RSE_EXTRA_FVP_ARGS}"
 
+echo "${FVP} ${FVP_ARGS}" > ${LOG_DIR}/run_fvp_with_args.sh
+
 echo "====================== Starting output ======================"
 
 stdbuf -o L ${FVP} ${FVP_ARGS} | stdbuf -o 0 awk '{print "\033[35m[FVP]: " $0 "\033[0m"}' &
