@@ -467,25 +467,6 @@ attest_add_platform_config_claim(struct attest_token_encode_ctx *token_ctx)
 #endif /* ATTEST_TOKEN_PROFILE_ARM_CCA */
 
 /*!
- * \brief Static function to add the nonce claim to attestation token.
- *
- * \param[in]  token_ctx  Token encoding context
- * \param[in]  nonce      Pointer to buffer which stores the challenge
- *
- * \return Returns error code as specified in \ref psa_attest_err_t
- */
-static enum psa_attest_err_t
-attest_add_nonce_claim(struct attest_token_encode_ctx   *token_ctx,
-                       const struct q_useful_buf_c      *nonce)
-{
-    attest_token_encode_add_bstr(token_ctx,
-                                 IAT_NONCE,
-                                 nonce);
-
-    return PSA_ATTEST_ERR_SUCCESS;
-}
-
-/*!
  * \brief Static function to verify the input challenge size
  *
  *  Only discrete sizes are accepted.
@@ -608,8 +589,8 @@ static enum psa_attest_err_t attest_get_t_cose_algorithm(
  * \return Returns error code as specified in \ref psa_attest_err_t
  */
 static enum psa_attest_err_t
-attest_create_token(struct q_useful_buf_c *challenge,
-                    struct q_useful_buf   *token,
+attest_create_token(const struct q_useful_buf_c *challenge,
+                    const struct q_useful_buf   *token,
                     struct q_useful_buf_c *completed_token)
 {
     enum psa_attest_err_t attest_err = PSA_ATTEST_ERR_SUCCESS;
@@ -637,11 +618,9 @@ attest_create_token(struct q_useful_buf_c *challenge,
         goto error;
     }
 
-    attest_err = attest_add_nonce_claim(&attest_token_ctx,
-                                        challenge);
-    if (attest_err != PSA_ATTEST_ERR_SUCCESS) {
-        goto error;
-    }
+    attest_token_encode_add_bstr(&attest_token_ctx,
+                                 IAT_NONCE,
+                                 challenge);
 
     for (i = 0; i < ARRAY_SIZE(claim_query_funcs); ++i) {
         /* Calling the attest_add_XXX_claim functions */
