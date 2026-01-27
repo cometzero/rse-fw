@@ -131,7 +131,6 @@ static enum tfm_plat_err_t construct_failure_reply(struct rse_handshake_msg *msg
 static enum tfm_plat_err_t exchange_vhuk_seeds_client(uint32_t rse_id, uint32_t *vhuk_seeds_buf)
 {
     enum tfm_plat_err_t plat_err;
-    cc3xx_err_t cc_err;
     uint32_t vhuk_seed[VHUK_SEED_WORD_SIZE];
     struct rse_handshake_msg *rse_handshake_msg;
     struct sfcp_packet_t *msg;
