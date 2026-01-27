@@ -319,7 +319,7 @@ enum mhu_error_t mhu_send_data(void *mhu_sender_dev, const uint8_t *send_buffer,
     struct mhu_v3_x_dev_t *dev = (struct mhu_v3_x_dev_t *)mhu_sender_dev;;
     uint8_t num_channels;
     uint8_t chan = 0;
-    uint32_t *buffer;
+    const uint32_t *buffer;
     uint32_t t_buffer;
     size_t bytes_left;
 
