@@ -68,8 +68,11 @@ static psa_status_t builtin_key_get_slot(psa_key_id_t key_id, psa_drv_slot_numbe
  * \brief This functions returns the attributes of the key interrogating the
  *        platform HAL
  */
-static psa_status_t builtin_key_get_attributes(
-        struct tfm_builtin_key_t *key_slot, int32_t user, psa_key_id_t key_id, psa_key_attributes_t *attr)
+static psa_status_t
+builtin_key_get_attributes(const struct tfm_builtin_key_t *key_slot,
+                           int32_t user, psa_key_id_t key_id,
+                           psa_key_attributes_t *attr)
+
 {
     psa_key_usage_t usage = 0x0;
 
