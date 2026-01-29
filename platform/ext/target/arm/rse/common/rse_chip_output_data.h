@@ -19,7 +19,7 @@ extern "C" {
 /**
  * @brief The hashing algorithm used by the COD module is always SHA-384
  */
-#define DMA_ICS_HASH_SIZE 48
+#define RSE_COD_DMA_ICS_HASH_SIZE (48)
 
 /**
  * @brief The size of the public part of the RAK key must match whatever
@@ -29,29 +29,38 @@ extern "C" {
  *        type
  */
 #ifdef RSE_OTP_HAS_COD_RAK_PUB
-#define RAK_PUB_SIZE RSE_OTP_COD_RAK_PUB_SIZE
+#define RSE_COD_RAK_PUB_SIZE RSE_OTP_COD_RAK_PUB_SIZE
 #else
-#define RAK_PUB_SIZE (96)
+#define RSE_COD_RAK_PUB_SIZE (96)
 #endif
 
 #ifndef __PACKED_STRUCT
 #define __PACKED_STRUCT struct __attribute__((packed))
 #endif /* PACKED_STRUCT */
 
+/**
+ * @brief Fields over which to compute the CMAC authentication code, this
+ *        structure is part of what is outputted by the device as Chip
+ *        Output Data (COD)
+ */
 __PACKED_STRUCT rse_chip_output_data_fields_t {
-    uint8_t  soc_uid[12];
-    uint32_t soc_family_id;
-    uint8_t  soc_ieee_ecid[16];
-    uint32_t soc_die_id;
-    uint8_t  rak_pub[RAK_PUB_SIZE];
-    uint32_t cm_prov_blob_version;
-    uint8_t  bl1_2_hash[RSE_OTP_BL1_2_HASH_SIZE];
-    uint8_t  dma_ics_hash[DMA_ICS_HASH_SIZE];
+    uint8_t  soc_uid[12];                             /*!< SoC UID */
+    uint32_t soc_family_id;                           /*!< SoC Family ID */
+    uint8_t  soc_ieee_ecid[16];                       /*!< SoC IEEE-ECID */
+    uint32_t soc_die_id;                              /*!< SoC die ID */
+    uint8_t  rak_pub[RSE_COD_RAK_PUB_SIZE];           /*!< Public component of RAK key */
+    uint32_t cm_prov_blob_version;                    /*!< CM provisioning blob version */
+    uint8_t  bl1_2_hash[RSE_OTP_BL1_2_HASH_SIZE];     /*!< Hash of BL1-2 */
+    uint8_t  dma_ics_hash[RSE_COD_DMA_ICS_HASH_SIZE]; /*!< Hash of the DMA ICS in OTP */
 };
 
+/**
+ * @brief Authenticated COD structure
+ *
+ */
 __PACKED_STRUCT rse_chip_output_data_structure_t {
-    uint8_t cod_cmac[RSE_OTP_COD_CMAC_SIZE];
-    struct rse_chip_output_data_fields_t cod_fields;
+    uint8_t cod_cmac[RSE_OTP_COD_CMAC_SIZE];         /*!< CMAC computed over \a cod_fields */
+    struct rse_chip_output_data_fields_t cod_fields; /*!< Parameters to authenticate */
 };
 
 /**
