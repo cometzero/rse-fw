@@ -1,5 +1,5 @@
 #-------------------------------------------------------------------------------
-# Copyright (c) 2020-2022, Arm Limited. All rights reserved.
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
@@ -25,6 +25,7 @@ target_include_directories(tfm_test_suite_its_ns
 target_compile_definitions(tfm_test_suite_its_ns
     PRIVATE
         DOMAIN_NS=1
+        $<$<BOOL:${TEST_NS_S_ITS_TESTS_ENABLED}>:TEST_NS_S_ITS_TESTS_ENABLED>
     INTERFACE
         TEST_NS_ITS
 )

@@ -66,6 +66,12 @@ string(APPEND NS_TEST_CONFIG_OPTIONS
        "set(EXTRA_NS_TEST_SUITE_PATH \"${EXTRA_NS_TEST_SUITE_PATH}\"  CACHE PATH \"List of extra non-secure test suites directories. An extra test suite folder contains source code, CMakeLists.txt and cmake configuration file\")\r\n"
 )
 
+# Signal from S test side to NS test side whether S PS/ITS tests are enabled
+string(APPEND NS_TEST_CONFIG_OPTIONS
+       "set(TEST_NS_S_PS_TESTS_ENABLED \"${TEST_S_PS}\"  CACHE PATH \"Flag to indicate for the NS test side whether the S PS tests are enabled.\")\r\n"
+       "set(TEST_NS_S_ITS_TESTS_ENABLED \"${TEST_S_ITS}\"  CACHE PATH \"Flag to indicate for the NS test side whether the S ITS tests are enabled.\")\r\n"
+)
+
 # This file is for NS build
 configure_file(${CMAKE_CURRENT_LIST_DIR}/../config/config_ns_test.cmake.in
                ${CMAKE_INSTALL_PREFIX}/config/config_ns_test.cmake

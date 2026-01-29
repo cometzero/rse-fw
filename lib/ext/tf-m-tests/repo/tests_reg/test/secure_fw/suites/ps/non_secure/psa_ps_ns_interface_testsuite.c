@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2022, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -74,6 +74,7 @@ static void tfm_ps_test_1022(struct test_result_t *ret);
 static void tfm_ps_test_1023(struct test_result_t *ret);
 static void tfm_ps_test_1024(struct test_result_t *ret);
 static void tfm_ps_test_1025(struct test_result_t *ret);
+static void tfm_ps_test_1026(struct test_result_t *ret);
 
 static struct test_t psa_ps_ns_tests[] = {
     {&tfm_ps_test_1001, "TFM_NS_PS_TEST_1001",
@@ -128,6 +129,8 @@ static struct test_t psa_ps_ns_tests[] = {
      "Get support interface"},
     {&tfm_ps_test_1025, "TFM_NS_PS_TEST_1025",
      "Set, get and remove interface with different asset sizes"},
+    {&tfm_ps_test_1026, "TFM_NS_PS_TEST_1026",
+     "Capacity check: storing PS_NUM_ASSETS assets succeeds, but PS_NUM_ASSETS + 1 fails"},
 };
 
 void register_testsuite_ns_psa_ps_interface(struct test_suite_t *p_test_suite)
@@ -1719,6 +1722,82 @@ void tfm_ps_test_1025(struct test_result_t *ret)
             TEST_FAIL("Remove should not fail with valid UID");
             return;
         }
+    }
+
+    ret->val = TEST_PASSED;
+}
+
+/**
+ * \brief "Capacity: storing PS_NUM_ASSETS assets succeeds; PS_NUM_ASSETS + 1 should fail"
+ */
+static void tfm_ps_test_1026(struct test_result_t *ret)
+{
+    uint8_t cycle;
+    psa_status_t status;
+
+    const psa_storage_uid_t uid = WRITE_ONCE_UID + 1;
+    const uint32_t data_len = WRITE_DATA_SIZE;
+    const uint8_t write_data[] = WRITE_DATA;
+#ifdef TEST_NS_S_PS_TESTS_ENABLED
+    const uint8_t ps_assets_to_create = PS_NUM_ASSETS - 2;
+#else
+    const uint8_t ps_assets_to_create = PS_NUM_ASSETS - 1;
+#endif
+
+    /* Fill remaining storage capacity.
+     *
+     * WRITE_ONCE_UID already exists (created by tfm_ps_test_1002), so create the
+     * remaining assets up to the storage limit:
+     *
+     * - If the secure PS test is disabled:
+     *     Create PS_NUM_ASSETS - 1 additional assets
+     *     (uids: uid ... uid + PS_NUM_ASSETS - 2).
+     *     Then the next uid (uid + PS_NUM_ASSETS - 1) must fail with
+     *     PSA_ERROR_INSUFFICIENT_STORAGE.
+     *
+     * - If the secure PS test is enabled:
+     *     That test also creates a WRITE_ONCE_FLAG asset, so create only
+     *     PS_NUM_ASSETS - 2 additional assets
+     *     (uids: uid ... uid + PS_NUM_ASSETS - 3).
+     *     Then the next uid (uid + PS_NUM_ASSETS - 2) must fail with
+     *     PSA_ERROR_INSUFFICIENT_STORAGE.
+     */
+    for (cycle = 0; cycle < ps_assets_to_create; cycle++) {
+
+        /* Set with data and no flags and a valid UID */
+        status = psa_ps_set(uid + cycle,
+                            data_len,
+                            write_data,
+                            PSA_STORAGE_FLAG_NONE);
+        if (status != PSA_SUCCESS) {
+            TEST_FAIL("Set should not fail with valid UID");
+            return;
+        }
+
+    }
+
+    /* Capacity check:
+     * storing ps_assets_to_create assets succeeds;
+     * ps_assets_to_create + 1 should fail
+     */
+    status = psa_ps_set(uid + ps_assets_to_create,
+                        data_len,
+                        write_data,
+                        PSA_STORAGE_FLAG_NONE);
+    if (status != PSA_ERROR_INSUFFICIENT_STORAGE) {
+        TEST_FAIL("Set should fail with insufficient storage");
+        return;
+    }
+
+    /* Call remove to clean up storage for the next test */
+    for (cycle = 0; cycle < ps_assets_to_create; cycle++) {
+
+        status = psa_ps_remove(uid + cycle);
+        if (status != PSA_SUCCESS) {
+            TEST_FAIL("Remove should not fail with valid UID");
+            return;
+        }
+
     }
 
     ret->val = TEST_PASSED;

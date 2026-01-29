@@ -16,6 +16,7 @@
 static void tfm_its_ns_test_001(struct test_result_t *ret);
 static void tfm_its_ns_test_002(struct test_result_t *ret);
 static void tfm_its_ns_test_003(struct test_result_t *ret);
+static void tfm_its_ns_test_004(struct test_result_t *ret);
 
 static struct test_t psa_its_ns_tests[] = {
     {&tfm_its_test_common_001, "TFM_NS_ITS_TEST_1001",
@@ -66,6 +67,8 @@ static struct test_t psa_its_ns_tests[] = {
     "Get info interface with NULL p_info"},
     {&tfm_its_ns_test_003, "TFM_NS_ITS_TEST_003",
     "Get interface with NULL data pointer and data_size over 0"},
+    {&tfm_its_ns_test_004, "TFM_NS_ITS_TEST_004",
+    "Capacity check: storing ITS_NUM_ASSETS assets succeeds; ITS_NUM_ASSETS + 1 should fail"},
 };
 
 void register_testsuite_ns_psa_its_interface(struct test_suite_t *p_test_suite)
@@ -169,3 +172,87 @@ void tfm_its_ns_test_003(struct test_result_t *ret)
     ret->val = TEST_SKIPPED;
 }
 #endif /* CONFIG_TFM_ERPC_TEST_FRAMEWORK != 1 */
+
+/**
+ * \brief Capacity check:
+ *        storing ITS_NUM_ASSETS assets succeeds,
+ *        ITS_NUM_ASSETS + 1 should fail.
+ *
+ * \param[out] ret  Test result
+ */
+static void tfm_its_ns_test_004(struct test_result_t *ret)
+{
+    uint8_t cycle;
+    psa_status_t status;
+
+    const psa_storage_uid_t uid = WRITE_ONCE_UID + 1;
+    const uint32_t data_len = WRITE_DATA_SIZE;
+    const uint8_t write_data[] = WRITE_DATA;
+#ifdef TEST_NS_S_ITS_TESTS_ENABLED
+    const uint8_t its_assets_to_create = CRYPTO_NV_SEED ? ITS_NUM_ASSETS - 3 : ITS_NUM_ASSETS - 2;
+#else
+    const uint8_t its_assets_to_create = CRYPTO_NV_SEED ? ITS_NUM_ASSETS - 2 : ITS_NUM_ASSETS - 1;
+#endif
+
+    /*
+     * Fill remaining capacity:
+     *
+     * - WRITE_ONCE_UID already exists (created by tfm_its_test_common_002).
+     * - If CRYPTO_NV_SEED is enabled, one additional ITS asset is provisioned by Crypto
+     *   (see tfm_plat_crypto_provision_entropy_seed).
+     *
+     * Therefore:
+     * - If CRYPTO_NV_SEED is enabled, create (ITS_NUM_ASSETS - 2) more assets:
+     *     UIDs: uid .. (uid + ITS_NUM_ASSETS - 3)
+     * - Otherwise, create (ITS_NUM_ASSETS - 1) more assets:
+     *     UIDs: uid .. (uid + ITS_NUM_ASSETS - 2)
+     *
+     * The next UID allocation is expected to fail with PSA_ERROR_INSUFFICIENT_STORAGE.
+     *
+     * But if the secure ITS test is enabled, then that also creates a WRITE_ONCE_FLAG asset
+     * thus if CRYPTO_NV_SEED is enabled, we need to create ITS_NUM_ASSETS - 3 more assets
+     * (uid .. uid + ITS_NUM_ASSETS - 4), otherwise ITS_NUM_ASSETS - 2 more assets
+     * (uid .. uid + ITS_NUM_ASSETS -3).
+     */
+
+    /* First fill ITS */
+    for (cycle = 0; cycle < its_assets_to_create; cycle++) {
+
+        /* Set with data and no flags and a valid UID */
+        status = psa_its_set(uid + cycle,
+                            data_len,
+                            write_data,
+                            PSA_STORAGE_FLAG_NONE);
+        if (status != PSA_SUCCESS) {
+            TEST_FAIL("Set should not fail with valid UID");
+            return;
+        }
+
+    }
+
+    /* Capacity check:
+     * storing its_assets_to_create assets succeeds;
+     * its_assets_to_create + 1 should fail
+     */
+    status = psa_its_set(uid + its_assets_to_create,
+                        data_len,
+                        write_data,
+                        PSA_STORAGE_FLAG_NONE);
+    if (status != PSA_ERROR_INSUFFICIENT_STORAGE) {
+        TEST_FAIL("Set should fail with insufficient storage");
+        return;
+    }
+
+    /* Call remove to clean up storage for the next test */
+    for (cycle = 0; cycle < its_assets_to_create; cycle++) {
+
+        status = psa_its_remove(uid + cycle);
+        if (status != PSA_SUCCESS) {
+            TEST_FAIL("Remove should not fail with valid UID");
+            return;
+        }
+
+    }
+
+    ret->val = TEST_PASSED;
+}
