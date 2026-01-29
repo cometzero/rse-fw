@@ -31,15 +31,6 @@ extern "C" {
 
 #define COUNTER_BYTES(x) ALIGN((ROUND_UP((x), 8) / 8), 4)
 
-/**
- * @defgroup cod_otp_defs Chip Output Data (COD) size definitions
- * @{
- */
-#define RSE_OTP_COD_CMAC_SIZE         16
-#define RSE_OTP_COD_RAK_PUB_SIZE      96
-#define RSE_OTP_COD_DMA_ICS_HASH_SIZE 48
-/** @} */
-
 __PACKED_STRUCT rse_otp_area_info_t {
     __PACKED_UNION {
         __PACKED_STRUCT {
@@ -101,7 +92,9 @@ struct rse_otp_cm_rotpk_area_t {
 
 __PACKED_STRUCT rse_otp_cod_cm_area_t {
     uint8_t cod_cmac[RSE_OTP_COD_CMAC_SIZE];
+#ifdef RSE_OTP_HAS_COD_RAK_PUB
     uint8_t rak_pub[RSE_OTP_COD_RAK_PUB_SIZE];
+#endif
 };
 
 __PACKED_STRUCT rse_otp_cc_trng_config_t {

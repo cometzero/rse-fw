@@ -10,10 +10,28 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include "rse_otp_layout.h"
+#include "rse_otp_config.h"
 
 #ifdef __cplusplus
 extern "C" {
+#endif
+
+/**
+ * @brief The hashing algorithm used by the COD module is always SHA-384
+ */
+#define DMA_ICS_HASH_SIZE 48
+
+/**
+ * @brief The size of the public part of the RAK key must match whatever
+ *        we are configured to store in OTP, i.e. SECP-R1-384 public key
+ *        or, for newer RSE releases, must be set to match whatever is
+ *        required by the algorithm used to derive it and its expected
+ *        type
+ */
+#ifdef RSE_OTP_HAS_COD_RAK_PUB
+#define RAK_PUB_SIZE RSE_OTP_COD_RAK_PUB_SIZE
+#else
+#define RAK_PUB_SIZE (96)
 #endif
 
 #ifndef __PACKED_STRUCT
@@ -25,10 +43,10 @@ __PACKED_STRUCT rse_chip_output_data_fields_t {
     uint32_t soc_family_id;
     uint8_t  soc_ieee_ecid[16];
     uint32_t soc_die_id;
-    uint8_t  rak_pub[RSE_OTP_COD_RAK_PUB_SIZE];
+    uint8_t  rak_pub[RAK_PUB_SIZE];
     uint32_t cm_prov_blob_version;
     uint8_t  bl1_2_hash[RSE_OTP_BL1_2_HASH_SIZE];
-    uint8_t  dma_ics_hash[RSE_OTP_COD_DMA_ICS_HASH_SIZE];
+    uint8_t  dma_ics_hash[DMA_ICS_HASH_SIZE];
 };
 
 __PACKED_STRUCT rse_chip_output_data_structure_t {

@@ -60,14 +60,15 @@ static bool is_rse_chip_output_data_available_in_otp(void)
     const bool is_cmac_available =
         check_non_zero_area((uintptr_t)OTP_OFFSET(P_RSE_OTP_CM->cod.cod_cmac),
                             sizeof(P_RSE_OTP_CM->cod.cod_cmac));
-
+#ifdef RSE_OTP_HAS_COD_RAK_PUB
     if (is_cmac_available) {
         return check_non_zero_area(
             (uintptr_t)OTP_OFFSET(P_RSE_OTP_CM->cod.rak_pub),
             sizeof(P_RSE_OTP_CM->cod.rak_pub));
-    } else {
-        return false;
     }
+#endif /* RSE_OTP_HAS_COD_RAK_PUB */
+
+    return is_cmac_available;
 }
 
 #if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
@@ -145,12 +146,14 @@ enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
         return TFM_PLAT_ERR_COD_FIELDS_NOT_PROVISIONED;
     }
 
+#ifdef RSE_OTP_HAS_COD_RAK_PUB
     lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_CM->cod.rak_pub),
                            sizeof(P_RSE_OTP_CM->cod.rak_pub),
                            (uint8_t *)cod_fields->rak_pub);
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }
+#endif /* RSE_OTP_HAS_COD_RAK_PUB */
 
     lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_CM->
                                                     provisioning_blob_version),

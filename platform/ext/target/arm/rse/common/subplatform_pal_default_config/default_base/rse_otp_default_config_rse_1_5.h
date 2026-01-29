@@ -43,6 +43,12 @@
 #define RSE_OTP_HAS_CCA_ITEMS
 #define RSE_OTP_HAS_CC_TRNG_CONFIG
 
+/* The COD area stores the RAK_PUB as it can be only an Elliptic Curve key
+ * which is of acceptable size in OTP
+ */
+#define RSE_OTP_HAS_COD_RAK_PUB
+#define RSE_OTP_COD_RAK_PUB_SIZE 96
+
 /* CM ROTPK size must be largest of BL1_2 hash alg size, MCUBoot hash alg size
  * and (if present) DM sign key hash alg size */
 #define RSE_OTP_CONFIG_TFM_BL1_2_ROTPK_HASH_ALG_SIZE \
@@ -69,7 +75,6 @@
 #define RSE_ROUTING_TABLES_SIZE 0
 #define RSE_OTP_CM_RESERVED_SIZE 4
 #define RSE_OTP_COD_CMAC_SIZE 16
-#define RSE_OTP_COD_RAK_PUB_SIZE 96
 
 /* The following options control the BL1_2 area, and can be changed without
  * altering the ROM.
