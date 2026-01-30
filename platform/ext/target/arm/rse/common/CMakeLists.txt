@@ -45,7 +45,6 @@ target_compile_definitions(platform_region_defs
         RSE_AMOUNT=${RSE_AMOUNT}
         SFCP_NUMBER_NODES=${SFCP_NUMBER_NODES}
         $<$<BOOL:${RSE_OTP_HAS_SP800_90B_ENTROPY_PARAMS}>:RSE_OTP_HAS_SP800_90B_ENTROPY_PARAMS>
-        $<$<BOOL:${RSE_OTP_HAS_RSE_ID}>:RSE_OTP_HAS_RSE_ID>
         $<$<BOOL:${RSE_OTP_HAS_ROUTING_TABLES}>:RSE_OTP_HAS_ROUTING_TABLES>
         $<$<BOOL:${TFM_PARTITION_DELEGATED_ATTESTATION}>:RSE_BOOT_KEYS_CCA>
         $<$<BOOL:${TFM_PARTITION_DPE}>:RSE_BOOT_KEYS_DPE>
@@ -285,7 +284,6 @@ target_sources(platform_s
         $<$<BOOL:${RSE_ENABLE_DCSU_PROVISIONING_COMMS}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_dcsu_hal.c>
         ./rse_soc_uid.c
         ./platform_shared_measurement_data.c
-        $<$<BOOL:${RSE_OTP_HAS_RSE_ID}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_get_rse_id_from_otp.c>
         ${PLATFORM_DIR}/ext/target/arm/drivers/watchdog/arm_watchdog_drv.c
         $<$<BOOL:${TFM_PARTITION_SCMI_COMMS}>:${PLATFORM_DIR}/ext/common/scmi/protocols/scmi_system_power.c>
         $<$<BOOL:${TFM_PARTITION_SCMI_COMMS}>:${PLATFORM_DIR}/ext/common/scmi/scmi_common.c>
@@ -444,7 +442,6 @@ target_sources(platform_bl2
         ./dpa_hardened_word_copy.c
         ./rse_persistent_data.c
         ./platform_shared_measurement_data.c
-        $<$<BOOL:${RSE_OTP_HAS_RSE_ID}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_get_rse_id_from_otp.c>
         ${PLATFORM_DIR}/ext/target/arm/drivers/watchdog/arm_watchdog_drv.c
         $<$<NOT:$<BOOL:${RSE_SUBPLATFORM_BOOT_MEASUREMENTS}>>:${CMAKE_CURRENT_SOURCE_DIR}/boot_measurement/tfm_plat_boot_measurement.c>
         $<$<BOOL:${MCUBOOT_IMAGE_BINDING}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_binding_util.c>
@@ -584,7 +581,6 @@ target_sources(platform_bl1_1
         $<$<BOOL:${RSE_ENABLE_DCSU_PROVISIONING_COMMS}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_dcsu_hal.c>
         ./platform_shared_measurement_data.c
         ./rse_soc_uid.c
-        $<$<BOOL:${RSE_OTP_HAS_RSE_ID}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_get_rse_id_from_otp.c>
         $<$<BOOL:${RSE_ENABLE_ROM_SELF_TESTS}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_boot_self_tests.c>
         ${CMAKE_CURRENT_SOURCE_DIR}/rse_chip_output_data.c
         ${CMAKE_CURRENT_SOURCE_DIR}/bl1/sku_se_dev.c
