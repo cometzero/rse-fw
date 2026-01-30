@@ -36,7 +36,7 @@ set(TFM_TESTS_REVISION_CHECKS           ON          CACHE BOOL      "Whether to 
 set(PROJECT_CONFIG_HEADER_FILE          ""          CACHE FILEPATH  "User defined header file for TF-M config")
 
 # External libraries source and version
-set(EVENT_LOG_BUFFER_SIZE               "0x100"     CACHE STRING    "Size of event log buffer size")
+set(EVENT_LOG_BUFFER_SIZE               "0x170"     CACHE STRING    "Size of event log buffer size")
 
 set(PLATFORM_PSA_ADAC_SECURE_DEBUG      FALSE       CACHE BOOL      "Whether to use psa-adac secure debug.")
 set(PSA_ADAC_AS_TFM_RUNTIME_SERVICE     OFF         CACHE BOOL      "Integrate ADAC as TF-M runtime service")
