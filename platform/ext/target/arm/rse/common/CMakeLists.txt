@@ -45,7 +45,6 @@ target_compile_definitions(platform_region_defs
         RSE_AMOUNT=${RSE_AMOUNT}
         SFCP_NUMBER_NODES=${SFCP_NUMBER_NODES}
         $<$<BOOL:${RSE_OTP_HAS_SP800_90B_ENTROPY_PARAMS}>:RSE_OTP_HAS_SP800_90B_ENTROPY_PARAMS>
-        $<$<BOOL:${RSE_OTP_HAS_ROUTING_TABLES}>:RSE_OTP_HAS_ROUTING_TABLES>
         $<$<BOOL:${TFM_PARTITION_DELEGATED_ATTESTATION}>:RSE_BOOT_KEYS_CCA>
         $<$<BOOL:${TFM_PARTITION_DPE}>:RSE_BOOT_KEYS_DPE>
         $<$<OR:$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_IMAGE_BINDING}>>:RSE_BOOT_KEYS_BINDING>
@@ -1074,7 +1073,7 @@ if (SFCP_NUMBER_NODES GREATER 1)
                 --routing_tables_output_file=${CMAKE_CURRENT_BINARY_DIR}/config/routing_tables.pickle
     )
 
-    if (NOT RSE_OTP_HAS_ROUTING_TABLES)
+    if (NOT RSE_PROVISION_ROUTING_TABLES)
         add_custom_target(routing_tables_definition_source_file
             SOURCES ${CMAKE_CURRENT_BINARY_DIR}/rse_system_routing_tables_definition.c
         )

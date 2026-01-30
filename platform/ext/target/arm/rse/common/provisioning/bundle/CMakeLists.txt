@@ -361,8 +361,8 @@ if (TFM_DUMMY_PROVISIONING)
     )
 
     set(DM_BUNDLE_SCRIPT_DEPS
-        $<$<BOOL:${RSE_OTP_HAS_ROUTING_TABLES}>:routing_tables_pickle>
-        $<$<BOOL:${RSE_OTP_HAS_ROUTING_TABLES}>:${CMAKE_CURRENT_BINARY_DIR}/../../config/routing_tables.pickle>
+        $<$<BOOL:${RSE_PROVISION_ROUTING_TABLES}>:routing_tables_pickle>
+        $<$<BOOL:${RSE_PROVISION_ROUTING_TABLES}>:${CMAKE_CURRENT_BINARY_DIR}/../../config/routing_tables.pickle>
     )
 
     set(DM_BUNDLE_SCRIPT_ARGS
@@ -376,7 +376,7 @@ if (TFM_DUMMY_PROVISIONING)
         --non_secret_dm:dm.rotpk_areas_0.rotpk_type_1 RSE_ROTPK_TYPE_${MCUBOOT_ROTPK_TYPE}
         --non_secret_dm:dm.rotpk_areas_0.rotpk_hash_alg_1 RSE_ROTPK_HASH_ALG_${MCUBOOT_ROTPK_HASH_ALG}
         --secret_dm:kce_dm=${TFM_GUK_PATH}
-        $<$<BOOL:${RSE_OTP_HAS_ROUTING_TABLES}>:--routing_tables=${CMAKE_CURRENT_BINARY_DIR}/../../config/routing_tables.pickle>
+        $<$<BOOL:${RSE_PROVISION_ROUTING_TABLES}>:--routing_tables=${CMAKE_CURRENT_BINARY_DIR}/../../config/routing_tables.pickle>
     )
 
     if (RSE_DM_CHAINED_PROVISIONING)
@@ -389,7 +389,7 @@ if (TFM_DUMMY_PROVISIONING)
         endif()
     endif()
 
-    if (NOT RSE_OTP_HAS_RSE_ID AND NOT RSE_OTP_HAS_ROUTING_TABLES)
+    if (NOT RSE_PROVISION_RSE_ID AND NOT RSE_PROVISION_ROUTING_TABLES)
         set(RSE_REQUIRES_UNIQUE_BUNDLES OFF)
         set(RSE_AMOUNT_LOOP_RANGE 0)
     else()
@@ -442,7 +442,7 @@ if (TFM_DUMMY_PROVISIONING)
 
         set(CM_BUNDLE_SCRIPT_ARGS_TEMP
             ${CM_BUNDLE_SCRIPT_ARGS}
-            $<$<BOOL:${RSE_OTP_HAS_RSE_ID}>:--non_secret_cm:cm.rse_id=${RSE_ID}>
+            $<$<BOOL:${RSE_PROVISION_RSE_ID}>:--non_secret_cm:cm.rse_id=${RSE_ID}>
             $<$<BOOL:${RSE_PROVISION_TRNG_CONFIG}>:--non_secret_cm:cm.cc_trng_config.trng_in_use=${RSE_TRNG_ROSC_IN_USE}>
             $<$<BOOL:${RSE_PROVISION_TRNG_CONFIG}>:--non_secret_cm:cm.cc_trng_config.trng_rosc_sc="${RSE_TRNG_SUBSAMPLE_COUNT}">
             $<$<BOOL:${RSE_PROVISION_SP800_90B_ENTROPY_PARAMS}>:--non_secret_cm:cm.entropy_config.high_threshold=${RSE_ENTROPY_SP800_90B_HIGH_THRESHOLD}>
@@ -451,7 +451,7 @@ if (TFM_DUMMY_PROVISIONING)
 
         set(DM_BUNDLE_SCRIPT_ARGS_TEMP
             ${DM_BUNDLE_SCRIPT_ARGS}
-            $<$<BOOL:${RSE_OTP_HAS_ROUTING_TABLES}>:--routing_tables_idx=${RSE_ID}>
+            $<$<BOOL:${RSE_PROVISION_ROUTING_TABLES}>:--routing_tables_idx=${RSE_ID}>
         )
 
         generate_provisioning_bundle(
