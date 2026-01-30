@@ -44,6 +44,9 @@
 #define RSE_OTP_HAS_CCA_ITEMS
 #define RSE_OTP_HAS_CC_TRNG_CONFIG
 
+/* DCU Debug for DM and debug reset policies */
+#define RSE_OTP_HAS_DEBUG_POLICY
+
 /* The COD area can not store the RAK_PUB as it can be a ML-DSA key whose
  * size can't fit the OTP, so it must not define RSE_OTP_HAS_COD_RAK_PUB
  */

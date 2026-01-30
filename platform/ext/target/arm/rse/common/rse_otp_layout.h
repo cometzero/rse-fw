@@ -121,6 +121,11 @@ __PACKED_STRUCT rse_otp_cm_area_t {
     uint32_t rse_id;
 #endif
 
+#ifdef RSE_OTP_HAS_DEBUG_POLICY
+    uint32_t debug_policy_for_dm[3];
+    uint32_t debug_reset_policy[4];
+#endif
+
 #ifdef RSE_OTP_CM_SUBPLATFORM_ITEMS
     struct rse_otp_subplatform_cm_area_t subplatform;
 #endif

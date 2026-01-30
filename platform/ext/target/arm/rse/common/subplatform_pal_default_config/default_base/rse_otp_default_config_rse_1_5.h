@@ -43,6 +43,9 @@
 #define RSE_OTP_HAS_CCA_ITEMS
 #define RSE_OTP_HAS_CC_TRNG_CONFIG
 
+/* DCU Debug for DM and debug reset policies */
+#define RSE_OTP_HAS_DEBUG_POLICY
+
 /* The COD area stores the RAK_PUB as it can be only an Elliptic Curve key
  * which is of acceptable size in OTP
  */
