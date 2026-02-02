@@ -126,7 +126,7 @@ static inline const char *dcsu_tx_rsp_name(enum dcsu_tx_msg_response_t rsp)
 
 static enum dcsu_rx_command get_rx_command(struct dcsu_dev_t *dev)
 {
-    struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
+    const struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
 
     return p_dcsu->diag_rx_command & 0xFF;
 }
@@ -149,7 +149,7 @@ static enum dcsu_error_t rx_return_send(struct dcsu_dev_t *dev, enum dcsu_rx_msg
 
 void dcsu_wait_for_any_rx_command(struct dcsu_dev_t *dev)
 {
-    struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
+    const struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
 
     while (!(p_dcsu->diag_cmd_irq_status & (0b1 << 0))) {
 #ifdef DCSU_CONFIG_WFI_ENABLE
@@ -178,7 +178,7 @@ static void dcsu_clear_pending_rx_interrupt(struct dcsu_dev_t *dev)
 
 enum dcsu_error_t dcsu_poll_for_any_rx_command(struct dcsu_dev_t *dev)
 {
-    struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
+    const struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
 
     if (p_dcsu->diag_cmd_irq_status & (0b1 << 0)) {
         return DCSU_ERROR_NONE;
@@ -204,7 +204,7 @@ enum dcsu_error_t dcsu_poll_for_rx_command(struct dcsu_dev_t *dev, enum dcsu_rx_
 
 enum dcsu_error_t dcsu_poll_for_tx_response(struct dcsu_dev_t *dev)
 {
-    struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
+    const struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
 
     if (p_dcsu->diag_cmd_irq_status & (0b1 << 1)) {
         return DCSU_ERROR_NONE;
@@ -214,7 +214,7 @@ enum dcsu_error_t dcsu_poll_for_tx_response(struct dcsu_dev_t *dev)
 
 static void dcsu_wait_for_tx_response(struct dcsu_dev_t *dev)
 {
-    struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
+    const struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
 
     while (!(p_dcsu->diag_cmd_irq_status & (0b1 << 1))) {
 #ifdef DCSU_CONFIG_WFI_ENABLE
@@ -240,7 +240,7 @@ static enum dcsu_error_t rx_generate_soc_unique_id(struct dcsu_dev_t *dev,
 static enum dcsu_error_t rx_read_cod_data(struct dcsu_dev_t *dev,
                                           enum dcsu_rx_msg_response_t *msg_resp)
 {
-    struct _dcsu_reg_map_t* p_dcsu = (struct _dcsu_reg_map_t*)dev->cfg->base;
+    const struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
     /* Word offset within the COD area in OTP */
     uint32_t cod_offset = DCSU_get_word_offset(p_dcsu);
     /* Number of words to be read from the COD area */
@@ -493,7 +493,7 @@ static enum dcsu_error_t rx_import_data(struct dcsu_dev_t *dev, bool use_checksu
     return DCSU_ERROR_NONE;
 }
 
-static enum dcsu_error_t rx_complete_import(struct dcsu_dev_t *dev,
+static enum dcsu_error_t rx_complete_import(const struct dcsu_dev_t *dev,
                                             enum dcsu_rx_msg_response_t *msg_resp)
 {
     if (dev->import_checksum_failed) {
@@ -515,7 +515,7 @@ static enum dcsu_error_t __set_se_dev_product_specific_feature_ctrl(
     uint32_t field_idx, uint32_t field_size)
 {
     enum dcsu_error_t msg_err;
-    struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
+    const struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
     uint32_t new_state = DIAG_RX_COMMAND_PARAM1;
     uint8_t otp_read_val[4];
 
@@ -567,7 +567,7 @@ static enum dcsu_error_t rx_set_product_specific_feature_ctrl(struct dcsu_dev_t 
                                                               enum dcsu_rx_msg_response_t *msg_resp)
 {
     enum dcsu_error_t msg_err;
-    struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
+    const struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
     uint32_t sw_def = DIAG_RX_COMMAND_SW_DEF;
     uint32_t field_size;
 
@@ -597,7 +597,7 @@ static enum dcsu_error_t rx_set_feature_ctrl(struct dcsu_dev_t *dev,
                                              enum dcsu_rx_msg_response_t *msg_resp)
 {
     enum dcsu_error_t msg_err;
-    struct _dcsu_reg_map_t* p_dcsu = (struct _dcsu_reg_map_t*)dev->cfg->base;
+    const struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
     uint32_t feature_control = p_dcsu->diag_rx_large_param;
 
     msg_err = write_otp_field(dev, DCSU_OTP_FIELD_FEATURE_CTRL, &feature_control,
@@ -730,7 +730,7 @@ enum dcsu_error_t dcsu_respond_to_rx_command(struct dcsu_dev_t *dev,
 
 enum dcsu_error_t dcsu_handle_tx_response(struct dcsu_dev_t *dev)
 {
-    struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
+    const struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
     enum dcsu_tx_msg_response_t msg_resp;
 
     msg_resp = (p_dcsu->diag_tx_command >> 24) & 0xFF;
@@ -844,7 +844,7 @@ enum dcsu_error_t dcsu_import_ready_non_blocking(struct dcsu_dev_t *dev)
     return __dcsu_import_ready(dev, false);
 }
 
-enum dcsu_error_t dcsu_report_status(struct dcsu_dev_t *dev, uint32_t *status, uint32_t size)
+enum dcsu_error_t dcsu_report_status(struct dcsu_dev_t *dev, const uint32_t *status, uint32_t size)
 {
     struct _dcsu_reg_map_t* p_dcsu = (struct _dcsu_reg_map_t*)dev->cfg->base;
     uint32_t idx = 0;

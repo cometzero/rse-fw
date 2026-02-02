@@ -286,7 +286,7 @@ enum dcsu_error_t dcsu_import_ready_non_blocking(struct dcsu_dev_t *dev);
  * \return  DCSU_ERROR_NONE if the operation has succeeded, else an
  *          error code as specified in \ref dcsu_error_t.
  */
-enum dcsu_error_t dcsu_report_status(struct dcsu_dev_t *dev, uint32_t *status, uint32_t size);
+enum dcsu_error_t dcsu_report_status(struct dcsu_dev_t *dev, const uint32_t *status, uint32_t size);
 
 /**
  * \brief This function sends data via the DCSU synchronously.
