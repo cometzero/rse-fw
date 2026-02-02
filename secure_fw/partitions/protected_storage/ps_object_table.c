@@ -134,6 +134,12 @@ struct ps_crypto_assoc_data_t {
                                        PS_NON_AUTH_OBJ_TABLE_SIZE)
 #endif /* PS_ROLLBACK_PROTECTION */
 
+#ifdef PS_ENCRYPTION
+#if PS_ROLLBACK_PROTECTION
+static struct ps_crypto_assoc_data_t assoc_data;
+#endif
+#endif
+
 #if PS_AES_KEY_USAGE_LIMIT != 0
 #define PS_INITIAL_GEN_NUM 0
 #endif
@@ -306,14 +312,13 @@ __STATIC_INLINE psa_status_t ps_object_table_nvc_generate_auth_tag(
                                               uint32_t nvc_1,
                                               struct ps_obj_table_t *obj_table)
 {
-    struct ps_crypto_assoc_data_t assoc_data;
     union ps_crypto_t *crypto = &obj_table->crypto;
     psa_status_t err;
 
     /* Get new IV */
     err = ps_crypto_get_iv(crypto);
     if (err != PSA_SUCCESS) {
-        return err;
+        goto cleanup;
     }
 
     assoc_data.nv_counter = nvc_1;
@@ -321,8 +326,12 @@ __STATIC_INLINE psa_status_t ps_object_table_nvc_generate_auth_tag(
                  PS_CRYPTO_ASSOCIATED_DATA(crypto),
                  PS_OBJ_TABLE_AUTH_DATA_SIZE);
 
-    return ps_crypto_generate_auth_tag(crypto, (const uint8_t *)&assoc_data,
-                                       PS_CRYPTO_ASSOCIATED_DATA_LEN);
+    err = ps_crypto_generate_auth_tag(crypto, (const uint8_t *)&assoc_data,
+                                     PS_CRYPTO_ASSOCIATED_DATA_LEN);
+
+cleanup:
+    (void)memset(&assoc_data, 0, sizeof(assoc_data));
+    return err;
 }
 
 /**
@@ -335,7 +344,6 @@ __STATIC_INLINE psa_status_t ps_object_table_nvc_generate_auth_tag(
 static void ps_object_table_authenticate(uint8_t table_idx,
                                        struct ps_obj_table_init_ctx_t *init_ctx)
 {
-    struct ps_crypto_assoc_data_t assoc_data;
     union ps_crypto_t *crypto = &init_ctx->p_table[table_idx]->crypto;
     psa_status_t err;
 
@@ -355,12 +363,12 @@ static void ps_object_table_authenticate(uint8_t table_idx,
 #endif /* PS_SUPPORT_FORMAT_TRANSITION */
     if (err == PSA_SUCCESS) {
         init_ctx->table_state[table_idx] = PS_OBJ_TABLE_NVC_1_VALID;
-        return;
+        goto cleanup;
     }
 
     if (init_ctx->nvc_3 == PS_INVALID_NVC_VALUE) {
         init_ctx->table_state[table_idx] = PS_OBJ_TABLE_INVALID;
-        return;
+        goto cleanup;
     }
 
     /* Check with NVC 3 */
@@ -379,6 +387,9 @@ static void ps_object_table_authenticate(uint8_t table_idx,
     } else {
         init_ctx->table_state[table_idx] = PS_OBJ_TABLE_NVC_3_VALID;
     }
+
+cleanup:
+    (void)memset(&assoc_data, 0, sizeof(assoc_data));
 }
 
 /**
