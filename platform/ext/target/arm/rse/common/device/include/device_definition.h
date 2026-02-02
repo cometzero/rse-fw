@@ -222,6 +222,11 @@ extern struct integrity_checker_dev_t INTEGRITY_CHECKER_DEV_S;
 extern struct dcsu_dev_t DCSU_DEV_S;
 #endif
 
+#ifdef CALIPTRA_S
+#include "caliptra_drv.h"
+extern struct caliptra_dev_t CALIPTRA_DEV_S;
+#endif
+
 #ifdef DMA350_DMA0_S
 #include "dma350_drv.h"
 #include "dma350_ch_drv.h"

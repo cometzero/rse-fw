@@ -49,6 +49,9 @@
 #include "tfm_boot_measurement.h"
 #include "tfm_boot_status.h"
 #endif /* TFM_MEASURED_BOOT_API */
+#ifdef RSE_HAS_CALIPTRA
+#include "caliptra_drv.h"
+#endif /* RSE_HAS_CALIPTRA */
 
 #define __CONCAT_(a, b) a##b
 #define _CONCAT(a, b)  __CONCAT_(a, b)
@@ -139,9 +142,27 @@ static int32_t init_mpu_region_for_atu(void)
 
 #endif /* !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART)) */
 
-static void rse_caliptra_init(void)
+static enum tfm_plat_err_t rse_caliptra_init(void)
 {
-    /* TODO: implement Caliptra init when integration details are available. */
+#ifdef RSE_HAS_CALIPTRA
+    bool caliptra_available;
+    enum caliptra_error_t caliptra_err;
+
+    /* Check if Caliptra exists and is sku enabled */
+    caliptra_err = caliptra_is_available(&CALIPTRA_DEV_S, &caliptra_available);
+    if (caliptra_err != CALIPTRA_ERROR_NONE) {
+        return (enum tfm_plat_err_t)caliptra_err;
+    }
+
+    if (caliptra_available) {
+        caliptra_err = caliptra_init(&CALIPTRA_DEV_S);
+        if (caliptra_err != CALIPTRA_ERROR_NONE) {
+            return (enum tfm_plat_err_t)caliptra_err;
+        }
+    }
+#endif /* RSE_HAS_CALIPTRA */
+
+    return TFM_PLAT_ERR_SUCCESS;
 }
 
 __attribute__((naked)) void boot_jump_to_next_image(uint32_t reset_handler_addr)
@@ -293,7 +314,10 @@ int32_t rse_bl1_main_platform_init(void)
         return result;
     }
     SystemCoreClockUpdate();
-    rse_caliptra_init();
+    plat_err = rse_caliptra_init();
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
 
     plat_err = tfm_plat_init_nv_counter();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {

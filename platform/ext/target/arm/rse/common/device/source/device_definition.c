@@ -605,6 +605,17 @@ struct dcsu_dev_t DCSU_DEV_S = {
 };
 #endif
 
+#ifdef CALIPTRA_S
+static const struct caliptra_dev_cfg_t CALIPTRA_DEV_CFG_S = {
+    .core_base = CALIPTRA_BASE_S,
+    .ss_base = CALIPTRA_SS_BASE_S
+};
+struct caliptra_dev_t CALIPTRA_DEV_S = {
+    .cfg = &CALIPTRA_DEV_CFG_S,
+    .is_initialized = false
+};
+#endif
+
 #ifdef DMA350_DMA0_S
 static const struct dma350_dev_cfg_t DMA350_DMA0_DEV_CFG_S = {
     .dma_sec_cfg =   (DMASECCFG_TypeDef*)   (DMA_350_BASE_S + 0x0UL),

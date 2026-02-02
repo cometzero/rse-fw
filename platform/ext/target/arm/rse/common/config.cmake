@@ -134,6 +134,7 @@ set(RSE_ENABLE_KDF_CMAC_SELF_TEST       ON         CACHE BOOL "Whether the AES-C
 set(RSE_ENABLE_CHIP_OUTPUT_DATA         OFF        CACHE BOOL "Whether the Chip Output Data (COD) is produced during CM provisioning")
 set(RSE_HAS_SE_DEV_SOFT_LCS             OFF        CACHE BOOL "Whether RSE has support for software defined SE-DEV LCS")
 set(RSE_SKU_ENABLED                     OFF        CACHE BOOL "Enable stock keeping unit based feature control")
+set(RSE_HAS_CALIPTRA                    OFF        CACHE BOOL "Whether RSE has Caliptra integrated or not")
 ######################### BL2 ##################################################
 
 set(MCUBOOT_IMAGE_NUMBER              4          CACHE STRING   "Number of images supported by MCUBoot")

@@ -102,6 +102,10 @@
 /* Arm LCM */
 #define LCM_S
 
+#ifdef RSE_HAS_CALIPTRA
+#define CALIPTRA_S
+#endif /* RSE_HAS_CALIPTRA */
+
 /* Arm DCSU */
 #ifdef RSE_ENABLE_DCSU_PROVISIONING_COMMS
 #define DCSU_S

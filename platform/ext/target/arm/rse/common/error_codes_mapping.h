@@ -64,4 +64,10 @@
 #define UART_PL011_ERROR_BASE 0xe0000000
 #endif
 
+#ifdef RSE_HAS_CALIPTRA
+#ifndef CALIPTRA_ERROR_BASE
+#define CALIPTRA_ERROR_BASE 0xf0000000
+#endif
+#endif /* RSE_HAS_CALIPTRA */
+
 #endif /* __ERROR_CODES_MAPPING_H__ */

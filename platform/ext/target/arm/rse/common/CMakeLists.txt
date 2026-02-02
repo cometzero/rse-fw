@@ -73,6 +73,7 @@ target_compile_definitions(platform_region_defs
         $<$<BOOL:${TFM_CODE_COVERAGE}>:TFM_CODE_COVERAGE>
         $<$<BOOL:${CONFIG_TFM_REUSE_COPY_AREA_FOR_SP_STACKS}>:CONFIG_TFM_REUSE_COPY_AREA_FOR_SP_STACKS>
         $<$<BOOL:${RSE_SKU_ENABLED}>:RSE_SKU_ENABLED>
+        $<$<BOOL:${RSE_HAS_CALIPTRA}>:RSE_HAS_CALIPTRA>
         $<$<BOOL:${RSE_SUBPLATFORM_BOOT_MEASUREMENTS}>:RSE_SUBPLATFORM_BOOT_MEASUREMENTS>
         $<$<BOOL:${RSE_HAS_SE_DEV_SOFT_LCS}>:RSE_HAS_SE_DEV_SOFT_LCS>
         $<$<BOOL:${RSE_ENABLE_CHIP_OUTPUT_DATA}>:RSE_ENABLE_CHIP_OUTPUT_DATA>
@@ -578,6 +579,7 @@ set(RSE_BL1_PLATFORM_COMMON_SOURCES
     ./native_drivers/atu_rse_drv.c
     ./native_drivers/atu_rse_lib.c
     ./device/source/atu_config_bl1.c
+    $<$<BOOL:${RSE_HAS_CALIPTRA}>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/caliptra_drv.c>
     ${PLATFORM_DIR}/ext/target/arm/drivers/kmu/kmu_drv.c
     ${PLATFORM_DIR}/ext/target/arm/drivers/lcm/lcm_drv.c
     $<$<EQUAL:${PLAT_MHU_VERSION},2>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/mhu_v2_x.c>

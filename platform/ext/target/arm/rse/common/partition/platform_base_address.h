@@ -146,6 +146,8 @@
 #define ILCU_BASE_S                      0x58110000 /* Integration Layer Control Unit Secure base address */
 #define OTP_WRAPPER_BASE_S               0x58111000 /* OTP Wrapper Secure base address */
 #define DCSU_BASE_S                      0x58112000 /* Diagnostics Control and Status Unit Secure base address */
+#define CALIPTRA_BASE_S                  0xB8000000 /* Caliptra Core base address */
+#define CALIPTRA_SS_BASE_S               CALIPTRA_BASE_S + 0x10000 /* Caliptra Subsystem base address */
 #define RSE_DEBUG_UART0_BASE_S           0xF0305000 /* Debug UART attached to RSE subsystem */
 
 /* Secure Host region */
