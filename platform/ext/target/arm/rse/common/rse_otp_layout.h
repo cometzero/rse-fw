@@ -140,6 +140,10 @@ __PACKED_STRUCT rse_otp_cm_area_t {
 
     struct rse_otp_cod_cm_area_t cod;
 
+#ifdef RSE_OTP_HAS_SENSOR_TRIMS
+    struct rse_otp_subplatform_sensor_trims_t sensor_trims;
+#endif
+
     uint8_t reserved[RSE_OTP_CM_RESERVED_SIZE];
     struct rse_otp_cm_rotpk_area_t rotpk_areas[RSE_OTP_CM_ROTPK_MAX_REVOCATIONS + 1];
 };
