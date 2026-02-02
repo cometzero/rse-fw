@@ -193,3 +193,5 @@ sfcp_receive_msg
 sfcp_receive_reply
 sfcp_register_trusted_subnet
 sku_ps_fc_called
+rse_set_major_postcode
+rse_set_minor_postcode

@@ -7,6 +7,7 @@
 #include "rse_boot_self_tests.h"
 #include "tfm_log.h"
 #include "tfm_plat_defs.h"
+#include "rse_postcodes.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -138,6 +139,7 @@ rse_boot_self_test_ret_t rse_boot_do_boot_self_tests(void)
 #endif
 
     if (RSE_BOOT_SELF_TESTS_CHECK_OK(self_tests)) {
+        rse_set_major_postcode(RSE_MAJOR_POSTCODE_ROM_SELF_TEST_PASS);
         INFO("Boot self-tests... PASSED\r\n");
     } else {
         ERROR("Boot self-tests... FAILED\r\n");

@@ -44,6 +44,7 @@
 #include "bl1_2_debug.h"
 #include "sku_se_dev.h"
 #include "tfm_utils.h"
+#include "rse_postcodes.h"
 
 #define __CONCAT_(a, b) a##b
 #define _CONCAT(a, b)  __CONCAT_(a, b)
@@ -223,6 +224,8 @@ int32_t boot_platform_init(void)
     enum tfm_plat_err_t plat_err;
     enum atu_error_t atu_err;
 
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL12_EXECUTION_START);
+
 #ifdef RSE_SUPPORT_ROM_LIB_RELOCATION
     setup_got_register();
 #endif /* RSE_SUPPORT_ROM_LIB_RELOCATION */
@@ -285,6 +288,8 @@ int32_t boot_platform_init(void)
     if (result != ARM_DRIVER_OK) {
         return result;
     }
+
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL12_FLASH_INIT_COMPLETE);
 
 #ifdef RSE_USE_HOST_FLASH
     plat_err = host_flash_atu_setup_image_input_slots(UUID_RSE_FIRMWARE_BL2, image_offsets);

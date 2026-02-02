@@ -21,6 +21,7 @@
 #include "tfm_plat_nv_counters.h"
 #include "tfm_plat_otp.h"
 #include "psa/crypto.h"
+#include "rse_postcodes.h"
 
 #ifdef TFM_BL1_2_IMAGE_BINDING
 #include "bl1_2_image_binding.h"
@@ -727,6 +728,8 @@ int main(void)
         FIH_PANIC;
     }
 
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL2_LOAD_START);
+
     do {
         FIH_CALL(bl1_2_select_image, image_id);
 
@@ -738,6 +741,8 @@ int main(void)
             boot_platform_error_state(fih_rc);
             FIH_PANIC;
         }
+
+        rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL2_LOAD_COMPLETE);
 
         FIH_CALL(bl1_2_validate_image, fih_rc, image_id);
 
@@ -764,6 +769,8 @@ int main(void)
             }
         }
     } while (FIH_NOT_EQ(fih_rc, FIH_SUCCESS));
+
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL2_AUTH_SUCCESS);
 
     fih_rc = fih_ret_encode_zero_equality(boot_platform_post_load(0));
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {

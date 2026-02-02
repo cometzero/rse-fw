@@ -829,6 +829,20 @@ enum dcsu_error_t dcsu_write_sw_status(struct dcsu_dev_t *dev, uint32_t status,
     return DCSU_ERROR_NONE;
 }
 
+void dcsu_write_boot_info(struct dcsu_dev_t *dev, uint32_t value)
+{
+    struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
+
+    p_dcsu->boot_info = value;
+}
+
+void dcsu_read_boot_info(struct dcsu_dev_t *dev, uint32_t *value)
+{
+    const struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
+
+    *value = p_dcsu->boot_info;
+}
+
 static enum dcsu_error_t __dcsu_import_ready(struct dcsu_dev_t *dev, bool block)
 {
     return tx_command_send(dev, DCSU_TX_COMMAND_READY_FOR_IMPORT, 0, 0, block);

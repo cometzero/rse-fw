@@ -314,6 +314,22 @@ enum dcsu_error_t dcsu_write_sw_status(struct dcsu_dev_t *dev, uint32_t status,
                                        uint32_t status_reg_idx);
 
 /**
+ * \brief This function writes the DCSU boot info register.
+ *
+ * \param[in] dev        The DCSU device structure.
+ * \param[in] value      The boot info value to write.
+ */
+void dcsu_write_boot_info(struct dcsu_dev_t *dev, uint32_t value);
+
+/**
+ * \brief This function reads the DCSU boot info register.
+ *
+ * \param[in]  dev       The DCSU device structure.
+ * \param[out] value     The boot info value read.
+ */
+void dcsu_read_boot_info(struct dcsu_dev_t *dev, uint32_t *value);
+
+/**
  * \brief This function uninitializes the DCSU
  *
  * \param[in]  dev        The DCSU device structure.

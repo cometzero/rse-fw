@@ -9,6 +9,7 @@
 #include "tfm_plat_provisioning.h"
 #include "tfm_plat_otp.h"
 #include "boot_hal.h"
+#include "rse_postcodes.h"
 #ifdef TFM_MEASURED_BOOT_API
 #include "tfm_boot_measurement.h"
 #endif /* TFM_MEASURED_BOOT_API */
@@ -132,12 +133,16 @@ int main(void)
         boot_platform_error_state(fih_rc);
     }
 
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL12_LOAD_START);
+
     do {
         /* Copy BL1_2 from OTP into SRAM*/
         FIH_CALL(bl1_read_bl1_2_image, fih_rc, (uint8_t *)BL1_2_CODE_START);
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
             boot_platform_error_state(fih_rc);
         }
+
+        rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL12_LOAD_COMPLETE);
 
         FIH_CALL(bl1_1_validate_image_at_addr, fih_rc, (uint8_t *)BL1_2_CODE_START);
 
@@ -150,6 +155,8 @@ int main(void)
             }
         }
     } while (FIH_NOT_EQ(fih_rc, FIH_SUCCESS));
+
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL12_HASH_CHECK_COMPLETE);
 
     fih_rc = fih_ret_encode_zero_equality(boot_platform_post_load(0));
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {

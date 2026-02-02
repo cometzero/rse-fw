@@ -447,6 +447,7 @@ target_sources(platform_bl2
         $<$<BOOL:${MCUBOOT_IMAGE_BINDING}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_binding_keys.c>
         $<$<AND:$<BOOL:${MCUBOOT_IMAGE_BINDING}>,$<NOT:$<BOOL:${MCUBOOT_ENC_IMAGES}>>>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_binding_cmac.c>
         $<$<AND:$<BOOL:${MCUBOOT_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_ENC_IMAGES}>>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_binding_ccm.c>
+        ./rse_postcodes.c
 )
 
 target_include_directories(platform_bl2
@@ -584,6 +585,7 @@ target_sources(platform_bl1_1
         ${CMAKE_CURRENT_SOURCE_DIR}/rse_chip_output_data.c
         ${CMAKE_CURRENT_SOURCE_DIR}/bl1/sku_se_dev.c
         $<$<BOOL:${TEST_BL1_1}>:${CMAKE_CURRENT_SOURCE_DIR}/tests/bl1_1/sku_test_stubs.c>
+        ./rse_postcodes.c
 )
 
 target_compile_definitions(platform_bl1_1

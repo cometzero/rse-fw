@@ -38,6 +38,7 @@
 #include "startup_bl1_1_helpers.h"
 #include "psa/crypto.h"
 #include "bl1_random.h"
+#include "rse_postcodes.h"
 
 #include "tfm_utils.h"
 
@@ -153,6 +154,9 @@ int32_t boot_platform_init(void)
     __set_MSPLIM(msp_stack_bottom);
 
     wait_for_vm_erase_to_finish_and_enable_cache();
+
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_ROM_BOOT_START);
+
     rse_setup_persistent_data();
     /* Enable debug if required */
     err = b1_1_platform_debug_init();
@@ -196,6 +200,8 @@ int32_t boot_platform_init(void)
 #endif /* RSE_USE_HOST_UART */
 
     stdio_init();
+
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_UART_INIT_COMPLETE);
 #endif /* LOGGING_ENABLED */
 
     plat_err = minimal_otp_init();
@@ -254,6 +260,8 @@ int32_t boot_platform_init(void)
         return cc_err;
     }
 
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_CRYPTO_INIT_COMPLETE);
+
     fih_delay_init();
 #endif /* CRYPTO_HW_ACCELERATOR */
 
@@ -300,6 +308,8 @@ int boot_platform_pre_load(uint32_t image_id)
     (void)fih_delay();
 
     (void)image_id;
+
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL12_LOAD_START);
 
     return 0;
 }
