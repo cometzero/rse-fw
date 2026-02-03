@@ -45,6 +45,9 @@
 	path = lib/ext/cmsis/repo
 	url = ../ext/cmsis_6
 	branch = main
+[submodule "lib/ext/mldsa-native/repo"]
+        path = lib/ext/mldsa-native/repo
+        url = ../ext/mldsa-native
 
 # Internal forks of unittest third party repos
 [submodule "platform/ext/target/arm/rse/common/unittests/framework/cmock/repo"]
