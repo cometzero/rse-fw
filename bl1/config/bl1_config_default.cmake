@@ -17,7 +17,9 @@ set(TFM_GENERATE_BL1_2_DM_SIGNING_KEY OFF CACHE BOOL "Generate bl2 signing DM ke
 
 set(TFM_BL1_2_CM_SIGNING_ALG           "LMS"       CACHE STRING "Algorithm to use for BL2 signing")
 if (TFM_BL1_2_CM_SIGNING_ALG STREQUAL "LMS")
-    set(TFM_BL1_2_CM_SIGNING_KEY_PATH "${CMAKE_SOURCE_DIR}/bl1/bl1_2/bl1_dummy_rotpk.pub" CACHE FILEPATH "Path to binary BL2 signing private key")
+    set(TFM_BL1_2_CM_SIGNING_KEY_PATH "${CMAKE_SOURCE_DIR}/bl1/bl1_2/bl1_dummy_lms_rotpk.pub" CACHE FILEPATH "Path to binary BL2 signing private key")
+elseif(TFM_BL1_2_CM_SIGNING_ALG STREQUAL "MLDSA")
+    set(TFM_BL1_2_CM_SIGNING_KEY_PATH "${CMAKE_SOURCE_DIR}/bl1/bl1_2/bl1_dummy_mldsa_rotpk.pub" CACHE FILEPATH "Path to binary BL2 signing private key")
 else()
     set(TFM_BL1_2_ECDSA_CURVE          "P256" CACHE STRING "Curve to use for BL1_2 ECDSA validation")
     set(TFM_BL1_2_CM_SIGNING_KEY_PATH   "${CMAKE_SOURCE_DIR}/bl2/ext/mcuboot/root-EC-${TFM_BL1_2_ECDSA_CURVE}.pem" CACHE FILEPATH "Path to binary BL2 signing private key")
@@ -25,7 +27,9 @@ endif()
 
 set(TFM_BL1_2_DM_SIGNING_ALG           "LMS"       CACHE STRING "Algorithm to use for BL2 signing")
 if (TFM_BL1_2_DM_SIGNING_ALG STREQUAL "LMS")
-    set(TFM_BL1_2_DM_SIGNING_KEY_PATH "${CMAKE_SOURCE_DIR}/bl1/bl1_2/bl1_dummy_rotpk_1.pub" CACHE FILEPATH "Path to binary BL2 signing private key")
+    set(TFM_BL1_2_DM_SIGNING_KEY_PATH "${CMAKE_SOURCE_DIR}/bl1/bl1_2/bl1_dummy_rotpk_lms_1.pub" CACHE FILEPATH "Path to binary BL2 signing private key")
+elseif(TFM_BL1_2_DM_SIGNING_ALG STREQUAL "MLDSA")
+    set(TFM_BL1_2_DM_SIGNING_KEY_PATH "${CMAKE_SOURCE_DIR}/bl1/bl1_2/bl1_dummy_mldsa_rotpk.pub" CACHE FILEPATH "Path to binary BL2 signing private key")
 else()
     set(TFM_BL1_2_ECDSA_CURVE          "P256" CACHE STRING "Curve to use for BL1_2 ECDSA validation")
     set(TFM_BL1_2_DM_SIGNING_KEY_PATH   "${CMAKE_SOURCE_DIR}/bl2/ext/mcuboot/root-EC-${TFM_BL1_2_ECDSA_CURVE}_1.pem" CACHE FILEPATH "Path to binary BL2 signing private key")
@@ -50,18 +54,25 @@ set(TFM_BL1_FIH_ENABLE                  OFF         CACHE BOOL      "Whether BL1
 
 if (TFM_BL1_2_CM_SIGNING_ALG STREQUAL "LMS")
     set(TFM_BL1_2_ENABLE_LMS                ON          CACHE BOOL      "Enable ECDSA crypto for BL2 verification")
+elseif(TFM_BL1_2_CM_SIGNING_ALG STREQUAL "MLDSA")
+    set(TFM_BL1_2_ENABLE_MLDSA              ON          CACHE BOOL      "Enable MLDSA crypto for BL2 verification")
 else()
     set(TFM_BL1_2_ENABLE_ECDSA              ON          CACHE BOOL      "Enable LMS PQ crypto for BL2 verification")
 endif()
 
 if (TFM_BL1_2_DM_SIGNING_ALG STREQUAL "LMS")
     set(TFM_BL1_2_ENABLE_LMS                ON          CACHE BOOL      "Enable ECDSA crypto for BL2 verification")
+elseif(TFM_BL1_2_DM_SIGNING_ALG STREQUAL "MLDSA")
+    set(TFM_BL1_2_ENABLE_MLDSA              ON          CACHE BOOL      "Enable MLDSA crypto for BL2 verification")
 else()
     set(TFM_BL1_2_ENABLE_ECDSA              ON          CACHE BOOL      "Enable LMS PQ crypto for BL2 verification")
 endif()
 
+# Cached variables are only set once so this make sure to turn off
+# any configs that hasn't been explicitly set.
 set(TFM_BL1_2_ENABLE_LMS                OFF         CACHE BOOL      "Enable ECDSA crypto for BL2 verification")
 set(TFM_BL1_2_ENABLE_ECDSA              OFF         CACHE BOOL      "Enable LMS PQ crypto for BL2 verification")
+set(TFM_BL1_2_ENABLE_MLDSA              OFF         CACHE BOOL      "Enable MLDSA PQ crypto for BL2 verification")
 
 set(TFM_BL1_2_EMBED_ROTPK_IN_IMAGE      OFF         CACHE STRING    "Whether to embed ROTPK in image and then verify against stored hash")
 set(TFM_BL1_2_IMAGE_ENCRYPTION          ON          CACHE STRING    "Whether to encrypt images loaded by BL1_2")

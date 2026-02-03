@@ -28,6 +28,8 @@ tfm_invalid_config(TFM_BL1_2_IN_OTP AND TFM_BL1_2_IN_FLASH)
 
 tfm_invalid_config(TFM_DUMMY_PROVISIONING AND TFM_GENERATE_BL1_2_CM_SIGNING_KEY)
 tfm_invalid_config(TFM_DUMMY_PROVISIONING AND TFM_GENERATE_BL1_2_DM_SIGNING_KEY)
+# MLDSA requires big amount of RAM not available on compute platforms
+tfm_invalid_config(TFM_BL1_2_ENABLE_MLDSA AND RSE_XIP)
 
 ########################## BL2 #################################################
 

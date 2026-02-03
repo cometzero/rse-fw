@@ -27,7 +27,7 @@ def _load_pem(filepath):
     return key_bytes
 
 def load_bytes_from_file(filepath):
-    _, extension = splitext(filepath)
+    name, extension = splitext(filepath)
 
     if not filepath or not isfile(filepath):
         raise FileNotFoundError
@@ -36,7 +36,7 @@ def load_bytes_from_file(filepath):
 
     if extension == ".pem":
         return _load_pem(filepath)
-    elif extension == ".pub":
+    elif extension == ".pub" and "lms" in name:
         return _load_bin(filepath)[4:]
     else:
         return _load_bin(filepath)

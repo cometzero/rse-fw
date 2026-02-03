@@ -21,7 +21,7 @@ else()
                         tf-m/platform/ext/target/arm/mps4/common/provisioning/bundle_dm/dm_provisioning_config.cmake")
     endif()
     # mps4 only supports LMS, so only the relevant dummy key is checked
-    if(TFM_BL1_2_CM_SIGNING_KEY_PATH STREQUAL "${CMAKE_SOURCE_DIR}/bl1/bl1_2/bl1_dummy_rotpk.pub")
+    if(TFM_BL1_2_CM_SIGNING_KEY_PATH STREQUAL "${CMAKE_SOURCE_DIR}/bl1/bl1_2/bl1_dummy_lms_rotpk.pub")
         message(WARNING "TFM_DUMMY_PROVISIONING is OFF but TFM_BL1_2_CM_SIGNING_KEY_PATH is set to the dummy signing key.")
     endif()
     if(TFM_BL2_ENCRYPTION_KEY_PATH STREQUAL ${CMAKE_SOURCE_DIR}/bl1/bl1_2/bl2_dummy_encryption_key.bin)
