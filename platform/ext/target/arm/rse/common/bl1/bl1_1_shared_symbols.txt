@@ -202,3 +202,4 @@ rse_set_major_postcode
 rse_set_minor_postcode
 memcpy
 memset
+_fih_ret_mask

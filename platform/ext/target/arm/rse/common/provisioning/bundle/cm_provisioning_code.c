@@ -128,6 +128,7 @@ enum tfm_plat_err_t do_cm_provision(void) {
     uint32_t krtl_usage_counter;
     psa_status_t status;
 #ifdef RSE_ENABLE_CHIP_OUTPUT_DATA
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
     struct rse_otp_cm_area_t cm_area_temp;
     struct rse_chip_output_data_fields_t cod_fields = {0};
     uint8_t rak[48]; /* ECDSA, P-384 private key */
@@ -295,11 +296,11 @@ enum tfm_plat_err_t do_cm_provision(void) {
 
     INFO("Deriving RAK\r\n");
     /* Derive RAK from IAK seed */
-    err = bl1_ecc_derive_key(TFM_BL1_CURVE_P384, TFM_BL1_KEY_IAK_SEED,
-                             "RAPK_PRIV", sizeof("RAPK_PRIV"), NULL, 0, rak,
-                             sizeof(rak));
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
+    FIH_CALL(bl1_ecc_derive_key, fih_rc, TFM_BL1_CURVE_P384, TFM_BL1_KEY_IAK_SEED,
+                                (const uint8_t*)"RAPK_PRIV", sizeof("RAPK_PRIV"),
+                                NULL, 0, (uint32_t*)rak, sizeof(rak));
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        return fih_ret_decode_zero_equality(fih_rc);
     }
 
     /* We need to manually fill the CM related values which have not been
