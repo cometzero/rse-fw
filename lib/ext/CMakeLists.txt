@@ -20,3 +20,5 @@ if (${TFM_PARTITION_DTPM_CLIENT})
     add_subdirectory(eventlog)
     add_subdirectory(dtpm)
 endif()
+
+add_subdirectory(mldsa-native)

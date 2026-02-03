@@ -25,6 +25,7 @@ target_link_libraries(bl1_1_shared_lib_interface
         tfm_fih_headers
         tfm_log_headers
         bl1_1_psa_crypto_interface
+        $<$<BOOL:${TFM_BL1_2_ENABLE_MLDSA}>:mldsa_native>
 )
 
 
@@ -51,6 +52,7 @@ target_compile_definitions(bl1_1_shared_lib_interface
 target_compile_definitions(bl1_1_shared_lib_interface
     INTERFACE
         $<$<BOOL:${TFM_BL1_2_ENABLE_LMS}>:TFM_BL1_2_ENABLE_LMS>
+        $<$<BOOL:${TFM_BL1_2_ENABLE_MLDSA}>:TFM_BL1_2_ENABLE_MLDSA>
 )
 
 target_link_libraries(bl1_1_shared_lib
@@ -96,6 +98,10 @@ target_sources(bl1_1_psa_crypto
         $<$<BOOL:${TFM_BL1_2_ENABLE_LMS}>:${CMAKE_CURRENT_SOURCE_DIR}/pq_crypto/pq_crypto_psa.c>
         $<$<BOOL:${TFM_BL1_2_ENABLE_LMS}>:${MBEDCRYPTO_PATH}/library/lmots.c>
         $<$<BOOL:${TFM_BL1_2_ENABLE_LMS}>:${MBEDCRYPTO_PATH}/library/lms.c>
+
+        # MLDSA-specefic
+        $<$<BOOL:${TFM_BL1_2_ENABLE_MLDSA}>:${CMAKE_CURRENT_SOURCE_DIR}/pq_crypto/mldsa_crypto_psa.c>
+
 )
 
 target_link_libraries(bl1_1_psa_crypto
