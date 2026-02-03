@@ -33,6 +33,7 @@ jq --rawfile files <(echo "${CHANGED_FILES}") '
           .file as $f
           | ($paths | any(. as $p | ($f | endswith($p))))
         ))
+      | map(select(.file | test("\\.(c|cc|cpp|cxx)$")))
     ' ${BUILD_DIR}/build-spe/compile_commands.json > ${FILTERED_COMMANDS_FILE}
 
 if test "$(jq length ${FILTERED_COMMANDS_FILE})" -ne 0
