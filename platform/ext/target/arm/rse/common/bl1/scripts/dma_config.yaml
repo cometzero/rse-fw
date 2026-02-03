@@ -27,6 +27,8 @@ locations:
         reserved: 0x8
     integrity_checker:
         base_address: 0x5015C000
+    dcsu:
+        base_address: 0x58112000
     sam:
         base_address: 0x5009F000
     dma350:
@@ -125,7 +127,8 @@ program:
   - storage_location: "rom"
     execution_location: "rom"
     name: "program6"
-    description: "Release DCU lock and CPUWAIT"
+    description: "Release DCU lock, set end of HW postcode and release CPUWAIT"
     commands:
       - !include include/program6_cmd0.yaml         # Program 6 - Command 0
       - !include include/program6_cmd1.yaml         # Program 6 - Command 1
+      - !include include/program6_cmd2.yaml         # Program 6 - Command 2
