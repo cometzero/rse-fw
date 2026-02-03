@@ -13,6 +13,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.serialization import load_pem_private_key, Encoding, PublicFormat
 
 import pyhsslms
+from dilithium_py.ml_dsa import ML_DSA_87
 
 from cryptography.hazmat.primitives.ciphers.aead import AESCCM
 import secrets
@@ -38,9 +39,15 @@ def _pubkey_ecdsa(key : str) -> bytes:
 def _pubkey_lms(key : str) -> bytes:
     return pyhsslms.HssLmsPublicKey(key[:-4]).hss_pub.pub.serialize()
 
+def _pubkey_mldsa(key: str) -> bytes:
+    with open(key, "rb") as f:
+        key_data = f.read()
+    return key_data
+
 pubkey_algs = {
     "ECDSA": _pubkey_ecdsa,
     "LMS":   _pubkey_lms,
+    "MLDSA": _pubkey_mldsa
 }
 
 def _sign_ecdsa(data : bytes,
@@ -94,6 +101,16 @@ def _sign_lms(data : bytes,
     logger.info("Signing with LMS key {}".format(key))
     return priv_key.sign(data)[4:]
 
+def _sign_mldsa(data: bytes,
+                key: str,
+                **kwargs : {}) -> bytes:
+    private_key = key[:-4] + ".prv"
+    with open(private_key, "rb") as f:
+        s_key_data = f.read()
+
+    sig = ML_DSA_87.sign(s_key_data, data)
+    return sig
+
 def sign_data(data : bytes,
               sign_key : str,
               sign_alg : str,
@@ -121,6 +138,7 @@ def get_pubkey(sign_key : str,
 sign_algs = {
     "ECDSA":     _sign_ecdsa,
     "LMS":       _sign_lms,
+    "MLDSA":     _sign_mldsa
 }
 
 def add_arguments(parser : argparse.ArgumentParser,

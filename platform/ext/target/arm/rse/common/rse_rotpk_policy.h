@@ -13,6 +13,7 @@ extern "C" {
 enum rse_rotpk_type {
     RSE_ROTPK_TYPE_ECDSA = 0b00,
     RSE_ROTPK_TYPE_LMS   = 0b01,
+    RSE_ROTPK_TYPE_MLDSA = 0b10
 };
 
 enum rse_rotpk_policy {

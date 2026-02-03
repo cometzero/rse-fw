@@ -29,6 +29,7 @@ extern "C" {
 enum tfm_bl1_key_type_t {
     TFM_BL1_KEY_TYPE_ECDSA = 0b00,
     TFM_BL1_KEY_TYPE_LMS   = 0b01,
+    TFM_BL1_KEY_TYPE_MLDSA = 0b10
 };
 
 /**
