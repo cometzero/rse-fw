@@ -55,3 +55,4 @@ _sys_open
 _sys_seek
 _sys_write
 _ttywrch
+mldsa_crypto_verify

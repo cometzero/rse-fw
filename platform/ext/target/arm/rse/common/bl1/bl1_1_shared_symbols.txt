@@ -203,3 +203,4 @@ rse_set_minor_postcode
 memcpy
 memset
 _fih_ret_mask
+mldsa_crypto_verify
