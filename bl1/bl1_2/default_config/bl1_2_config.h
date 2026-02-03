@@ -7,16 +7,28 @@
 #define __BL1_2_CONFIG_H__
 
 #ifndef TFM_BL1_2_SIG_MAX_SIZE
+#ifdef TFM_BL1_2_ENABLE_MLDSA
+/* MLDSA-87 signature size is 4627 and for
+ * alignment reasons the buffer size is 4628
+ */
+#define TFM_BL1_2_SIG_MAX_SIZE 4628
+#else
 #define TFM_BL1_2_SIG_MAX_SIZE 1452
-#endif
+#endif /* TFM_BL1_2_ENABLE_MLDSA */
+#endif /* TFM_BL1_2_SIG_MAX_SIZE */
 
 #ifndef TFM_BL1_2_SIGNER_AMOUNT
 #define TFM_BL1_2_SIGNER_AMOUNT 1
 #endif
 
 #ifndef TFM_BL1_2_ROTPK_MAX_SIZE
+#ifdef TFM_BL1_2_ENABLE_MLDSA
+/* MLDSA Public key is 2592 */
+#define TFM_BL1_2_ROTPK_MAX_SIZE 2592
+#else
 #define TFM_BL1_2_ROTPK_MAX_SIZE 120
-#endif
+#endif /* TFM_BL1_2_ENABLE_MLDSA */
+#endif /* TFM_BL1_2_ROTPK_MAX_SIZE */
 
 #ifndef TFM_BL1_2_ROTPK_HASH_MAX_SIZE
 #define TFM_BL1_2_ROTPK_HASH_MAX_SIZE 48
@@ -48,7 +60,12 @@
 
 /* This must be at minimum 0x100-byte aligned */
 #ifndef TFM_BL1_2_HEADER_MAX_SIZE
+#ifdef TFM_BL1_2_ENABLE_MLDSA
+/* Based on MLDSA signature size and public key aligned to 0x100 */
+#define TFM_BL1_2_HEADER_MAX_SIZE 0x1D00
+#else
 #define TFM_BL1_2_HEADER_MAX_SIZE 0xD00
-#endif
+#endif /* TFM_BL1_2_ENABLE_MLDSA */
+#endif /* TFM_BL1_2_HEADER_MAX_SIZE */
 
 #endif /* __BL1_2_CONFIG_H__ */
