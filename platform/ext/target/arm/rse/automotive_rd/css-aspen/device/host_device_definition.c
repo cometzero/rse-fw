@@ -156,14 +156,46 @@ struct atu_map si_atu_regions[SI_ATU_REGION_COUNT] = {
     [SI_ATU_REGION_IDX_SHARED_SRAM] = {
         .log_addr = 0xE0030000UL,
         .phy_addr = 0x0ULL,
-        .size = 0x2000UL,
+        .size = 0x100000UL,
         .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
     },
     [SI_ATU_REGION_IDX_SHARED_SRAM_NS] = {
         .log_addr = 0xE0130000UL,
         .phy_addr = 0x100000ULL,
-        .size = 0x6000UL,
+        .size = 0x100000UL,
         .bus_attr = ATU_ENCODE_ATTRIBUTES_NON_SECURE_PAS,
+    },
+    [SI_ATU_REGION_IDX_SMD_SMCF_MGI] = {
+        .log_addr = 0xE0230000UL,
+        .phy_addr = 0x20000D8100000ULL,
+        .size = 0x10000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [SI_ATU_REGION_IDX_SMCF_SRAM] = {
+        .log_addr = 0xE0240000UL,
+        .phy_addr = 0x2000060000000ULL,
+        .size = 0x4000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    /*
+     * Do not use 0xE0244000 to 0xE0246000 since it is occupied for
+     * SMDExpansion-to-SMD region (SMCF)
+     */
+};
+
+static const struct atu_dev_cfg_t HOST_SMDEXP2SMD_ATU_DEV_CFG = {
+    .base = HOST_SMDEXP2SMD_ATU_BASE_S,
+};
+struct atu_dev_t HOST_SMDEXP2SMD_ATU_DEV = {
+    .cfg = &HOST_SMDEXP2SMD_ATU_DEV_CFG,
+};
+
+const struct atu_map smdexp2smd_atu_regions[SMDEXP2SMD_ATU_REGION_COUNT] = {
+    [SMDEXP2SMD_ATU_REGION_IDX_SMCF_SRAM] = {
+        .log_addr = 0xE0244000UL,
+        .phy_addr = 0x2000060002000ULL,
+        .size = 0x2000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
     },
 };
 
@@ -199,6 +231,12 @@ const struct atu_map ap_atu_regions[AP_ATU_REGION_COUNT] = {
         .log_addr = 0x40680000UL,
         .phy_addr = 0x0300001B600000ULL,
         .size = 0xC0000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [AP_ATU_REGION_IDX_SMCF_SRAM] = {
+        .log_addr = 0x40740000UL,
+        .phy_addr = 0x2000060000000ULL,
+        .size = 0x2000UL,
         .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
     },
 };
