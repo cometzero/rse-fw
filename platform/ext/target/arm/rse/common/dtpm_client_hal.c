@@ -9,6 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include <assert.h>
 
 #include "dtpm_client_partition_hal.h"
 #include "device_definition.h"
@@ -28,17 +29,20 @@ enum security_config_event_id_t {
 };
 
 struct platform_security_config {
-    enum tfm_plat_err_t (*security_config_function)(struct security_config_data *security_config);
+    enum tfm_plat_err_t (*security_config_function)(struct security_config *security_config,
+                         size_t security_config_free_cnt,
+                         size_t *number_of_claims);
 };
 
 /* This implementation is platform-specific. The determination of TCG_INSECURE_LIFECYCLE
  * may depend on additional system attributes not reflected in the implementation below.
  */
-static enum tfm_plat_err_t get_tcg_insecure_lifecycle(struct security_config_data *security_config)
+static enum tfm_plat_err_t get_tcg_insecure_lifecycle(struct security_config *security_config,
+                                                      size_t security_config_free_cnt,
+                                                      size_t *number_of_claims)
 {
     enum lcm_error_t lcm_err;
     enum tfm_plat_err_t err;
-
     enum lcm_lcs_t lcs;
     enum lcm_tp_mode_t mode;
     uint32_t device_status;
@@ -46,6 +50,14 @@ static enum tfm_plat_err_t get_tcg_insecure_lifecycle(struct security_config_dat
 
     bool tcg_insecure_lifecycle = true;
     const char tcg_insecure_lifecycle_name[] = "TCG_INSECURE_LIFECYCLE";
+
+    if (security_config_free_cnt < 1) {
+        return TFM_PLAT_ERR_MAX_VALUE;
+    }
+
+    *number_of_claims = 1;
+
+    security_config->pcr_index = 1;
 
     lcm_err = lcm_get_lcs(&LCM_DEV_S, &lcs);
     if (lcm_err != LCM_ERROR_NONE) {
@@ -74,16 +86,19 @@ static enum tfm_plat_err_t get_tcg_insecure_lifecycle(struct security_config_dat
         return TFM_PLAT_ERR_MAX_VALUE;
     }
 
-    security_config->name_length = sizeof(tcg_insecure_lifecycle_name);
-    memcpy(&security_config->name, tcg_insecure_lifecycle_name, security_config->name_length);
+    security_config->security_config_data.name_length = sizeof(tcg_insecure_lifecycle_name);
+    memcpy(&security_config->security_config_data.name, tcg_insecure_lifecycle_name,
+           security_config->security_config_data.name_length);
 
-    security_config->data_length = sizeof(bool);
-    security_config->config_data[0] = (uint8_t)tcg_insecure_lifecycle;
+    security_config->security_config_data.data_length = sizeof(uint8_t);
+    security_config->security_config_data.config_data[0] = (uint8_t)tcg_insecure_lifecycle;
 
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-static enum tfm_plat_err_t get_tcg_debug(struct security_config_data *security_config)
+static enum tfm_plat_err_t get_tcg_debug(struct security_config *security_config,
+                                         size_t security_config_free_cnt,
+                                         size_t *number_of_claims)
 {
     enum lcm_error_t lcm_err;
     int i;
@@ -91,6 +106,14 @@ static enum tfm_plat_err_t get_tcg_debug(struct security_config_data *security_c
 
     bool tcg_debug = false;
     const char tcg_debug_name[] = "TCG_DEBUG";
+
+    if (security_config_free_cnt < 1) {
+        return TFM_PLAT_ERR_MAX_VALUE;
+    }
+
+    *number_of_claims = 1;
+
+    security_config->pcr_index = 1;
 
     lcm_err = lcm_dcu_get_enabled(&LCM_DEV_S, (uint8_t *)&dcu_state);
     if (lcm_err != LCM_ERROR_NONE) {
@@ -108,11 +131,12 @@ static enum tfm_plat_err_t get_tcg_debug(struct security_config_data *security_c
         return TFM_PLAT_ERR_MAX_VALUE;
     }
 
-    security_config->name_length = sizeof(tcg_debug_name);
-    memcpy(&security_config->name, tcg_debug_name, security_config->name_length);
+    security_config->security_config_data.name_length = sizeof(tcg_debug_name);
+    memcpy(&security_config->security_config_data.name, tcg_debug_name,
+           security_config->security_config_data.name_length);
 
-    security_config->data_length = sizeof(bool);
-    security_config->config_data[0] = (uint8_t)tcg_debug;
+    security_config->security_config_data.data_length = sizeof(uint8_t);
+    security_config->security_config_data.config_data[0] = (uint8_t)tcg_debug;
 
     return TFM_PLAT_ERR_SUCCESS;
 }
@@ -122,14 +146,12 @@ static const struct platform_security_config platform_sec_config[] = {
     [DEBUG_EVENT_ID] = { .security_config_function = get_tcg_debug },
 };
 
-static struct security_config security_config_arr[] = {
-    [INSECURE_LIFECYCLE_EVENT_ID] = {
-          .pcr_index = 1,
-    },
-    [DEBUG_EVENT_ID] = {
-          .pcr_index = 1,
-    },
-};
+#define SECURITY_CONFIG_CLAIMS (    \
+    1 +  /* debug */                \
+    1    /* lifecycle */            \
+)
+
+static struct security_config security_config_arr[SECURITY_CONFIG_CLAIMS];
 
 enum tfm_plat_err_t tfm_plat_get_security_config_data(struct security_config **security_config,
                                                       size_t *security_config_len)
@@ -137,15 +159,25 @@ enum tfm_plat_err_t tfm_plat_get_security_config_data(struct security_config **s
     enum tfm_plat_err_t err;
     size_t arr_index;
 
+    size_t security_config_arr_len, total_security_config_count = 0;
+    size_t security_config_arr_remaining = ARRAY_SIZE(security_config_arr);
+
     for (arr_index = 0; arr_index < ARRAY_SIZE(platform_sec_config); arr_index++) {
         err = platform_sec_config[arr_index].security_config_function(
-                &security_config_arr[arr_index].security_config_data);
+                &security_config_arr[total_security_config_count],
+                security_config_arr_remaining,
+                &security_config_arr_len);
         if (err != TFM_PLAT_ERR_SUCCESS) {
             return err;
         }
+
+        assert(security_config_arr_remaining >= security_config_arr_len);
+
+        security_config_arr_remaining -= security_config_arr_len;
+        total_security_config_count += security_config_arr_len;
     }
 
-    *security_config_len = arr_index;
+    *security_config_len = total_security_config_count;
     *security_config = security_config_arr;
 
     return TFM_PLAT_ERR_SUCCESS;
