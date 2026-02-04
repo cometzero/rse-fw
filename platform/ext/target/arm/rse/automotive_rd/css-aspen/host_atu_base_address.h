@@ -43,6 +43,10 @@ enum rse_atu_ids {
     RSE_ATU_SI_ATU_ID,
     /* ATU region ID for programming AP ATU */
     RSE_ATU_AP_ATU_ID,
+    /*
+     * This must remain the last generic entry in the enum.
+     */
+    RSE_ATU_COUNT,
 };
 
 /*
