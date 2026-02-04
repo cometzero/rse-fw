@@ -238,7 +238,7 @@ static inline void __attribute__ ((always_inline)) erase_vm0_and_vm1(void)
     register uint32_t vm_erase_size __asm("r0");
 
     if (RSE_GET_PERSISTENT_DATA_INITIALIZED_FLAG()) {
-        vm_erase_size = (VM0_SIZE + VM1_SIZE - VM_COLD_RESET_RETAINED_SIZE);
+        vm_erase_size = (VM0_SIZE + VM1_SIZE - RETAINED_RAM_SIZE);
     } else {
         vm_erase_size = (VM0_SIZE + VM1_SIZE);
     }
