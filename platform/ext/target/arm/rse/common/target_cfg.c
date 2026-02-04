@@ -429,6 +429,9 @@ enum tfm_plat_err_t mpc_init_cfg(void)
     /* Configuring NS Data. It might be in VM0, VM1 or in spanning both. */
     ret = init_mpc_region_for_required_vms(NS_DATA_START, NS_DATA_LIMIT,
                                            ARM_MPC_ATTR_NONSECURE);
+    if (ret != ARM_DRIVER_OK) {
+        return TFM_PLAT_ERR_SYSTEM_ERR;
+    }
 
 #ifdef RSE_XIP
     ret = Driver_SIC_MPC.ConfigRegion(memory_regions.non_secure_partition_base,
