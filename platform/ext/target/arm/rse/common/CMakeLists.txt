@@ -1193,6 +1193,10 @@ if (TFM_LOAD_NS_IMAGE)
             DESTINATION ${INSTALL_PLATFORM_NS_DIR}/config/default_base
     )
 
+    install(DIRECTORY   pal_utils/
+            DESTINATION ${INSTALL_PLATFORM_NS_DIR}/config/subplatform_pal_config
+    )
+
     install(DIRECTORY   ${RSE_SUBPLATFORM_PAL_CONFIG_DIR}/
             DESTINATION ${INSTALL_PLATFORM_NS_DIR}/config/subplatform_pal_config
     )
