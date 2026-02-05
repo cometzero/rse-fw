@@ -297,11 +297,25 @@ void sau_and_idau_cfg(void)
     struct rse_sacfg_t *sacfg = (struct rse_sacfg_t *)RSE_SACFG_BASE_S;
     struct cpu0_secctrl_t *secctrl = (struct cpu0_secctrl_t *)CPU0_SECCTRL_BASE_S;
 
-    /* Ensure all memory accesses are completed */
-    __DMB();
+    /* Complete outstanding transfers before changing attribution */
+    __DSB();
+    __ISB();
 
-    /* Enables SAU */
-    TZ_SAU_Enable();
+    /* Disable SAU before reprogramming regions */
+    TZ_SAU_Disable();
+    __DSB();
+    __ISB();
+
+    /*
+     * If SAU regions are being changed from a previous configuration,
+     * clean+invalidate caches to avoid stale lines with old attribution.
+     */
+    if (SCB->CCR & SCB_CCR_DC_Msk) {
+        SCB_CleanInvalidateDCache();
+    }
+    if (SCB->CCR & SCB_CCR_IC_Msk) {
+        SCB_InvalidateICache();
+    }
 
 #ifdef TFM_LOAD_NS_IMAGE
     /* Configures SAU regions to be non-secure */
@@ -348,12 +362,19 @@ void sau_and_idau_cfg(void)
     /* Configure MSC to enable secure accesses for the DMA */
     sacfg->nsmscexp = 0x0;
 
-    /* Ensure the write is completed and flush pipeline */
+    /* Ensure SAU region writes are visible before enabling */
+    __DSB();
+    __ISB();
+
+    /* Enable SAU only after all regions are programmed */
+    TZ_SAU_Enable();
     __DSB();
     __ISB();
 
     /* Lock down SAU registers to prevent further changes */
     secctrl->cpuseccfg |= CPUSECCFG_LOCKSAU_POS_MASK;
+    __DSB();
+    __ISB();
 }
 
 #ifdef TFM_LOAD_NS_IMAGE
