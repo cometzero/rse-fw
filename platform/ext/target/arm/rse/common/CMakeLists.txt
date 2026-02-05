@@ -18,6 +18,7 @@ target_include_directories(platform_region_defs
         ${RSE_SUBPLATFORM_PAL_CONFIG_DIR}
         $<$<NOT:$<BOOL:${RSE_SUBPLATFORM_BOOT_MEASUREMENTS}>>:${CMAKE_CURRENT_SOURCE_DIR}/boot_measurement/>
         .
+        pal_utils
 )
 
 string(REPLACE "SHA" "PSA_ALG_SHA_" PSA_MEASUREMENT_HASH_ALG ${MEASURED_BOOT_HASH_ALG})
@@ -77,6 +78,7 @@ target_compile_definitions(platform_region_defs
         $<$<BOOL:${RSE_SUBPLATFORM_BOOT_MEASUREMENTS}>:RSE_SUBPLATFORM_BOOT_MEASUREMENTS>
         $<$<BOOL:${RSE_HAS_SE_DEV_SOFT_LCS}>:RSE_HAS_SE_DEV_SOFT_LCS>
         $<$<BOOL:${RSE_ENABLE_CHIP_OUTPUT_DATA}>:RSE_ENABLE_CHIP_OUTPUT_DATA>
+        $<$<BOOL:${RSE_PROVISION_RSE_ID}>:RSE_PROVISION_RSE_ID>
 )
 
 target_link_options(platform_region_defs
@@ -287,6 +289,7 @@ target_sources(platform_s
         ${PLATFORM_DIR}/ext/target/arm/drivers/watchdog/arm_watchdog_drv.c
         $<$<BOOL:${TFM_PARTITION_SCMI_COMMS}>:${PLATFORM_DIR}/ext/common/scmi/protocols/scmi_system_power.c>
         $<$<BOOL:${TFM_PARTITION_SCMI_COMMS}>:${PLATFORM_DIR}/ext/common/scmi/scmi_common.c>
+        $<$<BOOL:${RSE_PROVISION_RSE_ID}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_get_rse_id.c>
 )
 
 target_sources(tfm_sprt
@@ -449,6 +452,7 @@ target_sources(platform_bl2
         $<$<AND:$<BOOL:${MCUBOOT_IMAGE_BINDING}>,$<NOT:$<BOOL:${MCUBOOT_ENC_IMAGES}>>>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_binding_cmac.c>
         $<$<AND:$<BOOL:${MCUBOOT_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_ENC_IMAGES}>>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_binding_ccm.c>
         ./rse_postcodes.c
+        $<$<BOOL:${RSE_PROVISION_RSE_ID}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_get_rse_id.c>
 )
 
 target_include_directories(platform_bl2
@@ -587,6 +591,7 @@ target_sources(platform_bl1_1
         ${CMAKE_CURRENT_SOURCE_DIR}/bl1/sku_se_dev.c
         $<$<BOOL:${TEST_BL1_1}>:${CMAKE_CURRENT_SOURCE_DIR}/tests/bl1_1/sku_test_stubs.c>
         ./rse_postcodes.c
+        $<$<BOOL:${RSE_PROVISION_RSE_ID}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_get_rse_id.c>
 )
 
 target_compile_definitions(platform_bl1_1

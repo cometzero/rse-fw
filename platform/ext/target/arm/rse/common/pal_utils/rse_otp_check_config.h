@@ -36,4 +36,8 @@
 #error "Cannot have separate SoC area and area in header"
 #endif
 
+#if defined(RSE_PROVISION_RSE_ID) && !defined(RSE_OTP_HAS_RSE_ID)
+#error "RSE ID provisioning requires RSE_OTP_HAS_RSE_ID"
+#endif
+
 #endif /* __RSE_OTP_CHECK_CONFIG_H__ */

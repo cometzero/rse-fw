@@ -38,6 +38,11 @@ set(TFM_ISOLATION_LEVEL                 2          CACHE STRING   "Isolation lev
 set(TFM_DEBUG_OPTIMISATION              ON         CACHE BOOL      "Add basic -Og optimisation when CMAKE_BUILD_TYPE is Debug. Note that non Debug builds specify their own optimisation")
 
 set(RSE_SUBPLATFORM_PAL_DEFAULT_IOCTL   OFF        CACHE BOOL      "Enable subplatform specific IOCTL service implementation")
+if (RSE_AMOUNT STREQUAL "1")
+    set(RSE_PROVISION_RSE_ID                OFF        CACHE BOOL      "Enable subplatform specific RSE ID")
+else()
+    set(RSE_PROVISION_RSE_ID                ON         CACHE BOOL      "Enable subplatform specific RSE ID")
+endif()
 
 set(RSE_SUBPLATFORM_BOOT_HAL_HOOKS      OFF        CACHE BOOL      "Call subplatform-specific Boot HAL hooks from the common RSE platform Boot HAL hooks")
 
