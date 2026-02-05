@@ -180,6 +180,11 @@ config PLATFORM_DEFAULT_BL1_2_IMAGE_SELECT
     help
       Use default BL1_2 image selection implementation
 
+config PLATFORM_DEFAULT_BL2_ENC_KEY_SELECT
+    def_bool y
+    help
+      Use default BL2 image encryption key selection implementation
+
 config PLATFORM_DEFAULT_OTP
     bool "Use trusted on-chip flash to implement OTP memory"
     default y

@@ -43,6 +43,8 @@ set(RSE_SUBPLATFORM_BOOT_HAL_HOOKS      OFF        CACHE BOOL      "Call subplat
 
 set(LCM_VERSION                         0          CACHE STRING    "The version of the LCM driver to use [0 (RSE100/RSE1.5), 1 (RSE1.6)]")
 
+set(PLATFORM_DEFAULT_BL2_ENC_KEY_SELECT ON         CACHE BOOL      "Use default BL2 image encryption key selection implementation")
+
 # Clock divider for CC3XX:
 # 0: 1/1    (No division)
 # 1: 1/2

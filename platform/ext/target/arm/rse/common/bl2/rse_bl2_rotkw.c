@@ -1,3 +1,10 @@
+/*
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+ *
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
+ */
+
 #include "tfm_plat_otp.h"
 #include "platform_otp_ids.h"
 #include <bootutil/sign_key.h>
