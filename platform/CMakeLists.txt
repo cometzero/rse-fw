@@ -378,6 +378,7 @@ if(BL1 AND PLATFORM_DEFAULT_BL1)
     target_sources(platform_bl1_2
         PRIVATE
             ext/common/boot_hal_bl1_2.c
+            $<$<BOOL:${PLATFORM_DEFAULT_BL1_2_IMAGE_SELECT}>:ext/common/boot_hal_bl1_2_image_select.c>
             $<$<BOOL:${PLATFORM_DEFAULT_NV_COUNTERS}>:ext/common/template/nv_counters.c>
             $<$<OR:$<BOOL:${PLATFORM_DEFAULT_NV_COUNTERS}>,$<BOOL:${PLATFORM_DEFAULT_OTP}>>:ext/common/template/flash_otp_nv_counters_backend.c>
             $<$<BOOL:${PLATFORM_DEFAULT_OTP}>:ext/common/template/otp_flash.c>
