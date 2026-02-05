@@ -55,6 +55,7 @@ fi
 log_cmd cmake -S ${SOURCE_DIR}/lib/ext/tf-m-tests/repo/tests_reg/spe -B $(realpath ${BUILD_DIR}) \
          -DCONFIG_TFM_SOURCE_PATH=${SOURCE_DIR} \
          ${CCACHE_ARGS} \
+         ${CMAKE_EXTRA_ARGS} \
          -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
          $@
 
@@ -64,6 +65,7 @@ if ! echo "$@" | grep "DTFM_LOAD_NS_IMAGE=OFF" &>/dev/null
 then
     log_cmd cmake -S ${SOURCE_DIR}/lib/ext/tf-m-tests/repo/tests_reg -B ${NS_BUILD_DIR} \
                   ${CCACHE_ARGS} \
+                  ${CMAKE_EXTRA_ARGS} \
                    $@ \
                   -DCONFIG_SPE_PATH=${BUILD_DIR}/api_ns
 
