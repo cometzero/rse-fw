@@ -61,7 +61,7 @@ log_cmd cmake -S ${SOURCE_DIR}/lib/ext/tf-m-tests/repo/tests_reg/spe -B $(realpa
 
 log_cmd cmake --build ${BUILD_DIR} ${PARALLEL_FLAG} -- install
 
-if ! echo "$@" | grep "DTFM_LOAD_NS_IMAGE=OFF" &>/dev/null
+if test "$(parse_from_cmakecache "TFM_LOAD_NS_IMAGE")" == "ON"
 then
     log_cmd cmake -S ${SOURCE_DIR}/lib/ext/tf-m-tests/repo/tests_reg -B ${NS_BUILD_DIR} \
                   ${CCACHE_ARGS} \
