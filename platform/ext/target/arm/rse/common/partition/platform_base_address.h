@@ -36,11 +36,11 @@
 #define VM0_BASE_NS                      0x21000000 /* Volatile Memory 0 Non-Secure base address */
 #define DTCM_CPU0_BASE_NS                0x24000000 /* CPU0 Data TCM Non-Secure base address */
 #define VM1_BASE_NS                      (VM0_BASE_NS + VM0_SIZE) /* Volatile Memory 1 Secure base address */
-/* Non-Secure Private CPU region */
+/* Non-Secure Peripheral region */
+#define PERIPHERAL_REGION_BASE_NS        0x40000000
+#define DMA_350_BASE_NS                  0x40002000 /* DMA350 Non-Secure base address */
 #define CPU0_PWRCTRL_BASE_NS             0x40012000 /* CPU 0 Power Control Block Non-Secure base address */
 #define CPU0_IDENTITY_BASE_NS            0x4001F000 /* CPU 0 Identity Block Non-Secure base address */
-/* Non-Secure Peripheral region */
-#define DMA_350_BASE_NS                  0x40002000 /* DMA350 Non-Secure base address */
 #define RSE_NSACFG_BASE_NS               0x40080000 /* RSE Non-Secure Access Configuration Register Block Non-Secure base address */
 #define GPIO0_BASE_NS                    0x40100000 /* Primecell GPIO0 Non-Secure base address */
 #define GPIO1_BASE_NS                    0x40101000 /* Primecell GPIO1 Non-Secure base address */
@@ -93,6 +93,7 @@
 #define CPU0_PWRCTRL_BASE_S              0x50012000 /* CPU 0 Power Control Block Secure base address */
 #define CPU0_IDENTITY_BASE_S             0x5001F000 /* CPU 0 Identity Block Secure base address */
 /* Secure Peripheral region */
+#define PERIPHERAL_REGION_BASE_S         0x40000000
 #define DMA_350_BASE_S                   0x50002000 /* DMA350 Secure base address */
 #define RSE_SACFG_BASE_S                 0x50080000 /* RSE Secure Access Configuration Register Secure base address */
 #define MPC_VM0_BASE_S                   0x50083000 /* VM0 Memory Protection Controller Secure base address */
