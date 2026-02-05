@@ -8,6 +8,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <assert.h>
 
 #include "smmu_v3_memory_map.h"
 #include "tfm_hal_device_header.h"
@@ -41,12 +42,13 @@ static enum smmu_error_t smmu_cr0_setbits(struct smmu_dev_t *dev, uint32_t val)
     uint64_t timeout_counter;
     uint32_t write_val;
 
-    if (dev == NULL || dev->smmu_base == NULL) {
+    if (dev == NULL || dev->smmu_base == 0) {
         return SMMU_ERR_INVALID_PARAM;
     }
 
     /* Get the root control registers page on TCU */
-    root_page = (struct _smmu_root_ctrl_page_t *)(dev->smmu_base +
+    assert(dev->smmu_base + SMMU_TCU_BASE + SMMU_ROOT_CONTROL_REGISTERS_PAGE_BASE <= UINTPTR_MAX);
+    root_page = (struct _smmu_root_ctrl_page_t *)(uintptr_t)(dev->smmu_base +
             SMMU_TCU_BASE + SMMU_ROOT_CONTROL_REGISTERS_PAGE_BASE);
 
     write_val = root_page->cr0 | val;
@@ -71,12 +73,13 @@ static enum smmu_error_t smmu_cr0_clearbits(struct smmu_dev_t *dev,
     uint64_t timeout_counter;
     uint32_t write_val;
 
-    if (dev == NULL || dev->smmu_base == NULL) {
+    if (dev == NULL || dev->smmu_base == 0) {
         return SMMU_ERR_INVALID_PARAM;
     }
 
     /* Get the root control registers page on TCU */
-    root_page = (struct _smmu_root_ctrl_page_t *)(dev->smmu_base +
+    assert(dev->smmu_base + SMMU_TCU_BASE + SMMU_ROOT_CONTROL_REGISTERS_PAGE_BASE <= UINTPTR_MAX);
+    root_page = (struct _smmu_root_ctrl_page_t *)(uintptr_t)(dev->smmu_base +
             SMMU_TCU_BASE + SMMU_ROOT_CONTROL_REGISTERS_PAGE_BASE);
 
     write_val = root_page->cr0 & ~val;
