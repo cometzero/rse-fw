@@ -51,6 +51,14 @@ typedef struct gpt_header {
     uint32_t        list_crc;
 } gpt_header_t;
 
+/*!< GPT Table populated after parsing the GPT header and list entries */
+typedef struct gpt_table {
+    gpt_header_t header;
+    gpt_entry_t *entries; /*!< List entries */
+    uint32_t entry_count; /*!< Number of list entries */
+    size_t entry_size;    /*!< Size of list entry supported by the table */
+} gpt_table_t;
+
 /**
  * \brief                    Read a GPT header from flash into a struct.
  *
@@ -151,5 +159,60 @@ enum tfm_plat_err_t gpt_get_list_entry_by_type_uuid(uint32_t list_base,
                                                     uuid_t type_uuid,
                                                     size_t atu_slot_size,
                                                     gpt_entry_t entries[2]);
+
+/**
+ * \brief                       Read the GPT header and entire entry list into a
+ *                              caller provided buffer.
+ *
+ * \param[in]  table_base       The RSE address mapped to the GPT table base in
+ *                              host flash.
+ * \param[in]  region_size      Size of the mapped region.
+ * \param[in]  table_buffer     Pointer to the buffer that will hold the
+ *                              resulting gpt_table_t structure and entry list.
+ * \param[in]  table_buffer_size Size of \p table_buffer in bytes.
+ * \param[out] table            On success, updated to point at the table view
+ *                              stored within \p table_buffer.
+ *
+ * \return                      TFM_PLAT_ERR_SUCCESS on success.
+ */
+enum tfm_plat_err_t gpt_populate_table(uint32_t table_base,
+                                   size_t region_size,
+                                   uint8_t *table_buffer,
+                                   size_t table_buffer_size,
+                                   gpt_table_t **table);
+
+/**
+ * \brief                       Find an entry in a previously read GPT table by
+ *                              partition name.
+ *
+ * \param[in]  table            Pointer returned by gpt_read_table().
+ * \param[in]  name             ASCII partition name.
+ * \param[in]  name_size        Length of \p name excluding the NULL terminator.
+ *                              The byte immediately following the name must be
+ *                              the NULL terminator.
+ * \param[out] entry            On success, updated to point at the matching
+ *                              entry within \p table.
+ *
+ * \return                      TFM_PLAT_ERR_SUCCESS on success.
+ */
+enum tfm_plat_err_t gpt_table_get_entry_by_name(const gpt_table_t *table,
+                                                const char *name,
+                                                size_t name_size,
+                                                const gpt_entry_t **entry);
+
+/**
+ * \brief                       Find an entry in a previously read GPT table by
+ *                              unique UUID.
+ *
+ * \param[in]  table            Pointer returned by gpt_read_table().
+ * \param[in]  image_uuid       UUID to match.
+ * \param[out] entry            On success, updated to point at the matching
+ *                              entry within \p table.
+ *
+ * \return                      TFM_PLAT_ERR_SUCCESS on success.
+ */
+enum tfm_plat_err_t gpt_table_get_entry_by_uuid(const gpt_table_t *table,
+                                                const uuid_t image_uuid,
+                                                const gpt_entry_t **entry);
 
 #endif /* GPT_H */

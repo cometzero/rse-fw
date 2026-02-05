@@ -12,6 +12,7 @@
 
 #include <string.h>
 
+#include "tfm_log.h"
 #include "tfm_utils.h"
 
 extern ARM_DRIVER_FLASH FLASH_DEV_NAME;
@@ -21,11 +22,11 @@ extern ARM_DRIVER_FLASH FLASH_DEV_NAME;
  * digits of the UTF-16LE string to an ANSI string.
  */
 static enum tfm_plat_err_t gpt_strncmp(const gpt_entry_t *entry,
-                                       const uint8_t *str, size_t str_len)
+                                       const char *str, size_t str_len)
 {
     size_t idx;
     /* The name field in the header must contain a NULL terminated string */
-    const size_t gpt_maxlen = ARRAY_SIZE(entry->name) - 1;
+    const uint32_t gpt_maxlen = ARRAY_SIZE(entry->name) - 1;
     /* The str_len passed has the same semantic of the output of strnlen() or
      * strlen(), i.e. without the NULL terminator
      */
@@ -116,7 +117,7 @@ enum tfm_plat_err_t gpt_get_list_entry_by_name(uint32_t list_base, uint32_t list
          * while the function below does a comparison of NULL terminated strings,
          * hence the string length below must not take into account the NULL terminator
          */
-        if (gpt_strncmp(entry, (const uint8_t *)name, name_size - 1) == TFM_PLAT_ERR_SUCCESS) {
+        if (gpt_strncmp(entry, name, name_size - 1) == TFM_PLAT_ERR_SUCCESS) {
             return TFM_PLAT_ERR_SUCCESS;
         }
     }
@@ -224,4 +225,162 @@ enum tfm_plat_err_t gpt_get_list_entry_by_type_uuid(uint32_t list_base,
     }
 
     return err;
+}
+
+enum tfm_plat_err_t gpt_populate_table(uint32_t table_base,
+                                       size_t region_size,
+                                       uint8_t *table_buffer,
+                                       size_t table_buffer_size,
+                                       gpt_table_t **table)
+{
+    gpt_header_t header;
+    enum tfm_plat_err_t err;
+    gpt_table_t *tbl;
+    gpt_entry_t *entries;
+    uint32_t list_bytes;
+    uint64_t list_base;
+    uint64_t list_end;
+    ARM_FLASH_CAPABILITIES caps;
+    const size_t data_width_byte[] = {
+        sizeof(uint8_t),
+        sizeof(uint16_t),
+        sizeof(uint32_t),
+    };
+    size_t data_width;
+    size_t raw_size;
+    int rc;
+
+    if ((table == NULL) || (table_buffer == NULL) ||
+        (table_buffer_size < sizeof(gpt_table_t)) ||
+        (region_size < sizeof(gpt_header_t))) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
+    *table = NULL;
+
+    err = gpt_get_header(table_base + FLASH_LBA_SIZE, region_size, &header);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    if (header.list_entry_size != sizeof(gpt_entry_t)) {
+        return TFM_PLAT_ERR_GPT_ENTRY_INVALID_SIZE;
+    }
+
+    if (header.list_entry_size == 0) {
+        return TFM_PLAT_ERR_GPT_ENTRY_INVALID_SIZE;
+    }
+
+    if (header.list_num > (UINT32_MAX / sizeof(gpt_entry_t))) {
+        return TFM_PLAT_ERR_GPT_ENTRY_OVERFLOW;
+    }
+
+    list_bytes = header.list_num * sizeof(gpt_entry_t);
+    if (list_bytes / header.list_entry_size != header.list_num) {
+        return TFM_PLAT_ERR_GPT_ENTRY_OVERFLOW;
+    }
+
+    list_base = (uint64_t)table_base +
+                (uint64_t)header.list_lba * FLASH_LBA_SIZE;
+    list_end = list_base + list_bytes;
+    if (list_end < list_base ||
+        list_end > (uint64_t)table_base + region_size) {
+        return TFM_PLAT_ERR_GPT_ENTRY_OVERFLOW;
+    }
+
+    if (sizeof(gpt_table_t) + list_bytes > table_buffer_size) {
+        ERROR("GPT buffer: 0x%x is smaller than needed: 0x%x",
+                        sizeof(gpt_table_t) + list_bytes, table_buffer_size);
+        return TFM_PLAT_ERR_GPT_ENTRY_OVERFLOW;
+    }
+
+    tbl = (gpt_table_t *)table_buffer;
+    entries = (gpt_entry_t *)(table_buffer + sizeof(gpt_table_t));
+
+    tbl->entries = entries;
+    tbl->entry_count = header.list_num;
+    tbl->entry_size = header.list_entry_size;
+    tbl->header = header;
+
+    if (header.list_num == 0) {
+        *table = tbl;
+        return TFM_PLAT_ERR_SUCCESS;
+    }
+
+    caps = FLASH_DEV_NAME.GetCapabilities();
+    if (caps.data_width >= ARRAY_SIZE(data_width_byte)) {
+        return TFM_PLAT_ERR_GPT_ENTRY_INVALID_READ;
+    }
+    data_width = data_width_byte[caps.data_width];
+
+    raw_size = (size_t)list_bytes;
+
+    if (raw_size % data_width) {
+        return TFM_PLAT_ERR_GPT_ENTRY_INVALID_SIZE;
+    }
+
+    rc = FLASH_DEV_NAME.ReadData(list_base - FLASH_BASE_ADDRESS,
+                                 entries,
+                                 raw_size / data_width);
+    if (rc != (int)(raw_size / data_width)) {
+        return TFM_PLAT_ERR_GPT_ENTRY_INVALID_READ;
+    }
+
+    *table = tbl;
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
+enum tfm_plat_err_t gpt_table_get_entry_by_name(const gpt_table_t *table,
+                                                const char *name,
+                                                size_t name_size,
+                                                const gpt_entry_t **entry)
+{
+    uint32_t idx;
+    uint8_t *entry_ptr;
+
+    if ((table == NULL) || (name == NULL) || (entry == NULL) ||
+        (name_size == 0)) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
+    if (name[name_size] != '\0') {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
+    entry_ptr = (uint8_t *)table->entries;
+    for (idx = 0; idx < table->entry_count; idx++, entry_ptr += table->entry_size) {
+        if (gpt_strncmp((const gpt_entry_t *)entry_ptr, (const uint8_t *)name,
+                        name_size) == TFM_PLAT_ERR_SUCCESS) {
+            *entry = (const gpt_entry_t *)entry_ptr;
+            return TFM_PLAT_ERR_SUCCESS;
+        }
+    }
+
+    return TFM_PLAT_ERR_GPT_ENTRY_NOT_FOUND;
+}
+
+enum tfm_plat_err_t gpt_table_get_entry_by_uuid(const gpt_table_t *table,
+                                                const uuid_t image_uuid,
+                                                const gpt_entry_t **entry)
+{
+    uint32_t idx;
+    uint8_t *entry_ptr;
+
+    if ((table == NULL) || (entry == NULL)) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
+    entry_ptr = (uint8_t *)table->entries;
+    for (idx = 0; idx < table->entry_count; idx++, entry_ptr += table->entry_size) {
+        const gpt_entry_t *cur = (const gpt_entry_t *)entry_ptr;
+        if (memcmp(&cur->unique_uuid,
+                   &image_uuid,
+                   sizeof(image_uuid)) == 0) {
+            *entry = cur;
+            return TFM_PLAT_ERR_SUCCESS;
+        }
+    }
+
+    return TFM_PLAT_ERR_GPT_ENTRY_NOT_FOUND;
 }
