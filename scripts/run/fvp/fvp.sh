@@ -85,7 +85,12 @@ configure_one_rse() {
     local rse_prefix="$1"
     local rse_id=$(echo $rse_prefix | sed -n 's/.*\([0-9]\+\)[^.]*$/\1/p')
     local prov_bundles=""
+
     local combined_bundle=$(find ${BUILD_DIR}/bin -name "combined_provisioning_*${rse_id}*message.bin" | sort | head -n 1)
+    if ! test -e "${combined_bundle}"
+    then
+        local combined_bundle=$(find ${BUILD_DIR}/bin -name "combined_provisioning_message.bin" | sort | head -n 1)
+    fi
 
     if test "${SIC}" != "OFF"; then
         if test "${SIC}" = "encrypted"; then
