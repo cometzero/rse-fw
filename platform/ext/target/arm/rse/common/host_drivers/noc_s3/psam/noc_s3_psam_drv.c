@@ -107,7 +107,8 @@ static enum noc_s3_err noc_s3_print_psam_config(
             .sorted_region_max = NOC_S3_MAX_NH_REGIONS,
         };
     uint32_t r_idx, region;
-    uint64_t base, end, prev_end, tgt_id;
+    uint64_t base, prev_end,tgt_id;
+    uint64_t end = 0;
 
     if (dev == NULL || dev->base == (uintptr_t)NULL) {
         return NOC_S3_ERR_INVALID_ARG;
