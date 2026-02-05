@@ -44,6 +44,14 @@ ${SCRIPT_DIR}/build.sh $@
 
 export CLICOLOR_FORCE=1
 
+if test -e "${SOURCE_DIR}/platform/ext/target/${TFM_PLATFORM}/pre_build.sh"
+then
+    source "${SOURCE_DIR}/platform/ext/target/${TFM_PLATFORM}/pre_build.sh"
+elif test -e "${SOURCE_DIR}/scripts/build/${TFM_PLATFORM}_pre_build.sh"
+then
+    source "${SOURCE_DIR}/scripts/build/${TFM_PLATFORM}_pre_build.sh"
+fi
+
 log_cmd cmake -S ${SOURCE_DIR}/lib/ext/tf-m-tests/repo/tests_reg/spe -B $(realpath ${BUILD_DIR}) \
          -DCONFIG_TFM_SOURCE_PATH=${SOURCE_DIR} \
          ${CCACHE_ARGS} \
@@ -62,11 +70,12 @@ then
     log_cmd cmake --build ${NS_BUILD_DIR} ${PARALLEL_FLAG}
 fi
 
-if test -e "${SOURCE_DIR}/platform/ext/target/$(parse_from_cmakecache TFM_PLATFORM)/build.sh"
+if test -e "${SOURCE_DIR}/platform/ext/target/${TFM_PLATFORM}/build.sh"
 then
-    source "${SOURCE_DIR}/platform/ext/target/$(parse_from_cmakecache TFM_PLATFORM)/build.sh"
-else
-    source $(find ${SOURCE_DIR}/scripts/build/ -wholename "*$(parse_from_cmakecache TFM_PLATFORM).sh")
+    source "${SOURCE_DIR}/platform/ext/target/${TFM_PLATFORM}/build.sh"
+elif test -e "${SOURCE_DIR}/scripts/build/${TFM_PLATFORM}_build.sh"
+then
+    source "${SOURCE_DIR}/scripts/build/${TFM_PLATFORM}_build.sh"
 fi
 
 if test -e ${BUILD_DIR}/bin/rse_bl1_tests.bin && \

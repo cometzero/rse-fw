@@ -16,7 +16,6 @@ log_cmd()
 
 parse_from_cmakecache()
 {
-    CMAKECACHE_PATH=${BUILD_DIR}/build-spe/CMakeCache.txt
     if test -e "${CMAKECACHE_PATH}"
     then
         grep "^$1:" ${CMAKECACHE_PATH} | cut -d'=' -f2
@@ -249,3 +248,43 @@ mkdir -p ${NS_BUILD_DIR}
 
 set_default GIT_TAG HEAD
 set_default GIT_BEFORE_TAG ${GIT_TAG}~1
+
+CMAKECACHE_PATH=${BUILD_DIR}/build-spe/CMakeCache.txt
+if test -e ${CMAKECACHE_PATH}
+then
+    TFM_PLATFORM=$(parse_from_cmakecache TFM_PLATFORM)
+else
+    TFM_PLATFORM=$(echo "$@" | sed 's/.*-DTFM_PLATFORM=\([^[:space:]]*\).*/\1/g')
+fi
+
+TARGET_DIR=${SOURCE_DIR}/platform/ext/target/
+if test -e "${TARGET_DIR}"
+then
+    if test -e "${TARGET_DIR}/${TFM_PLATFORM}/cpuarch.cmake"
+    then
+        PLATFORM_DIR="${TARGET_DIR}/${TFM_PLATFORM}"
+    else
+        PLATFORM_DIR=$(find "${TARGET_DIR}" -type f -name "platform_name.txt" -print0 |
+                       while IFS= read -r -d '' file; do
+                           if grep -Fxq "${TFM_PLATFORM}" "$file"; then
+                               echo "$file"
+                               break
+                           fi
+                       done)
+
+        if test -z "${PLATFORM_DIR}"
+        then
+            PLATFORM_DIR="$(find "${TARGET_DIR}" -wholename "*${TFM_PLATFORM}/cpuarch.cmake")"
+        fi
+
+        if ! test -z "${PLATFORM_DIR}"
+        then
+            PLATFORM_DIR="$(dirname ${PLATFORM_DIR})"
+        fi
+    fi
+
+    if ! test -z "${PLATFORM_DIR}"
+    then
+        TFM_PLATFORM="$(echo "${PLATFORM_DIR}" | sed "s~${TARGET_DIR}~~g")"
+    fi
+fi
