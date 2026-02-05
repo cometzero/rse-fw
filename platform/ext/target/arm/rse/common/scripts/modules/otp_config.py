@@ -93,7 +93,7 @@ class OTP_config:
             assert (offset_counter % 4) == 0, "DM area size {} not aligned to 4 byte boundary".format(offset_counter)
             soc_area_offset = self.header.soc_area_info.offset.get_value()
             self.header.dynamic_area_info.offset.set_value(offset_counter)
-            assert offset_counter + self.dynamic.get_size() <= soc_area_offset, "Memory layout overflows OTP size {} > {}, shortfall is {}".format(hex(offset_counter), hex(soc_area_offset), hex(offset_counter - soc_area_offset))
+            assert offset_counter + self.dynamic.get_size() <= soc_area_offset, "Memory layout overflows OTP size {} > {}, shortfall is {}".format(hex(offset_counter), hex(soc_area_offset), hex(offset_counter + self.dynamic.get_size() - soc_area_offset))
             self.header.dynamic_area_info.size.set_value(soc_area_offset - offset_counter)
 
     def set_dm_offsets_automatically(self):
