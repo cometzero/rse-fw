@@ -15,16 +15,57 @@
 extern "C" {
 #endif
 
-#define PRIVILEGED_DEFAULT_ENABLE 1
-#define HARDFAULT_NMI_ENABLE      1
+#define PRIVILEGED_DEFAULT_ENABLE  1
+#define PRIVILEGED_DEFAULT_DISABLE 0
+#define HARDFAULT_NMI_ENABLE       1
 
-/* MAIR_ATTR */
+/*
+ * MAIR0_ATTR bit[0:7] Index 0 is configured as
+ * Device memory.
+ * Non-Gathering, Non-Reordering, Early Acknowledge.
+ */
 #define MPU_ARMV8M_MAIR_ATTR_DEVICE_VAL      0x04
 #define MPU_ARMV8M_MAIR_ATTR_DEVICE_IDX      0
+
+/*
+ * MAIR0_ATTR bit[8:15] Index 1 is configured as
+ * Normal memory.
+ * Write-through, Read-Allocate, no Write-Allocate.
+ */
 #define MPU_ARMV8M_MAIR_ATTR_CODE_VAL        0xAA
 #define MPU_ARMV8M_MAIR_ATTR_CODE_IDX        1
+
+/*
+ * MAIR0_ATTR bit[16:23] Index 2 is configured as
+ * Normal memory.
+ * Write-back, Write-Allocate.
+ */
 #define MPU_ARMV8M_MAIR_ATTR_DATA_VAL        0xFF
 #define MPU_ARMV8M_MAIR_ATTR_DATA_IDX        2
+
+/*
+ * MAIR0_ATTR bit[24:31] Index 3 is configured as
+ * Normal memory.
+ * Non-cacheable.
+ */
+#define MPU_ARMV8M_MAIR_ATTR_NORMAL_NC_VAL   0x44
+#define MPU_ARMV8M_MAIR_ATTR_NORMAL_NC_IDX   3
+
+/*
+ * MAIR1_ATTR bit[0:7] Index 4 is configured as
+ * Device memory.
+ * Non-Gathering, Non-Reordering, No Early Acknowledge.
+ */
+#define MPU_ARMV8M_MAIR_ATTR_DM_NGNRNE_VAL   0x00
+#define MPU_ARMV8M_MAIR_ATTR_DM_NGNRNE_IDX   4
+
+/*
+ * MAIR1_ATTR bit[8:15] Index 5 is configured as
+ * Normal memory.
+ * Write-through, Write-Allocate, Read-Allocate.
+ */
+#define MPU_ARMV8M_MAIR_ATTR_NM_WTWARA_VAL   0xBB
+#define MPU_ARMV8M_MAIR_ATTR_NM_WTWARA_IDX   5
 
 struct mpu_armv8m_dev_t {
     const uint32_t base;
