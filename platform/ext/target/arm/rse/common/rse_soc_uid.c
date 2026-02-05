@@ -18,10 +18,8 @@
 
 enum tfm_plat_err_t rse_soc_uid_is_generated(bool *generated)
 {
-    uint32_t all_zero_uid[sizeof(P_RSE_OTP_SOC_ID->unique_id) / sizeof(uint32_t)] = { 0 };
-
-    for (uint32_t idx = 0; idx < sizeof(all_zero_uid) / sizeof(uint32_t); idx++) {
-        if (all_zero_uid[idx] != ((uint32_t *)P_RSE_OTP_SOC_ID->unique_id)[idx]) {
+    for (uint32_t idx = 0; idx < sizeof(P_RSE_OTP_SOC_ID->unique_id) / sizeof(uint32_t); idx++) {
+        if (0x0UL != ((uint32_t *)P_RSE_OTP_SOC_ID->unique_id)[idx]) {
             *generated = true;
             return TFM_PLAT_ERR_SUCCESS;
         }
