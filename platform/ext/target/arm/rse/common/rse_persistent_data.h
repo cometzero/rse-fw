@@ -37,8 +37,10 @@
  * @par Flag Register Map (flag_register[0])
  *   bit  | name                            | width | description
  *  ------+---------------------------------+-------+------------------------------------
- *  20:12 | LAST_BOOT_DEBUG_CODE            |   8   | Captures debug code from last boot
- *  21:20 | IS_SRAM_INITIALIZED             |   1   | Indicates whether SRAM was initialized
+ *  16:0  | Subplatform-defined flags       |   8   |
+ *  -------------------------------------------------------------------------------------
+ *  30:22 | LAST_BOOT_DEBUG_CODE            |   8   | Captures debug code from last boot
+ *   30   | IS_SRAM_INITIALIZED             |   1   | Indicates whether SRAM was initialized
  *   31   | PERSISTENT_DATA_INITIALIZED     |   1   | Indicates whether the persistent data is initialized
  *
  * @note
@@ -47,7 +49,7 @@
  *   definitions below.
  */
 
-#define RSE_PERSISTENT_DATA_FLAGS_LAST_BOOT_DEBUG_CODE_BITFIELD_POS 12
+#define RSE_PERSISTENT_DATA_FLAGS_LAST_BOOT_DEBUG_CODE_BITFIELD_POS 22
 #define RSE_PERSISTENT_DATA_FLAGS_LAST_BOOT_DEBUG_CODE_BITFIELD_WIDTH 8
 
 /* Bit-flip resistant enums */
@@ -56,11 +58,21 @@ enum LAST_BOOT_DEBUG_CODE {
     LAST_BOOT_DEBUG_CODE_BLOCK_CERT_DEBUG = 0xA5,
 };
 
-#define RSE_PERSISTENT_DATA_FLAGS_IS_SRAM_INITIALIZED_BITFIELD_POS 20
+#define RSE_PERSISTENT_DATA_FLAGS_IS_SRAM_INITIALIZED_BITFIELD_POS 30
 #define RSE_PERSISTENT_DATA_FLAGS_IS_SRAM_INITIALIZED_BITFIELD_WIDTH 1
 
 #define RSE_PERSISTENT_DATA_FLAGS_PERSISTENT_DATA_INITIALIZED_BITFIELD_POS 31
 #define RSE_PERSISTENT_DATA_FLAGS_PERSISTENT_DATA_INITIALIZED_BITFIELD_WIDTH 1
+
+#ifdef RSE_SUBPLATFORM_PAL_PERSISTENT_DATA
+#define RSE_PERSISTENT_DATA_FLAGS_SUBPLATFORM_POS    0
+#define RSE_PERSISTENT_DATA_FLAGS_SUBPLATFORM_WIDTH  16
+
+#if (RSE_PERSISTENT_DATA_SUBPLATFORM_FLAG_MAX >= RSE_PERSISTENT_DATA_FLAGS_SUBPLATFORM_WIDTH)
+#error PERSISTENT_DATA subplatform flags collision
+#endif
+
+#endif
 
 #ifdef RSE_PERSISTENT_DATA_FLAG_REG_ADDR
 #define RSE_PERSISTENT_DATA_FLAG_BASE ((volatile uint32_t *)RSE_PERSISTENT_DATA_FLAG_REG_ADDR)
