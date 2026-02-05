@@ -10,6 +10,7 @@ set(ATTEST_KEY_BITS                     256      CACHE STRING  "The size of the 
 set(CONFIG_TFM_BOOT_STORE_MEASUREMENTS  ON       CACHE BOOL    "Store measurement values from all the boot stages")
 set(CONFIG_TFM_SPM_BACKEND              IPC      CACHE STRING  "The SPM backend")
 set(MCUBOOT_IMAGE_NUMBER                5        CACHE STRING  "Number of images supported by MCUBoot")
+set(PLATFORM_DEFAULT_BL2_ENC_KEY_SELECT OFF      CACHE BOOL    "Use default BL2 image encryption key selection implementation")
 set(MULTI_RSE_TOPOLOGY_FILE             ${CMAKE_CURRENT_LIST_DIR}/sfcp/sfcp_topology.tgf CACHE STRING "Topology file for RSE to RSE BL1 communication")
 set(PLATFORM_DEFAULT_MEASUREMENT_SLOTS  OFF      CACHE BOOL    "Use default Measured Boot slots")
 set(PLATFORM_HAS_BOOT_DMA               OFF      CACHE BOOL    "Enable dma support for memory transactions for bootloader")

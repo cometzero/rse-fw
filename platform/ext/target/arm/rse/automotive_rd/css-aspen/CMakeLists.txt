@@ -88,6 +88,11 @@ target_compile_definitions(platform_bl2
         $<$<BOOL:${PLATFORM_RSE_HAS_ATU_OWNERSHIP}>:PLATFORM_RSE_HAS_ATU_OWNERSHIP>
 )
 
+target_sources(bootutil
+    PRIVATE
+        $<$<NOT:$<BOOL:${PLATFORM_DEFAULT_BL2_ENC_KEY_SELECT}>>:${CMAKE_CURRENT_LIST_DIR}/bl2/rse_bl2_rotkw.c>
+)
+
 #========================= Platform Secure ====================================#
 
 target_include_directories(platform_s
