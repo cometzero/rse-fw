@@ -63,11 +63,11 @@ static const struct atu_dev_cfg_t HOST_SI_ATU_DEV_CFG = {
     .base = HOST_SI_ATU_BASE_S,
     .dyn_non_sec = {
         .start = HOST_ACCESS_BASE_NS,
-        .size  = 0x4000000,
+        .size  = 0x8000000,
     },
     .dyn_sec = {
         .start = HOST_ACCESS_BASE_S,
-        .size  = 0x4000000,
+        .size  = 0x8000000,
     },
 };
 struct atu_dev_t HOST_SI_ATU_DEV = {
