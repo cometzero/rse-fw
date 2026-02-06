@@ -14,7 +14,7 @@ extern "C" {
 
 #include "device_definition.h"
 #include "Driver_Flash.h"
-#include "fip_parser/uuid.h"
+#include "lib/tfm_helper_lib/uuid.h"
 #include "psa/update.h"
 
 #include <stdint.h>
