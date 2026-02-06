@@ -1,7 +1,20 @@
+# Internal trusted-firmware repos
 [submodule "lib/ext/tf-m-extras/repo"]
 	path = lib/ext/tf-m-extras/repo
-	url = ../tf-m-extras.git
+	url = ../tf-m-extras
 	branch = main
+[submodule "lib/ext/tf-m-tests/repo"]
+	path = lib/ext/tf-m-tests/repo
+	url = ../tf-m-tests
+	branch = main
+
+# External trusted-firmware-tools
+[submodule "lib/ext/tf-m-tools/repo"]
+	path = lib/ext/tf-m-tools/repo
+	url = https://review.trustedfirmware.org/TF-M/tf-m-tools
+	branch = main
+
+# Internal forks of third party repos
 [submodule "lib/ext/t_cose/repo"]
 	path = lib/ext/t_cose/repo
 	url = ../ext/t_cose
@@ -12,10 +25,10 @@
 	branch = main
 [submodule "lib/ext/dtpm/repo"]
 	path = lib/ext/dtpm/repo
-	url = ../ext/libtpm.git
+	url = ../ext/libtpm
 [submodule "lib/ext/eventlog/repo"]
 	path = lib/ext/eventlog/repo
-	url = ../ext/libeventlog.git
+	url = ../ext/libeventlog
 [submodule "lib/ext/psa-adac/repo"]
 	path = lib/ext/psa-adac/repo
 	url = ../ext/psa-adac
@@ -30,20 +43,18 @@
 	branch = main
 [submodule "lib/ext/cmsis/repo"]
 	path = lib/ext/cmsis/repo
-	url = ../ext/cmsis_6.git
+	url = ../ext/cmsis_6
 	branch = main
-[submodule "lib/ext/tf-m-tests/repo"]
-	path = lib/ext/tf-m-tests/repo
-	url = ../tf-m-tests.git
-	branch = main
-[submodule "lib/ext/tf-m-tools/repo"]
-	path = lib/ext/tf-m-tools/repo
-	url = https://review.trustedfirmware.org/TF-M/tf-m-tools
-[submodule "mcuboot"]
-	shallow = true
+
+# Internal forks of unittest third party repos
 [submodule "platform/ext/target/arm/rse/common/unittests/framework/cmock/repo"]
 	path = platform/ext/target/arm/rse/common/unittests/framework/cmock/repo
-	url = ../ext/cmock.git
+	url = ../ext/cmock
 [submodule "platform/ext/target/arm/rse/common/unittests/framework/unity/repo"]
 	path = platform/ext/target/arm/rse/common/unittests/framework/unity/repo
-	url = ../ext/unity.git
+	url = ../ext/unity
+
+# RSE platforms, the CI iterates through each submodule in this
+# file in order and will cache the state in a docker build layer.
+# Therefore, as these are likely to be updated most frequently, they
+# should be kept last to prevent invalidating the cache unnecessarily
