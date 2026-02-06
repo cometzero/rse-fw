@@ -66,8 +66,6 @@ while IFS= read -r line; do
 
     sub_path="${SOURCE_DIR}/${path_rel}"
 
-    url=$(git config -f ${SOURCE_DIR}/.gitmodules --get submodule.${path_rel}.url)
-
     # Consider the submodule "checked out" if the directory contains a .git dir
     if test -e "${sub_path}/.git"
     then
@@ -83,6 +81,17 @@ while IFS= read -r line; do
     then
         git_with_rewrite -C "${SOURCE_DIR}" submodule update --init --recursive -- "${path_rel}"
     else
+        url=$(git config -f ${SOURCE_DIR}/.gitmodules --get submodule.${path_rel}.url)
+        if [[ ("$url" == ./*) || ("$url" == ../*) ]]; then
+            if [ -z "${SUPERPROJECT_URL}" ]; then
+                echo "SUPERPROJECT_URL must be defined to resolve relative submodules"
+                exit 1
+            fi
+
+            url=$(echo "${SUPERPROJECT_URL%.git}/$url" | \
+                  sed -E 's#/\./#/#g; :a; s#([^:]/)[^/]+/\.\./#\1#g; ta')
+        fi
+
         git_with_rewrite -C "${SOURCE_DIR}" clone --filter=blob:none -- "$url" "$path_rel"
         git_with_rewrite -C "${SOURCE_DIR}/${path_rel}" fetch --depth=1 origin "${version}"
         git_with_rewrite -C "${SOURCE_DIR}/${path_rel}" checkout --detach "${version}"
