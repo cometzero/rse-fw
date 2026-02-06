@@ -15,6 +15,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "psa/error.h"
 #include "cmsis_compiler.h"
 #include "uuid.h"
 #include "flash_layout.h"
@@ -28,18 +29,21 @@
 #define BANK_VALID      0xfeu  /* Valid images, but some are in unaccepted state */
 #define BANK_ACCEPTED   0xfcu  /* All images valid and accepted */
 
-#define METADATA_REGION_SIZE            0x2000
+#define IMAGE_NOT_ACCEPTED      0
+#define IMAGE_ACCEPTED          1
 
-#define FW_STORE_DESC_SIZE              0x8
-#define IMAGE_ENTRY_SIZE                0x20
-#define IMAGE_PROPERTIES_SIZE           0x18
-#ifndef METADATA_NR_OF_BANKS
-#define METADATA_NR_OF_BANKS            2
+#define METADATA_REGION_SIZE    0x2000
+
+#define FW_STORE_DESC_SIZE      0x8
+#define IMAGE_ENTRY_SIZE        0x20
+#define IMAGE_PROPERTIES_SIZE   0x18
+#ifndef FWU_NUM_BANKS
+#define FWU_NUM_BANKS          2
 #endif
-#ifndef METADATA_NR_OF_IMAGES
-#define METADATA_NR_OF_IMAGES           2
+#ifndef FWU_COMPONENT_NUMBER
+#define FWU_COMPONENT_NUMBER    2
 #endif
-#define IMAGE_ENTRIES_SIZE              (IMAGE_ENTRY_SIZE + (METADATA_NR_OF_BANKS * IMAGE_PROPERTIES_SIZE))
+#define IMAGE_ENTRIES_SIZE      (IMAGE_ENTRY_SIZE + (FWU_NUM_BANKS * IMAGE_PROPERTIES_SIZE))
 
 /* DEN0118 Metadata version 2 */
 struct image_properties_t {
@@ -51,7 +55,7 @@ struct image_properties_t {
 struct image_entry_t {
     uuid_t img_type_uuid; /* UUID identifying the image type */
     uuid_t location_uuid; /* UUID of the storage volume where the image is located */
-    struct image_properties_t img_bank_info[METADATA_NR_OF_BANKS];
+    struct image_properties_t img_bank_info[FWU_NUM_BANKS];
 } __PACKED;
 
 struct metadata_fw_store_desc_t {
@@ -60,7 +64,7 @@ struct metadata_fw_store_desc_t {
    uint16_t num_images;           /* Number of entries in the img_entry array */
    uint16_t img_entry_size;       /* Size in bytes of the fwu_image_entry */
    uint16_t bank_info_entry_size; /* Size of image bank info structure in bytes */
-   struct image_entry_t img_entry[METADATA_NR_OF_IMAGES]; /* Image entries */
+   struct image_entry_t img_entry[FWU_COMPONENT_NUMBER]; /* Image entries */
 } __PACKED;
 
 struct fwu_metadata_t {
@@ -80,28 +84,60 @@ struct fwu_metadata_t {
     struct metadata_fw_store_desc_t fw_desc;
 } __PACKED;
 
+/* ESRT entries */
+struct esrt_info_entry {
+    uint32_t lowest_supported_fw_version[FWU_NUM_BANKS];
+    uint32_t last_attempt_version;
+    uint32_t last_attempt_status;
+};
+
+/* FWU Private metadata is stored in RSE FLASH */
+struct fwu_private_metadata {
+    uint8_t boot_index;           /* The bank from which system is booted from */
+    uint8_t fwu_image_state[4];   /* FWU state of image component */
+    struct esrt_info_entry esrt_entries[FWU_COMPONENT_NUMBER]; /* ESRT entries */
+};
+
+
 /**
  * \brief                             Read FWU metadata.
  *
- * \param[in]  offset                 The host flash offset of the metadata to
+ * \param[out] metadata               The FWU metadata read.
+ *
+ * \return                            TFM_PLAT_ERR_SUCCESS on success,
+ *                                    platform error code on failure.
+ */
+enum tfm_plat_err_t fwu_metadata_read(struct fwu_metadata_t *metadata);
+
+/**
+ * \brief                             Write FWU metadata.
+ *
+ * \param[in] metadata                The FWU metadata to be written.
+ *
+ * \return                            TFM_PLAT_ERR_SUCCESS on success,
+ *                                    platform error code on failure.
+ */
+enum tfm_plat_err_t fwu_metadata_write(struct fwu_metadata_t *metadata);
+
+/**
+ * \brief                             Read FWU metadata.
+ *
+ * \param[out] metadata               The FWU metadata read.
  *                                    be read.
  * \param[out] metadata               The FWU metadata read from given offset.
  * \return                            TFM_PLAT_ERR_SUCCESS on success,
  *                                    platform error code on failure.
  */
-enum tfm_plat_err_t read_fwu_metadata(uint64_t offset, struct fwu_metadata_t *metadata);
+enum tfm_plat_err_t fwu_private_metadata_read(struct fwu_private_metadata *metadata);
 
 /**
  * \brief                             Write FWU metadata.
  *
- * \param[in]  offset                 The host flash offset of the metadata to
- *                                    be written.
- * \param[in] metadata                The FWU metadata to be written to given
- *                                    offset.
+ * \param[in] metadata                The FWU metadata to be written.
  * \return                            TFM_PLAT_ERR_SUCCESS on success,
  *                                    platform error code on failure.
  */
-enum tfm_plat_err_t write_fwu_metadata(uint64_t offset, const struct fwu_metadata_t *metadata);
+enum tfm_plat_err_t fwu_private_metadata_write(const struct fwu_private_metadata *metadata);
 
 /**
  * \brief                             Get active index.
@@ -113,24 +149,19 @@ enum tfm_plat_err_t write_fwu_metadata(uint64_t offset, const struct fwu_metadat
  * \return                            TFM_PLAT_ERR_SUCCESS on success,
  *                                    platform error code on failure.
  */
-enum tfm_plat_err_t get_active_index(uint64_t md_offset,
-                                     uint8_t *active_index,
+enum tfm_plat_err_t get_active_index(uint8_t *active_index,
                                      uint8_t *previous_active_index);
 
 /**
  * \brief                             Retrieve the UUID of the active image from
  *                                    the metadata record.
- *
- * \param[in]  md_offset              The host flash offset of the metadata to
- *                                    be parsed.
  * \param[in]  type_uuid              UUID indicating the image type to query.
  * \param[out] image_uuid             UUID of the active image corresponding to
  *                                    the given type.
  * \return                            TFM_PLAT_ERR_SUCCESS on success,
  *                                    platform error code on failure.
  */
-enum tfm_plat_err_t get_active_image_uuid_by_type_uuid(uint64_t md_offset,
-                                                       uuid_t type_uuid,
+enum tfm_plat_err_t get_active_image_uuid_by_type_uuid(uuid_t type_uuid,
                                                        uuid_t *image_uuid);
 
 #endif /* __FWU_METADATA_H__ */
