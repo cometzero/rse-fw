@@ -218,6 +218,17 @@ enum tfm_plat_err_t host_flash_atu_setup_image_output_slots(uint64_t image_load_
  */
 enum tfm_plat_err_t host_flash_atu_free_input_image_regions(void);
 
+enum tfm_plat_err_t host_flash_atu_get_fip_and_metadata_offsets(bool fip_found[2],
+                                                uint64_t fip_offsets[2],
+                                                bool metadata_found[2],
+                                                uint64_t metadata_offsets[2],
+                                                bool private_metadata_found[1],
+                                                uint64_t private_metadata_offsets[1]);
+
+enum tfm_plat_err_t host_flash_atu_get_image_offsets_by_image_type_uuid(uuid_t image_uuid,
+                                                    uint32_t img_offset[2],
+                                                    size_t *img_size);
+
 #ifdef __cplusplus
 }
 #endif

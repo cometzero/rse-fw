@@ -176,7 +176,7 @@ enum tfm_plat_err_t host_flash_atu_get_gpt_header(gpt_header_t *header)
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-static enum tfm_plat_err_t
+enum tfm_plat_err_t
     host_flash_atu_get_fip_and_metadata_offsets(bool fip_found[2],
                                                 uint64_t fip_offsets[2],
                                                 bool metadata_found[2],
@@ -287,7 +287,6 @@ enum tfm_plat_err_t host_flash_atu_get_fip_offsets(bool fip_found[2], uint64_t f
     bool private_metadata_found[1];
     uint64_t private_metadata_offsets[1];
     uint8_t bootable_fip_index;
-    uint64_t found_metadata_offset;
 
     plat_err = host_flash_atu_get_fip_and_metadata_offsets(fip_found, fip_offsets,
                                                            metadata_found, metadata_offsets,
@@ -305,11 +304,7 @@ enum tfm_plat_err_t host_flash_atu_get_fip_offsets(bool fip_found[2], uint64_t f
         return TFM_PLAT_ERR_HOST_FLASH_SETUP_IMAGE_SLOT_NO_METADATA_FOUND;
     }
 
-    found_metadata_offset = (metadata_found[0]) ?
-                             metadata_offsets[0] : metadata_offsets[1];
-
-
-    plat_err = get_active_index(found_metadata_offset, &bootable_fip_index, NULL);
+    plat_err = get_active_index(&bootable_fip_index, NULL);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
@@ -552,13 +547,7 @@ static enum tfm_plat_err_t host_flash_atu_get_image_offsets_by_type_uuid(uuid_t 
 #ifdef RSE_GPT_SUPPORT
     enum tfm_plat_err_t plat_err;
     gpt_header_t header;
-    bool metadata_found[2];
-    uint64_t metadata_offsets[2];
-    bool private_metadata_found[2];
-    uint64_t private_metadata_offsets[2];
     uint8_t bootable_img_index;
-    uint64_t found_metadata_offset;
-    size_t temp_size[2];
     uuid_t image_uuid;
     bool image_found = false;
 
@@ -571,44 +560,13 @@ static enum tfm_plat_err_t host_flash_atu_get_image_offsets_by_type_uuid(uuid_t 
         return plat_err;
     }
 
-    plat_err = host_flash_atu_get_gpt_partition_offset_by_type_uuid(UUID_RSE_METADATA,
-                                                                    header,
-                                                                    metadata_found,
-                                                                    metadata_offsets,
-                                                                    temp_size);
-    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        return plat_err;
-    }
-
-    plat_err = host_flash_atu_get_gpt_partition_offset_by_type_uuid(UUID_RSE_PRIVATE_METADATA,
-                                                                    header,
-                                                                    private_metadata_found,
-                                                                    private_metadata_offsets,
-                                                                    temp_size);
-    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        return plat_err;
-    }
-
-    if (!private_metadata_found[0]) {
-        return TFM_PLAT_ERR_HOST_FLASH_SETUP_IMAGE_SLOT_NO_PRIVATE_METADATA_FOUND;
-    }
-
-    if (!metadata_found[0] && !metadata_found[1]) {
-        return TFM_PLAT_ERR_HOST_FLASH_SETUP_IMAGE_SLOT_NO_METADATA_FOUND;
-    }
-
-    found_metadata_offset = (metadata_found[0]) ?
-                             metadata_offsets[0] : metadata_offsets[1];
-
-    plat_err = get_active_index(found_metadata_offset,
-                                &bootable_img_index,
+    plat_err = get_active_index(&bootable_img_index,
                                 NULL);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
 
-    plat_err = get_active_image_uuid_by_type_uuid(found_metadata_offset,
-                                                  type_uuid,
+    plat_err = get_active_image_uuid_by_type_uuid(type_uuid,
                                                   &image_uuid);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
@@ -688,6 +646,86 @@ enum tfm_plat_err_t host_flash_atu_free_input_image_regions(void)
     if (atu_err != ATU_ERR_NONE) {
         return (enum tfm_plat_err_t)atu_err;
     }
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
+enum tfm_plat_err_t host_flash_atu_get_image_offsets_by_image_type_uuid(uuid_t image_uuid,
+                                                                        uint32_t img_offset[2],
+                                                                        size_t *img_size)
+{
+    enum tfm_plat_err_t plat_err;
+    enum atu_error_t atu_err;
+    uint64_t region_offset;
+    size_t region_size;
+    uint32_t alignment_offset;
+    size_t atu_slot_size;
+    size_t page_size = atu_rse_get_page_size(&ATU_LIB_S);
+    bool fip_found[2];
+    uint64_t fip_offsets[2];
+    uint64_t physical_address;
+    bool metadata_found[2];
+    uint64_t metadata_offsets[2];
+    bool private_metadata_found[1];
+    uint64_t private_metadata_offsets[1];
+
+    if (img_offset == NULL) {
+        return TFM_PLAT_ERR_HOST_FLASH_ATU_INVALID_INPUT;
+    }
+
+    plat_err = host_flash_atu_get_fip_and_metadata_offsets(fip_found, fip_offsets,
+                                                           metadata_found, metadata_offsets,
+                                                           private_metadata_found,
+                                                           private_metadata_offsets);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
+
+    if (!private_metadata_found[0]) {
+        return TFM_PLAT_ERR_HOST_FLASH_SETUP_IMAGE_SLOT_NO_PRIVATE_METADATA_FOUND;
+    }
+
+    if (!metadata_found[0] && !metadata_found[1]) {
+        return TFM_PLAT_ERR_HOST_FLASH_SETUP_IMAGE_SLOT_NO_METADATA_FOUND;
+    }
+
+    if (!fip_found[0] && !fip_found[1]) {
+        return TFM_PLAT_ERR_HOST_FLASH_SETUP_IMAGE_SLOT_NO_FIP_FOUND;
+    }
+
+    /* Process both FIP slots */
+    for (int i = 0; i < 2; i++) {
+        img_offset[i] = 0; /* Initialize to 0 */
+
+        physical_address = IMAGE_INPUT_BASE_PHYSICAL + fip_offsets[i];
+
+        /* Map temporary region to read FIP header */
+        plat_err = setup_aligned_atu_slot(physical_address, 0x1000, page_size,
+                                          HOST_FLASH0_TEMP_BASE_S, &alignment_offset,
+                                          &atu_slot_size);
+        if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+            return plat_err;
+        }
+
+        /* Find image entry in FIP */
+        plat_err = fip_get_entry_by_uuid(&IMAGE_INPUT_FLASH_DRIVER,
+                    HOST_FLASH0_TEMP_BASE_S - IMAGE_INPUT_FLASH_BASE_ADDRESS + alignment_offset,
+                    atu_slot_size - alignment_offset,
+                    image_uuid, &region_offset, &region_size);
+
+        /* Free temporary mapping */
+        atu_err = atu_rse_free_addr(&ATU_LIB_S, HOST_FLASH0_TEMP_BASE_S);
+        if (atu_err != ATU_ERR_NONE) {
+            return (enum tfm_plat_err_t)atu_err;
+        }
+
+        if (plat_err == TFM_PLAT_ERR_SUCCESS) {
+            img_offset[i] = fip_offsets[i] + (uint32_t)region_offset;
+        }
+    }
+
+    /* It is assumed the slot size of a given image is the same across both FIPs */
+    *img_size = region_size;
 
     return TFM_PLAT_ERR_SUCCESS;
 }
