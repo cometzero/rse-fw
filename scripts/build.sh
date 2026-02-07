@@ -41,6 +41,7 @@ python3 -m uv pip install ${SOURCE_DIR} || true
 echo "#!/bin/bash
 ${SCRIPT_DIR}/build.sh $@
 " > ${BUILD_DIR}/rebuild.sh
+chmod +x ${BUILD_DIR}/rebuild.sh
 
 export CLICOLOR_FORCE=1
 
