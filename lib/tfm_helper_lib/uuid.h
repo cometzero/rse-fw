@@ -27,12 +27,18 @@
  */
 
 /*
- * Portions copyright (c) 2014-2020, ARM Limited and Contributors.
+ * Portions copyright (c) 2014-2026, ARM Limited and Contributors.
  * All rights reserved.
  */
 
-#ifndef UUID_H
-#define UUID_H
+#ifndef __UUID_H__
+#define __UUID_H__
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /* Length of a node address (an IEEE 802 address). */
 #define _UUID_NODE_LEN  6
@@ -68,7 +74,10 @@ union uuid_helper_t {
     struct efi_guid efi_guid;
 };
 
-/* XXX namespace pollution? */
 typedef struct uuid uuid_t;
 
-#endif /* UUID_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* __UUID_H__ */
