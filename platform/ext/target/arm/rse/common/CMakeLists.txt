@@ -367,6 +367,21 @@ if (TFM_PARTITION_DTPM_CLIENT)
     )
 endif()
 
+#=============== RSE bootloader service =======================================#
+if (TFM_PARTITION_RSE_BOOTLOADER_SERVICE)
+    add_library(rse_bootloader_service_hal INTERFACE)
+
+    target_sources(rse_bootloader_service_hal
+        INTERFACE
+            $<$<BOOL:${RSE_XIP}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/sic_boot.c>
+    )
+
+    target_include_directories(rse_bootloader_service_hal
+        INTERFACE
+            ${CMAKE_CURRENT_SOURCE_DIR}/bl2
+    )
+endif()
+
 #========================= Platform Crypto Keys ===============================#
 
 if (TFM_PARTITION_CRYPTO)
