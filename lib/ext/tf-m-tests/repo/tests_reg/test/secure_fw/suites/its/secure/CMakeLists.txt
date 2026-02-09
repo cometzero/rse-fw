@@ -1,5 +1,5 @@
 #-------------------------------------------------------------------------------
-# Copyright (c) 2020-2022, Arm Limited. All rights reserved.
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
@@ -16,9 +16,19 @@ target_sources(tfm_test_suite_its_s
         ../its_tests_common.c
         psa_its_s_interface_testsuite.c
         psa_its_s_reliability_testsuite.c
+        $<$<BOOL:${ALIASED_ITS_TEST_NV_COUNTERS}>:aliased_its_rollback_protection_testsuite.c>
+)
+
+target_sources(tfm_psa_rot_partition_its
+    PRIVATE
+        $<$<BOOL:${ALIASED_ITS_TEST_NV_COUNTERS}>:${CMAKE_CURRENT_LIST_DIR}/../../ps/secure/nv_counters/test_ps_nv_counters.c>
 )
 
 target_include_directories(tfm_test_suite_its_s
+    PRIVATE
+        $<$<BOOL:${ALIASED_ITS_TEST_NV_COUNTERS}>:${CMAKE_CURRENT_LIST_DIR}/../../ps/secure/nv_counters>
+        $<$<BOOL:${ALIASED_ITS_TEST_NV_COUNTERS}>:${CMAKE_CURRENT_LIST_DIR}/..>
+        $<$<BOOL:${ALIASED_ITS_TEST_NV_COUNTERS}>:${CMAKE_CURRENT_LIST_DIR}/../../ps/service>
     PUBLIC
         .
 )

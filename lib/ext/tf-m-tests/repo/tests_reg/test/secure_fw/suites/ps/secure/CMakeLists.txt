@@ -39,7 +39,7 @@ target_link_libraries(tfm_test_suite_ps_s
     PRIVATE
         tfm_test_framework_s
         tfm_app_rot_partition_ps
-        tfm_psa_rot_partition_ps_test
+        $<$<OR:$<BOOL:${PS_TEST_NV_COUNTERS}>,$<BOOL:${ALIASED_ITS_TEST_NV_COUNTERS}>>:tfm_psa_rot_partition_ps_test>
         tfm_spm
         platform_s
 )

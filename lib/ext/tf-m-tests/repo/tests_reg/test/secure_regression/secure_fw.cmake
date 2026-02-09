@@ -1,5 +1,5 @@
 #-------------------------------------------------------------------------------
-# Copyright (c) 2021-2022, Arm Limited. All rights reserved.
+# Copyright (c) 2021-2026, Arm Limited. All rights reserved.
 # Copyright (c) 2022 Cypress Semiconductor Corporation (an Infineon company)
 # or an affiliate of Cypress Semiconductor Corporation. All rights reserved.
 #
@@ -77,6 +77,7 @@ target_link_libraries(tfm_s_tests
 target_compile_definitions(tfm_s_tests
     PRIVATE
         $<$<BOOL:${PS_TEST_NV_COUNTERS}>:PS_TEST_NV_COUNTERS>
+        $<$<BOOL:${ALIASED_ITS_TEST_NV_COUNTERS}>:ALIASED_ITS_TEST_NV_COUNTERS>
 )
 
 add_subdirectory(${SECURE_FW_REG_DIR}/secure

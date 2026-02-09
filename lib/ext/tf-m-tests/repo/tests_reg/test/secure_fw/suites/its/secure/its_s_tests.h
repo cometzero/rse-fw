@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2020, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -29,6 +29,14 @@ void register_testsuite_s_psa_its_interface(struct test_suite_t *p_test_suite);
  */
 void register_testsuite_s_psa_its_reliability(struct test_suite_t
                                                                  *p_test_suite);
+
+/**
+ * \brief Register testsuite for the aliased its rollback protection tests.
+ *
+ * \param[in] p_test_suite  The test suite to be executed.
+ */
+void register_testsuite_s_aliased_its_rollback_protection(
+                                             struct test_suite_t *p_test_suite);
 
 #ifdef __cplusplus
 }

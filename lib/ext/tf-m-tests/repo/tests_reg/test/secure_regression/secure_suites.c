@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2017-2022, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -68,7 +68,10 @@ static struct test_suite_t test_suites[] = {
     /* Secure ITS test cases */
     {&register_testsuite_s_psa_its_interface, 0, 0, 0},
     {&register_testsuite_s_psa_its_reliability, 0, 0, 0},
-#endif
+#ifdef ALIASED_ITS_TEST_NV_COUNTERS
+    {&register_testsuite_s_aliased_its_rollback_protection, 0, 0, 0},
+#endif /* ALIASED_ITS_TEST_NV_COUNTERS */
+#endif /* TEST_S_ITS */
 
 #ifdef TEST_S_CRYPTO
     /* Crypto test cases */

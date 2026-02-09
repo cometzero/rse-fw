@@ -1,11 +1,11 @@
 #-------------------------------------------------------------------------------
-# Copyright (c) 2020-2022, Arm Limited. All rights reserved.
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
 #-------------------------------------------------------------------------------
 
-if (NOT TFM_PARTITION_PROTECTED_STORAGE OR NOT TEST_S_PS)
+if ((NOT PS_TEST_NV_COUNTERS) AND (NOT ALIASED_ITS_TEST_NV_COUNTERS))
     return()
 endif()
 
@@ -16,6 +16,11 @@ add_dependencies(tfm_psa_rot_partition_ps_test manifest_tool)
 target_sources(tfm_psa_rot_partition_ps_test
     PRIVATE
         ./tfm_ps_test_service.c
+)
+
+target_compile_definitions(tfm_psa_rot_partition_ps_test
+    PRIVATE
+        $<$<BOOL:${ALIASED_ITS_TEST_NV_COUNTERS}>:ALIASED_ITS_TEST_NV_COUNTERS>
 )
 
 # The generated sources
@@ -46,7 +51,9 @@ target_link_libraries(tfm_psa_rot_partition_ps_test
     PRIVATE
         tfm_sprt
         platform_s
-        tfm_app_rot_partition_ps
+        $<$<BOOL:${PS_TEST_NV_COUNTERS}>:tfm_app_rot_partition_ps>
+        $<$<BOOL:${ALIASED_ITS_TEST_NV_COUNTERS}>:tfm_psa_rot_partition_its>
+        $<$<BOOL:${ALIASED_ITS_TEST_NV_COUNTERS}>:tfm_aliased_its_test_includes>
 )
 
 target_link_libraries(tfm_spm

@@ -1,5 +1,5 @@
 #-------------------------------------------------------------------------------
-# Copyright (c) 2021-2023, Arm Limited. All rights reserved.
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
@@ -12,6 +12,9 @@ if (TFM_PXN_ENABLE)
 else()
     set(PS_TEST_NV_COUNTERS     ON         CACHE BOOL      "Use the test NV counters to test Protected Storage rollback scenarios")
 endif()
+
+################################## Aliased ITS Tests ####################################
+set(ALIASED_ITS_TEST_NV_COUNTERS     OFF        CACHE BOOL      "Use the test NV counters to test Aliased ITS rollback scenarios")
 
 ################################## Default CRYPTO Tests ########################
 

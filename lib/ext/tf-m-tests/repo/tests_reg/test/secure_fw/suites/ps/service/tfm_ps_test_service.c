@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2022, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -7,6 +7,10 @@
 
 #include "psa/service.h"
 #include "psa_manifest/tfm_ps_test_service.h"
+
+#ifdef ALIASED_ITS_TEST_NV_COUNTERS
+#include "alias_ps_partition_rename.h"
+#endif
 
 #include "ps_object_system.h"
 

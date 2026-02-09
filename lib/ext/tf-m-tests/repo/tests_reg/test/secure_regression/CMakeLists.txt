@@ -12,6 +12,7 @@ cmake_minimum_required(VERSION 3.21)
 # Difficult to insert a hook to perform test config check inside configuration sequence.
 # Put the check here before secure regression tests start.
 include(${CMAKE_CURRENT_LIST_DIR}/../config/check_config.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/check_config_secure.cmake)
 
 if(TFM_S_REG_TEST OR TEST_BL2 OR TEST_BL1_MAIN)
     # In secure build, if a service/test looks for top-level directories, it will be a very long path.
