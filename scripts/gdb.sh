@@ -6,11 +6,10 @@ SCRIPT_DIR=$(dirname $(realpath "${BASH_SOURCE[0]}"))
 SOURCE_DIR=$(realpath ${SOURCE_DIR:-"$SCRIPT_DIR/../"})
 source ${SOURCE_DIR}/tools/util.sh
 
-IRIS_PORT=$(get_unused_port)
-GDB_PORT=$(get_unused_port)
+: "${IRIS_PORT:=$(get_unused_port)}"
+: "${GDB_PORT:=$(get_unused_port)}"
 
-export IRIS_PORT
-export GDB_PORT
+export IRIS_PORT GDB_PORT
 
 gen_workspace_subst() {
   local min_depth="${1:-1}"           # first ../ count to emit
