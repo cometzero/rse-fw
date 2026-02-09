@@ -34,6 +34,8 @@
 #ifndef __UUID_H__
 #define __UUID_H__
 
+#include <stdbool.h>
+#include <string.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -75,6 +77,19 @@ union uuid_helper_t {
 };
 
 typedef struct uuid uuid_t;
+
+/**
+ * \brief Compare two UUIDs for equality.
+ *
+ * \param a Pointer to the first UUID.
+ * \param b Pointer to the second UUID.
+ *
+ * \return true if the UUIDs are equal, otherwise false.
+ */
+static inline bool uuid_is_equal(const uuid_t a, const uuid_t b)
+{
+    return memcmp(&a, &b, sizeof(uuid_t)) == 0;
+}
 
 #ifdef __cplusplus
 }
