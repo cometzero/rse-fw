@@ -56,6 +56,10 @@ get_unused_port()
     ruby -e 'require "socket"; puts Addrinfo.tcp("", 0).bind {|s| s.local_address.ip_port }'
 }
 
+is_valid_port() {
+    [[ "$1" =~ ^[0-9]+$ ]] && (( $1 >= 1 && $1 <= 65535 ))
+}
+
 # Usage:
 #   get_repo_changes name-only   "$GIT_BEFORE_TAG" "$GIT_TAG" [EXCLUDE_PATH ...]
 #   get_repo_changes full        "$GIT_BEFORE_TAG" "$GIT_TAG" [EXCLUDE_PATH ...]
