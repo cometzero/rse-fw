@@ -86,3 +86,15 @@ install(FILES       ${CMAKE_CURRENT_SOURCE_DIR}/interface/include/rse_bootloader
                     ${CMAKE_CURRENT_SOURCE_DIR}/interface/include/rse_bootloader_service_defs.h
         DESTINATION ${INSTALL_INTERFACE_INC_DIR})
 
+############################ RBS Backend ######################################
+
+target_sources(tfm_app_rot_partition_rse_bootloader_service
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/backends/mcuboot_riv/backend_mcuboot_riv.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/backends/mcuboot_riv/mcuboot_tlv_parser.c
+)
+
+target_include_directories(tfm_app_rot_partition_rse_bootloader_service
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/backends/mcuboot_riv/include
+)
