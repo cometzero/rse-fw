@@ -120,7 +120,7 @@ enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
 #if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
     plat_err = check_otp_soc_id_fields();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        ERROR("COD: SOC ID fields check returned 0x%08x", plat_err);
+        ERROR("COD: SOC ID fields check returned 0x%08x\n", plat_err);
         return plat_err;
     }
 
