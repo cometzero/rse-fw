@@ -11,22 +11,43 @@
 #include <string.h>
 #include <assert.h>
 
+#include "measured_boot_api.h"
 #include "dtpm_client_partition_hal.h"
 #include "device_definition.h"
 #include "tfm_plat_defs.h"
+#include "tfm_boot_measurement.h"
+#include "boot_hal.h"
+#include "rse_rotpk_mapping.h"
+#include "tfm_plat_nv_counters.h"
 #include "tfm_log.h"
 #include "tfm_utils.h"
-
 #include "tfm_plat_otp.h"
+#include "dtpm_client_arm_security_config.h"
+
 #include "psa/crypto.h"
 
 #define DEVICE_STATUS_FUNCTIONAL_STATUS_OFFSET 15
 #define DEVICE_STATUS_FUNCTIONAL_STATUS_DEVICE_FUNCTIONAL 0x0
+#define SECURITY_CONFIG_CLAIMS (    \
+    1 +  /* debug */                \
+    1 +  /* lifecycle */            \
+    RSE_OTP_CM_ROTPK_AMOUNT +       \
+    RSE_OTP_DM_ROTPK_AMOUNT         \
+)
+
+#define MAX_ROTPK_AMOUNT \
+    ((RSE_OTP_CM_ROTPK_AMOUNT > RSE_OTP_DM_ROTPK_AMOUNT) ? \
+     RSE_OTP_CM_ROTPK_AMOUNT : RSE_OTP_DM_ROTPK_AMOUNT)
+
 
 enum security_config_event_id_t {
     INSECURE_LIFECYCLE_EVENT_ID,
     DEBUG_EVENT_ID,
+    ARM_CM_ROTPK_EVENT_ID,
+    ARM_DM_ROTPK_EVENT_ID,
 };
+
+static struct security_config security_config_arr[SECURITY_CONFIG_CLAIMS];
 
 struct platform_security_config {
     enum tfm_plat_err_t (*security_config_function)(struct security_config *security_config,
@@ -141,17 +162,167 @@ static enum tfm_plat_err_t get_tcg_debug(struct security_config *security_config
     return TFM_PLAT_ERR_SUCCESS;
 }
 
+static enum tfm_plat_err_t get_arm_rotpk_data_array(bool is_cm,
+                                                    struct arm_rotpk_data *arm_rotpk_data,
+                                                    size_t arm_rotpk_data_len, size_t *arr_len)
+{
+    enum tfm_plat_err_t status;
+    size_t rotpk_len;
+    uint8_t rotpk_buf[RSE_ROTPK_MAX_SIZE];
+    enum rse_rotpk_hash_alg rse_hash_alg;
+    uint32_t active_idx;
+    enum tfm_nv_counter_t counter_id;
+    enum tfm_otp_element_id_t id;
+    enum tfm_otp_element_id_t id_max;
+
+    uint8_t rotpk_cnt = 0;
+
+    if (is_cm) {
+        id = PLAT_OTP_ID_CM_ROTPK;
+        id_max = PLAT_OTP_ID_CM_ROTPK_MAX;
+        counter_id = PLAT_NV_COUNTER_CM_ROTPK_REPROVISIONING;
+    } else {
+        id = PLAT_OTP_ID_DM_ROTPK;
+        id_max = PLAT_OTP_ID_DM_ROTPK_MAX;
+        counter_id = PLAT_NV_COUNTER_DM_ROTPK_REPROVISIONING;
+    }
+
+    status = tfm_plat_read_nv_counter(counter_id, sizeof(active_idx), (uint8_t *)&active_idx);
+    if (status) {
+        return status;
+    }
+
+    for (; id < id_max; id++, rotpk_cnt++) {
+
+        status = tfm_plat_otp_get_size(id, &rotpk_len);
+        if (status != TFM_PLAT_ERR_SUCCESS) {
+            return status;
+        }
+
+        assert(rotpk_len <= RSE_ROTPK_MAX_SIZE);
+
+        status = tfm_plat_otp_read(id, rotpk_len, rotpk_buf);
+        if (status != TFM_PLAT_ERR_SUCCESS) {
+            return status;
+        }
+
+        if (rotpk_len > RSE_OTP_CONFIG_MCUBOOT_ROTPK_HASH_ALG_SIZE) {
+            return TFM_PLAT_ERR_MAX_VALUE;
+        }
+
+        status = rse_rotpk_get_hash_alg(id, &rse_hash_alg);
+        if (status != TFM_PLAT_ERR_SUCCESS) {
+            return status;
+        }
+
+        if (arm_rotpk_data_len < rotpk_cnt) {
+            return TFM_PLAT_ERR_MAX_VALUE;
+        }
+
+        arm_rotpk_data[rotpk_cnt].arr_idx = active_idx;
+        arm_rotpk_data[rotpk_cnt].slot_idx = rotpk_cnt;
+
+        if (rse_hash_alg == RSE_ROTPK_HASH_ALG_SHA256) {
+            arm_rotpk_data[rotpk_cnt].algorithm_id = TPM_ALG_SHA256;
+        } else if (rse_hash_alg == RSE_ROTPK_HASH_ALG_SHA384) {
+            arm_rotpk_data[rotpk_cnt].algorithm_id = TPM_ALG_SHA384;
+        } else {
+            return TFM_PLAT_ERR_UNSUPPORTED;
+        }
+
+        memcpy(arm_rotpk_data[rotpk_cnt].rotpk_digest, rotpk_buf, rotpk_len);
+    }
+
+    *arr_len = rotpk_cnt;
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
+static enum tfm_plat_err_t get_arm_rotpk_data(struct security_config *security_config,
+                                              size_t security_config_free_cnt,
+                                              size_t *number_of_claims, bool is_cm)
+{
+    enum tfm_plat_err_t status;
+    const char *sec_config_name;
+
+    struct arm_rotpk_data arm_rotpk_data[MAX_ROTPK_AMOUNT] = {0};
+    size_t claim_count = 0;
+
+    if (is_cm) {
+        sec_config_name = "ARM_CM_ROTPK";
+    } else {
+        sec_config_name = "ARM_DM_ROTPK";
+    }
+
+    status = get_arm_rotpk_data_array(is_cm, arm_rotpk_data, ARRAY_SIZE(arm_rotpk_data),
+                                      &claim_count);
+    if (status) {
+        return status;
+    }
+
+    if (security_config_free_cnt < claim_count) {
+        return TFM_PLAT_ERR_MAX_VALUE;
+    }
+
+    for (int i = 0; i < claim_count; i++) {
+        if (strlen(sec_config_name) > MAX_SECURITY_CONFIG_NAME_LEN) {
+            return TFM_PLAT_ERR_MAX_VALUE;
+        }
+
+        security_config[i].security_config_data.name_length = strlen(sec_config_name);
+        memcpy(security_config[i].security_config_data.name, sec_config_name,
+               strlen(sec_config_name));
+
+        if (sizeof(struct arm_rotpk_data) > MAX_SECURITY_CONFIG_DATA_LEN) {
+            return TFM_PLAT_ERR_MAX_VALUE;
+        }
+
+        security_config[i].security_config_data.data_length = sizeof(struct arm_rotpk_data);
+        memcpy(security_config[i].security_config_data.config_data, &arm_rotpk_data[i],
+               sizeof(struct arm_rotpk_data));
+
+        security_config[i].pcr_index = 1;
+    }
+
+    *number_of_claims = claim_count;
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
+static enum tfm_plat_err_t get_arm_rotpk_cm_data(struct security_config *security_config,
+                                                 size_t security_config_free_cnt,
+                                                 size_t *number_of_claims)
+{
+    enum tfm_plat_err_t status;
+
+    status = get_arm_rotpk_data(security_config, security_config_free_cnt, number_of_claims, true);
+    if (status) {
+        return status;
+    }
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
+static enum tfm_plat_err_t get_arm_rotpk_dm_data(struct security_config *security_config,
+                                                 size_t security_config_free_cnt,
+                                                 size_t *number_of_claims)
+{
+    enum tfm_plat_err_t status;
+
+    status = get_arm_rotpk_data(security_config, security_config_free_cnt, number_of_claims, false);
+    if (status) {
+        return status;
+    }
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
 static const struct platform_security_config platform_sec_config[] = {
     [INSECURE_LIFECYCLE_EVENT_ID] = { .security_config_function = get_tcg_insecure_lifecycle },
     [DEBUG_EVENT_ID] = { .security_config_function = get_tcg_debug },
+    [ARM_CM_ROTPK_EVENT_ID] = { .security_config_function = get_arm_rotpk_cm_data },
+    [ARM_DM_ROTPK_EVENT_ID] = { .security_config_function = get_arm_rotpk_dm_data },
 };
-
-#define SECURITY_CONFIG_CLAIMS (    \
-    1 +  /* debug */                \
-    1    /* lifecycle */            \
-)
-
-static struct security_config security_config_arr[SECURITY_CONFIG_CLAIMS];
 
 enum tfm_plat_err_t tfm_plat_get_security_config_data(struct security_config **security_config,
                                                       size_t *security_config_len)
