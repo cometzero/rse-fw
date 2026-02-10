@@ -77,6 +77,24 @@
 #define TFM_ATTEST_BOOT_RECORDS_MAX_SIZE    (0x400)
 #endif
 
+#ifdef RSE_BL1_LOADER
+#ifndef ROM_BL1_LOADER_CODE_SIZE
+#define ROM_BL1_LOADER_CODE_SIZE (0x5000) /* 20 KiB */
+#endif
+
+#ifndef BL1_LOADER_MSP_STACK_SIZE
+#define BL1_LOADER_MSP_STACK_SIZE (0x800)
+#endif
+
+#ifndef BL1_LOADER_HEAP_SIZE
+#define BL1_LOADER_HEAP_SIZE (0x0)
+#endif
+
+#ifndef BL1_LOADER_DATA_SIZE
+#define BL1_LOADER_DATA_SIZE (0x1000) /* 4 KiB */
+#endif
+#endif /* RSE_BL1_LOADER */
+
 #ifndef ROM_BL1_1_CODE_SIZE
 #define ROM_BL1_1_CODE_SIZE (ROM_SIZE - ROM_DMA_ICS_SIZE)
 #endif
