@@ -142,8 +142,9 @@ else
             -o ${BUILD_DIR}/bin/flash.bin -Binary
 fi
 
-if ! test -z "${FIP_GPT}"
+if [ "$(parse_from_cmakecache RSE_GPT_SUPPORT)" = "ON" ] && ! test -z "${FIP_GPT}"
 then
+    cp ${FIP_GPT} ${BUILD_DIR}/bin/fip_gpt.bin
     dd if=${BUILD_DIR}/bin/fip.bin of=${BUILD_DIR}/bin/fip_gpt.bin bs=512 seek=$(gdisk -l ${BUILD_DIR}/bin/fip_gpt.bin | grep " FIP_A$" | awk '{print $2}') count=$num_sectors_fip conv=notrunc
     dd if=${BUILD_DIR}/bin/fip.bin of=${BUILD_DIR}/bin/fip_gpt.bin bs=512 seek=$(gdisk -l ${BUILD_DIR}/bin/fip_gpt.bin | grep " FIP_B$" | awk '{print $2}') count=$num_sectors_fip conv=notrunc
 fi
