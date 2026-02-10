@@ -22,6 +22,11 @@
 #include "region_defs.h"
 #include "tfm_boot_status.h"
 #include "tfm_boot_measurement.h"
+#ifdef RSE_HAS_CALIPTRA
+#include "caliptra_drv.h"
+#include "caliptra_mailbox_lib.h"
+#include "device_definition.h"
+#endif /* RSE_HAS_CALIPTRA */
 #endif /* TFM_MEASURED_BOOT_API */
 
 #ifndef TFM_BL1_MEMORY_MAPPED_FLASH
@@ -302,6 +307,13 @@ __WEAK int boot_store_measurement(
     uint16_t minor_type;
     uint8_t claim;
     int rc;
+#ifdef RSE_HAS_CALIPTRA
+    enum caliptra_error_t caliptra_err;
+    uint32_t sw_type_value = ((uint32_t)metadata->sw_type[0])       |
+                             ((uint32_t)metadata->sw_type[1] << 8)  |
+                             ((uint32_t)metadata->sw_type[2] << 16) |
+                             ((uint32_t)metadata->sw_type[3] << 24);
+#endif /* RSE_HAS_CALIPTRA */
 
     if (index >= BOOT_MEASUREMENT_SLOT_MAX) {
         return -1;
@@ -323,6 +335,17 @@ __WEAK int boot_store_measurement(
                                       minor_type,
                                       measurement_size,
                                       measurement);
+
+#ifdef RSE_HAS_CALIPTRA
+    caliptra_err = caliptra_stash_measurement(&CALIPTRA_DEV_S, sw_type_value,
+                                              (uint8_t *)measurement, measurement_size,
+                                              (uint8_t *)metadata->signer_id,
+                                              sizeof(metadata->signer_id),
+                                              0);
+    if (caliptra_err != CALIPTRA_ERROR_NONE) {
+        return caliptra_err;
+    }
+#endif /* RSE_HAS_CALIPTRA */
 
     return rc;
 }

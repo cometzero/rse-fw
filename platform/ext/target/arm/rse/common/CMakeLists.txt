@@ -450,6 +450,8 @@ if (BL2)
             native_drivers/atu_rse_drv.c
             native_drivers/atu_rse_lib.c
             device/source/atu_config_bl2.c
+            $<$<BOOL:${RSE_HAS_CALIPTRA}>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/caliptra_drv.c>
+            $<$<BOOL:${RSE_HAS_CALIPTRA}>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/caliptra_mailbox_lib.c>
             $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:${PLATFORM_DIR}/ext/target/arm/drivers/dma/dma350/dma350_ch_drv.c>
             $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:${PLATFORM_DIR}/ext/target/arm/drivers/dma/dma350/dma350_drv.c>
             ${PLATFORM_DIR}/ext/target/arm/drivers/kmu/kmu_drv.c
@@ -580,6 +582,7 @@ set(RSE_BL1_PLATFORM_COMMON_SOURCES
     ./native_drivers/atu_rse_lib.c
     ./device/source/atu_config_bl1.c
     $<$<BOOL:${RSE_HAS_CALIPTRA}>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/caliptra_drv.c>
+    $<$<BOOL:${RSE_HAS_CALIPTRA}>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/caliptra_mailbox_lib.c>
     ${PLATFORM_DIR}/ext/target/arm/drivers/kmu/kmu_drv.c
     ${PLATFORM_DIR}/ext/target/arm/drivers/lcm/lcm_drv.c
     $<$<EQUAL:${PLAT_MHU_VERSION},2>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/mhu_v2_x.c>

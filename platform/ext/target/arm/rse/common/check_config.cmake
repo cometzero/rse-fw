@@ -54,6 +54,9 @@ tfm_invalid_config(RSE_XIP)
 # Image binding requires RAM loading
 tfm_invalid_config(MCUBOOT_IMAGE_BINDING AND NOT CONFIG_BOOT_RAM_LOAD)
 
+# Caliptra needs boot measurements
+tfm_invalid_config(RSE_HAS_CALIPTRA AND NOT TFM_MEASURED_BOOT_API)
+
 ########################## Attestation #########################################
 
 get_property(TFM_ATTESTATION_SCHEME_LIST CACHE TFM_ATTESTATION_SCHEME PROPERTY STRINGS)

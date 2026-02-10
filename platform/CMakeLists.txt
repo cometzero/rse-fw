@@ -361,6 +361,8 @@ if(BL1 AND PLATFORM_DEFAULT_BL1)
                 $<$<OR:$<BOOL:${PLATFORM_DEFAULT_NV_COUNTERS}>,$<BOOL:${PLATFORM_DEFAULT_OTP}>>:ext/common/template/flash_otp_nv_counters_backend.c>
                 $<$<BOOL:${PLATFORM_DEFAULT_OTP}>:ext/common/template/otp_flash.c>
                 $<$<BOOL:${PLATFORM_DEFAULT_SHARED_MEASUREMENT_DATA}>:ext/common/template/tfm_shared_measurement_data.c>
+                $<$<BOOL:${RSE_HAS_CALIPTRA}>:ext/target/arm/rse/common/native_drivers/caliptra_drv.c>
+                $<$<BOOL:${RSE_HAS_CALIPTRA}>:ext/target/arm/rse/common/native_drivers/caliptra_mailbox_lib.c>
         )
 
         target_link_libraries(${bl1_main_target}
