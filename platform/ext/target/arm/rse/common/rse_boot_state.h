@@ -26,6 +26,9 @@ enum boot_state_include_field {
     RSE_BOOT_STATE_INCLUDE_MULTI_RSE_STATE = 0x20,
 };
 
+/* BL1 main alias to avoid BL1_2 naming at call sites */
+#define RSE_BOOT_STATE_INCLUDE_BL1_MAIN_HASH RSE_BOOT_STATE_INCLUDE_BL1_2_HASH
+
 typedef uint32_t boot_state_include_mask_t;
 
 enum tfm_plat_err_t rse_get_boot_state(uint8_t *state, size_t state_buf_len,

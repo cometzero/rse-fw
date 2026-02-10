@@ -95,12 +95,14 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
-    compiler = c_include.get_compiler(args.compile_commands_file, "boot_hal_bl1_1.c")
+    source_file = "bl1/bl1_loader/main.c"
 
-    includes = c_include.get_includes(args.compile_commands_file, "boot_hal_bl1_1.c")
+    compiler = c_include.get_compiler(args.compile_commands_file, source_file)
+
+    includes = c_include.get_includes(args.compile_commands_file, source_file)
     includes.extend(get_compiler_include_dirs(args.c_compiler))
 
-    defines = c_include.get_defines(args.compile_commands_file, "boot_hal_bl1_1.c")
+    defines = c_include.get_defines(args.compile_commands_file, source_file)
 
     header_details = parse_error_code_header_file(args.headers)
 
