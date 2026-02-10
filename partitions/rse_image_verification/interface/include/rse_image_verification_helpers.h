@@ -1,11 +1,12 @@
 /*
- * SPDX-License-Identifier: BSD-3-Clause
  * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+ *
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
  */
 
-
-#ifndef __SIGNATURE_ENCODING_HELPER_H_
-#define __SIGNATURE_ENCODING_HELPER_H_
+#ifndef __RSE_IMAGE_VERIFICATION_HELPERS_H__
+#define __RSE_IMAGE_VERIFICATION_HELPERS_H__
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -82,4 +83,5 @@ static inline bool parse_signature_from_rfc5480_encoding(const uint8_t *sig,
 #ifdef __cplusplus
 }
 #endif
-#endif /* __SIGNATURE_ENCODING_HELPER_H_ */
+
+#endif /* __RSE_IMAGE_VERIFICATION_HELPERS_H__ */

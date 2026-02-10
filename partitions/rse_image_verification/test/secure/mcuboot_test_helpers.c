@@ -9,7 +9,7 @@
 #include "psa/crypto_values.h"
 #include "rse_image_verification_api.h"
 #include "rse_image_verification_defs.h"
-#include "signature_encoding_helper.h"
+#include "rse_image_verification_helpers.h"
 #include "stdint.h"
 #include "tfm_builtin_key_ids.h"
 #include <psa/crypto.h>
