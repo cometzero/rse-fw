@@ -22,7 +22,7 @@
  * constant for a given ROM
  */
 #define RSE_OTP_HAS_CM_AREA
-#define RSE_OTP_HAS_BL1_2
+#define RSE_OTP_HAS_BL1_PATCH
 #define RSE_OTP_HAS_DM_AREA
 #define RSE_OTP_HAS_DYNAMIC_AREA
 #define RSE_OTP_HAS_SOC_AREA
@@ -82,7 +82,14 @@
 /* The following options control the BL1_2 area, and can be changed without
  * altering the ROM.
  */
+#ifdef RSE_BL1_LOADER
+#define RSE_OTP_BL1_2_MAX_SIZE 0
+#define RSE_OTP_BL1_PATCH_MAX_SIZE 0x100
+#define RSE_OTP_HAS_BL1_MAIN_HASH
+#define RSE_OTP_BL1_MAIN_HASH_SIZE 48
+#else
 #define RSE_OTP_BL1_2_MAX_SIZE 8192
+#endif /* RSE_BL1_LOADER */
 #define RSE_OTP_BL1_2_HASH_SIZE 48
 
 /* The following options control the DM area, and can be changed without

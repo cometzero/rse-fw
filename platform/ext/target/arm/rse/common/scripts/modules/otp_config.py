@@ -10,17 +10,35 @@ from tfm_tools.c_macro import C_macro
 import pickle
 from os.path import isfile, dirname, isdir
 
-region_names = ['header', 'cm', 'bl1_2', 'dm', 'soc', 'dynamic']
+BASE_REGION_NAMES = ['header', 'cm', 'dm', 'soc', 'dynamic']
+OPTIONAL_REGION_DEFINES = (
+    ("bl1_patch", "RSE_OTP_HAS_BL1_PATCH"),
+    ("bl1_main_hash", "RSE_OTP_HAS_BL1_MAIN_HASH"),
+)
+
+def _macro_defined(defines, name):
+    if defines is None:
+        return False
+    definitions = getattr(defines, "_definitions", {})
+    return name in definitions or hasattr(defines, name)
+
+def resolve_region_names(defines):
+    regions = ['header', 'cm']
+    for region, macro in OPTIONAL_REGION_DEFINES:
+        if _macro_defined(defines, macro):
+            regions.append(region)
+    regions += ['dm', 'soc', 'dynamic']
+    return regions
 
 class OTP_config:
-    def __init__(self, header, cm, bl1_2, dm, dynamic, soc, defines):
-        self.header = header
-        self.cm = cm
-        self.bl1_2 = bl1_2
-        self.dm = dm
-        self.dynamic = dynamic
-        self.soc = soc
+    def __init__(self, defines, region_names, **regions):
         self.defines = defines
+        self.region_names = region_names
+        for name in region_names:
+            setattr(self, name, regions.get(name))
+        for name, _ in OPTIONAL_REGION_DEFINES:
+            if not hasattr(self, name):
+                setattr(self, name, None)
         self.defines._definitions = {k: v for k, v in self.defines._definitions.items()
                                      if not callable(v)}
 
@@ -31,10 +49,12 @@ class OTP_config:
 
     @staticmethod
     def from_h_file(h_file_path, compiler, includes, defines):
+        config = C_macro.from_h_file(h_file_path, includes, defines)
+        region_names = resolve_region_names(config)
         make_region = lambda x: C_struct.from_h_file(h_file_path,
-                                                    "rse_otp_{}_area_t".format(x),
-                                                    compiler,
-                                                    includes, defines)
+                                                     "rse_otp_{}_area_t".format(x),
+                                                     compiler,
+                                                     includes, defines)
         regions = [make_region(x) for x in region_names]
 
         for r, n in zip(regions, region_names):
@@ -42,9 +62,7 @@ class OTP_config:
 
         regions = {r.name: r for r in regions}
 
-        config = C_macro.from_h_file(h_file_path, includes, defines)
-
-        return OTP_config(defines=config, **regions)
+        return OTP_config(defines=config, region_names=region_names, **regions)
 
     @staticmethod
     def from_config_file(file):
@@ -56,7 +74,7 @@ class OTP_config:
 
     def __str__(self):
         out = ""
-        for r in region_names:
+        for r in self.region_names:
             out += str(getattr(self, r)) + "\n\n"
         return out[:-2]
 
@@ -74,8 +92,19 @@ class OTP_config:
 
         offset_counter += self.cm.get_size()
         assert (offset_counter % 4) == 0, "CM area size {} not aligned to 4 byte boundary".format(offset_counter)
-        self.header.bl1_2_area_info.offset.set_value(offset_counter)
-        self.header.bl1_2_area_info.size.set_value(self.bl1_2.get_size())
+        if "bl1_patch" in self.region_names and self.bl1_patch is not None and hasattr(self.header, "bl1_patch_area_info"):
+            self.header.bl1_patch_area_info.offset.set_value(offset_counter)
+            self.header.bl1_patch_area_info.size.set_value(self.bl1_patch.get_size())
+
+            offset_counter += self.bl1_patch.get_size()
+            assert (offset_counter % 4) == 0, "BL1 patch area size {} not aligned to 4 byte boundary".format(offset_counter)
+
+        if "bl1_main_hash" in self.region_names and self.bl1_main_hash is not None and hasattr(self.header, "bl1_main_hash_area_info"):
+            self.header.bl1_main_hash_area_info.offset.set_value(offset_counter)
+            self.header.bl1_main_hash_area_info.size.set_value(self.bl1_main_hash.get_size())
+
+            offset_counter += self.bl1_main_hash.get_size()
+            assert (offset_counter % 4) == 0, "BL1 main hash area size {} not aligned to 4 byte boundary".format(offset_counter)
 
         soc_area_size = self.soc.get_size()
         otp_size = int(self.RSE_OTP_SIZE)
@@ -84,8 +113,6 @@ class OTP_config:
         self.header.soc_area_info.size.set_value(soc_area_size)
 
         if not dm_sets_dm_and_dynamic_area_size:
-            offset_counter += self.bl1_2.get_size()
-            assert (offset_counter % 4) == 0, "Bl1_2 area size {} not aligned to 4 byte boundary".format(offset_counter)
             self.header.dm_area_info.offset.set_value(offset_counter)
             self.header.dm_area_info.size.set_value(self.dm.get_size())
 
@@ -111,7 +138,7 @@ class OTP_config:
     def set_value_from_bytes(self, b):
         self.header.set_value_from_bytes(b[:self.header._size])
 
-        for r in region_names[1:-1]:
+        for r in self.region_names[1:-1]:
             offset = getattr(self.header, "{}_area_info".format(r)).offset.get_value()
             size = getattr(self.header, "{}_area_info".format(r)).size.get_value()
 
@@ -126,7 +153,7 @@ class OTP_config:
         b += bytes(16384 - len(b))
         b = bytearray(b)
 
-        for r in region_names[1:]:
+        for r in self.region_names[1:]:
             offset = getattr(self.header, "{}_area_info".format(r)).offset.get_value()
             size = getattr(self.header, "{}_area_info".format(r)).size.get_value()
 

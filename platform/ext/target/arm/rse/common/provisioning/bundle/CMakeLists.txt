@@ -322,8 +322,6 @@ if (TFM_DUMMY_PROVISIONING)
     endif()
 
     set(CM_BUNDLE_SCRIPT_ARGS
-        --non_secret_cm:bl1_2.bl1_2=${CMAKE_BINARY_DIR}/bin/bl1_2_padded.bin
-        --non_secret_cm:bl1_2.bl1_2_hash=${CMAKE_BINARY_DIR}/bin/bl1_2_padded_hash.bin
         --secret_cm:guk=${TFM_GUK_PATH}
         --non_secret_cm:otp_dma_ics=${CMAKE_BINARY_DIR}/bin/otp_dma_ics.bin
         --secret_cm:kce_cm=${TFM_BL2_ENCRYPTION_KEY_PATH}
@@ -352,6 +350,12 @@ if (TFM_DUMMY_PROVISIONING)
         )
     endif()
 
+    if (RSE_OTP_HAS_BL1_MAIN_HASH)
+        list(APPEND CM_BUNDLE_SCRIPT_ARGS
+            --non_secret_cm:bl1_main_hash.bl1_main_hash=${CMAKE_BINARY_DIR}/bin/bl1_main_hash.bin
+        )
+    endif()
+
     if (${RSE_PROVISIONING_DM_SIGNATURE_CONFIG} STREQUAL "ROTPK_NOT_IN_ROM"
         OR RSE_NON_ENDORSED_DM_PROVISIONING OR RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING)
         set(CM_BUNDLE_SCRIPT_ARGS
@@ -364,13 +368,15 @@ if (TFM_DUMMY_PROVISIONING)
     endif()
 
     set(CM_BUNDLE_SCRIPT_DEPS
-        bl1_2_padded_bin
-        ${CMAKE_BINARY_DIR}/bin/bl1_2_padded_hash.bin
-        ${CMAKE_BINARY_DIR}/bin/bl1_2_padded.bin
         ${CMAKE_BINARY_DIR}/bin/otp_dma_ics.bin
-        dma_icses
         ${TFM_BL2_ENCRYPTION_KEY_PATH}
     )
+    if (RSE_OTP_HAS_BL1_MAIN_HASH)
+        list(APPEND CM_BUNDLE_SCRIPT_DEPS
+            bl1_main_hash_bin
+            ${CMAKE_BINARY_DIR}/bin/bl1_main_hash.bin
+        )
+    endif()
 
     set(DM_BUNDLE_SCRIPT_DEPS
         $<$<BOOL:${RSE_PROVISION_ROUTING_TABLES}>:routing_tables_pickle>

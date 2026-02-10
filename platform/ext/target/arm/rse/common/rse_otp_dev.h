@@ -20,8 +20,11 @@ extern "C" {
 extern struct rse_otp_area_info_t cm_area_info;
 extern struct rse_otp_area_info_t cm_rotpk_area_info;
 #endif
-#ifdef RSE_OTP_HAS_BL1_2
-extern struct rse_otp_area_info_t bl1_2_area_info;
+#ifdef RSE_OTP_HAS_BL1_PATCH
+extern struct rse_otp_area_info_t bl1_patch_area_info;
+#endif
+#ifdef RSE_OTP_HAS_BL1_MAIN_HASH
+extern struct rse_otp_area_info_t bl1_main_hash_area_info;
 #endif
 #ifdef RSE_OTP_HAS_DM_AREA
 extern struct rse_otp_area_info_t dm_area_info;
@@ -82,6 +85,8 @@ static inline volatile const void *__get_area_info_ptr(const struct rse_otp_area
 
 #define P_RSE_OTP_CM_IS_VALID       AREA_PTR_VALID(cm)
 #define P_RSE_OTP_BL1_2_IS_VALID    AREA_PTR_VALID(bl1_2)
+#define P_RSE_OTP_BL1_PATCH_IS_VALID AREA_PTR_VALID(bl1_patch)
+#define P_RSE_OTP_BL1_MAIN_HASH_IS_VALID AREA_PTR_VALID(bl1_main_hash)
 #define P_RSE_OTP_DM_IS_VALID       AREA_PTR_VALID(dm)
 #define P_RSE_OTP_DYNAMIC_IS_VALID  AREA_PTR_VALID(dynamic)
 #define P_RSE_OTP_SOC_IS_VALID      AREA_PTR_VALID(soc)
@@ -116,6 +121,8 @@ static inline volatile const void *__get_area_info_ptr(const struct rse_otp_area
 
 #define P_RSE_OTP_CM                AREA_PTR(cm)
 #define P_RSE_OTP_BL1_2             AREA_PTR(bl1_2)
+#define P_RSE_OTP_BL1_PATCH         AREA_PTR(bl1_patch)
+#define P_RSE_OTP_BL1_MAIN_HASH     AREA_PTR(bl1_main_hash)
 #define P_RSE_OTP_DM                AREA_PTR(dm)
 #define P_RSE_OTP_DYNAMIC           AREA_PTR(dynamic)
 #define P_RSE_OTP_SOC               AREA_PTR(soc)

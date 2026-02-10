@@ -17,7 +17,10 @@ extern "C" {
 
 struct __attribute__((__packed__)) rse_non_secret_cm_provisioning_values_t {
     struct rse_otp_area_info_t cm_area_info;
-    struct rse_otp_area_info_t bl1_2_area_info;
+    struct rse_otp_area_info_t bl1_patch_area_info;
+#ifdef RSE_OTP_HAS_BL1_MAIN_HASH
+    struct rse_otp_area_info_t bl1_main_hash_area_info;
+#endif
 #ifndef RSE_OTP_DM_SETS_DM_AND_DYNAMIC_AREA_SIZE
     struct rse_otp_area_info_t dm_area_info;
 #ifdef RSE_OTP_HAS_DYNAMIC_AREA
@@ -29,7 +32,10 @@ struct __attribute__((__packed__)) rse_non_secret_cm_provisioning_values_t {
     uint32_t otp_dma_ics_size;
 
     struct rse_otp_cm_area_t cm;
-    struct rse_otp_bl1_2_area_t bl1_2;
+    struct rse_otp_bl1_2_area_t bl1_patch;
+#ifdef RSE_OTP_HAS_BL1_MAIN_HASH
+    struct rse_otp_bl1_main_hash_area_t bl1_main_hash;
+#endif
 };
 
 struct __attribute__((__packed__)) rse_secret_cm_provisioning_values_t {

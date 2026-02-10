@@ -42,7 +42,7 @@ def create_layout_specification(otp_config : OTP_config,
         output.append("{}, {}, {},\n".format(f, hex(offset_counter), hex(size)))
         offset_counter += size;
 
-    region_names = ['cm', 'bl1_2', 'dm', 'dynamic', 'soc']
+    region_names = [r for r in otp_config.region_names if r != "header"]
 
     for r in region_names:
         region = vars(otp_config)[r]

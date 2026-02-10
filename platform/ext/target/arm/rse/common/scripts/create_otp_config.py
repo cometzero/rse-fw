@@ -18,8 +18,6 @@ from rse.otp_config import OTP_config
 import logging
 logger = logging.getLogger("TF-M.{}".format(__name__))
 
-region_names = ['header', 'cm', 'bl1_2', 'dm', 'soc', 'dynamic']
-
 
 def add_arguments(parser: argparse.ArgumentParser,
                   prefix: str = "",
@@ -47,8 +45,8 @@ def add_arguments(parser: argparse.ArgumentParser,
 
 
 def add_field_args(otp_config: OTP_config, parser):
-    regions = [getattr(otp_config, x) for x in region_names]
-    for r, r_name in zip(regions, region_names):
+    regions = [getattr(otp_config, x) for x in otp_config.region_names]
+    for r, r_name in zip(regions, otp_config.region_names):
         optional_fields = []
         optional_fields += [f.split(".", 1)[1] for f in r.get_field_strings()]
         optional_fields = [f for f in optional_fields if "raw_data" not in f]
@@ -72,7 +70,7 @@ def set_from_field_args(otp_config: OTP_config, parser):
             continue
 
         prefix, path = k.split(":", 1)
-        assert prefix in region_names
+        assert prefix in otp_config.region_names
 
         getattr(otp_config, prefix).get_field(path).set_value(v)
 

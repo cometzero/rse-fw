@@ -58,10 +58,25 @@ static enum tfm_plat_err_t get_zero_count_region(enum zero_count_regions_t regio
         break;
 
     case ZC_OTP_HEADER_BL1_2_AREA:
-        region_details->region_start_offset = offsetof(struct rse_otp_header_area_t, bl1_2_area_info.raw_data);
-        region_details->region_size = sizeof(P_RSE_OTP_HEADER->bl1_2_area_info.raw_data);
-        region_details->zero_count_offset = offsetof(struct rse_otp_header_area_t, bl1_2_area_info_zero_count);
+        region_details->region_start_offset = offsetof(struct rse_otp_header_area_t, bl1_patch_area_info.raw_data);
+        region_details->region_size = sizeof(P_RSE_OTP_HEADER->bl1_patch_area_info.raw_data);
+        region_details->zero_count_offset = offsetof(struct rse_otp_header_area_t, bl1_patch_area_info_zero_count);
         break;
+
+#ifdef RSE_OTP_HAS_BL1_PATCH
+    case ZC_OTP_HEADER_BL1_PATCH_AREA:
+        region_details->region_start_offset = offsetof(struct rse_otp_header_area_t, bl1_patch_area_info.raw_data);
+        region_details->region_size = sizeof(P_RSE_OTP_HEADER->bl1_patch_area_info.raw_data);
+        region_details->zero_count_offset = offsetof(struct rse_otp_header_area_t, bl1_patch_area_info_zero_count);
+        break;
+#endif
+#ifdef RSE_OTP_HAS_BL1_MAIN_HASH
+    case ZC_OTP_HEADER_BL1_MAIN_HASH_AREA:
+        region_details->region_start_offset = offsetof(struct rse_otp_header_area_t, bl1_main_hash_area_info.raw_data);
+        region_details->region_size = sizeof(P_RSE_OTP_HEADER->bl1_main_hash_area_info.raw_data);
+        region_details->zero_count_offset = offsetof(struct rse_otp_header_area_t, bl1_main_hash_area_info_zero_count);
+        break;
+#endif
 
     case ZC_OTP_HEADER_DM_AREA:
         region_details->region_start_offset = offsetof(struct rse_otp_header_area_t, dm_area_info.raw_data);
@@ -94,10 +109,31 @@ static enum tfm_plat_err_t get_zero_count_region(enum zero_count_regions_t regio
         break;
 
     case ZC_OTP_BL1_2_AREA:
-        region_details->region_start_offset = bl1_2_area_info.offset + offsetof(struct rse_otp_bl1_2_area_t, zero_count) + sizeof(uint32_t);
-        region_details->region_size = bl1_2_area_info.size - sizeof(uint32_t);
-        region_details->zero_count_offset = bl1_2_area_info.offset + offsetof(struct rse_otp_bl1_2_area_t, zero_count);
+        region_details->region_start_offset = bl1_patch_area_info.offset + offsetof(struct rse_otp_bl1_2_area_t, zero_count) + sizeof(uint32_t);
+        region_details->region_size = bl1_patch_area_info.size - sizeof(uint32_t);
+        region_details->zero_count_offset = bl1_patch_area_info.offset + offsetof(struct rse_otp_bl1_2_area_t, zero_count);
         break;
+
+#ifdef RSE_OTP_HAS_BL1_PATCH
+    case ZC_OTP_BL1_PATCH_AREA:
+        if (bl1_patch_area_info.size < sizeof(uint32_t)) {
+            return TFM_PLAT_ERR_INVALID_INPUT;
+        }
+        region_details->region_start_offset = bl1_patch_area_info.offset + offsetof(struct rse_otp_bl1_patch_area_t, zero_count) + sizeof(uint32_t);
+        region_details->region_size = bl1_patch_area_info.size - sizeof(uint32_t);
+        region_details->zero_count_offset = bl1_patch_area_info.offset + offsetof(struct rse_otp_bl1_patch_area_t, zero_count);
+        break;
+#endif
+#ifdef RSE_OTP_HAS_BL1_MAIN_HASH
+    case ZC_OTP_BL1_MAIN_HASH_AREA:
+        if (bl1_main_hash_area_info.size < sizeof(uint32_t)) {
+            return TFM_PLAT_ERR_INVALID_INPUT;
+        }
+        region_details->region_start_offset = bl1_main_hash_area_info.offset + offsetof(struct rse_otp_bl1_main_hash_area_t, zero_count) + sizeof(uint32_t);
+        region_details->region_size = bl1_main_hash_area_info.size - sizeof(uint32_t);
+        region_details->zero_count_offset = bl1_main_hash_area_info.offset + offsetof(struct rse_otp_bl1_main_hash_area_t, zero_count);
+        break;
+#endif
 
     case ZC_OTP_DM_AREA:
         region_details->region_start_offset = dm_area_info.offset + offsetof(struct rse_otp_dm_area_t, zero_count) + sizeof(uint32_t);

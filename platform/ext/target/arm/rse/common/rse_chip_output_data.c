@@ -112,8 +112,8 @@ enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
     enum tfm_plat_err_t plat_err;
     size_t hash_size;
     uint8_t otp_dma_ics[RSE_OTP_DMA_ICS_SIZE];
-    const struct rse_otp_area_info_t bl1_2_area_info = P_RSE_OTP_HEADER->bl1_2_area_info;
-    const size_t bl1_2_hash_offset = bl1_2_area_info.offset +
+    const struct rse_otp_area_info_t bl1_patch_area_info = P_RSE_OTP_HEADER->bl1_patch_area_info;
+    const size_t bl1_2_hash_offset = bl1_patch_area_info.offset +
                                      offsetof(struct rse_otp_bl1_2_area_t, bl1_2_hash);
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
 
