@@ -246,7 +246,7 @@ static enum tfm_plat_err_t tfm_plat_get_rot_cdi(const void *ctx,
 }
 #endif /* TFM_PARTITION_DPE */
 
-static inline psa_algorithm_t get_host_key_algorithm(size_t key_size)
+static inline psa_algorithm_t get_key_algorithm_from_size(size_t key_size)
 {
     switch (key_size) {
     case 64:
@@ -260,6 +260,108 @@ static inline psa_algorithm_t get_host_key_algorithm(size_t key_size)
     }
 }
 
+#ifdef TFM_PARTITION_RSE_BOOTLOADER_SERVICE
+static inline enum tfm_plat_err_t get_load_key_hash_alg(enum tfm_otp_element_id_t otp_id,
+                                                        psa_algorithm_t *alg)
+{
+    enum tfm_plat_err_t err;
+    enum rse_rotpk_hash_alg rotpk_hash_alg;
+
+    err = rse_rotpk_get_hash_alg(otp_id, &rotpk_hash_alg);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    switch (rotpk_hash_alg) {
+    case RSE_ROTPK_HASH_ALG_SHA256:
+        *alg = PSA_ALG_SHA_256;
+        break;
+    case RSE_ROTPK_HASH_ALG_SHA384:
+        *alg = PSA_ALG_SHA_384;
+        break;
+    default:
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
+static enum tfm_plat_err_t tfm_plat_get_image_load_key_cm(const void *ctx, uint8_t *buf,
+                                                          size_t buf_len, size_t *key_len,
+                                                          psa_key_bits_t *key_bits,
+                                                          psa_algorithm_t *algorithm,
+                                                          psa_key_type_t *type)
+{
+    /* TODO: Refactor OTP get functions once BL2 has been removed */
+    enum tfm_otp_element_id_t otp_id = rse_cm_get_bl2_rotpk(0);
+    size_t key_size;
+    enum tfm_plat_err_t err;
+
+    err = tfm_plat_otp_get_size(otp_id, &key_size);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    *key_len = key_size;
+    *key_bits = key_size * 8;
+
+#ifdef RSE_OTP_CM_ROTPK_IS_HASH_NOT_KEY
+    err = get_load_key_hash_alg(otp_id, algorithm);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+    *type = PSA_KEY_TYPE_VENDOR_FLAG | PSA_KEY_TYPE_CATEGORY_RAW;
+#else
+    *algorithm = get_key_algorithm_from_size(key_size);
+    if (*algorithm == PSA_ALG_NONE) {
+        assert(0);
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
+    *type = PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_SECP_R1);
+#endif
+
+    return tfm_plat_otp_read(otp_id, buf_len, buf);
+}
+
+static enum tfm_plat_err_t tfm_plat_get_image_load_key_dm(const void *ctx, uint8_t *buf,
+                                                          size_t buf_len, size_t *key_len,
+                                                          psa_key_bits_t *key_bits,
+                                                          psa_algorithm_t *algorithm,
+                                                          psa_key_type_t *type)
+{
+    /* TODO: Refactor OTP get functions once BL2 has been removed */
+    enum tfm_otp_element_id_t otp_id = rse_dm_get_bl2_rotpk(0);
+    size_t key_size;
+    enum tfm_plat_err_t err;
+
+    err = tfm_plat_otp_get_size(otp_id, &key_size);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    *key_len = key_size;
+    *key_bits = key_size * 8;
+
+#ifdef RSE_OTP_CM_ROTPK_IS_HASH_NOT_KEY
+    err = get_load_key_hash_alg(otp_id, algorithm);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+    *type = PSA_KEY_TYPE_VENDOR_FLAG | PSA_KEY_TYPE_CATEGORY_RAW;
+#else
+    *algorithm = get_key_algorithm_from_size(key_size);
+    if (*algorithm == PSA_ALG_NONE) {
+        assert(0);
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
+    *type = PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_SECP_R1);
+#endif
+
+    return tfm_plat_otp_read(otp_id, buf_len, buf);
+}
+#endif /* TFM_PARTITION_RSE_BOOTLOADER_SERVICE */
 static enum tfm_plat_err_t tfm_plat_load_cm_host_key(const void *ctx,
                                                      uint8_t *buf, size_t buf_len,
                                                      size_t *key_len,
@@ -286,7 +388,7 @@ static enum tfm_plat_err_t tfm_plat_load_cm_host_key(const void *ctx,
     *algorithm = PSA_ALG_NONE;
     *type = PSA_KEY_TYPE_VENDOR_FLAG | PSA_KEY_TYPE_CATEGORY_RAW;
 #else
-    *algorithm = get_host_key_algorithm(key_size);
+    *algorithm = get_key_algorithm_from_size(key_size);
     if (*algorithm == PSA_ALG_NONE) {
         assert(0);
         return TFM_PLAT_ERR_INVALID_INPUT;
@@ -324,7 +426,7 @@ static enum tfm_plat_err_t tfm_plat_load_dm_host_key(const void *ctx,
     *algorithm = PSA_ALG_NONE;
     *type = PSA_KEY_TYPE_VENDOR_FLAG | PSA_KEY_TYPE_CATEGORY_RAW;
 #else
-    *algorithm = get_host_key_algorithm(key_size);
+    *algorithm = get_key_algorithm_from_size(key_size);
     if (*algorithm == PSA_ALG_NONE) {
         assert(0);
         return TFM_PLAT_ERR_INVALID_INPUT;
@@ -392,6 +494,25 @@ static const tfm_plat_builtin_key_per_user_policy_t g_riv_test_key_per_user_poli
 };
 #endif /* TEST_S_RSE_IMAGE_VERIFICATION */
 
+#ifdef TFM_PARTITION_RSE_BOOTLOADER_SERVICE
+/**
+ * @brief Table describing per-user key policy for the CM RBS image loading key
+ *
+ * RIV is able to export the key as it performs the image verification
+ */
+static const tfm_plat_builtin_key_per_user_policy_t g_cm_image_load_per_user_policy[] = {
+    {.user = TFM_SP_RSE_IMAGE_VERIFICATION, .usage = PSA_KEY_USAGE_EXPORT},
+};
+
+/**
+ * @brief Table describing per-user key policy for the DM RBS image loading key
+ *
+ * RIV is able to export the key as it performs the image verification
+ */
+static const tfm_plat_builtin_key_per_user_policy_t g_dm_image_load_per_user_policy[] = {
+    {.user = TFM_SP_RSE_IMAGE_VERIFICATION, .usage = PSA_KEY_USAGE_EXPORT},
+};
+#endif /* TFM_PARTITION_RSE_BOOTLOADER_SERVICE */
 /**
  * @brief Table describing per-user key policy for all the CM HOST RoTPKs
  *
@@ -446,6 +567,14 @@ static const tfm_plat_builtin_key_policy_t g_builtin_keys_policy[] = {
      .per_user_policy = NUMBER_OF_ELEMENTS_OF(g_riv_test_key_per_user_policy),
      .policy_ptr = g_riv_test_key_per_user_policy},
 #endif /* TEST_S_RSE_IMAGE_VERIFICATION */
+#ifdef TFM_PARTITION_RSE_BOOTLOADER_SERVICE
+    {.key_id = TFM_BUILTIN_KEY_IMAGE_LOAD_KEY_CM,
+     .per_user_policy = NUMBER_OF_ELEMENTS_OF(g_cm_image_load_per_user_policy),
+     .policy_ptr = g_cm_image_load_per_user_policy},
+    {.key_id = TFM_BUILTIN_KEY_IMAGE_LOAD_KEY_DM,
+     .per_user_policy = NUMBER_OF_ELEMENTS_OF(g_dm_image_load_per_user_policy),
+     .policy_ptr = g_dm_image_load_per_user_policy},
+#endif /* TFM_PARTITION_RSE_BOOTLOADER_SERVICE */
 };
 
 /**
@@ -485,6 +614,18 @@ static const tfm_plat_builtin_key_descriptor_t g_builtin_keys_desc[] = {
      .loader_key_func = tfm_plat_get_riv_test_key,
      .loader_key_ctx = NULL},
 #endif /* TEST_S_RSE_IMAGE_VERIFICATION */
+#ifdef TFM_PARTITION_RSE_BOOTLOADER_SERVICE
+    {.key_id = TFM_BUILTIN_KEY_IMAGE_LOAD_KEY_CM,
+     .slot_number = TFM_BUILTIN_KEY_SLOT_IMAGE_LOAD_KEY_CM,
+     .lifetime = TFM_BUILTIN_KEY_LOADER_LIFETIME,
+     .loader_key_func = tfm_plat_get_image_load_key_cm,
+     .loader_key_ctx = NULL},
+    {.key_id = TFM_BUILTIN_KEY_IMAGE_LOAD_KEY_DM,
+     .slot_number = TFM_BUILTIN_KEY_SLOT_IMAGE_LOAD_KEY_DM,
+     .lifetime = TFM_BUILTIN_KEY_LOADER_LIFETIME,
+     .loader_key_func = tfm_plat_get_image_load_key_dm,
+     .loader_key_ctx = NULL},
+#endif /* TFM_PARTITION_RSE_BOOTLOADER_SERVICE */
 };
 
 size_t tfm_plat_builtin_key_get_policy_table_ptr(const tfm_plat_builtin_key_policy_t *policy_ptr[])
