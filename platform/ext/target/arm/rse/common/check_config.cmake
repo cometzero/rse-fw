@@ -63,4 +63,5 @@ tfm_invalid_config(DEFINED RSE_TESTS_TP_MODE AND NOT (RSE_TESTS_TP_MODE STREQUAL
 ########################## RSE Image Verification ##############################
 
 tfm_invalid_config(TFM_PARTITION_RSE_IMAGE_VERIFICATION AND NOT PSA_FRAMEWORK_HAS_MM_IOVEC)
+tfm_invalid_config(TFM_PARTITION_RSE_IMAGE_VERIFICATION AND NOT TFM_PARTITION_MEASURED_BOOT)
 
