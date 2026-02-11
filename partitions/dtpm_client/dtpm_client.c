@@ -189,25 +189,19 @@ static psa_status_t serialize_security_config_data(struct security_config_data *
     return PSA_SUCCESS;
 }
 
-static psa_status_t hash_platform_config_data(struct security_config_data *config_data,
+static psa_status_t hash_platform_config_data(uint8_t *serialized_config_data,
+                                              size_t serialized_config_data_len,
                                               psa_algorithm_t hash_algo, uint8_t *digest_buf,
                                               size_t digest_buf_size, size_t *digest_len)
 {
     size_t serialized_buf_len;
-    uint8_t serialized_data_buf[sizeof(struct security_config_data)] = {0};
 
     if (digest_buf_size < PSA_HASH_LENGTH(hash_algo)) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
-    if (serialize_security_config_data(config_data, serialized_data_buf,
-                                       &serialized_buf_len,
-                                       sizeof(serialized_data_buf))) {
-        return PSA_ERROR_INVALID_ARGUMENT;
-    }
-
     return(psa_hash_compute(hash_algo,
-                            serialized_data_buf, serialized_buf_len,
+                            serialized_config_data, serialized_config_data_len,
                             digest_buf, digest_buf_size, digest_len));
 
 }
@@ -276,13 +270,13 @@ psa_status_t tfm_dtpm_client_init(void)
     int slot;
     event_log_metadata_t event_log_metadata;
     size_t security_config_digest_len;
-    size_t security_config_len;
-    const uint8_t *security_config_data_name;
+    size_t security_config_len, serialized_security_config_len;
 
     /* <SW_TYPE_STR>-v<VERSION_STR>\0 */
     char event_name[SW_TYPE_MAX_SIZE + VERSION_MAX_SIZE + 3] = {0};
     const uint16_t supported_algs[] = {TPM_ALG_SHA256};
     uint8_t security_config_digest_buf[MAX_DIGEST_SIZE] = {0};
+    uint8_t serialized_security_config_data_buf[sizeof(struct security_config_data)] = {0};
 
     status = dtpm_startup();
     if (status) {
@@ -360,7 +354,16 @@ psa_status_t tfm_dtpm_client_init(void)
     }
 
     for (int i = 0; i < security_config_len; i++) {
-        status = hash_platform_config_data(&security_config_arr[i].security_config_data,
+        status = serialize_security_config_data(&security_config_arr[i].security_config_data,
+                                                serialized_security_config_data_buf,
+                                                &serialized_security_config_len,
+                                                sizeof(serialized_security_config_data_buf));
+        if (status != PSA_SUCCESS) {
+                return status;
+        }
+
+        status = hash_platform_config_data(serialized_security_config_data_buf,
+                                           serialized_security_config_len,
                                            DTPM_CLIENT_PSA_HASH_ALG,
                                            security_config_digest_buf,
                                            sizeof(security_config_digest_buf),
@@ -381,14 +384,11 @@ psa_status_t tfm_dtpm_client_init(void)
             return status;
         }
 
-        security_config_data_name = security_config_arr[i].security_config_data.name;
-
         event_log_status = event_log_write_pcr_event2_single(security_config_arr[i].pcr_index,
                                                              EV_SECURITY_CONFIG,
                                                              hash_alg, security_config_digest_buf,
-                                                             security_config_data_name,
-                                                             strlen(security_config_data_name) + 1);
-
+                                                             serialized_security_config_data_buf,
+                                                             serialized_security_config_len);
         if (event_log_status) {
             ERROR("Event log record failed for security config data %d\n", event_log_status);
             return PSA_ERROR_PROGRAMMER_ERROR;
