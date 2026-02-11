@@ -25,12 +25,14 @@
 #include "dtpm_client_arm_security_config.h"
 
 #include "psa/crypto.h"
+#include "cmsis_compiler.h"
 
 #define DEVICE_STATUS_FUNCTIONAL_STATUS_OFFSET 15
 #define DEVICE_STATUS_FUNCTIONAL_STATUS_DEVICE_FUNCTIONAL 0x0
 #define SECURITY_CONFIG_CLAIMS (    \
     1 +  /* debug */                \
     1 +  /* lifecycle */            \
+    1 +  /* Arm OTP code */         \
     RSE_OTP_CM_ROTPK_AMOUNT +       \
     RSE_OTP_DM_ROTPK_AMOUNT         \
 )
@@ -45,6 +47,7 @@ enum security_config_event_id_t {
     DEBUG_EVENT_ID,
     ARM_CM_ROTPK_EVENT_ID,
     ARM_DM_ROTPK_EVENT_ID,
+    ARM_OTP_CODE_EVENT_ID,
 };
 
 static struct security_config security_config_arr[SECURITY_CONFIG_CLAIMS];
@@ -113,6 +116,61 @@ static enum tfm_plat_err_t get_tcg_insecure_lifecycle(struct security_config *se
 
     security_config->security_config_data.data_length = sizeof(uint8_t);
     security_config->security_config_data.config_data[0] = (uint8_t)tcg_insecure_lifecycle;
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
+static enum tfm_plat_err_t get_arm_otp_code(struct security_config *security_config,
+                                            size_t security_config_free_cnt,
+                                            size_t *number_of_claims)
+{
+    enum tfm_plat_err_t err;
+    struct arm_otp_code arm_otp_code;
+
+    const char arm_otp_code_name[] = "ARM_OTP_CODE";
+    /* tfm_plat_otp_read() expects 32bit aligned buffer and we'll read the entire 48 bytes for bl1_2
+     * hash from the OTP.
+     */
+    uint8_t __ALIGNED(4) otp_read_buffer[PSA_HASH_LENGTH(PSA_ALG_SHA_384)];
+
+    if (security_config_free_cnt < 1) {
+        return TFM_PLAT_ERR_MAX_VALUE;
+    }
+
+    if (MEASURED_BOOT_HASH_ALG == PSA_ALG_SHA_256) {
+        arm_otp_code.algorithm_id = TPM_ALG_SHA256;
+    } else if (MEASURED_BOOT_HASH_ALG == PSA_ALG_SHA_384) {
+        arm_otp_code.algorithm_id = TPM_ALG_SHA384;
+    } else {
+        return TFM_PLAT_ERR_MAX_VALUE;
+    }
+
+    *number_of_claims = 1;
+
+    security_config->pcr_index = 1;
+
+    err = tfm_plat_otp_read(PLAT_OTP_ID_BL1_2_IMAGE_HASH, sizeof(otp_read_buffer),
+                            (uint8_t *)otp_read_buffer);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    assert((sizeof(arm_otp_code_name) - 1) < MAX_SECURITY_CONFIG_NAME_LEN);
+
+    security_config->security_config_data.name_length = sizeof(arm_otp_code_name) - 1;
+    memcpy(&security_config->security_config_data.name, arm_otp_code_name,
+           security_config->security_config_data.name_length);
+
+    /* The size of bl1_2 image hash depends on MEASURED_BOOT_HASH_ALG  */
+    assert(sizeof(arm_otp_code.otp_code_digest) >= PSA_HASH_LENGTH(MEASURED_BOOT_HASH_ALG));
+
+    memcpy(arm_otp_code.otp_code_digest, otp_read_buffer, PSA_HASH_LENGTH(MEASURED_BOOT_HASH_ALG));
+
+    assert(sizeof(struct arm_otp_code) <= MAX_SECURITY_CONFIG_DATA_LEN);
+
+    security_config->security_config_data.data_length = sizeof(struct arm_otp_code);
+    memcpy(security_config->security_config_data.config_data, &arm_otp_code,
+           security_config->security_config_data.data_length);
 
     return TFM_PLAT_ERR_SUCCESS;
 }
@@ -322,6 +380,7 @@ static const struct platform_security_config platform_sec_config[] = {
     [DEBUG_EVENT_ID] = { .security_config_function = get_tcg_debug },
     [ARM_CM_ROTPK_EVENT_ID] = { .security_config_function = get_arm_rotpk_cm_data },
     [ARM_DM_ROTPK_EVENT_ID] = { .security_config_function = get_arm_rotpk_dm_data },
+    [ARM_OTP_CODE_EVENT_ID] = { .security_config_function = get_arm_otp_code },
 };
 
 enum tfm_plat_err_t tfm_plat_get_security_config_data(struct security_config **security_config,
