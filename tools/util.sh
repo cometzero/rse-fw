@@ -258,7 +258,7 @@ if test -e ${CMAKECACHE_PATH}
 then
     TFM_PLATFORM=$(parse_from_cmakecache TFM_PLATFORM)
 else
-    TFM_PLATFORM=$(echo "$@" | sed 's/.*-DTFM_PLATFORM=\([^[:space:]]*\).*/\1/g')
+    TFM_PLATFORM=$(echo "$@" | sed 's/.*-D *TFM_PLATFORM=\([^[:space:]]*\).*/\1/g')
 fi
 
 TARGET_DIR=${SOURCE_DIR}/platform/ext/target/
