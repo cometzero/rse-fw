@@ -16,6 +16,7 @@
 
 #include "uuid.h"
 #include "psa/crypto.h"
+#include "rse_image_verification_defs.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -32,31 +33,43 @@ enum mcuboot_riv_backend_hal_err_t {
 };
 
 /**
+ * \brief Per-key configuration for image verification.
+ */
+struct mcuboot_riv_backend_hal_key_config_t {
+    psa_key_id_t                             key;                   /*!< PSA key identifier used to
+                                                                         validate signatures. */
+    enum image_verification_signing_policy_t signing_policy;        /*!< Signing policy accepted
+                                                                         for this key. */
+    uint32_t                                 boot_measurement_slot; /*!< Boot measurement slot
+                                                                         identifier associated
+                                                                         with this key. */
+};
+
+/**
+ * \brief Per-image verification configuration.
+ */
+struct mcuboot_riv_backend_hal_image_config_t {
+    uint32_t exec_ram_start; /*!< Start address of executable RAM region for
+                                  the image. */
+    uint32_t exec_ram_size;  /*!< Size of executable RAM region for the
+                                  image. */
+    uint32_t nv_counter;     /*!< Non-volatile counter used for rollback
+                                  protection. */
+    const struct mcuboot_riv_backend_hal_key_config_t *key_configs; /*!< Array of key configurations
+                                                                          allowed for this image. */
+    size_t num_keys; /*!< Number of entries in \ref key_configs. */
+};
+
+/**
  * \brief Get backend configuration for the given image UUID.
  *
  * \param[in] uuid Image UUID.
- * \param[out] psa_key PSA key used to validate the image.
- * \param[out] nv_counter Non-volatile counter used for rollback protection.
- * \param[out] boot_measurement_slot Boot measurement slot identifier.
+ * \param[out] image_config Backend image configuration for this UUID.
  *
  * \return A \ref mcuboot_riv_backend_hal_err_t status code.
  */
-enum mcuboot_riv_backend_hal_err_t
-mcuboot_riv_backend_hal_get_config_from_uuid(uuid_t uuid, psa_key_id_t *psa_key,
-                                             uint32_t *nv_counter, uint32_t *boot_measurement_slot);
-
-/**
- * \brief Get execution RAM information for the image identified by UUID.
- *
- * \param[in] uuid Image UUID.
- * \param[out] exec_ram_start Start address of the execution RAM region.
- * \param[out] exec_ram_size Size of the execution RAM region.
- *
- * \return A \ref mcuboot_riv_backend_hal_err_t status code.
- */
-enum mcuboot_riv_backend_hal_err_t mcuboot_riv_backend_hal_get_exec_info(uuid_t uuid,
-                                                                         uint32_t *exec_ram_start,
-                                                                         uint32_t *exec_ram_size);
+enum mcuboot_riv_backend_hal_err_t mcuboot_riv_backend_hal_get_image_config_from_uuid(
+    uuid_t uuid, const struct mcuboot_riv_backend_hal_image_config_t **image_config);
 
 #ifdef __cplusplus
 }
