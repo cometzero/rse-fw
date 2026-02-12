@@ -254,7 +254,7 @@ enum tfm_plat_err_t rse_chip_output_data_setup_key(void)
 
     /* This key is used for the CMAC operation and is derived from KMASTER */
     err = rse_setup_export_key((const uint8_t *)"KEXPORT_CM", sizeof("KEXPORT_CM"),
-                               (const uint8_t *)soc_family_id, sizeof(uint32_t));
+                               (const uint8_t *)&soc_family_id, sizeof(uint32_t));
     if (err != TFM_PLAT_ERR_SUCCESS) {
         ERROR("CM Export key setup failed\n");
         return err;
