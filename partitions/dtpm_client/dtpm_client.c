@@ -159,15 +159,15 @@ static size_t get_event_log_size()
      return event_log_get_cur_size(event_log_buf);
 }
 
-static int serialize_security_config_data(struct security_config_data *config_data,
-                                          uint8_t *serialized_data_buf,
-                                          size_t *serialized_data_len,
-                                          size_t serialized_data_buf_len)
+static psa_status_t serialize_security_config_data(struct security_config_data *config_data,
+                                                   uint8_t *serialized_data_buf,
+                                                   size_t *serialized_data_len,
+                                                   size_t serialized_data_buf_len)
 {
     size_t offset = 0;
 
     if (serialized_data_buf_len < sizeof(struct security_config_data)) {
-        return -1;
+        return PSA_ERROR_BUFFER_TOO_SMALL;
     }
 
     memcpy(serialized_data_buf, &(config_data->name_length), sizeof(uint64_t));
@@ -186,7 +186,7 @@ static int serialize_security_config_data(struct security_config_data *config_da
 
     *serialized_data_len = offset;
 
-    return 0;
+    return PSA_SUCCESS;
 }
 
 static psa_status_t hash_platform_config_data(struct security_config_data *config_data,
