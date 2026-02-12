@@ -252,15 +252,6 @@ enum tfm_plat_err_t rse_chip_output_data_setup_key(void)
         return TFM_PLAT_ERR_SOC_UID_NOT_GENERATED;
     }
 
-    err = rse_setup_master_key((const uint8_t *)"KMASTER_CM",
-                               sizeof("KMASTER_CM"), (const uint8_t *)"",
-                               sizeof(""));
-
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        ERROR("CM Master key setup failed\n");
-        return err;
-    }
-
     /* This key is used for the CMAC operation and is derived from KMASTER */
     err = rse_setup_export_key((const uint8_t *)"KEXPORT_CM", sizeof("KEXPORT_CM"),
                                (const uint8_t *)soc_family_id, sizeof(uint32_t));
