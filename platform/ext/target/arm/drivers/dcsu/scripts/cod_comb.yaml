@@ -1,0 +1,41 @@
+#-------------------------------------------------------------------------------
+# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+#-------------------------------------------------------------------------------
+commands:
+  - name: DCSU_RX_COMMAND_IMPORT_READY
+    response: 0
+    parameters:
+
+  - name: DCSU_TX_COMMAND_GENERATE_SOC_UNIQUE_ID
+    response: DCSU_RX_MSG_RESP_SUCCESS
+    parameters:
+
+  - name: DCSU_TX_COMMAND_WRITE_SOC_FAMILY_ID
+    response: DCSU_RX_MSG_RESP_SUCCESS
+    parameters:
+      param1: 0
+      byte_order: little
+      data: "0xABD4913E"
+
+  - name: DCSU_TX_COMMAND_WRITE_SOC_IEEE_ECID
+    response: DCSU_RX_MSG_RESP_SUCCESS
+    parameters:
+      param1: 3
+      byte_order: little
+      data: "0x923CF1A7174D8E5B6E7A49C3F4B8621D"
+
+  - name: DCSU_TX_COMMAND_COMPUTE_ZC_SOC_IDS
+    response: DCSU_RX_MSG_RESP_SUCCESS
+    parameters:
+
+  - name: DCSU_TX_COMMAND_IMPORT_DATA_NO_CHECKSUM
+    response: DCSU_TX_MSG_RESP_SUCCESS
+    parameters:
+      offset: "0x0"
+      byte_order: "little"
+      data_file: "bin/provisioning/combined_provisioning_0_message.bin"
+
+  - name: DCSU_TX_COMMAND_COMPLETE_IMPORT_DATA
+    response: DCSU_TX_MSG_RESP_SUCCESS
+    parameters:
