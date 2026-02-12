@@ -155,9 +155,78 @@ static enum lcm_lcs_t bl1_loader_lcs = LCM_LCS_INVALID;
 static uint8_t bl1_main_hash[48];
 static size_t bl1_main_hash_size;
 
+static bool read_u32_from_buf(volatile const uint8_t *buf, size_t len, size_t offset, uint32_t *out)
+{
+    if (offset + sizeof(uint32_t) > len) {
+        return false;
+    }
+
+    memcpy(out, (const uint8_t *)buf + offset, sizeof(uint32_t));
+    return true;
+}
+
 static fih_ret apply_bl1_patches(void)
 {
+#ifndef RSE_OTP_HAS_BL1_PATCH
     FIH_RET(FIH_SUCCESS);
+#else
+    volatile const struct rse_otp_bl1_patch_area_t *patch_area = P_RSE_OTP_BL1_PATCH;
+    volatile const uint8_t *data;
+    size_t remaining, cursor;
+    uint32_t offset, size;
+
+    if (!P_RSE_OTP_BL1_PATCH_IS_VALID) {
+        ERROR("BL1_loader: BL1 patch area info invalid\n");
+        FIH_RET(FIH_FAILURE);
+    }
+
+    data = patch_area->patch_data;
+    remaining = patch_area->patch_size;
+
+    if (remaining == 0) {
+        EXTRA_BL1_LOG_INFO("BL1_loader: no BL1 patches\n");
+        FIH_RET(FIH_SUCCESS);
+    }
+
+    if (remaining > sizeof(patch_area->patch_data)) {
+        ERROR("BL1_loader: BL1 patch size too large 0x%08lx\n", (unsigned long)remaining);
+        FIH_RET(FIH_FAILURE);
+    }
+
+    cursor = 0;
+    while (cursor < remaining) {
+
+        if (!read_u32_from_buf(data, remaining, cursor, &offset) ||
+            !read_u32_from_buf(data, remaining, cursor + sizeof(uint32_t), &size)) {
+            ERROR("BL1_loader: BL1 patch header truncated\n");
+            FIH_RET(FIH_FAILURE);
+        }
+        cursor += sizeof(uint32_t) * 2;
+
+        if (size == 0) {
+            ERROR("BL1_loader: BL1 patch size is zero\n");
+            FIH_RET(FIH_FAILURE);
+        }
+
+        if (offset > BL1_MAIN_ROM_SIZE || size > BL1_MAIN_ROM_SIZE ||
+            (offset + size) > BL1_MAIN_ROM_SIZE) {
+            ERROR("BL1_loader: BL1 patch out of range offset=0x%08x size=0x%08x\n",
+                  offset, size);
+            FIH_RET(FIH_FAILURE);
+        }
+
+        if (cursor + size > remaining) {
+            ERROR("BL1_loader: BL1 patch data truncated\n");
+            FIH_RET(FIH_FAILURE);
+        }
+
+        memcpy((uint8_t *)BL1_MAIN_CODE_START + offset, (const uint8_t *)data + cursor, size);
+        cursor += size;
+    }
+
+    EXTRA_BL1_LOG_INFO("BL1_loader: BL1 patches applied\n");
+    FIH_RET(FIH_SUCCESS);
+#endif
 }
 
 static fih_ret verify_hash_in_lcs_cm(const uint8_t *computed_hash,
