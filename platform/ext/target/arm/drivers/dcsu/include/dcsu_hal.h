@@ -112,6 +112,7 @@ enum dcsu_error_t dcsu_hal_generate_soc_unique_id(enum dcsu_rx_msg_response_t *r
  *
  * @param[in]  cod_offset   Word offset from the COD OTP area to read from
  * @param[in]  read_size    Size of data to be read from OTP, in bytes
+ * @param[out] cod_data     Buffer where to store COD data
  * @param[out] response     The response to send via the DCSU command status
  *                          DCSU_RX_MSG_RESP_SUCCESS                  Operation succeeded
  *                          DCSU_RX_MSG_RESP_INVALID_COMMAND          Result is invalid due to failure
@@ -123,7 +124,7 @@ enum dcsu_error_t dcsu_hal_generate_soc_unique_id(enum dcsu_rx_msg_response_t *r
  *                                             has not been enabled
  */
 enum dcsu_error_t dcsu_hal_read_cod_data(uint32_t cod_offset, uint32_t read_size,
-                                         enum dcsu_rx_msg_response_t *msg_resp);
+                                         uint32_t *cod_data, enum dcsu_rx_msg_response_t *msg_resp);
 /**
  * \brief This function writes a value to an OTP field at a specified offset
  *

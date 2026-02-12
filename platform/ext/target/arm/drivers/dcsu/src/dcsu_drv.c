@@ -240,13 +240,25 @@ static enum dcsu_error_t rx_generate_soc_unique_id(struct dcsu_dev_t *dev,
 static enum dcsu_error_t rx_read_cod_data(struct dcsu_dev_t *dev,
                                           enum dcsu_rx_msg_response_t *msg_resp)
 {
-    const struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
+    struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
     /* Word offset within the COD area in OTP */
-    uint32_t cod_offset = DCSU_get_word_offset(p_dcsu);
+    const uint32_t cod_offset = DCSU_get_word_offset(p_dcsu);
     /* Number of words to be read from the COD area */
-    uint32_t read_words = DCSU_get_number_of_words(p_dcsu);
+    const uint32_t read_words = DCSU_get_number_of_words(p_dcsu);
+    uint32_t cod_data[MAX_TX_SIZE / sizeof(uint32_t)];
+    enum dcsu_error_t err;
 
-    return dcsu_hal_read_cod_data(cod_offset, read_words * sizeof(uint32_t), msg_resp);
+    err = dcsu_hal_read_cod_data(cod_offset, read_words * sizeof(uint32_t),
+                                 cod_data, msg_resp);
+    if (err != DCSU_ERROR_NONE) {
+        return err;
+    }
+
+    for (uint32_t idx = 0; idx < read_words / sizeof(uint32_t); idx++) {
+        p_dcsu->diag_tx_data[idx] = cod_data[idx];
+    }
+
+    return DCSU_ERROR_NONE;
 }
 
 static enum dcsu_error_t rx_compute_zc_soc_ids(struct dcsu_dev_t *dev,

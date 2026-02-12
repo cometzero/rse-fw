@@ -191,12 +191,13 @@ enum dcsu_error_t dcsu_hal_generate_soc_unique_id(enum dcsu_rx_msg_response_t *r
 }
 
 enum dcsu_error_t dcsu_hal_read_cod_data(uint32_t cod_offset, uint32_t read_size,
-                                         enum dcsu_rx_msg_response_t *msg_resp)
+                                         uint32_t *cod_data, enum dcsu_rx_msg_response_t *msg_resp)
 {
 #ifdef RSE_ENABLE_CHIP_OUTPUT_DATA
     const size_t cod_size = sizeof(struct rse_provisioning_reply_t);
     struct rse_provisioning_reply_t *cod_reply = &(RSE_PERSISTENT_DATA->bl1_data.cod_reply);
     const uint32_t *base_ptr = &(((uint32_t *)cod_reply)[cod_offset]);
+    enum tfm_plat_err_t plat_err;
 
     /* Check that the requested word-offset is not outside of the maximum possible */
     if (cod_offset >= cod_size / sizeof(uint32_t)) {
@@ -220,14 +221,14 @@ enum dcsu_error_t dcsu_hal_read_cod_data(uint32_t cod_offset, uint32_t read_size
         }
         cod_reply->cod.cod_metadata = 0;
         cod_reply->header.type = RSE_PROVISIONING_REPLY_TYPE_CHIP_OUTPUT_DATA;
-        cod_reply->header.data_length = sizeof(rse_provisioning_reply_cod_t);
+        cod_reply->header.data_length = sizeof(struct rse_provisioning_reply_cod_t);
 
         /* Mark the reply in persistent storage as valid now */
         RSE_PERSISTENT_DATA->bl1_data.cod_reply_is_valid = true;
     }
 
     for (uint32_t idx = 0; idx < read_size / sizeof(uint32_t); idx++) {
-        p_dcsu->diag_tx_data[idx] = base_ptr[idx];
+        cod_data[idx] = base_ptr[idx];
     }
 
     /* FixMe: This does not support yet returning SUCCESS_READ_0,
