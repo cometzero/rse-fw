@@ -93,9 +93,6 @@ void tfm_nspm_ctx_init(void)
 #ifdef TFM_PARTITION_NS_AGENT_TZ
     /* SCB_NS.VTOR points to the Non-secure vector table base address */
     SCB_NS->VTOR = tfm_hal_get_ns_VTOR();
-
-    /* Setups Main stack pointer of the non-secure code */
-    __TZ_set_MSP_NS(tfm_hal_get_ns_MSP());
 #endif
 
 #ifdef TFM_NS_MANAGE_NSID

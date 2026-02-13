@@ -307,8 +307,8 @@ static thrd_fn_t ns_agent_tz_init(struct partition_t *p_pt,
 
     thrd_entry = POSITION_TO_ENTRY(p_pt->p_ldinf->entry, thrd_fn_t);
 
-    /* NS agent TZ expects NSPE entry point as the parameter */
-    *param = tfm_hal_get_ns_entry_point();
+    /* NS agent TZ expects ns_VTOR address as parameter */
+    *param = tfm_hal_get_ns_VTOR();
     return thrd_entry;
 }
 #else

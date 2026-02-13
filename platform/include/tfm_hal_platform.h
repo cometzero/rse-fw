@@ -93,20 +93,4 @@ int32_t tfm_hal_random_generate(uint8_t *rand, size_t size);
  */
 uint32_t tfm_hal_get_ns_VTOR(void);
 
-/**
- * \brief Get the entry point of the non-secure image
- *
- * \return Returns the address of the non-secure image entry point
- */
-uint32_t tfm_hal_get_ns_entry_point(void);
-
-#ifdef TFM_PARTITION_NS_AGENT_TZ
-/**
- * \brief Get the initial address of non-secure image main stack
- *
- * \return Returns the initial non-secure MSP
- */
-uint32_t tfm_hal_get_ns_MSP(void);
-#endif /* TFM_PARTITION_NS_AGENT_TZ */
-
 #endif /* __TFM_HAL_PLATFORM_H__ */

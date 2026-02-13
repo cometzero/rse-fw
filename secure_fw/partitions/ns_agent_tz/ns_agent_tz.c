@@ -15,10 +15,13 @@
 
 #include "compiler_ext_defs.h" /* Keep last. */
 
-__naked void ns_agent_tz_main(uint32_t c_entry)
+__naked void ns_agent_tz_main(uint32_t ns_VTOR)
 {
     __ASM volatile(
         SYNTAX_UNIFIED
+        "   ldr      r1, [r0]                       \n" /* MSP_NS address from VTOR */
+        "   msr      msp_ns, r1                     \n"
+        "   ldr      r0, [r0, #4]                   \n" /* NS entry point from VTOR */
         "   ldr      r2, [sp]                       \n"
         "   ldr      r3, ="M2S(STACK_SEAL_PATTERN)" \n" /* SEAL double-check */
         "   cmp      r2, r3                         \n"

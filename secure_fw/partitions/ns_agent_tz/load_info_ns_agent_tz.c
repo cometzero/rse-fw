@@ -33,7 +33,7 @@
 #endif
 
 /* Entrypoint function declaration */
-extern void ns_agent_tz_main(uint32_t c_entry);
+extern void ns_agent_tz_main(uint32_t ns_VTOR);
 
 /* Stack */
 uint8_t ns_agent_tz_stack[TFM_NS_AGENT_TZ_STACK_SIZE_ALIGNED] __aligned(TFM_LINKER_NS_AGENT_TZ_STACK_ALIGNMENT);

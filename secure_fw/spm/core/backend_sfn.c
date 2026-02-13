@@ -170,8 +170,8 @@ uint32_t backend_system_run(void)
         tfm_core_panic();
     }
 
-    /* NS agent expects NSPE entry point as the parameter */
-    param      = (void *)tfm_hal_get_ns_entry_point();
+    /* NS agent expects ns_VTOR address as parameter */
+    param      = (void *)tfm_hal_get_ns_VTOR();
 
     /* Assign stack and stack limit. */
     psp        = arch_seal_thread_stack(((uint32_t)(LOAD_ALLOCED_STACK_ADDR(pldi)) +
