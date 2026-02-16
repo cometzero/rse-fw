@@ -6,6 +6,7 @@
  */
 
 #include <string.h>
+#include <assert.h>
 #include "tfm_plat_crypto_keys.h"
 #include "tfm_builtin_key_ids.h"
 #include "region_defs.h"
@@ -245,6 +246,20 @@ static enum tfm_plat_err_t tfm_plat_get_rot_cdi(const void *ctx,
 }
 #endif /* TFM_PARTITION_DPE */
 
+static inline psa_algorithm_t get_host_key_algorithm(size_t key_size)
+{
+    switch (key_size) {
+    case 64:
+        return PSA_ALG_ECDSA(PSA_ALG_SHA_256);
+    case 96:
+        return PSA_ALG_ECDSA(PSA_ALG_SHA_384);
+    case 128:
+        return PSA_ALG_ECDSA(PSA_ALG_SHA_512);
+    default:
+        return PSA_ALG_NONE;
+    }
+}
+
 static enum tfm_plat_err_t tfm_plat_load_cm_host_key(const void *ctx,
                                                      uint8_t *buf, size_t buf_len,
                                                      size_t *key_len,
@@ -271,12 +286,10 @@ static enum tfm_plat_err_t tfm_plat_load_cm_host_key(const void *ctx,
     *algorithm = PSA_ALG_NONE;
     *type = PSA_KEY_TYPE_VENDOR_FLAG | PSA_KEY_TYPE_CATEGORY_RAW;
 #else
-    if (key_size == 64) {
-        *algorithm = PSA_ALG_ECDSA(PSA_ALG_SHA_256);
-    } else if (key_size == 96) {
-        *algorithm = PSA_ALG_ECDSA(PSA_ALG_SHA_384);
-    } else {
-        *algorithm = PSA_ALG_ECDSA(PSA_ALG_SHA_512);
+    *algorithm = get_host_key_algorithm(key_size);
+    if (*algorithm == PSA_ALG_NONE) {
+        assert(0);
+        return TFM_PLAT_ERR_INVALID_INPUT;
     }
 
     *type = PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_SECP_R1);
@@ -311,12 +324,10 @@ static enum tfm_plat_err_t tfm_plat_load_dm_host_key(const void *ctx,
     *algorithm = PSA_ALG_NONE;
     *type = PSA_KEY_TYPE_VENDOR_FLAG | PSA_KEY_TYPE_CATEGORY_RAW;
 #else
-    if (key_size == 64) {
-        *algorithm = PSA_ALG_ECDSA(PSA_ALG_SHA_256);
-    } else if (key_size == 96) {
-        *algorithm = PSA_ALG_ECDSA(PSA_ALG_SHA_384);
-    } else {
-        *algorithm = PSA_ALG_ECDSA(PSA_ALG_SHA_512);
+    *algorithm = get_host_key_algorithm(key_size);
+    if (*algorithm == PSA_ALG_NONE) {
+        assert(0);
+        return TFM_PLAT_ERR_INVALID_INPUT;
     }
 
     *type = PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_SECP_R1);
