@@ -1,5 +1,137 @@
 #!/bin/bash
 
+# Calculate 16 alignment for an argument
+# note: using echo to return a value is not the ideal solution but due to the
+#       simplicity of this function, it helps to avoid to have extra complexity
+#       to return the value to the caller
+# func usage:  VARIABLE=$( calc_alignment16 <VALUE TO BE 16-ALIGNED> )
+calc_alignment16() {
+# $1 ... Input value to be aligned to 16 boundary
+    local USER_VALUE=$1
+    local ALIGNMENT_FACTOR=16
+    echo "$(( ((USER_VALUE + (ALIGNMENT_FACTOR-1)) & ~(ALIGNMENT_FACTOR-1)) ))"
+}
+
+do_generate_gpt() {
+# $1 ... Input FIP file
+# $2 ... Output GPT image file
+
+    fip_bin="$1"
+    gpt_image="$2"
+    # Use AP FW UUID from TS for FIP
+    fip_type_uuid="2451cd6e-90fe-4b15-bf10-a69bce2d4486"
+    # metadata partition type UUID, specified by the document:
+    # Platform Security Firmware Update for the A-profile Arm Architecture
+    # version: 1.0BET0
+    metadata_type_uuid="8a7a84a0-8387-40f6-ab41-a8b9a5a60d23"
+    location_uuid=`uuidgen`
+    FIP_A_uuid=`uuidgen`
+    FIP_B_uuid=`uuidgen`
+    private_mdata_type_uuid="ecb55dc3-8ab7-4a84-56ab-42db74990aeb"
+
+    fwu_enabled=0
+    if [ "$(parse_from_cmakecache "TFM_PARTITION_FIRMWARE_UPDATE")" = "ON" ]
+    then
+        fwu_enabled=1
+    fi
+
+    # get FIP size rounded up to nearest megabyte and convert to bytes
+    sync
+    fip_bin_size=$(ls -l --block-size=1M $fip_bin | cut -d' ' -f5)
+    fip_bin_size=`expr $fip_bin_size \* 1024 \* 1024`
+
+    # maximum metadata size 512B. This is the current size of the metadata rounded up to an integer number of sectors.
+    metadata_max_size=4096
+    metadata_file=$METADATA_BIN
+
+    # private metadata maximum size is the same as for the normal metadata
+    private_metadata_max_size=512
+
+    # create GPT image. The GPT contains 2 FIP partitions: FIP_A and FIP_B, and 2 metadata partitions: FWU-Metadata and Bkup-FWU-Metadata.
+    # the GPT layout is the following:
+    # -----------------------
+    # Protective MBR
+    # -----------------------
+    # Primary GPT Header
+    # -----------------------
+    # FIP_A
+    # -----------------------
+    # FIP_B (when buiding with FWU support)
+    # -----------------------
+    # FWU-Metadata
+    # -----------------------
+    # Bkup-FWU-Metadata
+    # -----------------------
+    # private_metadata_1
+    #------------------------
+    # Secondary GPT Header
+    # -----------------------
+
+    sector_size=512
+    gpt_header_size=33 # valid only for 512-byte sectors
+    num_sectors_fip=`expr $fip_bin_size / $sector_size`
+    num_sectors_metadata=`expr $metadata_max_size / $sector_size`
+    num_sectors_private_metadata=`expr $private_metadata_max_size / $sector_size`
+    start_sector_1=$( calc_alignment16 `expr 1 + $gpt_header_size` ) # size of MBR is 1 sector
+    start_sector_2=$( calc_alignment16 `expr $start_sector_1 + $num_sectors_fip` )
+    start_sector_3=$( calc_alignment16 $(($start_sector_2 + ($num_sectors_fip * $fwu_enabled))) )
+    start_sector_4=$( calc_alignment16 `expr $start_sector_3 + $num_sectors_metadata` )
+    start_sector_5=$( calc_alignment16 `expr $start_sector_4 + $num_sectors_metadata` )
+    num_sectors_gpt=$( calc_alignment16 `expr $start_sector_5 + $num_sectors_private_metadata + $gpt_header_size` )
+    gpt_size=`expr $num_sectors_gpt \* $sector_size`
+
+    fwu_partition=""
+    if [[ $fwu_enabled -eq 1 ]]
+    then
+        fwu_partition="--new 2:$start_sector_2:+$num_sectors_fip \
+               --change-name 2:FIP_B \
+               --typecode 2:$fip_type_uuid \
+               --partition-guid 2:$FIP_B_uuid"
+    fi
+
+    # create raw image
+    dd if=/dev/zero of=$gpt_image bs=$gpt_size count=1
+
+    # create the GPT layout
+    sync
+    sgdisk $gpt_image \
+           --set-alignment 16 \
+           --disk-guid $location_uuid \
+           \
+           --new 1:$start_sector_1:+$num_sectors_fip \
+           --change-name 1:FIP_A \
+           --typecode 1:$fip_type_uuid \
+           --partition-guid 1:$FIP_A_uuid \
+           \
+           ${fwu_partition} \
+           \
+           --new 3:$start_sector_3:+$num_sectors_metadata \
+           --change-name 3:FWU-Metadata \
+           --typecode 3:$metadata_type_uuid \
+           \
+           --new 4:$start_sector_4:+$num_sectors_metadata \
+           --change-name 4:Bkup-FWU-Metadata \
+           --typecode 4:$metadata_type_uuid \
+           \
+           --new 5:$start_sector_5:+$num_sectors_private_metadata \
+           --change-name 5:private_metadata_1 \
+           --typecode 5:$private_mdata_type_uuid
+
+    # populate the GPT partitions
+    sync
+    dd if=$fip_bin of=$gpt_image bs=$sector_size seek=$(gdisk -l $gpt_image | grep " FIP_A$" | awk '{print $2}') count=$num_sectors_fip conv=notrunc
+    if [[ $fwu_enabled -eq 1 ]]; then
+        sync
+        dd if=$fip_bin of=$gpt_image bs=$sector_size seek=$(gdisk -l $gpt_image | grep " FIP_B$" | awk '{print $2}') count=$num_sectors_fip conv=notrunc
+    fi
+    sync
+    dd if=$metadata_file of=$gpt_image bs=$sector_size seek=$(gdisk -l $gpt_image | grep " FWU-Metadata$" | awk '{print $2}') count=$num_sectors_metadata conv=notrunc
+    sync
+    dd if=$metadata_file of=$gpt_image bs=$sector_size seek=$(gdisk -l $gpt_image | grep " Bkup-FWU-Metadata$" | awk '{print $2}') count=$num_sectors_metadata conv=notrunc
+
+    echo "Built $gpt_image"
+}
+
 set -eo pipefail
 
 SCRIPT_DIR=$(dirname $(realpath "${BASH_SOURCE[0]}"))
@@ -142,9 +274,7 @@ else
             -o ${BUILD_DIR}/bin/flash.bin -Binary
 fi
 
-if [ "$(parse_from_cmakecache RSE_GPT_SUPPORT)" = "ON" ] && ! test -z "${FIP_GPT}"
+if [ "$(parse_from_cmakecache RSE_GPT_SUPPORT)" = "ON" ]
 then
-    cp ${FIP_GPT} ${BUILD_DIR}/bin/fip_gpt.bin
-    dd if=${BUILD_DIR}/bin/fip.bin of=${BUILD_DIR}/bin/fip_gpt.bin bs=512 seek=$(gdisk -l ${BUILD_DIR}/bin/fip_gpt.bin | grep " FIP_A$" | awk '{print $2}') count=$num_sectors_fip conv=notrunc
-    dd if=${BUILD_DIR}/bin/fip.bin of=${BUILD_DIR}/bin/fip_gpt.bin bs=512 seek=$(gdisk -l ${BUILD_DIR}/bin/fip_gpt.bin | grep " FIP_B$" | awk '{print $2}') count=$num_sectors_fip conv=notrunc
+    do_generate_gpt ${BUILD_DIR}/bin/fip.bin ${BUILD_DIR}/bin/fip_gpt.bin
 fi
