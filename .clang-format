@@ -1,0 +1,76 @@
+# Clang-Format configuration for TF-M RSE firmware
+# This configuration is based on information found in https://clang.llvm.org/docs/ClangFormatStyleOptions.html
+
+BasedOnStyle: LLVM
+
+ColumnLimit: 100 # The column limit
+IndentWidth: 4   # The number of columns to use for indentation.
+TabWidth: 4      # The number of columns used for tab stops.
+BreakStringLiterals: false # Allow breaking string literals when formatting.
+MaxEmptyLinesToKeep: 1     # The maximum number of consecutive empty lines to keep.
+
+AlignEscapedNewlines: Left              # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#alignescapednewlines
+AlignOperands: true                     # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#alignoperands
+BinPackArguments: true                  # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#binpackarguments
+BinPackParameters: BinPack              # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#binpackparameters
+ContinuationIndentWidth: 4              # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#continuationindentwidth
+PointerAlignment: Right                 # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#pointeralignment
+DerivePointerAlignment: false           # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#derivepointeralignment
+SpaceBeforeParens: ControlStatements    # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#spacebeforeparens
+EnumTrailingComma: Insert               # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#enumtrailingcomma
+IncludeBlocks: Preserve                 # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#includeblocks
+ReferenceAlignment: Right               # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#referencealignment
+IndentCaseLabels: false                 # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#indentcaselabels
+IndentPPDirectives: None                # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#indentppdirectives
+ReflowComments: Always                  # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#reflowcomments
+RemoveParentheses: MultipleParentheses  # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#removeparentheses
+UseTab: Never                           # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#usetab
+AlignAfterOpenBracket: true             # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#alignafteropenbracket
+AlignArrayOfStructures: Left            # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#alignarrayofstructures
+SpaceAfterCStyleCast: False             # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#spaceaftercstylecast
+PenaltyBreakAssignment: 1000            # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#penaltybreakassignment
+AllowShortLoopsOnASingleLine: false     # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#allowshortloopsonasingleline
+AllowShortBlocksOnASingleLine: Never    # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#allowshortblocksonasingleline
+AllowShortFunctionsOnASingleLine: Empty # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#allowshortfunctionsonasingleline
+AllowShortIfStatementsOnASingleLine: Never # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#allowshortifstatementsonasingleline
+AllowAllParametersOfDeclarationOnNextLine: false # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#allowallparametersofdeclarationonnextline
+
+BreakBeforeBraces: Custom # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#breakbeforebraces
+BraceWrapping:
+    AfterFunction: true
+    AfterControlStatement: false
+    AfterEnum: false
+    AfterStruct: false
+    AfterUnion: false
+
+AlignConsecutiveDeclarations: # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#alignconsecutivedeclarations
+    Enabled: true
+    AcrossEmptyLines: false
+    AcrossComments: false
+
+AlignConsecutiveBitFields: # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#alignconsecutivebitfields
+    Enabled: true
+    AcrossEmptyLines: true
+    AcrossComments: false
+
+AlignConsecutiveAssignments: # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#alignconsecutiveassignments
+    Enabled: true
+    AcrossEmptyLines: false
+    AcrossComments: false
+
+AlignConsecutiveMacros: # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#alignconsecutivemacros
+    Enabled: true
+    AcrossEmptyLines: true
+    AcrossComments: false
+
+AlignTrailingComments: # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#aligntrailingcomments
+    Kind: Always
+    OverEmptyLines: 2
+
+SortIncludes: #https://clang.llvm.org/docs/ClangFormatStyleOptions.html#sortincludes
+    Enabled: False
+
+Macros: # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#macros
+    - __PACKED_STRUCT=struct __attribute__((packed, aligned(1)))
+    - __PACKED_UNION=union __attribute__((packed, aligned(1)))
+    - __PACKED=__attribute__((packed, aligned(1)))

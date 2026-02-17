@@ -20,7 +20,6 @@ localrepos.cmake
 **/__pycache__
 *.pyc
 
-.clang-format
 **/.DS_Store
 
 # Python venv
