@@ -1322,8 +1322,8 @@ static psa_status_t psa_cipher_setup(psa_cipher_operation_t *operation,
 {
     psa_status_t status;
     psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
-    const uint8_t *key_buffer;
-    size_t key_buffer_size;
+    const uint8_t *key_buffer = NULL;
+    size_t key_buffer_size = 0;
 
     assert(operation != NULL);
     assert(operation->id == 0);
