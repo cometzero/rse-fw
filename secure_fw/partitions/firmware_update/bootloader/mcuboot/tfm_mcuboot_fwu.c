@@ -482,6 +482,12 @@ psa_status_t fwu_bootloader_reject_trial_image(psa_fwu_component_t component)
     return PSA_SUCCESS_REBOOT;
 }
 
+/* Mark reject operation complete */
+psa_status_t fwu_bootloader_mark_reject_complete(void)
+{
+    return PSA_SUCCESS;
+}
+
 psa_status_t fwu_bootloader_abort(psa_fwu_component_t component)
 {
     const struct flash_area *fap;

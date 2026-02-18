@@ -146,6 +146,17 @@ psa_status_t fwu_bootloader_reject_staged_image(psa_fwu_component_t component);
 /**
  * \brief Reject the trial image in the component.
  *
+ * This function is invoked once all individual firmware components have been
+ * marked as rejected. It finalizes the rejection workflow by updating
+ * the public metadata, private metadata and performs bank switching for next
+ * boot.
+ *
+ * \return PSA_SUCCESS         On success
+ */
+psa_status_t fwu_bootloader_mark_reject_complete(void);
+/**
+ * \brief Reject the trial image in the component.
+ *
  * The component is in TRIAL state. Mark the running image in the component as
  * rejected.
  *

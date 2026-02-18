@@ -437,10 +437,17 @@ psa_status_t tfm_fwu_reject(const psa_msg_t *msg)
             }
         }
     }
-    if (!staged_trial_component_found) {
+    if (staged_trial_component_found) {
+        psa_status_t reject_complete_status = fwu_bootloader_mark_reject_complete();
+
+        if (reject_complete_status != PSA_SUCCESS) {
+            return reject_complete_status;
+        }
+    } else {
         /* There are no components in the STAGED or TRIAL state. */
         return PSA_ERROR_BAD_STATE;
     }
+
     return status;
 }
 
