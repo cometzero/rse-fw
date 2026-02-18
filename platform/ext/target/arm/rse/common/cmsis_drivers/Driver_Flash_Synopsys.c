@@ -181,8 +181,7 @@ static int32_t Driver_FLASH0_ReadData(uint32_t addr,
 {
     enum mt25q128a_error_t ret;
 
-    if (MT25Q128ADriverCapabilities.data_width > 2 ||
-            MT25Q128ADriverCapabilities.data_width < 0)
+    if (MT25Q128ADriverCapabilities.data_width > 2)
     {
         ERROR("%s: Incorrect data width selected: addr=0x%x\n\r",
                 __func__,
@@ -224,8 +223,7 @@ static int32_t Driver_FLASH0_ProgramData(uint32_t addr,
 {
     enum mt25q128a_error_t ret;
 
-    if (MT25Q128ADriverCapabilities.data_width > 2 ||
-            MT25Q128ADriverCapabilities.data_width < 0)
+    if (MT25Q128ADriverCapabilities.data_width > 2)
     {
         ERROR("%s: Incorrect data width selected: addr=0x%x\n\r",
                 __func__,

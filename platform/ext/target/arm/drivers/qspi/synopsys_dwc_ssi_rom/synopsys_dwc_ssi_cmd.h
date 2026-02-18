@@ -10,8 +10,8 @@
 #define SFDP_BFPT_DCYCLE_POS            10
 #define SFDP_BFPT_QOFR_BIT_POS          2
 
-#define SFDP_CONFIG_PARAM_CTRL0 ((1 << CTRLR0_SSI_IS_MST_BIT_POS) | (1 << CTRLR0_CLK_LOOP_EN_BIT_POS) | \
-                (0 << CTRLR0_SPI_S_EN_BIT_POS) | (1 << CTRLR0_SPI_HYPERBUS_EN_BIT_POS) | \
+#define SFDP_CONFIG_PARAM_CTRL0 ((1u << CTRLR0_SSI_IS_MST_BIT_POS) | (1u << CTRLR0_CLK_LOOP_EN_BIT_POS) | \
+                (0 << CTRLR0_SPI_S_EN_BIT_POS) | (1u << CTRLR0_SPI_HYPERBUS_EN_BIT_POS) | \
                 (0 << CTRLR0_SPI_FRF_BIT_POS) | (0 << CTRLR0_CFS_BIT_POS) | \
                 (0 << CTRLR0_SSTE_BIT_POS) | (0 << CTRLR0_SRL_BIT_POS) | (0 << CTRLR0_SLV_OE_BIT_POS) | \
                 (2 << CTRLR0_TMOD_BIT_POS) | (0 << CTRLR0_SCPOL_BIT_POS) | (0 << CTRLR0_SCPH_BIT_POS) | \
@@ -23,8 +23,8 @@
 #define SFDP_CMD                0x5A
 
 // Fast Read Quad Output Command Macro
-#define DWC_QUAD_CONFIG_CTRLR0_PARAMS ( (1 << CTRLR0_SSI_IS_MST_BIT_POS) | (1 << CTRLR0_CLK_LOOP_EN_BIT_POS) | \
-                (0 << CTRLR0_SPI_S_EN_BIT_POS) | (1 << CTRLR0_SPI_HYPERBUS_EN_BIT_POS) | \
+#define DWC_QUAD_CONFIG_CTRLR0_PARAMS ( (1u << CTRLR0_SSI_IS_MST_BIT_POS) | (1u << CTRLR0_CLK_LOOP_EN_BIT_POS) | \
+                (0 << CTRLR0_SPI_S_EN_BIT_POS) | (1u << CTRLR0_SPI_HYPERBUS_EN_BIT_POS) | \
                 (2 << CTRLR0_SPI_FRF_BIT_POS) | (0 << CTRLR0_CFS_BIT_POS) | \
                 (0 << CTRLR0_SSTE_BIT_POS) | (0 << CTRLR0_SRL_BIT_POS) | (0 << CTRLR0_SLV_OE_BIT_POS) | \
                 (2 << CTRLR0_TMOD_BIT_POS) | (0 << CTRLR0_SCPOL_BIT_POS) | (0 << CTRLR0_SCPH_BIT_POS) | \
@@ -36,8 +36,8 @@
 
 
 // Single Spi Cmd Macro
-#define DWC_SINGLE_CONFIG_CTRL0_PARAMS  ( (1 << CTRLR0_SSI_IS_MST_BIT_POS) | (1 << CTRLR0_CLK_LOOP_EN_BIT_POS) | \
-                (0 << CTRLR0_SPI_S_EN_BIT_POS) | (1 << CTRLR0_SPI_HYPERBUS_EN_BIT_POS) | \
+#define DWC_SINGLE_CONFIG_CTRL0_PARAMS  ( (1u << CTRLR0_SSI_IS_MST_BIT_POS) | (1u << CTRLR0_CLK_LOOP_EN_BIT_POS) | \
+                (0 << CTRLR0_SPI_S_EN_BIT_POS) | (1u << CTRLR0_SPI_HYPERBUS_EN_BIT_POS) | \
                 (0 << CTRLR0_SPI_FRF_BIT_POS) | (0 << CTRLR0_CFS_BIT_POS) | \
                 (0 << CTRLR0_SSTE_BIT_POS) | (0 << CTRLR0_SRL_BIT_POS) | (0 << CTRLR0_SLV_OE_BIT_POS) | \
                 (2 << CTRLR0_TMOD_BIT_POS) | (0 << CTRLR0_SCPOL_BIT_POS) | (0 << CTRLR0_SCPH_BIT_POS) | \

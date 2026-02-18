@@ -28,7 +28,7 @@ static volatile dwc_ssi_registers_t *g_dwc_ssi = (dwc_ssi_registers_t *)RSE_LSIO
  **/
 static bool read_sfdp(void)
 {
-    uint32_t read_cnt = 0;
+    uint32_t read_cnt;
     uint8_t sfdp_header[SFDP_HEADER_LEN] = {0}, sfdp_bfpt[SFDP_BFPT_PAR_LEN] = {0};
 
     g_dwc_ssi->ssienr = REGISTER_DISABLE;
@@ -98,7 +98,7 @@ static bool read_sfdp(void)
 
 static void dwc_ssi_quad_read(uint32_t offs, uint8_t *data, uint32_t cnt)
 {
-    uint32_t read_size = 0;
+    uint32_t read_size;
     uint32_t current_addr = offs;
     uint32_t j = 0;
     long remaining_bytes = cnt;
@@ -152,7 +152,7 @@ static void dwc_ssi_quad_read(uint32_t offs, uint8_t *data, uint32_t cnt)
 }
 
 static bool flash_header_check_success() {
-    uint32_t flash_header[FLASH_HEADER_CHECK_SIZE] = {0}, data_wr = 0;
+    uint32_t flash_header[FLASH_HEADER_CHECK_SIZE] = {0}, data_wr;
 
     g_dwc_ssi->ssienr = REGISTER_DISABLE;
     g_dwc_ssi->ser = REGISTER_DISABLE;
@@ -204,7 +204,7 @@ static bool flash_header_check_success() {
 
 static void dwc_ssi_single_read(uint32_t offs, uint8_t *data, uint32_t cnt)
 {
-    uint32_t read_cnt = 0, read_size = 0, current_addr = offs, global_index = 0;
+    uint32_t read_cnt, read_size, current_addr = offs, global_index = 0;
     long remaining_bytes = cnt;
 
     while(remaining_bytes > 0) {
