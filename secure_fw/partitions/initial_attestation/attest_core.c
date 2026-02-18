@@ -43,8 +43,7 @@
  *
  * \return Returns error code as specified in \ref psa_status_t
  */
-static inline psa_status_t
-error_mapping_to_psa_status_t(enum psa_attest_err_t attest_err)
+static inline psa_status_t error_mapping_to_psa_status_t(enum psa_attest_err_t attest_err)
 {
     switch (attest_err) {
     case PSA_ATTEST_ERR_SUCCESS:
@@ -110,8 +109,7 @@ error_mapping_to_psa_attest_err_t(enum attest_token_err_t token_err)
  *
  * \return Returns error code as specified in \ref psa_attest_err_t
  */
-static enum psa_attest_err_t
-attest_add_all_sw_components(struct attest_token_encode_ctx *token_ctx)
+static enum psa_attest_err_t attest_add_all_sw_components(struct attest_token_encode_ctx *token_ctx)
 {
     QCBOREncodeContext *cbor_encode_ctx = NULL;
     uint32_t component_cnt;
@@ -120,9 +118,7 @@ attest_add_all_sw_components(struct attest_token_encode_ctx *token_ctx)
 
     cbor_encode_ctx = attest_token_encode_borrow_cbor_cntxt(token_ctx);
 
-    err = attest_encode_sw_components_array(cbor_encode_ctx,
-                                            &map_label,
-                                            &component_cnt);
+    err = attest_encode_sw_components_array(cbor_encode_ctx, &map_label, &component_cnt);
     if (err != PSA_ATTEST_ERR_SUCCESS) {
         return err;
     }
@@ -133,8 +129,7 @@ attest_add_all_sw_components(struct attest_token_encode_ctx *token_ctx)
          * that this state is intentional. In this case, include the
          * IAT_NO_SW_COMPONENTS claim with a fixed value.
          */
-        attest_token_encode_add_integer(token_ctx,
-                                        IAT_NO_SW_COMPONENTS,
+        attest_token_encode_add_integer(token_ctx, IAT_NO_SW_COMPONENTS,
                                         (int64_t)NO_SW_COMPONENT_FIXED_VALUE);
 #else
         /* Mandatory to have SW components claim in the token */
@@ -167,10 +162,8 @@ attest_add_implementation_id_claim(struct attest_token_encode_ctx *token_ctx)
     }
 
     claim_value.ptr = implementation_id;
-    claim_value.len  = size;
-    attest_token_encode_add_bstr(token_ctx,
-                                 IAT_IMPLEMENTATION_ID,
-                                 &claim_value);
+    claim_value.len = size;
+    attest_token_encode_add_bstr(token_ctx, IAT_IMPLEMENTATION_ID, &claim_value);
 
     return PSA_ATTEST_ERR_SUCCESS;
 }
@@ -185,8 +178,7 @@ attest_add_implementation_id_claim(struct attest_token_encode_ctx *token_ctx)
  *
  * \return Returns error code as specified in \ref psa_attest_err_t
  */
-static enum psa_attest_err_t
-attest_add_instance_id_claim(struct attest_token_encode_ctx *token_ctx)
+static enum psa_attest_err_t attest_add_instance_id_claim(struct attest_token_encode_ctx *token_ctx)
 {
     struct q_useful_buf_c claim_value;
     enum psa_attest_err_t err;
@@ -197,9 +189,7 @@ attest_add_instance_id_claim(struct attest_token_encode_ctx *token_ctx)
         return err;
     }
 
-    attest_token_encode_add_bstr(token_ctx,
-                                 IAT_INSTANCE_ID,
-                                 &claim_value);
+    attest_token_encode_add_bstr(token_ctx, IAT_INSTANCE_ID, &claim_value);
 
     return PSA_ATTEST_ERR_SUCCESS;
 }
@@ -219,9 +209,7 @@ attest_add_security_lifecycle_claim(struct attest_token_encode_ctx *token_ctx)
     /* Use callback function to get it from runtime SW */
     security_lifecycle = tfm_attest_hal_get_security_lifecycle();
 
-    attest_token_encode_add_integer(token_ctx,
-                                    IAT_SECURITY_LIFECYCLE,
-                                    (int64_t)security_lifecycle);
+    attest_token_encode_add_integer(token_ctx, IAT_SECURITY_LIFECYCLE, (int64_t)security_lifecycle);
 
     return PSA_ATTEST_ERR_SUCCESS;
 }
@@ -244,7 +232,8 @@ attest_add_profile_definition(struct attest_token_encode_ctx *token_ctx)
     /* Make sure we pass a word aligned buffer as platforms might
      * access OTP which has alignment requirements
      */
-    uint32_t buf[ALIGN_UP(PROFILE_DEFINITION_MAX_SIZE + 1, sizeof(uint32_t)) / sizeof(uint32_t)] = {0};
+    uint32_t buf[ALIGN_UP(PROFILE_DEFINITION_MAX_SIZE + 1, sizeof(uint32_t)) / sizeof(uint32_t)] = {
+        0};
     uint32_t size = sizeof(buf) - 1;
     enum tfm_plat_err_t err;
 
@@ -261,14 +250,14 @@ attest_add_profile_definition(struct attest_token_encode_ctx *token_ctx)
         INFO("[Attest] The platform did not return a profile_definition\r\n");
         profile.ptr = profile_definition;
         profile.len = sizeof(profile_definition) - 1;
-    } else if (size != (sizeof(profile_definition) - 1) || strncmp(profile_definition, (const char *)buf, size)) {
+    } else if (size != (sizeof(profile_definition) - 1) ||
+               strncmp(profile_definition, (const char *)buf, size)) {
         WARN("[Attest] Using a mismatched profile_definition received from the HAL\r\n");
     }
 
-    INFO("[Attest] Encoding profile_definition (size: %d): %s\r\n", profile.len, (const char *)profile.ptr);
-    attest_token_encode_add_tstr(token_ctx,
-                                 IAT_PROFILE_DEFINITION,
-                                 &profile);
+    INFO("[Attest] Encoding profile_definition (size: %d): %s\r\n", profile.len,
+         (const char *)profile.ptr);
+    attest_token_encode_add_tstr(token_ctx, IAT_PROFILE_DEFINITION, &profile);
 
     return PSA_ATTEST_ERR_SUCCESS;
 }
@@ -297,9 +286,7 @@ attest_add_verification_service(struct attest_token_encode_ctx *token_ctx)
 
     service.ptr = &buf;
     service.len = size;
-    attest_token_encode_add_tstr(token_ctx,
-                                 IAT_VERIFICATION_SERVICE,
-                                 &service);
+    attest_token_encode_add_tstr(token_ctx, IAT_VERIFICATION_SERVICE, &service);
 
     return PSA_ATTEST_ERR_SUCCESS;
 }
@@ -313,8 +300,7 @@ attest_add_verification_service(struct attest_token_encode_ctx *token_ctx)
  *
  * \return Returns error code as specified in \ref psa_attest_err_t
  */
-static enum psa_attest_err_t
-attest_add_boot_seed_claim(struct attest_token_encode_ctx *token_ctx)
+static enum psa_attest_err_t attest_add_boot_seed_claim(struct attest_token_encode_ctx *token_ctx)
 {
     uint8_t boot_seed[BOOT_SEED_SIZE];
     enum tfm_plat_err_t res;
@@ -328,9 +314,7 @@ attest_add_boot_seed_claim(struct attest_token_encode_ctx *token_ctx)
     claim_value.ptr = boot_seed;
     claim_value.len = BOOT_SEED_SIZE;
 
-    attest_token_encode_add_bstr(token_ctx,
-                                 IAT_BOOT_SEED,
-                                 &claim_value);
+    attest_token_encode_add_bstr(token_ctx, IAT_BOOT_SEED, &claim_value);
 
     return PSA_ATTEST_ERR_SUCCESS;
 }
@@ -342,8 +326,7 @@ attest_add_boot_seed_claim(struct attest_token_encode_ctx *token_ctx)
  *
  * \return Returns error code as specified in \ref psa_attest_err_t
  */
-static enum psa_attest_err_t
-attest_add_caller_id_claim(struct attest_token_encode_ctx *token_ctx)
+static enum psa_attest_err_t attest_add_caller_id_claim(struct attest_token_encode_ctx *token_ctx)
 {
     enum psa_attest_err_t res;
     int32_t caller_id;
@@ -353,9 +336,7 @@ attest_add_caller_id_claim(struct attest_token_encode_ctx *token_ctx)
         return res;
     }
 
-    attest_token_encode_add_integer(token_ctx,
-                                    IAT_CLIENT_ID,
-                                    (int64_t)caller_id);
+    attest_token_encode_add_integer(token_ctx, IAT_CLIENT_ID, (int64_t)caller_id);
 
     return PSA_ATTEST_ERR_SUCCESS;
 }
@@ -369,8 +350,7 @@ attest_add_caller_id_claim(struct attest_token_encode_ctx *token_ctx)
  *
  * \return Returns error code as specified in \ref psa_attest_err_t
  */
-static enum psa_attest_err_t
-attest_add_cert_ref_claim(struct attest_token_encode_ctx *token_ctx)
+static enum psa_attest_err_t attest_add_cert_ref_claim(struct attest_token_encode_ctx *token_ctx)
 {
     uint8_t buf[CERTIFICATION_REF_MAX_SIZE];
     enum tfm_plat_err_t res_plat;
@@ -385,9 +365,7 @@ attest_add_cert_ref_claim(struct attest_token_encode_ctx *token_ctx)
     claim_value.ptr = buf;
     claim_value.len = size;
 
-    attest_token_encode_add_tstr(token_ctx,
-                                 IAT_CERTIFICATION_REFERENCE,
-                                 &claim_value);
+    attest_token_encode_add_tstr(token_ctx, IAT_CERTIFICATION_REFERENCE, &claim_value);
 
     return PSA_ATTEST_ERR_SUCCESS;
 }
@@ -405,8 +383,7 @@ attest_add_cert_ref_claim(struct attest_token_encode_ctx *token_ctx)
  *
  * \return Returns error code as specified in \ref psa_attest_err_t
  */
-static enum psa_attest_err_t
-attest_add_hash_algo_claim(struct attest_token_encode_ctx *token_ctx)
+static enum psa_attest_err_t attest_add_hash_algo_claim(struct attest_token_encode_ctx *token_ctx)
 {
     struct q_useful_buf_c hash_algo;
     const char *buf = NULL;
@@ -424,9 +401,7 @@ attest_add_hash_algo_claim(struct attest_token_encode_ctx *token_ctx)
 
     hash_algo.ptr = buf;
     hash_algo.len = size;
-    attest_token_encode_add_tstr(token_ctx,
-                                 IAT_PLATFORM_HASH_ALGO_ID,
-                                 &hash_algo);
+    attest_token_encode_add_tstr(token_ctx, IAT_PLATFORM_HASH_ALGO_ID, &hash_algo);
 
     return PSA_ATTEST_ERR_SUCCESS;
 }
@@ -458,9 +433,7 @@ attest_add_platform_config_claim(struct attest_token_encode_ctx *token_ctx)
     claim_value.ptr = plat_config;
     claim_value.len = size;
 
-    attest_token_encode_add_bstr(token_ctx,
-                                 IAT_PLATFORM_CONFIG,
-                                 &claim_value);
+    attest_token_encode_add_bstr(token_ctx, IAT_PLATFORM_CONFIG, &claim_value);
 
     return PSA_ATTEST_ERR_SUCCESS;
 }
@@ -489,8 +462,7 @@ static enum psa_attest_err_t attest_verify_challenge_size(size_t challenge_size)
     return PSA_ATTEST_ERR_INVALID_INPUT;
 }
 
-static enum psa_attest_err_t attest_get_t_cose_algorithm(
-        int32_t *cose_algorithm_id)
+static enum psa_attest_err_t attest_get_t_cose_algorithm(int32_t *cose_algorithm_id)
 {
     psa_status_t status;
     psa_key_attributes_t attr;
@@ -537,7 +509,8 @@ static enum psa_attest_err_t attest_get_t_cose_algorithm(
             return PSA_ATTEST_ERR_GENERAL;
         }
     } else {
-        VERBOSE_RAW("Attestation: Unexpected key_type for TFM_BUILTIN_KEY_ID_IAK. Key storage may be corrupted!\n");
+        VERBOSE_RAW(
+            "Attestation: Unexpected key_type for TFM_BUILTIN_KEY_ID_IAK. Key storage may be corrupted!\n");
         return PSA_ATTEST_ERR_GENERAL;
     }
 
@@ -545,35 +518,30 @@ static enum psa_attest_err_t attest_get_t_cose_algorithm(
 }
 
 #if ATTEST_TOKEN_PROFILE_PSA_IOT_1 || ATTEST_TOKEN_PROFILE_PSA_2_0_0
-    static enum psa_attest_err_t
-    (*claim_query_funcs[])(struct attest_token_encode_ctx *) = {
-        &attest_add_boot_seed_claim,
-        &attest_add_instance_id_claim,
-        &attest_add_implementation_id_claim,
-        &attest_add_caller_id_claim,
-        &attest_add_security_lifecycle_claim,
-        &attest_add_all_sw_components,
-        &attest_add_profile_definition,
+static enum psa_attest_err_t (*claim_query_funcs[])(struct attest_token_encode_ctx *) = {
+    &attest_add_boot_seed_claim,
+    &attest_add_instance_id_claim,
+    &attest_add_implementation_id_claim,
+    &attest_add_caller_id_claim,
+    &attest_add_security_lifecycle_claim,
+    &attest_add_all_sw_components,
+    &attest_add_profile_definition,
 #if ATTEST_INCLUDE_OPTIONAL_CLAIMS
-        &attest_add_verification_service,
-        &attest_add_cert_ref_claim
+    &attest_add_verification_service,
+    &attest_add_cert_ref_claim
 #endif
-    };
+};
 #elif ATTEST_TOKEN_PROFILE_ARM_CCA
 
-    static enum psa_attest_err_t
-    (*claim_query_funcs[])(struct attest_token_encode_ctx *) = {
-        &attest_add_instance_id_claim,
-        &attest_add_implementation_id_claim,
-        &attest_add_security_lifecycle_claim,
-        &attest_add_all_sw_components,
-        &attest_add_profile_definition,
-        &attest_add_hash_algo_claim,
-        &attest_add_platform_config_claim,
+static enum psa_attest_err_t (*claim_query_funcs[])(struct attest_token_encode_ctx *) = {
+    &attest_add_instance_id_claim,        &attest_add_implementation_id_claim,
+    &attest_add_security_lifecycle_claim, &attest_add_all_sw_components,
+    &attest_add_profile_definition,       &attest_add_hash_algo_claim,
+    &attest_add_platform_config_claim,
 #if ATTEST_INCLUDE_OPTIONAL_CLAIMS
-        &attest_add_verification_service,
+    &attest_add_verification_service,
 #endif
-    };
+};
 #endif
 
 /*!
@@ -588,10 +556,9 @@ static enum psa_attest_err_t attest_get_t_cose_algorithm(
  *
  * \return Returns error code as specified in \ref psa_attest_err_t
  */
-static enum psa_attest_err_t
-attest_create_token(const struct q_useful_buf_c *challenge,
-                    const struct q_useful_buf   *token,
-                    struct q_useful_buf_c *completed_token)
+static enum psa_attest_err_t attest_create_token(const struct q_useful_buf_c *challenge,
+                                                 const struct q_useful_buf *token,
+                                                 struct q_useful_buf_c *completed_token)
 {
     enum psa_attest_err_t attest_err = PSA_ATTEST_ERR_SUCCESS;
     enum attest_token_err_t token_err;
@@ -608,9 +575,8 @@ attest_create_token(const struct q_useful_buf_c *challenge,
     /* Get started creating the token. This sets up the CBOR and COSE contexts
      * which causes the COSE headers to be constructed.
      */
-    token_err = attest_token_encode_start(&attest_token_ctx,
-                                          key_select,        /* key_select   */
-                                          cose_algorithm_id, /* alg_select   */
+    token_err = attest_token_encode_start(&attest_token_ctx, key_select, /* key_select   */
+                                          cose_algorithm_id,             /* alg_select   */
                                           token);
 
     if (token_err != ATTEST_TOKEN_ERR_SUCCESS) {
@@ -618,9 +584,7 @@ attest_create_token(const struct q_useful_buf_c *challenge,
         goto error;
     }
 
-    attest_token_encode_add_bstr(&attest_token_ctx,
-                                 IAT_NONCE,
-                                 challenge);
+    attest_token_encode_add_bstr(&attest_token_ctx, IAT_NONCE, challenge);
 
     for (i = 0; i < ARRAY_SIZE(claim_query_funcs); ++i) {
         /* Calling the attest_add_XXX_claim functions */
@@ -640,10 +604,8 @@ error:
     return attest_err;
 }
 
-psa_status_t
-initial_attest_get_token(const void *challenge_buf, size_t challenge_size,
-                         void *token_buf, size_t token_buf_size,
-                         size_t *token_size)
+psa_status_t initial_attest_get_token(const void *challenge_buf, size_t challenge_size,
+                                      void *token_buf, size_t token_buf_size, size_t *token_size)
 {
     enum psa_attest_err_t attest_err = PSA_ATTEST_ERR_SUCCESS;
     struct q_useful_buf_c challenge;
@@ -670,14 +632,13 @@ initial_attest_get_token(const void *challenge_buf, size_t challenge_size,
         goto error;
     }
 
-    *token_size  = completed_token.len;
+    *token_size = completed_token.len;
 
 error:
     return error_mapping_to_psa_status_t(attest_err);
 }
 
-psa_status_t
-initial_attest_get_token_size(size_t challenge_size, size_t *token_size)
+psa_status_t initial_attest_get_token_size(size_t challenge_size, size_t *token_size)
 {
     enum psa_attest_err_t attest_err = PSA_ATTEST_ERR_SUCCESS;
     struct q_useful_buf_c challenge;

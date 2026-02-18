@@ -45,7 +45,7 @@ enum tfm_security_lifecycle_t tfm_attest_hal_get_security_lifecycle(void)
     enum plat_otp_lcs_t otp_lcs;
     enum tfm_plat_err_t err;
 
-    err = tfm_plat_otp_read(PLAT_OTP_ID_LCS, sizeof(otp_lcs), (uint8_t*)&otp_lcs);
+    err = tfm_plat_otp_read(PLAT_OTP_ID_LCS, sizeof(otp_lcs), (uint8_t *)&otp_lcs);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return TFM_SLC_UNKNOWN;
     }
@@ -53,25 +53,23 @@ enum tfm_security_lifecycle_t tfm_attest_hal_get_security_lifecycle(void)
     return map_otp_lcs_to_tfm_slc(otp_lcs);
 }
 
-enum tfm_plat_err_t
-tfm_attest_hal_get_verification_service(uint32_t *size, uint8_t *buf)
+enum tfm_plat_err_t tfm_attest_hal_get_verification_service(uint32_t *size, uint8_t *buf)
 {
     /* TODO: Put some sensible URL here */
-    const char verification_service [] = "none";
+    const char verification_service[] = "none";
 
     if (*size < sizeof(verification_service) - 1) {
         return TFM_PLAT_ERR_SYSTEM_ERR;
     }
 
     /* Not including the null-terminator. */
-     memcpy(buf, verification_service, sizeof(verification_service) - 1);
+    memcpy(buf, verification_service, sizeof(verification_service) - 1);
     *size = sizeof(verification_service) - 1;
 
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-enum tfm_plat_err_t
-tfm_attest_hal_get_profile_definition(uint32_t *size, uint8_t *buf)
+enum tfm_plat_err_t tfm_attest_hal_get_profile_definition(uint32_t *size, uint8_t *buf)
 {
     if (size == NULL || buf == NULL) {
         return TFM_PLAT_ERR_SYSTEM_ERR;
@@ -87,8 +85,7 @@ enum tfm_plat_err_t tfm_plat_get_boot_seed(uint32_t size, uint8_t *buf)
     return TFM_PLAT_ERR_UNSUPPORTED;
 }
 
-enum tfm_plat_err_t tfm_plat_get_implementation_id(uint32_t *size,
-                                                   uint8_t  *buf)
+enum tfm_plat_err_t tfm_plat_get_implementation_id(uint32_t *size, uint8_t *buf)
 {
     /* TODO: Read SoC Family ID from SoC Identification Area */
     uint32_t dummy_implementation_id = 0xACDCABBA;
@@ -97,8 +94,8 @@ enum tfm_plat_err_t tfm_plat_get_implementation_id(uint32_t *size,
         return TFM_PLAT_ERR_SYSTEM_ERR;
     }
 
-     memcpy(buf, &dummy_implementation_id, sizeof(dummy_implementation_id));
-     *size = sizeof(dummy_implementation_id);
+    memcpy(buf, &dummy_implementation_id, sizeof(dummy_implementation_id));
+    *size = sizeof(dummy_implementation_id);
 
     return TFM_PLAT_ERR_SUCCESS;
 }
@@ -109,8 +106,7 @@ enum tfm_plat_err_t tfm_plat_get_cert_ref(uint32_t *size, uint8_t *buf)
 }
 
 #if ATTEST_TOKEN_PROFILE_ARM_CCA
-enum tfm_plat_err_t tfm_attest_hal_get_platform_config(uint32_t *size,
-                                                       uint8_t  *buf)
+enum tfm_plat_err_t tfm_attest_hal_get_platform_config(uint32_t *size, uint8_t *buf)
 {
     enum lcm_error_t lcm_err;
     uint32_t dcu_state[LCM_DCU_WIDTH_IN_BYTES / sizeof(uint32_t)];
@@ -123,10 +119,7 @@ enum tfm_plat_err_t tfm_attest_hal_get_platform_config(uint32_t *size,
         return TFM_PLAT_ERR_SYSTEM_ERR;
     }
 
-    UsefulBuf buffer = {
-        .ptr = buf,
-        .len = *size
-    };
+    UsefulBuf buffer = {.ptr = buf, .len = *size};
 
     lcm_err = lcm_dcu_get_enabled(&LCM_DEV_S, (uint8_t *)&dcu_state);
     if (lcm_err != LCM_ERROR_NONE) {
@@ -139,9 +132,9 @@ enum tfm_plat_err_t tfm_attest_hal_get_platform_config(uint32_t *size,
     platform_config.dcu_key = IAT_PLATFORM_CONFIG_DCU;
     memcpy(platform_config.dcu_bits, dcu_state, sizeof(dcu_state));
 
-    QCBOREncode_AddBytesToMapN(&ctx, platform_config.dcu_key,
-                               (UsefulBufC){ platform_config.dcu_bits,
-                                             sizeof(platform_config.dcu_bits) });
+    QCBOREncode_AddBytesToMapN(
+        &ctx, platform_config.dcu_key,
+        (UsefulBufC){platform_config.dcu_bits, sizeof(platform_config.dcu_bits)});
     QCBOREncode_CloseMap(&ctx);
 
     err = QCBOREncode_Finish(&ctx, &encoded_platform_config);
@@ -155,8 +148,7 @@ enum tfm_plat_err_t tfm_attest_hal_get_platform_config(uint32_t *size,
 }
 #endif /* ATTEST_TOKEN_PROFILE_ARM_CCA */
 
-enum tfm_plat_err_t tfm_attest_hal_get_platform_hash_algo(uint32_t *size,
-                                                          const char **buf)
+enum tfm_plat_err_t tfm_attest_hal_get_platform_hash_algo(uint32_t *size, const char **buf)
 {
 #ifdef MEASUREMENT_HASH_ALGO_NAME
     static const char hash_algo[] = MEASUREMENT_HASH_ALGO_NAME;

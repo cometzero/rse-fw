@@ -18,13 +18,13 @@
 #include "tfm_crypto_defs.h"
 
 /* Only support HMAC as MAC algorithm in COSE_Mac0 so far */
-#define SYMMETRIC_IAK_MAX_SIZE        PSA_MAC_MAX_SIZE
+#define SYMMETRIC_IAK_MAX_SIZE PSA_MAC_MAX_SIZE
 
 /* Hash algorithm for calculating Instance ID */
-#define INSTANCE_ID_HASH_ALG          PSA_ALG_SHA_256
+#define INSTANCE_ID_HASH_ALG PSA_ALG_SHA_256
 
 /* Length of kid buffer */
-#define KID_BUF_LEN                   32
+#define KID_BUF_LEN 32
 
 /* Instance ID for symmetric IAK */
 static uint8_t instance_id_buf[PSA_HASH_LENGTH(INSTANCE_ID_HASH_ALG) + 1];
@@ -48,11 +48,8 @@ static size_t kid_len = 0;
  *
  * \return Returns error code as specified in \ref psa_status_t
  */
-static psa_status_t symmetric_iak_hash(const uint8_t *iak_buf,
-                                       size_t        iak_len,
-                                       uint8_t       *hash_buf,
-                                       size_t        hash_size,
-                                       size_t        *hash_len)
+static psa_status_t symmetric_iak_hash(const uint8_t *iak_buf, size_t iak_len, uint8_t *hash_buf,
+                                       size_t hash_size, size_t *hash_len)
 {
     psa_hash_operation_t hash_op = psa_hash_operation_init();
     psa_status_t status;
@@ -93,15 +90,13 @@ static psa_status_t attest_calc_instance_id(void)
     uint8_t iak_buf[SYMMETRIC_IAK_MAX_SIZE];
     size_t iak_len;
 
-    status = psa_export_key(TFM_BUILTIN_KEY_ID_IAK, iak_buf, sizeof(iak_buf),
-                            &iak_len);
+    status = psa_export_key(TFM_BUILTIN_KEY_ID_IAK, iak_buf, sizeof(iak_buf), &iak_len);
     if (status != PSA_SUCCESS) {
         instance_id_len = 0;
         return status;
     }
 
-    status = symmetric_iak_hash(iak_buf, iak_len, id_ptr, id_len,
-                                &instance_id_len);
+    status = symmetric_iak_hash(iak_buf, iak_len, id_ptr, id_len, &instance_id_len);
     if (status != PSA_SUCCESS) {
         instance_id_len = 0;
         return status;
@@ -113,8 +108,7 @@ static psa_status_t attest_calc_instance_id(void)
      */
     memcpy(iak_buf, id_ptr, instance_id_len);
 
-    status = symmetric_iak_hash(iak_buf, instance_id_len, id_ptr, id_len,
-                                &instance_id_len);
+    status = symmetric_iak_hash(iak_buf, instance_id_len, id_ptr, id_len, &instance_id_len);
     if (status == PSA_SUCCESS) {
         /* Add UEID type byte 0x01 */
         instance_id_buf[0] = 0x01;
@@ -126,8 +120,7 @@ static psa_status_t attest_calc_instance_id(void)
     return status;
 }
 
-enum psa_attest_err_t
-attest_get_instance_id(struct q_useful_buf_c *id_buf)
+enum psa_attest_err_t attest_get_instance_id(struct q_useful_buf_c *id_buf)
 {
     psa_status_t err;
 
@@ -149,8 +142,7 @@ attest_get_instance_id(struct q_useful_buf_c *id_buf)
 }
 
 #if ATTEST_INCLUDE_COSE_KEY_ID
-enum psa_attest_err_t
-attest_get_initial_attestation_key_id(struct q_useful_buf_c *attest_key_id)
+enum psa_attest_err_t attest_get_initial_attestation_key_id(struct q_useful_buf_c *attest_key_id)
 {
     enum tfm_plat_err_t plat_res;
 
@@ -160,13 +152,10 @@ attest_get_initial_attestation_key_id(struct q_useful_buf_c *attest_key_id)
 
     /* The kid has not been fetched previously */
     if (!kid_len) {
-        plat_res = tfm_plat_get_symmetric_iak_id(kid_buf,
-                                                 sizeof(kid_buf),
-                                                 &kid_len);
+        plat_res = tfm_plat_get_symmetric_iak_id(kid_buf, sizeof(kid_buf), &kid_len);
         /* In case the buffer size was not checked, although unlikely */
         if (sizeof(kid_buf) < kid_len) {
             psa_panic();
-            }
         }
 
         if (plat_res != TFM_PLAT_ERR_SUCCESS) {

@@ -84,8 +84,7 @@ enum tfm_security_lifecycle_t tfm_attest_hal_get_security_lifecycle(void);
  *
  * \return  Returns error code specified in \ref tfm_plat_err_t
  */
-enum tfm_plat_err_t
-tfm_attest_hal_get_verification_service(uint32_t *size, uint8_t *buf);
+enum tfm_plat_err_t tfm_attest_hal_get_verification_service(uint32_t *size, uint8_t *buf);
 
 /**
  * \brief Retrieve the name of the profile definition document for initial
@@ -113,8 +112,7 @@ tfm_attest_hal_get_verification_service(uint32_t *size, uint8_t *buf);
  *
  * \return  Returns error code specified in \ref tfm_plat_err_t
  */
-enum tfm_plat_err_t
-tfm_attest_hal_get_profile_definition(uint32_t *size, uint8_t *buf);
+enum tfm_plat_err_t tfm_attest_hal_get_profile_definition(uint32_t *size, uint8_t *buf);
 
 /**
  * \brief Retrieve the platform configuration data.
@@ -132,9 +130,7 @@ tfm_attest_hal_get_profile_definition(uint32_t *size, uint8_t *buf);
  *
  * \return  Returns error code specified in \ref tfm_plat_err_t
  */
-enum tfm_plat_err_t
-tfm_attest_hal_get_platform_config(uint32_t *size, uint8_t *buf);
-
+enum tfm_plat_err_t tfm_attest_hal_get_platform_config(uint32_t *size, uint8_t *buf);
 
 /**
  * \brief Retrieve the platform hash algorithm identifier.
@@ -149,8 +145,7 @@ tfm_attest_hal_get_platform_config(uint32_t *size, uint8_t *buf);
  *
  * \return  Returns error code specified in \ref tfm_plat_err_t
  */
-enum tfm_plat_err_t
-tfm_attest_hal_get_platform_hash_algo(uint32_t *size, const char **buf);
+enum tfm_plat_err_t tfm_attest_hal_get_platform_hash_algo(uint32_t *size, const char **buf);
 
 #ifdef __cplusplus
 }

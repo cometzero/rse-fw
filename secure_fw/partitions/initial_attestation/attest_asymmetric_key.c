@@ -39,9 +39,8 @@
 #define INSTANCE_ID_SIZE (PSA_HASH_LENGTH(PSA_ALG_SHA_256) + 1)
 
 /* Add UEID type byte 0x01 to the beginning */
-static uint8_t instance_id_buf[INSTANCE_ID_SIZE] = { 0x01 };
-static struct q_useful_buf attest_key_hash = { .ptr = instance_id_buf + 1,
-                                               .len = 0};
+static uint8_t instance_id_buf[INSTANCE_ID_SIZE] = {0x01};
+static struct q_useful_buf attest_key_hash = {.ptr = instance_id_buf + 1, .len = 0};
 
 /*!
  * \brief Static function to calculate the hash of the attestation public key.
@@ -59,19 +58,13 @@ static enum psa_attest_err_t compute_attest_key_hash(void)
 
     attest_key.key.handle = TFM_BUILTIN_KEY_ID_IAK;
 
-    cose_res = t_cose_key_encode(attest_key,
-                                 public_key_buf,
-                                 &cose_key);
+    cose_res = t_cose_key_encode(attest_key, public_key_buf, &cose_key);
     if (cose_res != T_COSE_SUCCESS) {
         return PSA_ATTEST_ERR_CLAIM_UNAVAILABLE;
     }
 
-    psa_res = psa_hash_compute(PSA_ALG_SHA_256,
-                               cose_key.ptr,
-                               cose_key.len,
-                               attest_key_hash.ptr,
-                               PSA_HASH_LENGTH(PSA_ALG_SHA_256),
-                               &attest_key_hash.len);
+    psa_res = psa_hash_compute(PSA_ALG_SHA_256, cose_key.ptr, cose_key.len, attest_key_hash.ptr,
+                               PSA_HASH_LENGTH(PSA_ALG_SHA_256), &attest_key_hash.len);
     if (psa_res != PSA_SUCCESS) {
         return PSA_ATTEST_ERR_CLAIM_UNAVAILABLE;
     }
@@ -79,15 +72,14 @@ static enum psa_attest_err_t compute_attest_key_hash(void)
     return PSA_ATTEST_ERR_SUCCESS;
 }
 
-enum psa_attest_err_t
-attest_get_instance_id(struct q_useful_buf_c *id_buf)
+enum psa_attest_err_t attest_get_instance_id(struct q_useful_buf_c *id_buf)
 {
     if (id_buf == NULL) {
         return PSA_ATTEST_ERR_INVALID_INPUT;
     }
 
     if (attest_key_hash.len == 0) {
-       /* Not yet computed */
+        /* Not yet computed */
         if (compute_attest_key_hash() != PSA_ATTEST_ERR_SUCCESS) {
             return PSA_ATTEST_ERR_CLAIM_UNAVAILABLE;
         }
@@ -104,15 +96,14 @@ attest_get_instance_id(struct q_useful_buf_c *id_buf)
 /* The key-id is:
  *      sha256(COSE_Key(public_attest_key))
  */
-enum psa_attest_err_t
-attest_get_initial_attestation_key_id(struct q_useful_buf_c *attest_key_id)
+enum psa_attest_err_t attest_get_initial_attestation_key_id(struct q_useful_buf_c *attest_key_id)
 {
     if (attest_key_id == NULL) {
         return PSA_ATTEST_ERR_INVALID_INPUT;
     }
 
     if (attest_key_hash.len == 0) {
-       /* Not yet computed */
+        /* Not yet computed */
         if (compute_attest_key_hash() != PSA_ATTEST_ERR_SUCCESS) {
             return PSA_ATTEST_ERR_CLAIM_UNAVAILABLE;
         }
