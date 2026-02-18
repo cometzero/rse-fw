@@ -387,8 +387,23 @@ static enum atu_error_t atu_dyn_cfg_init(struct atu_lib_t *atu)
 /*
  * @brief Compute logical address for a given (bank_idx, win_idx) and validate bounds.
  *
- * IMPORTANT: Returns the requested size aligned to ATU page size. The caller programs the
- * ATU region for that aligned size (not the full reserved window span).
+ * @details Based on the requested size and security type, checks whether any
+ *          memory bank available to hold the size requested. If available, returns
+ *          the logical address, else Returns error
+ *
+ * @param[in]  atu               Pointer to ATU library structure
+ * @param[in]  req_size          Required logical address space
+ * @param[in]  bank_idx          Bank index
+ * @param[in]  win_idx           Window index
+ * @param[in]  out_attr          Out bus attributes
+ * @param[out] log_addr          Pointer to store the logical address, on success
+ * @param[out] aligned_bank_size Pointer to store the aligned memory size, on success
+ *
+ * @return atu_error_t  On success, ATU_ERR_NONE is returned.
+ *                      On failure, appropriate error code is returned.
+ *
+ * @note The function returns the requested size aligned to ATU page size. The caller
+ *       programs the ATU region for that aligned size (not the full reserved window span).
  */
 static enum atu_error_t atu_mem_alloc_addr(struct atu_lib_t *atu,
                                           uint32_t req_size,
@@ -404,7 +419,7 @@ static enum atu_error_t atu_mem_alloc_addr(struct atu_lib_t *atu,
     uint32_t win_span;
     uint32_t addr;
 
-    if (atu == NULL || log_addr == NULL || aligned_req_size == NULL) {
+    if ((atu == NULL) || (log_addr == NULL) || (aligned_req_size == NULL)) {
         return ATU_ERR_MEM_INVALID_ARG;
     }
 
@@ -576,36 +591,33 @@ static enum atu_error_t atu_check_mapping(struct atu_dev_t *dev,
                                          struct atu_region_map_t *addr_req)
 {
     enum atu_error_t atu_err;
-    uint8_t idx = 0;
-    uint32_t request_log_start = 0;
-    uint32_t request_log_end = 0;
-
-    request_log_start = addr_req->log_addr;
-    request_log_end = addr_req->log_addr + addr_req->size;
+    const uint32_t request_log_start = addr_req->log_addr;
+    const uint32_t request_log_end = addr_req->log_addr + addr_req->size;;
 
     if (addr_req->dynamically_allocate_logical_address == false) {
+        uint8_t idx = 0;
         atu_err = check_log_overlap(dev, request_log_start, request_log_end, &idx);
-        if (atu_err == ATU_MAPPING_AVAIL) {
+        switch (atu_err) {
+        case ATU_MAPPING_AVAIL:
+            /* Found a region, which must be used to avoid duplicated logical addresses
+             * If we can't use it that means the request can not be completed
+             */
             atu_err = check_if_region_usable(dev, idx, addr_req);
-            if (atu_err == ATU_MAPPING_NOT_AVAIL) {
-                return ATU_MAPPING_INVALID;
-            }
-            return atu_err;
-        } else if (atu_err == ATU_MAPPING_NOT_AVAIL) {
-            /* Continue */
-        } else {
+            return (atu_err == ATU_MAPPING_NOT_AVAIL) ? ATU_MAPPING_INVALID : atu_err;
+        case ATU_MAPPING_NOT_AVAIL:
+            break;
+        default:
             return atu_err;
         }
     }
 
-    for (idx = ATU_DYN_SLOT_START;
-         idx < (uint8_t)(ATU_DYN_SLOT_START + ATU_DYN_SLOT_COUNT);
-         idx++) {
+    for (uint32_t idx = ATU_DYN_SLOT_START; idx < ATU_DYN_SLOT_START + ATU_DYN_SLOT_COUNT; idx ++) {
 
         atu_err = check_if_region_usable(dev, idx, addr_req);
         switch (atu_err) {
         case ATU_ERR_SLOT_NOT_AVAIL:
         case ATU_MAPPING_NOT_AVAIL:
+            /* Skip to the next region */
             continue;
         default:
             return atu_err;
@@ -830,35 +842,28 @@ static enum atu_error_t atu_map_addr(struct atu_lib_t *atu,
 static enum atu_error_t atu_check_addr_overlap(const struct atu_region_map_t *region,
                                                uint8_t reg_count)
 {
-    uint8_t idx_1;
-    uint8_t idx_2;
-    uint32_t start_addr_1;
-    uint32_t start_addr_2;
-    uint32_t end_addr_1;
-    uint32_t end_addr_2;
-
-    if (region == NULL || reg_count == 0) {
+    if ((region == NULL) || (reg_count == 0)) {
         return ATU_ERR_MEM_INVALID_ARG;
     }
 
     /* None of the region should have zero or overflowing size */
-    for (idx_1 = 0; idx_1 < reg_count; idx_1++) {
-        if ((region[idx_1].size == 0U) ||
-            ((UINT32_MAX - region[idx_1].log_addr) < region[idx_1].size)) {
+    for (uint32_t idx_1 = 0; idx_1 < reg_count; idx_1++) {
+        if ((region[idx_1].size == 0)
+            || ((UINT32_MAX - region[idx_1].log_addr) < region[idx_1].size)) {
             return ATU_ERR_MEM_INVALID_ARG;
         }
     }
 
     /* Test every region to every other region against overlapping */
-    for (idx_1 = 0; idx_1 < (uint8_t)(reg_count - 1U); idx_1++) {
+    for (uint32_t idx_1 = 0; idx_1 < (reg_count - 1U); idx_1++) {
 
-        start_addr_1 = region[idx_1].log_addr;
-        end_addr_1 = (region[idx_1].log_addr + region[idx_1].size) - 1U;
+        const uint32_t start_addr_1 = region[idx_1].log_addr;
+        const uint32_t end_addr_1 = (region[idx_1].log_addr + region[idx_1].size) - 1U;
 
-        for (idx_2 = (uint8_t)(idx_1 + 1U); idx_2 < reg_count; idx_2++) {
+        for (uint32_t idx_2 = (idx_1 + 1U); idx_2 < reg_count; idx_2++) {
 
-            start_addr_2 = region[idx_2].log_addr;
-            end_addr_2 = (region[idx_2].log_addr + region[idx_2].size) - 1U;
+            const uint32_t start_addr_2 = region[idx_2].log_addr;
+            const uint32_t end_addr_2 = (region[idx_2].log_addr + region[idx_2].size) - 1U;
 
             if ((start_addr_1 <= end_addr_2) && (start_addr_2 <= end_addr_1)) {
                 return ATU_ERR_STAT_CFG_OVRLP;
@@ -873,19 +878,14 @@ static enum atu_error_t atu_static_cfg_init(struct atu_dev_t *dev,
                                             const struct atu_region_map_t *ptr_reg,
                                             const uint8_t stat_count)
 {
-    uint8_t idx = 0;
     enum atu_error_t err;
 
-    if (stat_count > ATU_STATIC_SLOT_COUNT) {
-        return ATU_ERR_STAT_CFG_COUNT;
-    }
-
-    err = atu_check_addr_overlap(ptr_reg, stat_count);
+    err = (stat_count > ATU_STATIC_SLOT_COUNT) ? ATU_ERR_STAT_CFG_COUNT : atu_check_addr_overlap(ptr_reg, stat_count);
     if (err != ATU_ERR_NONE) {
         return err;
     }
 
-    for (idx = 0; idx < stat_count; idx++) {
+    for (uint32_t idx = 0; idx < stat_count; idx++) {
 
         err = atu_rse_initialize_region(dev,
                                         (uint8_t)(idx + ATU_STATIC_SLOT_START),
@@ -910,14 +910,15 @@ static enum atu_error_t atu_static_cfg_init(struct atu_dev_t *dev,
 static enum atu_error_t atu_static_cfg_uninit(struct atu_dev_t *dev,
                                               const uint8_t atu_stat_count)
 {
-    uint8_t idx = 0;
     enum atu_error_t err;
 
-    if (atu_stat_count > ATU_STATIC_SLOT_COUNT) {
-        return ATU_ERR_STAT_CFG_COUNT;
+    err = (atu_stat_count > ATU_STATIC_SLOT_COUNT) ? ATU_ERR_STAT_CFG_COUNT : ATU_ERR_NONE;
+    if (err != ATU_ERR_NONE) {
+        return err;
     }
 
-    for (idx = 0; idx < atu_stat_count; idx++) {
+    for (uint32_t idx = 0; idx < atu_stat_count; idx++) {
+        /* Pass each entry of static configuration to ATU unintialize */
         err = atu_rse_uninitialize_region(dev, (uint8_t)(idx + ATU_STATIC_SLOT_START));
         if (err != ATU_ERR_NONE) {
             return err;
@@ -931,6 +932,7 @@ static enum atu_error_t atu_static_cfg_uninit(struct atu_dev_t *dev,
 uint16_t atu_rse_get_page_size(struct atu_lib_t *atu)
 {
     const struct _atu_reg_map_t *p_atu = (struct _atu_reg_map_t *)atu->dev->cfg->base;
+
     return (uint16_t)(0x1u << ATU_GET_ATUPS(p_atu));
 }
 
