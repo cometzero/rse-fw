@@ -265,6 +265,11 @@ then
             fiptool update --align 8192 --rse-ns ${NS_BUILD_DIR}/bin/tfm_ns_signed.bin ${BUILD_DIR}/bin/fip.bin
         fi
     fi
+
+    if [ "$(parse_from_cmakecache RSE_GPT_SUPPORT)" = "ON" ]
+    then
+        do_generate_gpt ${BUILD_DIR}/bin/fip.bin ${BUILD_DIR}/bin/fip_gpt.bin
+    fi
 else
     srec_cat \
             ${BUILD_DIR}/bin/bl2_signed.bin -Binary -offset 0x0 \
@@ -272,9 +277,4 @@ else
             ${BUILD_DIR}/bin/tfm_s_signed.bin -Binary -offset 0x40000 \
             ${BUILD_DIR}/bin/tfm_s_signed.bin -Binary -offset 0x100000 \
             -o ${BUILD_DIR}/bin/flash.bin -Binary
-fi
-
-if [ "$(parse_from_cmakecache RSE_GPT_SUPPORT)" = "ON" ]
-then
-    do_generate_gpt ${BUILD_DIR}/bin/fip.bin ${BUILD_DIR}/bin/fip_gpt.bin
 fi
