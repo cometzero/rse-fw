@@ -74,6 +74,17 @@ def parse_error_code_header_file(headers):
         mapping[file_path] = enum_name
     return mapping
 
+def find_compile_command_source(compile_commands_file, candidates):
+    for candidate in candidates:
+        try:
+            c_include.get_compile_command(compile_commands_file, candidate)
+            return candidate
+        except IndexError:
+            continue
+    raise RuntimeError(
+        "No compile command found for any of: {}".format(", ".join(candidates))
+    )
+
 script_description = """
 This script generate an Error codes table in CSV format which can be used to
 check uart error values with more ease.
@@ -95,7 +106,10 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
-    source_file = "bl1/bl1_loader/main.c"
+    source_file = find_compile_command_source(
+        args.compile_commands_file,
+        ["boot_hal_bl1_main.c", "bl1/bl1_loader/main.c"],
+    )
 
     compiler = c_include.get_compiler(args.compile_commands_file, source_file)
 

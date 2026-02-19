@@ -22,9 +22,12 @@ target_include_directories(platform_bl2
         $<$<BOOL:${RSE_GPT_SUPPORT}>:${CMAKE_CURRENT_SOURCE_DIR}/../soft_crc>
 )
 
-#========================= Platform BL1 =======================================#
+target_include_directories(platform_bl1_main_interface
+    INTERFACE
+        .
+)
 
-target_sources(platform_bl1_1
+target_sources(platform_bl1_main
     PRIVATE
         fip_parser.c
         host_flash_atu.c
@@ -32,12 +35,7 @@ target_sources(platform_bl1_1
         $<$<BOOL:${RSE_GPT_SUPPORT}>:${CMAKE_CURRENT_SOURCE_DIR}/../soft_crc/soft_crc.c>
 )
 
-target_include_directories(platform_bl1_1_interface
-    INTERFACE
-        .
-)
-
-target_include_directories(platform_bl1_1
+target_include_directories(platform_bl1_main
    PRIVATE
        $<$<BOOL:${RSE_GPT_SUPPORT}>:${CMAKE_CURRENT_SOURCE_DIR}/../fwu>
        $<$<BOOL:${RSE_GPT_SUPPORT}>:${CMAKE_CURRENT_SOURCE_DIR}/../soft_crc>

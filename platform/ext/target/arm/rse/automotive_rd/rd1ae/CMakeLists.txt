@@ -44,9 +44,9 @@ target_include_directories(platform_bl1_1_interface
         $<$<BOOL:${RSE_USE_LOCAL_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011>
 )
 
-#========================= Platform BL1_2 =====================================#
+#========================= Platform BL1_MAIN =====================================#
 
-target_include_directories(platform_bl1_2
+target_include_directories(platform_bl1_main
     PUBLIC
         cmsis_drivers
         device

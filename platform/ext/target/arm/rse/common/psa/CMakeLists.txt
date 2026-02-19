@@ -23,15 +23,49 @@ target_include_directories(bl1_1_psa_crypto_interface
         ${CMAKE_CURRENT_SOURCE_DIR}/../cc3xx/opaque-keys
 )
 
+if(RSE_BL1_LOADER)
+    target_compile_definitions(bl1_main_psa_crypto_interface
+        INTERFACE
+            # Configure settings related to Mbed TLS cryptographic accelerators.
+            MBEDTLS_ACCELERATOR_CONFIG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/mbedtls_accelerator_config.h"
+
+            # PSA Crypto-specific configuration file.
+            MBEDTLS_PSA_CRYPTO_CONFIG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/psa_crypto_config.h"
+            # PSA Crypto accelerator configurations.
+            MBEDTLS_ACCELERATOR_PSA_CRYPTO_CONFIG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/psa_accelerator_config.h"
+    )
+
+    target_include_directories(bl1_main_psa_crypto_interface
+        INTERFACE
+            ${PLATFORM_DIR}/ext/target/arm/drivers/cc3xx/psa_driver_api
+            ${PLATFORM_DIR}/ext/target/arm/drivers/cc3xx/psa_driver_api/include
+            ${CMAKE_CURRENT_SOURCE_DIR}/../cc3xx/opaque-keys
+    )
+endif()
+
+
+
 target_sources(bl1_1_psa_crypto
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/../cc3xx/opaque-keys/crypto_opaque_keys.c
 )
 
+if(RSE_BL1_LOADER)
+    target_sources(bl1_main_psa_crypto
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/../cc3xx/opaque-keys/crypto_opaque_keys.c
+    )
+    target_link_libraries(bl1_main_psa_crypto
+        PUBLIC
+            bl1_cc3xx_psa_driver_api
+    )
+endif()
+
 target_link_libraries(bl1_1_psa_crypto
     PUBLIC
         bl1_cc3xx_psa_driver_api
 )
+
 
 target_link_libraries(bl1_cc3xx_psa_driver_api
     PUBLIC
@@ -44,10 +78,12 @@ target_sources(platform_bl2
 )
 
 if(TFM_BL1_2_IMAGE_BINDING)
-    target_sources(bl1_2
-        PRIVATE
-            ${CMAKE_CURRENT_LIST_DIR}/../cc3xx/opaque-keys/crypto_opaque_keys.c
-    )
+    if(TARGET bl1_main)
+        target_sources(bl1_main
+            PRIVATE
+                ${CMAKE_CURRENT_LIST_DIR}/../cc3xx/opaque-keys/crypto_opaque_keys.c
+        )
+    endif()
 endif()
 
 target_include_directories(platform_bl2

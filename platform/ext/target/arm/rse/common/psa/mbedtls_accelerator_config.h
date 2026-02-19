@@ -15,7 +15,9 @@ extern "C" {
 #define MBEDTLS_PSA_ACCEL_ALG_CCM
 #define MBEDTLS_PSA_ACCEL_ALG_CTR
 #define MBEDTLS_PSA_ACCEL_KEY_TYPE_AES
+#ifndef PSA_WANT_ALG_SHA_256
 #define PSA_WANT_ALG_SHA_256
+#endif
 #define MBEDTLS_PSA_ACCEL_ALG_SHA_256
 
 /* When using the PSA Unified driver API, this is the only define that has to be added

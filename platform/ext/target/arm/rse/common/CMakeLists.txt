@@ -127,25 +127,17 @@ target_compile_definitions(bootutil
         MULTIPLE_EXECUTABLE_RAM_REGIONS
 )
 
-target_sources(bl1_1
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/device/source/startup_rse_bl1_1.c
-)
-target_add_scatter_file(bl1_1
-        $<$<C_COMPILER_ID:ARMClang>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/armclang/rse_bl1_1.sct>
-        $<$<C_COMPILER_ID:GNU>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/gcc/rse_bl1_1.ld>
-        $<$<C_COMPILER_ID:Clang>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/atfe/rse_bl1_1.ld>
-)
-
-target_sources(bl1_2
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/device/source/startup_rse_bl.c
-)
-target_add_scatter_file(bl1_2
-        $<$<C_COMPILER_ID:ARMClang>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/armclang/rse_bl1_2.sct>
-        $<$<C_COMPILER_ID:GNU>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/gcc/rse_bl1_2.ld>
-        $<$<C_COMPILER_ID:Clang>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/atfe/rse_bl1_2.ld>
-)
+if(TARGET bl1_main)
+    target_sources(bl1_main
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/device/source/startup_rse_bl.c
+    )
+    target_add_scatter_file(bl1_main
+            $<$<C_COMPILER_ID:ARMClang>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/armclang/rse_bl1_main.sct>
+            $<$<C_COMPILER_ID:GNU>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/gcc/rse_bl1_main.ld>
+            $<$<C_COMPILER_ID:Clang>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/atfe/rse_bl1_main.ld>
+    )
+endif()
 
 
 install(FILES       tfm_builtin_key_ids.h
@@ -170,7 +162,7 @@ endif()
 add_subdirectory(${PLATFORM_DIR}/ext/target/arm/drivers/cc3xx cc3xx-src)
 
 # Set which PLATFORM dependency must be used by the CC3XX driver
-set(CC3XX_PLATFORM_INTERFACE platform_bl1_1)
+set(CC3XX_PLATFORM_INTERFACE platform_bl1_main_interface)
 set(CC3XX_TARGET_PREFIX bl1_)
 
 # BL1 code size is dimensioned for production hence we can't afford
@@ -546,84 +538,77 @@ target_sources(bl2
         sam_interrupts.c
 )
 
-#========================= Platform bl1_1 =======================================#
+#========================= Platform BL1 =======================================#
 
-target_sources(platform_bl1_1
-    PRIVATE
-        ./bl1/boot_hal_bl1_1.c
-        ./device/source/device_definition.c
-        $<$<BOOL:${RSE_DEFAULT_CLOCK_CONFIG}>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/rse_clocks.c>
-        ./device/source/system_core_init.c
-        ./native_drivers/atu_rse_drv.c
-        ./native_drivers/atu_rse_lib.c
-        ./device/source/atu_config_bl1.c
-        ${PLATFORM_DIR}/ext/target/arm/drivers/kmu/kmu_drv.c
-        ${PLATFORM_DIR}/ext/target/arm/drivers/lcm/lcm_drv.c
-        $<$<EQUAL:${PLAT_MHU_VERSION},2>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/mhu_v2_x.c>
-        $<$<EQUAL:${PLAT_MHU_VERSION},2>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/mhu_wrapper_v2_x.c>
-        $<$<EQUAL:${PLAT_MHU_VERSION},3>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/mhu_v3_x.c>
-        $<$<EQUAL:${PLAT_MHU_VERSION},3>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/mhu_wrapper_v3_x.c>
-        ./native_drivers/tram_drv.c
-        ./native_drivers/integrity_checker_drv.c
-        ./nv_counters.c
-        ./bl1/rse_bl1_rotpk.c
-        $<$<BOOL:${RSE_SUBPLATFORM_PAL_DEFAULT_ROTPK}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_rotpk_mapping.c>
-        $<$<BOOL:${RSE_SUBPLATFORM_PAL_DEFAULT_NV_COUNTERS}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_nv_counter_mapping.c>
-        ./otp_lcm.c
-        ./tfm_hal_platform_reset.c
-        $<$<BOOL:${RSE_DEBUG_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_cmsdk.c>
-        $<$<BOOL:${RSE_DEBUG_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/cmsdk/uart_cmsdk_drv.c>
-        ./dpa_hardened_word_copy.c
-        ./cc3xx/cc3xx_aes_external_key_loader.c
-        ./cc3xx/cc3xx_platform_helpers.c
-        $<$<BOOL:${RSE_ENABLE_BRINGUP_HELPERS}>:${CMAKE_CURRENT_SOURCE_DIR}/bringup_helpers/rse_bringup_helpers.c>
-        ./bl1/rse_kmu_keys.c
-        ./rse_boot_state.c
-        ${PLATFORM_DIR}/ext/target/arm/drivers/gpio/pl061/gpio_pl061_drv.c
-        ./platform_fatal_error.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/bl1/cc3xx/cc3xx_rom_crypto.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/bl1/bl1_fih_platform.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/bl1/cc3xx/cc3xx_rom_random.c
-        $<$<BOOL:${RSE_OTP_TRNG}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_trng.c>
-        ${PLATFORM_DIR}/ext/target/arm/drivers/sam/sam_drv.c
-        ./rse_sam_config.c
-        ./rse_attack_tracking_counter.c
-        runtime_shared_data.c
-        soft_crc/soft_crc.c
-        ${PLATFORM_DIR}/ext/target/arm/drivers/lcm/lcm_drv.c
-        ${PLATFORM_DIR}/ext/target/arm/drivers/watchdog/arm_watchdog_drv.c
-        ${PLATFORM_DIR}/ext/target/arm/drivers/mpu/armv8m/mpu_armv8m_drv.c
-        ./device/source/device_definition.c
-        ./bl1/bl1_1_debug.c
-        ./rse_permanently_disable_device.c
-        ./rse_zero_count.c
-        ./rse_zero_count_regions.c
-        ./rse_persistent_data.c
-        ./rse_rotpk_revocation.c
-        $<$<BOOL:${RSE_ENABLE_DCSU_PROVISIONING_COMMS}>:${PLATFORM_DIR}/ext/target/arm/drivers/dcsu/src/dcsu_drv.c>
-        $<$<BOOL:${RSE_ENABLE_DCSU_PROVISIONING_COMMS}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_dcsu_hal.c>
-        ./platform_shared_measurement_data.c
-        ./rse_soc_uid.c
-        $<$<BOOL:${RSE_ENABLE_ROM_SELF_TESTS}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_boot_self_tests.c>
-        ${CMAKE_CURRENT_SOURCE_DIR}/rse_chip_output_data.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/bl1/sku_se_dev.c
-        $<$<BOOL:${TEST_BL1_1}>:${CMAKE_CURRENT_SOURCE_DIR}/tests/bl1_1/sku_test_stubs.c>
-        ./rse_postcodes.c
-        $<$<BOOL:${RSE_PROVISION_RSE_ID}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_get_rse_id.c>
+set(RSE_BL1_PLATFORM_COMMON_SOURCES
+    ./device/source/device_definition.c
+    $<$<BOOL:${RSE_DEFAULT_CLOCK_CONFIG}>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/rse_clocks.c>
+    ./device/source/system_core_init.c
+    ./native_drivers/atu_rse_drv.c
+    ./native_drivers/atu_rse_lib.c
+    ./device/source/atu_config_bl1.c
+    ${PLATFORM_DIR}/ext/target/arm/drivers/kmu/kmu_drv.c
+    ${PLATFORM_DIR}/ext/target/arm/drivers/lcm/lcm_drv.c
+    $<$<EQUAL:${PLAT_MHU_VERSION},2>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/mhu_v2_x.c>
+    $<$<EQUAL:${PLAT_MHU_VERSION},2>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/mhu_wrapper_v2_x.c>
+    $<$<EQUAL:${PLAT_MHU_VERSION},3>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/mhu_v3_x.c>
+    $<$<EQUAL:${PLAT_MHU_VERSION},3>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/mhu_wrapper_v3_x.c>
+    ./native_drivers/tram_drv.c
+    ./native_drivers/integrity_checker_drv.c
+    ./nv_counters.c
+    ./bl1/rse_bl1_rotpk.c
+    $<$<BOOL:${RSE_SUBPLATFORM_PAL_DEFAULT_ROTPK}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_rotpk_mapping.c>
+    $<$<BOOL:${RSE_SUBPLATFORM_PAL_DEFAULT_NV_COUNTERS}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_nv_counter_mapping.c>
+    ./otp_lcm.c
+    ./tfm_hal_platform_reset.c
+    $<$<BOOL:${RSE_DEBUG_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_cmsdk.c>
+    $<$<BOOL:${RSE_DEBUG_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/cmsdk/uart_cmsdk_drv.c>
+    ./dpa_hardened_word_copy.c
+    ./cc3xx/cc3xx_aes_external_key_loader.c
+    ./cc3xx/cc3xx_platform_helpers.c
+    $<$<BOOL:${RSE_ENABLE_BRINGUP_HELPERS}>:${CMAKE_CURRENT_SOURCE_DIR}/bringup_helpers/rse_bringup_helpers.c>
+    ./bl1/rse_kmu_keys.c
+    ./rse_boot_state.c
+    ${PLATFORM_DIR}/ext/target/arm/drivers/gpio/pl061/gpio_pl061_drv.c
+    ./platform_fatal_error.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/bl1/cc3xx/cc3xx_rom_crypto.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/bl1/bl1_fih_platform.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/bl1/cc3xx/cc3xx_rom_random.c
+    $<$<BOOL:${RSE_OTP_TRNG}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_trng.c>
+    ${PLATFORM_DIR}/ext/target/arm/drivers/sam/sam_drv.c
+    ./rse_sam_config.c
+    ./rse_attack_tracking_counter.c
+    runtime_shared_data.c
+    soft_crc/soft_crc.c
+    ${PLATFORM_DIR}/ext/target/arm/drivers/watchdog/arm_watchdog_drv.c
+    ${PLATFORM_DIR}/ext/target/arm/drivers/mpu/armv8m/mpu_armv8m_drv.c
+    ./rse_permanently_disable_device.c
+    ./rse_zero_count.c
+    ./rse_zero_count_regions.c
+    ./rse_persistent_data.c
+    ./rse_rotpk_revocation.c
+    $<$<BOOL:${RSE_ENABLE_DCSU_PROVISIONING_COMMS}>:${PLATFORM_DIR}/ext/target/arm/drivers/dcsu/src/dcsu_drv.c>
+    $<$<BOOL:${RSE_ENABLE_DCSU_PROVISIONING_COMMS}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_dcsu_hal.c>
+    ./platform_shared_measurement_data.c
+    ./rse_soc_uid.c
+    $<$<BOOL:${RSE_ENABLE_ROM_SELF_TESTS}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_boot_self_tests.c>
+    ${CMAKE_CURRENT_SOURCE_DIR}/rse_chip_output_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/bl1/sku_se_dev.c
+    ./rse_postcodes.c
+    $<$<BOOL:${RSE_PROVISION_RSE_ID}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_get_rse_id.c>
 )
 
-target_compile_definitions(platform_bl1_1
-    PRIVATE
-        $<$<BOOL:${PLATFORM_PSA_ADAC_SECURE_DEBUG}>:PLATFORM_PSA_ADAC_SECURE_DEBUG>
-        $<$<BOOL:${RSE_ENABLE_FIH_SW_DELAY}>:RSE_ENABLE_FIH_SW_DELAY>
-        $<$<BOOL:${RSE_ENABLE_ROM_SELF_TESTS}>:RSE_ENABLE_ROM_SELF_TESTS>
-        $<$<BOOL:${RSE_ENABLE_ECDSA_SELF_TEST}>:RSE_ENABLE_ECDSA_SELF_TEST>
-        $<$<BOOL:${RSE_ENABLE_KDF_CMAC_SELF_TEST}>:RSE_ENABLE_KDF_CMAC_SELF_TEST>
-        $<$<BOOL:${RSE_SUBPLATFORM_BOOT_HAL_HOOKS}>:RSE_SUBPLATFORM_BOOT_HAL_HOOKS>
-        CC3XX_CLOCK_DIVIDER_SELECT=${CC3XX_CLOCK_DIVIDER_SELECT}
-)
+if (TARGET platform_bl1_1)
+    target_sources(platform_bl1_1
+        PRIVATE
+            ./bl1/boot_hal_bl1_1.c
+            ./bl1/bl1_1_debug.c
+            $<$<BOOL:${TEST_BL1_1}>:${CMAKE_CURRENT_SOURCE_DIR}/tests/bl1_1/sku_test_stubs.c>
+            ${RSE_BL1_PLATFORM_COMMON_SOURCES}
+    )
+endif()
 
-target_include_directories(platform_bl1_1_interface
+target_include_directories(platform_bl1_main_interface
     INTERFACE
         .
         ./cmsis_drivers
@@ -656,7 +641,7 @@ target_include_directories(platform_bl1_1_interface
         ${RSE_SUBPLATFORM_PAL_CONFIG_DIR}
 )
 
-target_compile_definitions(platform_bl1_1_interface
+target_compile_definitions(platform_bl1_main_interface
     INTERFACE
         $<$<BOOL:${TFM_PARTITION_DELEGATED_ATTESTATION}>:RSE_BOOT_KEYS_CCA>
         $<$<BOOL:${TFM_PARTITION_DPE}>:RSE_BOOT_KEYS_DPE>
@@ -697,10 +682,12 @@ if(RSE_SUPPORT_ROM_LIB_RELOCATION)
             -mlong-calls
     )
 
-    target_compile_options(platform_bl1_1
-        PUBLIC
-            ${ROM_LIB_RELOCATION_COMPILE_FLAGS}
-    )
+    foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
+        target_compile_options(${bl1_main_target}
+            PUBLIC
+                ${ROM_LIB_RELOCATION_COMPILE_FLAGS}
+        )
+    endforeach()
 endif()
 
 if (RSE_USE_ROM_LIB_FROM_SRAM)
@@ -764,6 +751,45 @@ target_compile_definitions(platform_bl1_2
         $<$<BOOL:${RSE_SUBPLATFORM_BOOT_HAL_HOOKS}>:RSE_SUBPLATFORM_BOOT_HAL_HOOKS>
         $<$<OR:$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_IMAGE_BINDING}>>:RSE_BOOT_KEYS_BINDING>
 )
+
+#========================= Platform BL1 main =================================#
+
+foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
+    target_sources(${bl1_main_target}
+        PRIVATE
+            ./bl1/boot_hal_bl1_main.c
+            ./bl1/bl1_main_debug.c
+            ./sam_interrupts.c
+            ${RSE_BL1_PLATFORM_COMMON_SOURCES}
+    )
+
+    target_include_directories(${bl1_main_target}
+        PRIVATE
+            .
+            ${PLATFORM_DIR}/ext/target/arm/drivers/dma/dma350
+            ${PLATFORM_DIR}/ext/target/arm/drivers/kmu
+            ${PLATFORM_DIR}/ext/target/arm/drivers/lcm
+            ${PLATFORM_DIR}/ext/target/arm/drivers/dcsu/include
+            ${PLATFORM_DIR}/ext/target/arm/drivers/dcsu/default_config
+            ./tests/rse_test_executable
+            ./native_drivers
+    )
+
+    target_compile_definitions(${bl1_main_target}
+        PUBLIC
+            $<$<BOOL:${TFM_PARTITION_DELEGATED_ATTESTATION}>:RSE_BOOT_KEYS_CCA>
+            $<$<BOOL:${TFM_PARTITION_DPE}>:RSE_BOOT_KEYS_DPE>
+            $<$<OR:$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_IMAGE_BINDING}>>:RSE_BOOT_KEYS_BINDING>
+        PRIVATE
+            $<$<BOOL:${PLATFORM_PSA_ADAC_SECURE_DEBUG}>:PLATFORM_PSA_ADAC_SECURE_DEBUG>
+            $<$<BOOL:${RSE_ENABLE_FIH_SW_DELAY}>:RSE_ENABLE_FIH_SW_DELAY>
+            $<$<BOOL:${RSE_ENABLE_ROM_SELF_TESTS}>:RSE_ENABLE_ROM_SELF_TESTS>
+            $<$<BOOL:${RSE_ENABLE_ECDSA_SELF_TEST}>:RSE_ENABLE_ECDSA_SELF_TEST>
+            $<$<BOOL:${RSE_ENABLE_KDF_CMAC_SELF_TEST}>:RSE_ENABLE_KDF_CMAC_SELF_TEST>
+            $<$<BOOL:${RSE_SUBPLATFORM_BOOT_HAL_HOOKS}>:RSE_SUBPLATFORM_BOOT_HAL_HOOKS>
+            CC3XX_CLOCK_DIVIDER_SELECT=${CC3XX_CLOCK_DIVIDER_SELECT}
+    )
+endforeach()
 
 if(RSE_USE_HOST_FLASH)
     add_subdirectory(./fip_parser)
@@ -1073,10 +1099,12 @@ install(FILES       ${CMAKE_CURRENT_BINARY_DIR}/config/otp_layout.csv
 ############################## Routing tables ##################################
 
 if (SFCP_NUMBER_NODES GREATER 1)
-    target_sources(platform_bl1_1
-        PRIVATE
-            ./rse_get_routing_tables.c
-    )
+    foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
+        target_sources(${bl1_main_target}
+            PRIVATE
+                ./rse_get_routing_tables.c
+        )
+    endforeach()
 
     target_sources(platform_s
         PRIVATE
@@ -1114,12 +1142,14 @@ if (SFCP_NUMBER_NODES GREATER 1)
                     --c_source_output_file ${CMAKE_CURRENT_BINARY_DIR}/rse_system_routing_tables_definition.c
         )
 
-        add_dependencies(platform_bl1_1 routing_tables_definition_source_file)
+        foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
+            add_dependencies(${bl1_main_target} routing_tables_definition_source_file)
 
-        target_sources(platform_bl1_1
-            PRIVATE
-                ${CMAKE_CURRENT_BINARY_DIR}/rse_system_routing_tables_definition.c
-        )
+            target_sources(${bl1_main_target}
+                PRIVATE
+                    ${CMAKE_CURRENT_BINARY_DIR}/rse_system_routing_tables_definition.c
+            )
+        endforeach()
 
         add_dependencies(platform_s routing_tables_definition_source_file)
 

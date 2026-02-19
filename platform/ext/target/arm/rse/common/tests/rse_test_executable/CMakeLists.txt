@@ -32,12 +32,12 @@ target_include_directories(platform_bl1_1
         $<$<BOOL:${PLATFORM_DEFAULT_BL1_TEST_EXECUTION}>:${CMAKE_CURRENT_SOURCE_DIR}>
 )
 
-target_sources(platform_bl1_2
+target_sources(platform_bl1_main
     PRIVATE
         $<$<BOOL:${PLATFORM_DEFAULT_BL1_TEST_EXECUTION}>:${CMAKE_CURRENT_SOURCE_DIR}/run_test_executable.c>
 )
 
-target_include_directories(platform_bl1_2
+target_include_directories(platform_bl1_main
     PUBLIC
         $<$<BOOL:${PLATFORM_DEFAULT_BL1_TEST_EXECUTION}>:${CMAKE_CURRENT_SOURCE_DIR}>
 )
@@ -106,6 +106,6 @@ endif()
 
 if (TEST_BL1_2)
     target_link_shared_code(rse_bl1_tests
-        bl1_2
+        bl1_main
     )
 endif()

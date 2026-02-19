@@ -69,7 +69,7 @@ target_compile_definitions(platform_bl1_1
         ${PLAT_RSE_SKU_SE_DEV_DEFS}
 )
 
-target_compile_definitions(platform_bl1_2
+target_compile_definitions(platform_bl1_main
     PRIVATE
         ${PLAT_RSE_SKU_SE_DEV_DEFS}
 )

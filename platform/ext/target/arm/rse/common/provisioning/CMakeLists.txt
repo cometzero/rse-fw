@@ -22,14 +22,8 @@ target_sources(platform_bl2
         ./bl2_stub_provisioning.c
 )
 
-target_sources(platform_bl1_2
+target_sources(platform_bl1_main
     PRIVATE
-        ./bl1_2_provisioning.c
-)
-
-target_sources(platform_bl1_1
-    PRIVATE
-        ./bl1_1_provisioning.c
         $<$<BOOL:${RSE_ENABLE_DCSU_PROVISIONING_COMMS}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_provisioning_comms_dcsu.c>
         ./rse_provisioning_message_handler.c
         ./rse_provisioning_plain_data_handler.c
@@ -39,15 +33,10 @@ target_sources(platform_bl1_1
         ./rse_provisioning_tci_key.c
         ./rse_provisioning_aes_key.c
         ./rse_provisioning_get_message.c
+        ./bl1_2_provisioning.c
 )
 
-target_link_libraries(platform_bl1_1
-    PUBLIC
-        tfm_log
-        tfm_vprintf
-)
-
-target_include_directories(platform_bl1_1_interface
+target_include_directories(platform_bl1_main_interface
     INTERFACE
         ./bundle_common
         ../bl1

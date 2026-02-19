@@ -97,6 +97,7 @@ target_link_libraries(bl1_main
         tfm_log
         tfm_vprintf
         bl1_build_flags
+        platform_bl1_main
 )
 
 target_include_directories(bl1_main

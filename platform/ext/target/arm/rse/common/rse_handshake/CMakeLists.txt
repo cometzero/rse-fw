@@ -5,12 +5,12 @@
 #
 #-------------------------------------------------------------------------------
 
-target_include_directories(platform_bl1_2
+target_include_directories(platform_bl1_main
     PRIVATE
         .
 )
 
-target_sources(platform_bl1_2
+target_sources(platform_bl1_main
     PRIVATE
         rse_handshake.c
 )
