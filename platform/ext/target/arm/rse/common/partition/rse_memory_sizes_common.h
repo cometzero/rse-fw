@@ -47,14 +47,19 @@
 #define ROM_DMA_ICS_SIZE   0x1000 /* 4 KiB */
 #endif
 
-/* Memory allocated to storing persistent data, 1 KiB aligned */
+/* Default BL1 main reserved size in VM0 */
+#ifndef BL1_MAIN_RESERVED_SIZE
+#define BL1_MAIN_RESERVED_SIZE (0x1A000) /* 104 KiB */
+#endif
+
+/* Memory allocated to storing persistent data */
 #ifndef PERSISTENT_DATA_SIZE
 #define PERSISTENT_DATA_SIZE (0xC00)
 #endif
 
 
 #ifndef SHARED_BOOT_MEASUREMENT_SIZE
-#define SHARED_BOOT_MEASUREMENT_SIZE (0x6C0)
+#define SHARED_BOOT_MEASUREMENT_SIZE (0x800)
 #endif
 
 #ifndef RUNTIME_SERVICE_TO_BOOT_SHARED_REGION_SIZE
@@ -96,11 +101,16 @@
 #endif /* RSE_BL1_LOADER */
 
 #ifndef ROM_BL1_1_CODE_SIZE
+#ifdef RSE_BL1_LOADER
+#define ROM_BL1_1_CODE_SIZE (ROM_SIZE - ROM_DMA_ICS_SIZE - ROM_BL1_LOADER_CODE_SIZE)
+#define ROM_BL1_MAIN_CODE_SIZE (ROM_SIZE - ROM_DMA_ICS_SIZE - ROM_BL1_LOADER_CODE_SIZE)
+#else
 #define ROM_BL1_1_CODE_SIZE (ROM_SIZE - ROM_DMA_ICS_SIZE)
-#endif
+#endif /* RSE_BL1_LOADER */
+#endif /* !ROM_BL1_1_CODE_SIZE */
 
 #ifndef OTP_BL1_2_CODE_SIZE
-#define OTP_BL1_2_CODE_SIZE (0x2000)
+#define OTP_BL1_2_CODE_SIZE (0x2000) /* 8 KiB */
 #endif
 
 //==============================================================================
