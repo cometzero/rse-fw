@@ -21,6 +21,7 @@ set(RSE_SUBPLATFORM_PAL_PERSISTENT_DATA     OFF            CACHE BOOL      "Incl
 set(RSE_SUBPLATFORM_PAL_DEFAULT_NV_COUNTERS ON             CACHE BOOL      "Use default subplatform PAL nv counters mapping")
 set(RSE_SUBPLATFORM_PAL_DEFAULT_ROTPK       ON             CACHE BOOL      "Use default subplatform PAL rotpk mapping")
 set(RSE_SUBPLATFORM_PAL_CONFIG_DIR "${CMAKE_CURRENT_LIST_DIR}/subplatform_pal_default_config/default_rse_100" CACHE PATH "path where subplatform PAL config headers can be found")
+
 set(RSE_ENCRYPTED_OTP_KEYS              OFF        CACHE BOOL "Whether keys in OTP are encrypted")
 set(RSE_BIT_PROGRAMMABLE_OTP            ON         CACHE BOOL "Whether RSE OTP words can be programmed bit by bit, or whole words must be programmed at once")
 
@@ -132,9 +133,15 @@ set(TFM_BL1_2_EMBED_ROTPK_IN_IMAGE      ON         CACHE STRING    "Whether to e
 set(TFM_BL1_2_ENABLE_ROTPK_POLICIES     ON         CACHE STRING    "Whether to allow individual key signing policies for BL1_2 image")
 
 if (RSE_USE_ROM_LIB_FROM_SRAM)
-    set(CODE_SHARING_OUTPUT_FILE_SUFFIX     "_shared_symbols.axf" CACHE STRING "Suffix to use for code-sharing output files")
-    set(CODE_SHARING_INPUT_FILE_SUFFIX      "_shared_symbols_in_sram.axf" CACHE STRING "Suffix to use for code-sharing input files")
-    set(RSE_ROM_LIB_RELOCATION_OFFSET   +0x20000000           CACHE STRING "Relocation offset to be used to change section address w.r.t. ROM base address")
+set(CODE_SHARING_OUTPUT_FILE_SUFFIX     "_shared_symbols.axf" CACHE STRING "Suffix to use for code-sharing output files")
+set(CODE_SHARING_INPUT_FILE_SUFFIX      "_shared_symbols_in_sram.axf" CACHE STRING "Suffix to use for code-sharing input files")
+set(RSE_ROM_LIB_RELOCATION_OFFSET   +0x20000000           CACHE STRING "Relocation offset to be used to change section address w.r.t. ROM base address")
+
+set(RSE_PROV_BLOB_DEBUG_SHARED_SYMBOLS ON CACHE BOOL "Use a minimal BL1 main shared-symbols list for provisioning blob debug")
+set(RSE_PROV_BLOB_SHARED_SYMBOLS_PATH ${CMAKE_CURRENT_LIST_DIR}/provisioning/bundle/bl1_main_prov_blob_shared_symbols.txt
+    CACHE FILEPATH "Path to list of BL1 main symbols that the provisioning blob may reference")
+set(RSE_BL1_EXTRA_DEBUG_LOGS OFF CACHE BOOL "Enable verbose BL1/provisioning debug logs")
+add_compile_definitions($<$<BOOL:${RSE_BL1_EXTRA_DEBUG_LOGS}>:RSE_BL1_EXTRA_DEBUG_LOGS>)
 endif()
 
 set(RSE_DMA_ICS_CONFIG_PATH             ${CMAKE_CURRENT_LIST_DIR}/bl1/scripts/dma_config.yaml CACHE FILEPATH "Path to DMA ICS config")
@@ -363,13 +370,15 @@ endif()
 
 set(BL1_1_SHARED_SYMBOLS_PATH             ${TEMP_BL1_1_SHARED_SYMBOLS_PATH} CACHE FILEPATH "Path to list of symbols that BL1_1 that can be referenced from BL1_2")
 
+set(BL1_MAIN_SHARED_SYMBOLS_PATH          ${CMAKE_CURRENT_LIST_DIR}/provisioning/bundle/bl1_main_prov_blob_shared_symbols.txt CACHE FILEPATH "Path to list of BL1 main symbols that the provisioning blob may reference")
+
 if (TEST_BL1_2 AND RSE_BL1_TEST_BINARY)
     set(BL1_2_SHARED_SYMBOLS_PATH ${CMAKE_CURRENT_LIST_DIR}/tests/rse_test_executable/bl1_2_tests_shared_symbols.txt CACHE FILEPATH "Path to list of symbols that BL1_2 that can be referenced from tests")
 endif()
 
 set(EXTRA_BL1_1_TEST_SUITE_PATH         "${CMAKE_CURRENT_LIST_DIR}/tests/bl1_1" CACHE STRING "path to extra BL1_1 testsuite")
 # TODO uncomment this once we have some extra BL1_2 tests, else this causes an error
-# set(EXTRA_BL1_2_TEST_SUITE_PATH         "${CMAKE_CURRENT_LIST_DIR}/tests/bl1_2" CACHE STRING "path to extra BL1_2 testsuite")
+# set(EXTRA_BL1_MAIN_TEST_SUITE_PATH      "${CMAKE_CURRENT_LIST_DIR}/tests/bl1_main" CACHE STRING "path to extra BL1 main testsuite")
 # TODO remove this conditional once we have some extra secure, else this causes an error
 if (${TEST_CC3XX})
     set(EXTRA_S_TEST_SUITE_PATH         "${CMAKE_CURRENT_LIST_DIR}/tests/secure" CACHE STRING "path to extra secure testsuite")

@@ -16,6 +16,12 @@
 #include "bl1_crypto.h"
 #include "psa/crypto.h"
 
+#ifdef RSE_BL1_LOADER
+#define RSE_BOOT_STATE_INCLUDE_BL1_HASH RSE_BOOT_STATE_INCLUDE_BL1_MAIN_HASH
+#else
+#define RSE_BOOT_STATE_INCLUDE_BL1_HASH RSE_BOOT_STATE_INCLUDE_BL1_2_HASH
+#endif /* RSE_BL1_LOADER */
+
 static const struct kmu_key_export_config_t aes_key0_export_config = {
     .export_address = CC3XX_BASE_S + 0x400, /* CC3XX AES_KEY_0 register */
     .destination_port_write_delay = 0, /* No delay */
@@ -435,12 +441,12 @@ enum tfm_plat_err_t rse_setup_dak_seed(void)
 #ifdef PLATFORM_PSA_ADAC_SECURE_DEBUG
     const boot_state_include_mask_t boot_state_config =
         RSE_BOOT_STATE_INCLUDE_LCS | RSE_BOOT_STATE_INCLUDE_TP_MODE |
-        RSE_BOOT_STATE_INCLUDE_BL1_2_HASH | RSE_BOOT_STATE_INCLUDE_REPROVISIONING_BITS |
+        RSE_BOOT_STATE_INCLUDE_BL1_HASH | RSE_BOOT_STATE_INCLUDE_REPROVISIONING_BITS |
         RSE_BOOT_STATE_INCLUDE_DCU_STATE;
 #else
     const boot_state_include_mask_t boot_state_config =
         RSE_BOOT_STATE_INCLUDE_LCS | RSE_BOOT_STATE_INCLUDE_TP_MODE |
-        RSE_BOOT_STATE_INCLUDE_BL1_2_HASH | RSE_BOOT_STATE_INCLUDE_REPROVISIONING_BITS;
+        RSE_BOOT_STATE_INCLUDE_BL1_HASH | RSE_BOOT_STATE_INCLUDE_REPROVISIONING_BITS;
 #endif /* PLATFORM_PSA_ADAC_SECURE_DEBUG */
 
     return setup_key_from_derivation(KMU_HW_SLOT_GUK, NULL, dak_seed_label,
@@ -458,12 +464,12 @@ enum tfm_plat_err_t rse_setup_rot_cdi(void)
 #ifdef PLATFORM_PSA_ADAC_SECURE_DEBUG
     const boot_state_include_mask_t boot_state_config =
         RSE_BOOT_STATE_INCLUDE_LCS | RSE_BOOT_STATE_INCLUDE_TP_MODE |
-        RSE_BOOT_STATE_INCLUDE_BL1_2_HASH | RSE_BOOT_STATE_INCLUDE_REPROVISIONING_BITS |
+        RSE_BOOT_STATE_INCLUDE_BL1_HASH | RSE_BOOT_STATE_INCLUDE_REPROVISIONING_BITS |
         RSE_BOOT_STATE_INCLUDE_DCU_STATE;
 #else
     const boot_state_include_mask_t boot_state_config =
         RSE_BOOT_STATE_INCLUDE_LCS | RSE_BOOT_STATE_INCLUDE_TP_MODE |
-        RSE_BOOT_STATE_INCLUDE_BL1_2_HASH | RSE_BOOT_STATE_INCLUDE_REPROVISIONING_BITS;
+        RSE_BOOT_STATE_INCLUDE_BL1_HASH | RSE_BOOT_STATE_INCLUDE_REPROVISIONING_BITS;
 #endif /* PLATFORM_PSA_ADAC_SECURE_DEBUG */
 
     return setup_key_from_derivation(KMU_HW_SLOT_HUK, NULL, rot_cdi_label,
@@ -537,7 +543,7 @@ enum tfm_plat_err_t rse_setup_vhuk(const uint8_t *vhuk_seeds, size_t vhuk_seeds_
 {
     const boot_state_include_mask_t boot_state_config =
         RSE_BOOT_STATE_INCLUDE_LCS | RSE_BOOT_STATE_INCLUDE_TP_MODE |
-        RSE_BOOT_STATE_INCLUDE_BL1_2_HASH | RSE_BOOT_STATE_INCLUDE_REPROVISIONING_BITS;
+        RSE_BOOT_STATE_INCLUDE_BL1_HASH | RSE_BOOT_STATE_INCLUDE_REPROVISIONING_BITS;
 
     return setup_key_from_derivation(KMU_HW_SLOT_GUK, NULL, vhuk_seeds,
                                      vhuk_seeds_len, NULL, 0, RSE_KMU_SLOT_VHUK,

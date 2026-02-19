@@ -96,6 +96,10 @@ function(create_provisioning_code_target target linker_script entry_point
     target_sources(${TARGET_NAME}
         PRIVATE
             $<$<BOOL:${CONFIG_GNU_SYSCALL_STUB_ENABLED}>:${CMAKE_SOURCE_DIR}/platform/ext/common/syscalls_stub.c>
+            ${CMAKE_SOURCE_DIR}/secure_fw/shared/crt_memcpy.c
+            ${CMAKE_SOURCE_DIR}/secure_fw/shared/crt_memset.c
+            $<$<NOT:$<BOOL:${RSE_OTP_TRNG}>>:${CMAKE_CURRENT_SOURCE_DIR}/../../bl1/cc3xx/cc3xx_rom_random.c>
+            $<$<BOOL:${RSE_OTP_TRNG}>:${CMAKE_CURRENT_SOURCE_DIR}/../../rse_trng.c>
     )
 
     target_include_directories(${TARGET_NAME}
@@ -105,20 +109,52 @@ function(create_provisioning_code_target target linker_script entry_point
 
     target_link_libraries(${TARGET_NAME}
         PRIVATE
-            platform_bl1_1_interface
-            bl1_1_shared_lib_interface
+            $<$<TARGET_EXISTS:bl1_cc3xx>:bl1_cc3xx>
     )
 
-    add_dependencies(${TARGET_NAME}
-        bl1_1
-    )
 
-    # The provisioning code should link the ROM lib from ROM, not from SRAM. This
+    if (RSE_BL1_LOADER)
+        target_link_libraries(${TARGET_NAME}
+            PRIVATE
+                platform_bl1_main_interface
+                bl1_main_shared_lib_interface
+        )
+
+        add_dependencies(${TARGET_NAME}
+            bl1_main
+        )
+
+        if (RSE_PROV_BLOB_DEBUG_SHARED_SYMBOLS)
+            target_link_options(${TARGET_NAME}
+                PRIVATE
+                    LINKER:--just-symbols ${CMAKE_BINARY_DIR}/bin/bl1_main_prov_blob_shared_symbols.axf
+            )
+            add_dependencies(${TARGET_NAME} bl1_main_prov_blob_shared_symbols)
+        else()
+            # The provisioning code should link the ROM lib from ROM, not from SRAM.
+            set(CODE_SHARING_INPUT_FILE_SUFFIX ${CODE_SHARING_OUTPUT_FILE_SUFFIX})
+            target_link_shared_code(${TARGET_NAME}
+                bl1_main
+            )
+        endif()
+    else()
+        target_link_libraries(${TARGET_NAME}
+            PRIVATE
+                platform_bl1_1_interface
+                bl1_1_shared_lib_interface
+        )
+
+        add_dependencies(${TARGET_NAME}
+            bl1_1
+        )
+
+        # The provisioning code should link the ROM lib from ROM, not from SRAM. This
     # variable set only applies in this file scope
-    set(CODE_SHARING_INPUT_FILE_SUFFIX ${CODE_SHARING_OUTPUT_FILE_SUFFIX})
-    target_link_shared_code(${TARGET_NAME}
-        bl1_1
-    )
+        set(CODE_SHARING_INPUT_FILE_SUFFIX ${CODE_SHARING_OUTPUT_FILE_SUFFIX})
+        target_link_shared_code(${TARGET_NAME}
+            bl1_1
+        )
+    endif()
 
     target_add_scatter_file(${TARGET_NAME}
         $<$<C_COMPILER_ID:ARMClang>:${CMAKE_CURRENT_SOURCE_DIR}/${linker_script}.sct>

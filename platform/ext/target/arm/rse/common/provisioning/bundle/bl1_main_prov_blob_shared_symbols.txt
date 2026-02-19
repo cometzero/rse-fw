@@ -1,0 +1,13 @@
+tfm_log
+tfm_vprintf
+lcm_get_lcs
+lcm_otp_write
+tfm_plat_otp_write
+tfm_plat_read_nv_counter
+message_handling_status_report_continue
+message_handling_status_report_error
+message_provisioning_finished
+dm_area_info
+LCM_DEV_S
+rse_check_zero_bit_count
+rse_permanently_disable_device

@@ -5,7 +5,6 @@
  *
  */
 #include "bl1_random.h"
-#include "bl1_1_config.h"
 #include "tfm_plat_otp.h"
 #include "rse_provisioning_values.h"
 #include "device_definition.h"
@@ -19,7 +18,6 @@
 #include "rse_provisioning_message_handler.h"
 #include "rse_soc_uid.h"
 #include "tfm_plat_nv_counters.h"
-#include "bl1_crypto.h"
 
 /* Non secret provisioning values are placed directly after the
  * blob code DATA section
@@ -126,7 +124,6 @@ enum tfm_plat_err_t do_cm_provision(void) {
     enum lcm_error_t lcm_err;
     uint32_t zero_count;
     uint32_t krtl_usage_counter;
-    psa_status_t status;
 #ifdef RSE_ENABLE_CHIP_OUTPUT_DATA
     FIH_DECLARE(fih_rc, FIH_FAILURE);
     struct rse_otp_cm_area_t cm_area_temp;
@@ -307,11 +304,7 @@ enum tfm_plat_err_t do_cm_provision(void) {
 #endif
 
     /* Generate the HUK */
-    status = psa_generate_random((uint8_t *)generated_key_buf,
-                                 sizeof(generated_key_buf));
-    if (status != PSA_SUCCESS) {
-        return (enum tfm_plat_err_t)status;
-    }
+    (void)bl1_random_generate_fast((uint8_t *)generated_key_buf, sizeof(generated_key_buf));
 
     INFO("Provisioning HUK\n");
     err = tfm_plat_otp_write(PLAT_OTP_ID_HUK,
