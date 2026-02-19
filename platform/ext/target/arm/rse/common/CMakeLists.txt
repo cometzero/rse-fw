@@ -76,6 +76,7 @@ target_compile_definitions(platform_region_defs
         $<$<BOOL:${RSE_SKU_ENABLED}>:RSE_SKU_ENABLED>
         $<$<BOOL:${RSE_SUBPLATFORM_BOOT_MEASUREMENTS}>:RSE_SUBPLATFORM_BOOT_MEASUREMENTS>
         $<$<BOOL:${RSE_HAS_SE_DEV_SOFT_LCS}>:RSE_HAS_SE_DEV_SOFT_LCS>
+        $<$<BOOL:${RSE_ENABLE_CHIP_OUTPUT_DATA}>:RSE_ENABLE_CHIP_OUTPUT_DATA>
 )
 
 target_link_options(platform_region_defs
@@ -639,7 +640,6 @@ target_compile_definitions(platform_bl1_1_interface
         $<$<OR:$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_IMAGE_BINDING}>>:RSE_BOOT_KEYS_BINDING>
         KMU_CONFIG_EXTERNAL_SECURE_WORD_COPY
         $<$<BOOL:${RSE_ENCRYPTED_OTP_KEYS}>:RSE_ENCRYPTED_OTP_KEYS>
-        $<$<BOOL:${RSE_ENABLE_CHIP_OUTPUT_DATA}>:RSE_ENABLE_CHIP_OUTPUT_DATA>
 )
 
 target_link_libraries(platform_bl1_1
