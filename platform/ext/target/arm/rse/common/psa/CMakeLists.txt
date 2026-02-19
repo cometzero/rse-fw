@@ -5,24 +5,6 @@
 #
 #-------------------------------------------------------------------------------
 
-target_compile_definitions(bl1_1_psa_crypto_interface
-    INTERFACE
-        #Configure settings related to Mbed TLS cryptographic accelerators.
-        MBEDTLS_ACCELERATOR_CONFIG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/mbedtls_accelerator_config.h"
-
-        # PSA Crypto-specific configuration file.
-        MBEDTLS_PSA_CRYPTO_CONFIG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/psa_crypto_config.h"
-        # PSA Crypto accelerator configurations.
-        MBEDTLS_ACCELERATOR_PSA_CRYPTO_CONFIG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/psa_accelerator_config.h"
-)
-
-target_include_directories(bl1_1_psa_crypto_interface
-    INTERFACE
-        ${CC3XX_DRIVER_PATH}/psa_driver_api
-        ${CC3XX_DRIVER_PATH}/psa_driver_api/include
-        ${CMAKE_CURRENT_SOURCE_DIR}/../cc3xx/opaque-keys
-)
-
 if(RSE_BL1_LOADER)
     target_compile_definitions(bl1_main_psa_crypto_interface
         INTERFACE
@@ -37,18 +19,11 @@ if(RSE_BL1_LOADER)
 
     target_include_directories(bl1_main_psa_crypto_interface
         INTERFACE
-            ${PLATFORM_DIR}/ext/target/arm/drivers/cc3xx/psa_driver_api
-            ${PLATFORM_DIR}/ext/target/arm/drivers/cc3xx/psa_driver_api/include
+            ${CC3XX_DRIVER_PATH}/psa_driver_api
+            ${CC3XX_DRIVER_PATH}/psa_driver_api/include
             ${CMAKE_CURRENT_SOURCE_DIR}/../cc3xx/opaque-keys
     )
 endif()
-
-
-
-target_sources(bl1_1_psa_crypto
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/../cc3xx/opaque-keys/crypto_opaque_keys.c
-)
 
 if(RSE_BL1_LOADER)
     target_sources(bl1_main_psa_crypto
@@ -61,16 +36,12 @@ if(RSE_BL1_LOADER)
     )
 endif()
 
-target_link_libraries(bl1_1_psa_crypto
-    PUBLIC
-        bl1_cc3xx_psa_driver_api
-)
-
-
-target_link_libraries(bl1_cc3xx_psa_driver_api
-    PUBLIC
-        bl1_1_psa_crypto_interface
-)
+if(RSE_BL1_LOADER)
+    target_link_libraries(bl1_cc3xx_psa_driver_api
+        PUBLIC
+            bl1_main_psa_crypto_interface
+    )
+endif()
 
 target_sources(platform_bl2
     PRIVATE

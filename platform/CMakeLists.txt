@@ -319,7 +319,7 @@ if(BL1 AND PLATFORM_DEFAULT_BL1)
 
     target_link_libraries(platform_bl1_2
         PUBLIC
-            platform_bl1_1_interface
+            platform_bl1_main_interface
             tfm_helper_lib
             tfm_boot_status
         PRIVATE
@@ -328,7 +328,7 @@ if(BL1 AND PLATFORM_DEFAULT_BL1)
             tfm_log
             tfm_vprintf
             platform_region_defs
-            bl1_1_shared_lib_interface
+            bl1_main_shared_lib_interface
     )
 
     target_compile_options(platform_bl1_2

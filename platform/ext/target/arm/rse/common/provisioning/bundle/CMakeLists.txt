@@ -113,46 +113,27 @@ function(create_provisioning_code_target target linker_script entry_point
     )
 
 
-    if (RSE_BL1_LOADER)
-        target_link_libraries(${TARGET_NAME}
+    target_link_libraries(${TARGET_NAME}
+        PRIVATE
+            platform_bl1_main_interface
+            bl1_main_shared_lib_interface
+    )
+
+    add_dependencies(${TARGET_NAME}
+        bl1_main
+    )
+
+    if (RSE_PROV_BLOB_DEBUG_SHARED_SYMBOLS)
+        target_link_options(${TARGET_NAME}
             PRIVATE
-                platform_bl1_main_interface
-                bl1_main_shared_lib_interface
+                LINKER:--just-symbols ${CMAKE_BINARY_DIR}/bin/bl1_main_prov_blob_shared_symbols.axf
         )
-
-        add_dependencies(${TARGET_NAME}
-            bl1_main
-        )
-
-        if (RSE_PROV_BLOB_DEBUG_SHARED_SYMBOLS)
-            target_link_options(${TARGET_NAME}
-                PRIVATE
-                    LINKER:--just-symbols ${CMAKE_BINARY_DIR}/bin/bl1_main_prov_blob_shared_symbols.axf
-            )
-            add_dependencies(${TARGET_NAME} bl1_main_prov_blob_shared_symbols)
-        else()
-            # The provisioning code should link the ROM lib from ROM, not from SRAM.
-            set(CODE_SHARING_INPUT_FILE_SUFFIX ${CODE_SHARING_OUTPUT_FILE_SUFFIX})
-            target_link_shared_code(${TARGET_NAME}
-                bl1_main
-            )
-        endif()
+        add_dependencies(${TARGET_NAME} bl1_main_prov_blob_shared_symbols)
     else()
-        target_link_libraries(${TARGET_NAME}
-            PRIVATE
-                platform_bl1_1_interface
-                bl1_1_shared_lib_interface
-        )
-
-        add_dependencies(${TARGET_NAME}
-            bl1_1
-        )
-
-        # The provisioning code should link the ROM lib from ROM, not from SRAM. This
-    # variable set only applies in this file scope
+        # The provisioning code should link the ROM lib from ROM, not from SRAM.
         set(CODE_SHARING_INPUT_FILE_SUFFIX ${CODE_SHARING_OUTPUT_FILE_SUFFIX})
         target_link_shared_code(${TARGET_NAME}
-            bl1_1
+            bl1_main
         )
     endif()
 

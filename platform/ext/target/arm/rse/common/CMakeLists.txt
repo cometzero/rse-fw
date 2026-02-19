@@ -650,13 +650,6 @@ target_compile_definitions(platform_bl1_main_interface
         $<$<BOOL:${RSE_ENCRYPTED_OTP_KEYS}>:RSE_ENCRYPTED_OTP_KEYS>
 )
 
-target_link_libraries(platform_bl1_1
-    PRIVATE
-        bl1_cc3xx
-        bl1_1_psa_crypto_interface
-        bl1_1_shared_lib_interface
-)
-
 target_link_libraries(platform_s
     PRIVATE
         qcbor
@@ -690,67 +683,14 @@ if(RSE_SUPPORT_ROM_LIB_RELOCATION)
     endforeach()
 endif()
 
-if (RSE_USE_ROM_LIB_FROM_SRAM)
-    add_custom_target(bl1_1_shared_symbols_in_sram
-        COMMAND ${CMAKE_OBJCOPY}
-            ${CMAKE_BINARY_DIR}/bin/bl1_1${CODE_SHARING_OUTPUT_FILE_SUFFIX}
-            --change-section-address .text\*${RSE_ROM_LIB_RELOCATION_OFFSET}
-            ${CMAKE_BINARY_DIR}/bin/bl1_1${CODE_SHARING_INPUT_FILE_SUFFIX}
+if (RSE_BL1_LOADER)
+    target_sources(bl1_main_shared_lib
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/bl1/cc3xx/cc3xx_rom_crypto.c
+            $<$<NOT:$<BOOL:${RSE_OTP_TRNG}>>:${CMAKE_CURRENT_SOURCE_DIR}/bl1/cc3xx/cc3xx_rom_random.c>
+            $<$<BOOL:${RSE_OTP_TRNG}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_trng.c>
     )
-
-    add_dependencies(bl1_1_shared_symbols_in_sram bl1_1 bl1_1_shared_symbols)
-    add_dependencies(bl1_2 bl1_1_shared_symbols_in_sram)
 endif()
-
-target_sources(bl1_1_shared_lib
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/bl1/cc3xx/cc3xx_rom_crypto.c
-        $<$<NOT:$<BOOL:${RSE_OTP_TRNG}>>:${CMAKE_CURRENT_SOURCE_DIR}/bl1/cc3xx/cc3xx_rom_random.c>
-        $<$<BOOL:${RSE_OTP_TRNG}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_trng.c>
-)
-
-target_sources(bl1_1
-    PRIVATE
-        sam_interrupts.c
-)
-
-#========================= Platform BL1_2 =====================================#
-
-target_sources(platform_bl1_2
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/bl1/bl1_fih_platform.c
-        $<$<BOOL:${RSE_DEFAULT_CLOCK_CONFIG}>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/rse_clocks.c>
-        device/source/system_core_init.c
-        ./bl1/boot_hal_bl1_2.c
-        ./bl1/bl1_2_debug.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/bl1/sku_se_dev.c
-        ./sam_interrupts.c
-        ./native_drivers/atu_rse_drv.c
-        ./native_drivers/atu_rse_lib.c
-        ./device/source/atu_config_bl1.c
-)
-
-add_dependencies(platform_bl1_2 bl1_1_shared_symbols)
-
-target_include_directories(platform_bl1_2
-    PRIVATE
-        .
-        ${PLATFORM_DIR}/ext/target/arm/drivers/dma/dma350
-        ${PLATFORM_DIR}/ext/target/arm/drivers/kmu
-        ${PLATFORM_DIR}/ext/target/arm/drivers/lcm
-        ${PLATFORM_DIR}/ext/target/arm/drivers/dcsu/include
-        ${PLATFORM_DIR}/ext/target/arm/drivers/dcsu/default_config
-        ./tests/rse_test_executable
-        ./native_drivers
-)
-
-target_compile_definitions(platform_bl1_2
-    PUBLIC
-        $<$<BOOL:${TFM_PARTITION_DELEGATED_ATTESTATION}>:RSE_BOOT_KEYS_CCA>
-        $<$<BOOL:${TFM_PARTITION_DPE}>:RSE_BOOT_KEYS_DPE>
-        $<$<BOOL:${RSE_SUBPLATFORM_BOOT_HAL_HOOKS}>:RSE_SUBPLATFORM_BOOT_HAL_HOOKS>
-        $<$<OR:$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_IMAGE_BINDING}>>:RSE_BOOT_KEYS_BINDING>
-)
 
 #========================= Platform BL1 main =================================#
 
@@ -1047,12 +987,12 @@ add_custom_command(
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/bl1/scripts/create_bl1_1_dma_bin.py
                     --input_file ${RSE_DMA_ICS_CONFIG_PATH}
                     --output_dir ${CMAKE_CURRENT_BINARY_DIR}
-    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/rom_dma_ics.bin $<TARGET_FILE_DIR:bl1_1>
-    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/otp_dma_ics.bin $<TARGET_FILE_DIR:bl1_1>
-    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/rom_dma_ics.hex $<TARGET_FILE_DIR:bl1_1>
-    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/otp_dma_ics.hex $<TARGET_FILE_DIR:bl1_1>
-    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/rom_dma_ics.csv $<TARGET_FILE_DIR:bl1_1>
-    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/otp_dma_ics.csv $<TARGET_FILE_DIR:bl1_1>
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/rom_dma_ics.bin ${bin_dir}
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/otp_dma_ics.bin ${bin_dir}
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/rom_dma_ics.hex ${bin_dir}
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/otp_dma_ics.hex ${bin_dir}
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/rom_dma_ics.csv ${bin_dir}
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/otp_dma_ics.csv ${bin_dir}
 )
 
 ############################## OTP Layout ######################################

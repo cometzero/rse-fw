@@ -21,7 +21,6 @@ set(RSE_SUBPLATFORM_PAL_PERSISTENT_DATA     OFF            CACHE BOOL      "Incl
 set(RSE_SUBPLATFORM_PAL_DEFAULT_NV_COUNTERS ON             CACHE BOOL      "Use default subplatform PAL nv counters mapping")
 set(RSE_SUBPLATFORM_PAL_DEFAULT_ROTPK       ON             CACHE BOOL      "Use default subplatform PAL rotpk mapping")
 set(RSE_SUBPLATFORM_PAL_CONFIG_DIR "${CMAKE_CURRENT_LIST_DIR}/subplatform_pal_default_config/default_rse_100" CACHE PATH "path where subplatform PAL config headers can be found")
-
 set(RSE_ENCRYPTED_OTP_KEYS              OFF        CACHE BOOL "Whether keys in OTP are encrypted")
 set(RSE_BIT_PROGRAMMABLE_OTP            ON         CACHE BOOL "Whether RSE OTP words can be programmed bit by bit, or whole words must be programmed at once")
 
@@ -116,9 +115,11 @@ set(PSA_INITIAL_ATTEST_MAX_TOKEN_SIZE   0x800      CACHE STRING    "The maximum 
 
 ######################### BL1 ##################################################
 
-set(RSE_BL1_LOADER                      OFF        CACHE BOOL   "Enable a new BL1 loader stage")
+set(RSE_BL1_LOADER                      ON        CACHE BOOL   "Enable a new BL1 loader stage")
 if (RSE_BL1_LOADER)
     set(RSE_OTP_HAS_BL1_MAIN_HASH       ON         CACHE BOOL   "OTP layout has BL1 main hash area")
+    set(RSE_XIP                         OFF        CACHE BOOL   "Whether to run runtime firmware XIP via the SIC")
+    set(RSE_SUPPORT_ROM_LIB_RELOCATION  OFF        CACHE BOOL   "Whether shared ROM code supports being copied to SRAM and then executed")
 endif()
 
 set(RSE_SUPPORT_ROM_LIB_RELOCATION      OFF        CACHE BOOL "Whether shared ROM code supports being copied to SRAM and then executed")
@@ -363,20 +364,12 @@ if (RSE_BL1_TEST_BINARY)
     set(BL1_2_PLATFORM_SPECIFIC_LINK_LIBRARIES rse_bl1_tests_platform)
 endif()
 
-set(TEMP_BL1_1_SHARED_SYMBOLS_PATH             ${CMAKE_CURRENT_LIST_DIR}/bl1/bl1_1_shared_symbols.txt)
-if (TEST_BL1_1 AND RSE_BL1_TEST_BINARY)
-    list(APPEND TEMP_BL1_1_SHARED_SYMBOLS_PATH ${CMAKE_CURRENT_LIST_DIR}/tests/rse_test_executable/bl1_1_tests_shared_symbols.txt)
-endif()
-
-set(BL1_1_SHARED_SYMBOLS_PATH             ${TEMP_BL1_1_SHARED_SYMBOLS_PATH} CACHE FILEPATH "Path to list of symbols that BL1_1 that can be referenced from BL1_2")
-
 set(BL1_MAIN_SHARED_SYMBOLS_PATH          ${CMAKE_CURRENT_LIST_DIR}/provisioning/bundle/bl1_main_prov_blob_shared_symbols.txt CACHE FILEPATH "Path to list of BL1 main symbols that the provisioning blob may reference")
 
 if (TEST_BL1_2 AND RSE_BL1_TEST_BINARY)
     set(BL1_2_SHARED_SYMBOLS_PATH ${CMAKE_CURRENT_LIST_DIR}/tests/rse_test_executable/bl1_2_tests_shared_symbols.txt CACHE FILEPATH "Path to list of symbols that BL1_2 that can be referenced from tests")
 endif()
 
-set(EXTRA_BL1_1_TEST_SUITE_PATH         "${CMAKE_CURRENT_LIST_DIR}/tests/bl1_1" CACHE STRING "path to extra BL1_1 testsuite")
 # TODO uncomment this once we have some extra BL1_2 tests, else this causes an error
 # set(EXTRA_BL1_MAIN_TEST_SUITE_PATH      "${CMAKE_CURRENT_LIST_DIR}/tests/bl1_main" CACHE STRING "path to extra BL1 main testsuite")
 # TODO remove this conditional once we have some extra secure, else this causes an error
