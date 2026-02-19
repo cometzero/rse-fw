@@ -182,12 +182,21 @@ static enum psa_attest_err_t attest_add_instance_id_claim(struct attest_token_en
 {
     struct q_useful_buf_c claim_value;
     enum psa_attest_err_t err;
+    size_t instance_id_size;
+    uint8_t *instance_id_buf;
 
     /* Leave the first byte for UEID type byte */
-    err = attest_get_instance_id(&claim_value);
+    err = tfm_plat_get_instance_id(&instance_id_size, &instance_id_buf);
     if (err != PSA_ATTEST_ERR_SUCCESS) {
         return err;
     }
+
+    if (instance_id_buf == NULL || instance_id_buf[0] != 0x1) {
+        return PSA_ATTEST_ERR_GENERAL;
+    }
+
+    claim_value.ptr = instance_id_buf;
+    claim_value.len = instance_id_size;
 
     attest_token_encode_add_bstr(token_ctx, IAT_INSTANCE_ID, &claim_value);
 

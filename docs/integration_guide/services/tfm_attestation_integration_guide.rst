@@ -182,15 +182,15 @@ Service source files
       boot.
     - ``attest_token_encode.c``: Implements the token creation functions such as
       start and finish token creation and adding claims to the token.
-    - ``attest_asymmetric_key.c``: Calculate the Instance ID value based on
-      asymmetric initial attestation key.
+    - ``attest_asymmetric_key.c``: Calculate the hash of asymmetric initial attestation
+      key which is then used by `tfm_plat_get_instance_id`.
     - ``tfm_attest.c``: Implements the SPM abstraction layer, and bind the
       attestation service to the SPM implementation in TF-M project.
     - ``tfm_attest_req_mngr.c``: Includes the initialization entry of
       attestation service and handles attestation service requests in IPC
       model.
-    - ``attest_symmetric_key.c``: Calculate the Instance ID value based on
-      symmetric initial attestation key.
+    - ``attest_symmetric_key.c``: Calculate the hash of symmetric initial attestation
+      key which is then used by `tfm_plat_get_instance_id`.
 
 Service interface definitions
 =============================
@@ -203,7 +203,8 @@ Service interface definitions
 - **Hardware abstraction layer**:
     - Headers are located in ``platform/include`` folder.
     - ``tfm_attest_hal.h``: Expose an API to get the following claims:
-      security lifecycle, verification service indicator, profile definition.
+      security lifecycle, verification service indicator, profile definition and
+      instance id
     - ``tfm_plat_boot_seed.h``: Expose an API to get the boot seed claim.
     - ``tfm_plat_device_id.h``: Expose an API to get the following claims:
       implementation ID, hardware version.
@@ -312,6 +313,7 @@ in the claims in the initial attestation token paragraph.
 - ``tfm_plat_get_implementation_id``: Get the implementation ID of the
   device.
 - ``tfm_plat_get_cert_ref``: Get the hardware version of the device.
+- ``tfm_plat_get_instance_id``: Get platform instance ID
 
 Boot loader interface
 =====================

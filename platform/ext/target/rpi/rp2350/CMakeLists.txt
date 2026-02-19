@@ -160,6 +160,8 @@ target_include_directories(platform_s
         ${PLATFORM_DIR}/../interface/include
     PRIVATE
         $<$<BOOL:${TFM_PARTITION_DTPM_CLIENT}>:${LIB_DTPM_PATH}/include/>
+        ${T_COSE_PATH}/inc
+        ${T_COSE_PATH}/src
 )
 
 target_link_libraries(platform_s
@@ -180,6 +182,7 @@ target_link_libraries(platform_s
         $<$<BOOL:${TFM_PARTITION_DTPM_CLIENT}>:hardware_gpio>
         cmsis_core
         tfm_sprt
+        qcbor
 )
 
 target_sources(platform_s

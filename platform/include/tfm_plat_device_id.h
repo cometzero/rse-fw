@@ -93,6 +93,19 @@ enum tfm_plat_err_t tfm_plat_get_implementation_id(uint32_t *size,
  */
 enum tfm_plat_err_t tfm_plat_get_cert_ref(uint32_t *size, uint8_t *buf);
 
+/**
+ * Retrieve instance-id in format `arm-platform-instance-id = 0x01 | SOC_INFO_REG | SoC UID|
+ * padding`
+ *
+ * \param[out] size     At return its value is updated with the
+ *                      exact size of the instance id.
+ * \param[out] buf      Double pointer to the buffer to store the platform
+ *                      instance-id
+ *
+ * \return  Returns error code specified in \ref tfm_plat_err_t
+ */
+enum tfm_plat_err_t tfm_plat_get_instance_id(uint32_t *size, uint8_t **buf);
+
 #ifdef __cplusplus
 }
 #endif

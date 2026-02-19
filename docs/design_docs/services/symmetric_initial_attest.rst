@@ -84,8 +84,8 @@ IAT generation in Initial Attestation secure service
 The sequence of IAT generation of symmetric Initial Attestation is shown in
 :ref:`ia-service-figure` below. Note that the ``Register symmetric IAK`` stage
 is no longer required due to changes in the Crypto partition
-(``attest_symmetric_key.c`` is now responsible only for calculating the instance
-ID).
+(``attest_symmetric_key.c`` is responsible only for calculating the IAK hash used
+for instance ID).
 
 .. _ia-service-figure:
 
@@ -115,9 +115,10 @@ Symmetric Instance ID
 =====================
 
 Symmetric Initial Attestation dedicated ``attest_symmetric_key.c`` implements
-the ``attest_get_instance_id()`` function. This function returns the Instance ID
-value, calculating it if it has not already been calculated. Refer to
-`Instance ID claim`_ for more details.
+the ``attest_get_iak_instance_id()`` function. This function returns the IAK hash
+value, calculating it if it has not already been calculated. This function is then
+called from ``tfm_plat_get_instance_id()``. Refer to `Instance ID claim`_ for
+more details.
 
 .. note ::
 
@@ -153,7 +154,7 @@ hash algorithm of Instance ID calculation.
     Instance ID value.
 
 The Instance ID calculation result is stored in a static buffer.
-Token generation process can call ``attest_get_instance_id()`` to
+Token generation process can call ``attest_get_iak_instance_id()`` to
 fetch the data from that static buffer.
 
 attest_token_start()
@@ -196,8 +197,9 @@ Instance ID claim
 
 Symmetric Initial Attestation also implements Instance ID claims in
 ``attest_add_instance_id_claim()``. The Instance ID value is fetched via
-``attest_get_instance_id()``. The value has already been calculated during
-symmetric IAK registration. See `Instance ID calculation`_ for details.
+``tfm_plat_get_instance_id()``. The value has already been calculated using
+`attest_get_iak_instance_id` symmetric IAK registration. See `Instance ID calculation`_
+for details.
 
 The other steps are the same as those in asymmetric Initial Attestation
 implementation. The UEID type byte is set to 0x01.

@@ -176,3 +176,25 @@ enum tfm_plat_err_t tfm_attest_hal_get_platform_hash_algo(uint32_t *size,
 
     return TFM_PLAT_ERR_SUCCESS;
 }
+
+enum tfm_plat_err_t tfm_plat_get_instance_id(uint32_t *size, uint8_t **buf)
+{
+
+    enum psa_attest_err_t err;
+    static struct q_useful_buf_c id_buf;
+
+    if (size == NULL || buf == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
+    err = attest_get_iak_instance_id(&id_buf);
+    if (err != PSA_ATTEST_ERR_SUCCESS) {
+        ERROR("%s: attest_get_iak_instance_id returned %d", __func__, err);
+        return TFM_PLAT_ERR_SYSTEM_ERR;
+    }
+
+    *buf = id_buf.ptr;
+    *size = id_buf.len;
+
+    return TFM_PLAT_ERR_SUCCESS;
+}

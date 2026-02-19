@@ -8,15 +8,26 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include <endian.h>
 #include "config_tfm.h"
 #include "tfm_attest_hal.h"
 #include "tfm_plat_boot_seed.h"
 #include "tfm_plat_device_id.h"
 #include "tfm_plat_otp.h"
 #include "lcm_drv.h"
-#include "device_definition.h"
 #include "tfm_attest_iat_defs.h"
 #include "qcbor/qcbor.h"
+#include "device_definition.h"
+#include "rse_otp_dev.h"
+#include "lcm_drv.h"
+#include "rse_get_soc_info_reg.h"
+
+/* 0x01 : First byte is always this value
+ * SOC_INFO_ID: 4 bytes
+ * SOC_UID: 12 bytes
+ * Padding: 16 bytes
+ */
+static uint8_t instance_id_buf[INSTANCE_ID_MAX_SIZE];
 
 struct arm_platform_config_map {
     uint8_t dcu_key;
@@ -159,6 +170,74 @@ enum tfm_plat_err_t tfm_attest_hal_get_platform_hash_algo(uint32_t *size, const 
     /* Not including the null-terminator. */
     *size = (uint32_t)sizeof(hash_algo) - 1;
     *buf = hash_algo;
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
+/* This is a stub implementation */
+enum tfm_plat_err_t rse_get_soc_info_reg(uint32_t *reg_val)
+{
+    if (reg_val == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
+    *reg_val = 0xDEADBEEF;
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
+enum tfm_plat_err_t tfm_plat_get_instance_id(uint32_t *size, uint8_t **buf)
+{
+#ifdef RSE_OTP_HAS_SOC_AREA
+    enum tfm_plat_err_t status;
+    enum lcm_error_t lcm_err;
+    uint32_t soc_uid[sizeof(P_RSE_OTP_SOC_ID->unique_id) / sizeof(uint32_t)];
+    uint32_t soc_info;
+
+    size_t instance_id_index = 0;
+
+    if (size == NULL || buf == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
+    status = rse_get_soc_info_reg(&soc_info);
+    if (status != TFM_PLAT_ERR_SUCCESS) {
+        return status;
+    }
+
+    /* Need to convert SOC_INFO_REG to big endian */
+    soc_info = bswap_32(soc_info);
+
+    lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_SOC_ID->unique_id), sizeof(soc_uid),
+                           (uint8_t *)soc_uid);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    assert(sizeof(instance_id_buf) - instance_id_index > 1);
+    instance_id_buf[instance_id_index] = 0x01;
+    instance_id_index += 1;
+
+    assert(sizeof(instance_id_buf) - instance_id_index > sizeof(uint32_t));
+    memcpy(instance_id_buf + instance_id_index, &soc_info, sizeof(uint32_t));
+    instance_id_index += sizeof(uint32_t);
+
+    assert(sizeof(instance_id_buf) - instance_id_index > sizeof(soc_uid));
+
+    /* Need to convert whole 12 byte SoC UID to big endian */
+    for (size_t i = 0; i < sizeof(P_RSE_OTP_SOC_ID->unique_id); i++) {
+        soc_uid[instance_id_index] = soc_uid[sizeof(P_RSE_OTP_SOC_ID->unique_id) - 1 -i];
+        instance_id_index += 1;
+    }
+
+    *buf = instance_id_buf;
+    *size = sizeof(instance_id_buf);
+#else
+    memset(instance_id_buf, 0, sizeof(instance_id_buf));
+    instance_id_buf[0] = 0x1;
+#endif
+    *buf = instance_id_buf;
+    *size = sizeof(instance_id_buf);
 
     return TFM_PLAT_ERR_SUCCESS;
 }

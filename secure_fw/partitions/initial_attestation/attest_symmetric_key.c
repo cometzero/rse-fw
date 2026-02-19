@@ -120,7 +120,7 @@ static psa_status_t attest_calc_instance_id(void)
     return status;
 }
 
-enum psa_attest_err_t attest_get_instance_id(struct q_useful_buf_c *id_buf)
+enum psa_attest_err_t attest_get_iak_instance_id(struct q_useful_buf_c *id_buf)
 {
     psa_status_t err;
 

@@ -72,7 +72,7 @@ static enum psa_attest_err_t compute_attest_key_hash(void)
     return PSA_ATTEST_ERR_SUCCESS;
 }
 
-enum psa_attest_err_t attest_get_instance_id(struct q_useful_buf_c *id_buf)
+enum psa_attest_err_t attest_get_iak_instance_id(struct q_useful_buf_c *id_buf)
 {
     if (id_buf == NULL) {
         return PSA_ATTEST_ERR_INVALID_INPUT;

@@ -28,8 +28,7 @@ extern "C" {
  * \retval  PSA_ATTEST_ERR_CLAIM_UNAVAILABLE  Instance ID is unavailable
  * \retval  PSA_ATTEST_ERR_GENERAL            Instance ID could not be returned.
  */
-enum psa_attest_err_t
-attest_get_instance_id(struct q_useful_buf_c *id_buf);
+enum psa_attest_err_t attest_get_iak_instance_id(struct q_useful_buf_c *id_buf);
 
 #if ATTEST_INCLUDE_COSE_KEY_ID
 /**
