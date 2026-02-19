@@ -90,13 +90,13 @@ cc3xx_err_t set_key(cc3xx_aes_key_id_t key_id, const uint32_t *key,
         /* It's an error to use an unlocked slot */
         kmu_err = kmu_get_key_export_config_locked(&KMU_DEV_S, key_id);
         if (kmu_err != KMU_ERROR_SLOT_LOCKED) {
-            FATAL_ERR(CC3XX_ERR_KEY_IMPORT_FAILED);
-            return CC3XX_ERR_KEY_IMPORT_FAILED;
+            FATAL_ERR(CC3XX_ERR_KEY_SLOT_NOT_LOCKED);
+            return CC3XX_ERR_KEY_SLOT_NOT_LOCKED;
         }
         kmu_err = kmu_get_key_locked(&KMU_DEV_S, key_id);
         if (kmu_err != KMU_ERROR_SLOT_LOCKED) {
-            FATAL_ERR(CC3XX_ERR_KEY_IMPORT_FAILED);
-            return CC3XX_ERR_KEY_IMPORT_FAILED;
+            FATAL_ERR(CC3XX_ERR_KEY_SLOT_NOT_LOCKED);
+            return CC3XX_ERR_KEY_SLOT_NOT_LOCKED;
         }
 
         kmu_err = kmu_export_key(&KMU_DEV_S, key_id);
