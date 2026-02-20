@@ -68,3 +68,8 @@ tfm_invalid_config(TFM_PARTITION_RSE_IMAGE_VERIFICATION AND NOT TFM_PARTITION_ME
 ########################## RSE Bootloader Service ##############################
 
 tfm_invalid_config(TFM_PARTITION_RSE_BOOTLOADER_SERVICE AND NOT TFM_PARTITION_RSE_IMAGE_VERIFICATION)
+
+############################## Firmware Update #################################
+
+tfm_invalid_config(TFM_PARTITION_FIRMWARE_UPDATE AND NOT ${RSE_XIP} STREQUAL "OFF")
+

@@ -64,6 +64,37 @@ psa_status_t get_bl2_image_version(uint8_t bank_index,
     return PSA_SUCCESS;
 }
 
+psa_status_t get_version_from_image_header(uint8_t bank_index, uint8_t component,
+                                                uint32_t *version)
+{
+    struct image_header header;
+    psa_status_t status = PSA_ERROR_PROGRAMMER_ERROR;
+    const struct fwu_image_location *image_bank = NULL;
+
+    image_bank = fwu_flash_get_image_location(component);
+
+    if (!image_bank) {
+        return PSA_ERROR_PROGRAMMER_ERROR;
+    }
+
+    status = fwu_flash_read(image_bank->flash, image_bank->partition_offset[bank_index],
+                                (void *)&header, sizeof(struct image_header));
+
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+
+    if (header.ih_magic != IMAGE_MAGIC) {
+        return PSA_ERROR_DATA_CORRUPT;
+    }
+
+    *version = CONVERT_FWU_VERSION(header.ih_ver.iv_major,
+                                   header.ih_ver.iv_minor,
+                                   header.ih_ver.iv_revision);
+
+    return PSA_SUCCESS;
+}
+
 static psa_status_t get_bl2_update_image_version(
                                     const struct fwu_private_metadata *mdata,
                                     uint32_t *version)
@@ -99,18 +130,6 @@ psa_status_t esrt_get_active_image_version(struct fwu_private_metadata *mdata,
         return get_bl2_image_version(mdata->boot_index, &fwu_version->major,
                                          &fwu_version->minor,
                                          &fwu_version->patch);
-    }
-    else if (component == FWU_COMPONENT_INDEX_SIC_TABLES_S) {
-        status = fwu_flash_component_to_image_id(FWU_COMPONENT_INDEX_RSE_S, &image_id);
-        if (status != PSA_SUCCESS) {
-            return status;
-        }
-    }
-    else if (component == FWU_COMPONENT_INDEX_SIC_TABLES_NS) {
-        status = fwu_flash_component_to_image_id(FWU_COMPONENT_INDEX_RSE_NS, &image_id);
-        if (status != PSA_SUCCESS) {
-            return status;
-        }
     } else {
         status = fwu_flash_component_to_image_id(component, &image_id);
         if (status != PSA_SUCCESS) {
@@ -159,19 +178,14 @@ static psa_status_t get_update_image_version(const struct fwu_private_metadata *
                                              psa_fwu_component_t component,
                                              uint32_t *version)
 {
-    const struct fwu_image_location *image_bank;
+    psa_status_t status;
 
     if (component == FWU_COMPONENT_INDEX_BL2) {
         return get_bl2_update_image_version(mdata, version);
     } else {
-        image_bank = fwu_get_image_location(component);
+        status = get_version_from_image_header(mdata->boot_index ^ 1, component, version);
 
-        if (image_bank) {
-            /* TODO: Version retrieval of update images is not supported yet */
-            *version = CONVERT_FWU_VERSION(2,2,1);
-
-            return PSA_SUCCESS;
-        }
+        return status;
     }
 
     return PSA_ERROR_INVALID_ARGUMENT;
