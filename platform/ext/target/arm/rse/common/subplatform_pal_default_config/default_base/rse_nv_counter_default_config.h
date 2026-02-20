@@ -24,7 +24,6 @@
 
 #define RSE_NV_COUNTER_AMOUNT RSE_NV_COUNTER_BL1_AMOUNT \
                             + RSE_NV_COUNTER_BL2_AMOUNT \
-                            + RSE_NV_COUNTER_PS_AMOUNT \
                             + RSE_NV_COUNTER_HOST_AMOUNT \
                             + RSE_NV_COUNTER_SUBPLATFORM_AMOUNT
 
