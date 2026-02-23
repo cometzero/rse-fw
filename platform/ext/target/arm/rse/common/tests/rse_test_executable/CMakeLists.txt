@@ -32,15 +32,17 @@ target_include_directories(platform_bl1_1
         $<$<BOOL:${PLATFORM_DEFAULT_BL1_TEST_EXECUTION}>:${CMAKE_CURRENT_SOURCE_DIR}>
 )
 
-target_sources(platform_bl1_main
-    PRIVATE
-        $<$<BOOL:${PLATFORM_DEFAULT_BL1_TEST_EXECUTION}>:${CMAKE_CURRENT_SOURCE_DIR}/run_test_executable.c>
-)
+foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
+    target_sources(${bl1_main_target}
+        PRIVATE
+            $<$<BOOL:${PLATFORM_DEFAULT_BL1_TEST_EXECUTION}>:${CMAKE_CURRENT_SOURCE_DIR}/run_test_executable.c>
+    )
 
-target_include_directories(platform_bl1_main
-    PUBLIC
-        $<$<BOOL:${PLATFORM_DEFAULT_BL1_TEST_EXECUTION}>:${CMAKE_CURRENT_SOURCE_DIR}>
-)
+    target_include_directories(${bl1_main_target}
+        PUBLIC
+            $<$<BOOL:${PLATFORM_DEFAULT_BL1_TEST_EXECUTION}>:${CMAKE_CURRENT_SOURCE_DIR}>
+    )
+endforeach()
 
 ################################################################################
 

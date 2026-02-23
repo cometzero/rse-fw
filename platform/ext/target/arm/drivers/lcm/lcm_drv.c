@@ -22,6 +22,11 @@
 #include <stdint.h>
 #include <assert.h>
 
+#ifdef _LCM_FORCE_LCS
+#undef lcm_get_lcs
+enum lcm_error_t lcm_get_lcs(struct lcm_dev_t *dev, enum lcm_lcs_t *lcs);
+#endif
+
 #if (LCM_VERSION == 0) || (LCM_VERSION == 1)
 #define LCM_DCU_PARITY
 #define LCM_DCU_PAIR_COUNT 13

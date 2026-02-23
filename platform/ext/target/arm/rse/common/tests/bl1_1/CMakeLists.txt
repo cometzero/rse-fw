@@ -69,10 +69,12 @@ target_compile_definitions(platform_bl1_1
         ${PLAT_RSE_SKU_SE_DEV_DEFS}
 )
 
-target_compile_definitions(platform_bl1_main
-    PRIVATE
-        ${PLAT_RSE_SKU_SE_DEV_DEFS}
-)
+foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
+    target_compile_definitions(${bl1_main_target}
+        PRIVATE
+            ${PLAT_RSE_SKU_SE_DEV_DEFS}
+    )
+endforeach()
 
 add_subdirectory(
     ${CMAKE_CURRENT_SOURCE_DIR}/../native_drivers/

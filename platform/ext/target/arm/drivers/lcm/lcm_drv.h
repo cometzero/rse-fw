@@ -29,6 +29,12 @@ extern "C" {
 #define LCM_DCU_WIDTH_IN_BYTES (16)
 #define LCM_OTP_OFFSET 0x1000
 
+/* This is used to force compilation as if the code is always running in a particular LCS */
+#ifdef _LCM_FORCE_LCS
+#define lcm_get_lcs(dev, lcs) \
+    (*(lcs) = _LCM_FORCE_LCS, LCM_ERROR_NONE)
+#endif
+
 /**
  * \brief ARM LCM LCS enumeration types
  *
@@ -210,6 +216,7 @@ void lcm_get_gppc(struct lcm_dev_t *dev, uint32_t *gppc);
  */
 void lcm_get_otp_size(struct lcm_dev_t *dev, uint32_t *size);
 
+#ifndef _LCM_FORCE_LCS
 /**
  * \brief This function gets Lifecycle State the LCM is currently in.
  *
@@ -219,6 +226,7 @@ void lcm_get_otp_size(struct lcm_dev_t *dev, uint32_t *size);
  * \return Returns error code as specified in \ref lcm_error_t
  */
 enum lcm_error_t lcm_get_lcs(struct lcm_dev_t *dev, enum lcm_lcs_t *lcs);
+#endif
 /**
  * \brief This function gets Lifecycle State the LCM is currently in.
  *

@@ -20,6 +20,87 @@ set_target_properties(bl1_main
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
 )
 
+set(BL1_MAIN_COMMON_SOURCES
+    main.c
+    $<$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>:bl1_main_image_binding.c>
+    $<$<BOOL:${CONFIG_GNU_SYSCALL_STUB_ENABLED}>:${CMAKE_SOURCE_DIR}/platform/ext/common/syscalls_stub.c>
+    ${CMAKE_SOURCE_DIR}/secure_fw/partitions/lib/runtime/crt_memcmp.c
+    ${CMAKE_SOURCE_DIR}/secure_fw/shared/crt_memset.c
+    ${CMAKE_SOURCE_DIR}/secure_fw/shared/crt_memcpy.c
+    $<$<C_COMPILER_ID:GNU,Clang>:${CMAKE_SOURCE_DIR}/secure_fw/partitions/lib/runtime/crt_start.c>
+)
+
+set(BL1_MAIN_COMMON_LINK_LIBS
+    bl1_main_image_lib
+    bl1_main_shared_lib
+    tfm_log
+    tfm_vprintf
+    bl1_build_flags
+    $<$<TARGET_EXISTS:bl1_cc3xx>:bl1_cc3xx>
+)
+
+set(BL1_MAIN_COMMON_COMPILE_DEFS
+    BL1_MAIN
+    $<$<BOOL:${RSE_BL1_FAULT_LOG}>:RSE_BL1_FAULT_LOG>
+    $<$<BOOL:${TFM_BL1_MEMORY_MAPPED_FLASH}>:TFM_BL1_MEMORY_MAPPED_FLASH>
+    $<$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>:RSE_BOOT_KEYS_BINDING>
+    $<$<BOOL:${TFM_BL1_2_ENABLE_LMS}>:TFM_BL1_2_ENABLE_LMS>
+    $<$<BOOL:${TFM_BL1_2_ENABLE_ECDSA}>:TFM_BL1_2_ENABLE_ECDSA>
+    $<$<AND:$<BOOL:${CONFIG_TFM_BOOT_STORE_MEASUREMENTS}>,$<NOT:$<BOOL:${CONFIG_TFM_BOOT_STORE_ENCODED_MEASUREMENTS}>>>:TFM_MEASURED_BOOT_API>
+)
+
+function(rse_setup_bl1_main_target target_name platform_lib map_file)
+    target_link_options(${target_name}
+        PRIVATE
+            $<$<C_COMPILER_ID:GNU>:-Wl,-Map=${map_file}>
+            $<$<C_COMPILER_ID:ARMClang>:--map>
+            $<$<C_COMPILER_ID:IAR>:--map\;${map_file}>
+            $<$<C_COMPILER_ID:Clang>:-Wl,-Map=${map_file}>
+        PUBLIC
+            ${BL1_LINKER_CP_OPTION}
+    )
+
+    target_compile_options(${target_name}
+        PUBLIC
+            ${BL1_COMPILER_CP_FLAG}
+    )
+
+    target_sources(${target_name}
+        PRIVATE
+            ${BL1_MAIN_COMMON_SOURCES}
+    )
+
+    target_link_libraries(${target_name}
+        PRIVATE
+            ${BL1_MAIN_COMMON_LINK_LIBS}
+            ${platform_lib}
+    )
+
+    target_include_directories(${target_name}
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+
+    target_compile_definitions(${target_name}
+        PRIVATE
+            ${BL1_MAIN_COMMON_COMPILE_DEFS}
+    )
+endfunction()
+
+rse_setup_bl1_main_target(bl1_main platform_bl1_main ${CMAKE_BINARY_DIR}/bin/bl1_main.map)
+if (RSE_BL1_LOADER)
+    add_executable(bl1_main_unpatchable)
+
+    set_target_properties(bl1_main_unpatchable
+        PROPERTIES
+            SUFFIX ".axf"
+            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    )
+
+    rse_setup_bl1_main_target(bl1_main_unpatchable platform_bl1_main_unpatchable
+        ${CMAKE_BINARY_DIR}/bin/bl1_main_unpatchable.map)
+endif()
+
 add_convert_to_bin_target(bl1_main)
 
 ################################################################################
@@ -63,58 +144,6 @@ add_custom_command(OUTPUT bl1_main_hash.bin
 ################################################################################
 # End of ROM padding and hash generation setup
 ################################################################################
-
-target_link_options(bl1_main
-    PRIVATE
-        $<$<C_COMPILER_ID:GNU>:-Wl,-Map=${CMAKE_BINARY_DIR}/bin/bl1_main.map>
-        $<$<C_COMPILER_ID:ARMClang>:--map>
-        $<$<C_COMPILER_ID:IAR>:--map\;${CMAKE_BINARY_DIR}/bin/bl1_main.map>
-        $<$<C_COMPILER_ID:Clang>:-Wl,-Map=${CMAKE_BINARY_DIR}/bin/bl1_main.map>
-    PUBLIC
-        ${BL1_LINKER_CP_OPTION}
-)
-
-target_compile_options(bl1_main
-    PUBLIC
-        ${BL1_COMPILER_CP_FLAG}
-)
-
-target_sources(bl1_main
-    PRIVATE
-        main.c
-        $<$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>:bl1_main_image_binding.c>
-        $<$<BOOL:${CONFIG_GNU_SYSCALL_STUB_ENABLED}>:${CMAKE_SOURCE_DIR}/platform/ext/common/syscalls_stub.c>
-        $<$<C_COMPILER_ID:GNU,Clang>:${CMAKE_SOURCE_DIR}/secure_fw/partitions/lib/runtime/crt_start.c>
-        ${CMAKE_SOURCE_DIR}/secure_fw/shared/crt_memset.c
-        ${CMAKE_SOURCE_DIR}/secure_fw/shared/crt_memcpy.c
-        ${CMAKE_SOURCE_DIR}/secure_fw/partitions/lib/runtime/crt_memcmp.c
-)
-
-target_link_libraries(bl1_main
-    PRIVATE
-        bl1_main_image_lib
-        bl1_main_shared_lib
-        tfm_log
-        tfm_vprintf
-        bl1_build_flags
-        platform_bl1_main
-)
-
-target_include_directories(bl1_main
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/include
-)
-
-target_compile_definitions(bl1_main
-    PRIVATE
-        BL1_MAIN
-        $<$<BOOL:${RSE_BL1_FAULT_LOG}>:RSE_BL1_FAULT_LOG>
-        $<$<BOOL:${TFM_BL1_MEMORY_MAPPED_FLASH}>:TFM_BL1_MEMORY_MAPPED_FLASH>
-        $<$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>:RSE_BOOT_KEYS_BINDING>
-        $<$<BOOL:${TFM_BL1_2_ENABLE_LMS}>:TFM_BL1_2_ENABLE_LMS>
-        $<$<BOOL:${TFM_BL1_2_ENABLE_ECDSA}>:TFM_BL1_2_ENABLE_ECDSA>
-        $<$<AND:$<BOOL:${CONFIG_TFM_BOOT_STORE_MEASUREMENTS}>,$<NOT:$<BOOL:${CONFIG_TFM_BOOT_STORE_ENCODED_MEASUREMENTS}>>>:TFM_MEASURED_BOOT_API>
-)
 
 if (BL1_MAIN_SHARED_SYMBOLS_PATH)
     target_share_symbols(bl1_main

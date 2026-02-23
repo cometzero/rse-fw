@@ -5,12 +5,14 @@
 #
 #-------------------------------------------------------------------------------
 
-target_include_directories(platform_bl1_main
-    PRIVATE
-        .
-)
+foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
+    target_include_directories(${bl1_main_target}
+        PRIVATE
+            .
+    )
 
-target_sources(platform_bl1_main
-    PRIVATE
-        rse_handshake.c
-)
+    target_sources(${bl1_main_target}
+        PRIVATE
+            rse_handshake.c
+    )
+endforeach()

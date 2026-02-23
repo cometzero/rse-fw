@@ -62,8 +62,10 @@ if (RSE_AMOUNT GREATER 1)
             $<$<NOT:$<BOOL:${SFCP_ENABLE_ENCRYPTION}>>:${CMAKE_CURRENT_SOURCE_DIR}/sfcp_encryption_stub.c>
     )
 
-    target_include_directories(platform_bl1_main
-        PUBLIC
-            .
-    )
+    foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
+        target_include_directories(${bl1_main_target}
+            PUBLIC
+                .
+        )
+    endforeach()
 endif()

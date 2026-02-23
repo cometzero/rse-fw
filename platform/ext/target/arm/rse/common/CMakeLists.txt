@@ -139,6 +139,18 @@ if(TARGET bl1_main)
     )
 endif()
 
+if(TARGET bl1_main_unpatchable)
+    target_sources(bl1_main_unpatchable
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/device/source/startup_rse_bl.c
+    )
+    target_add_scatter_file(bl1_main_unpatchable
+            $<$<C_COMPILER_ID:ARMClang>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/armclang/rse_bl1_main.sct>
+            $<$<C_COMPILER_ID:GNU>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/gcc/rse_bl1_main.ld>
+            $<$<C_COMPILER_ID:Clang>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/atfe/rse_bl1_main.ld>
+    )
+endif()
+
 
 install(FILES       tfm_builtin_key_ids.h
         DESTINATION ${INSTALL_INTERFACE_INC_DIR})
@@ -683,6 +695,39 @@ if(RSE_SUPPORT_ROM_LIB_RELOCATION)
     endforeach()
 endif()
 
+if (RSE_PROV_BLOB_DEBUG_SHARED_SYMBOLS)
+    if (NOT RSE_PROV_BLOB_SHARED_SYMBOLS_PATH)
+        set(RSE_PROV_BLOB_SHARED_SYMBOLS_PATH
+            ${CMAKE_CURRENT_LIST_DIR}/provisioning/bundle/bl1_main_prov_blob_shared_symbols.txt)
+    endif()
+
+    set(PROV_BLOB_KEEP_SYMBOL_LIST "")
+    foreach(symbol_file ${RSE_PROV_BLOB_SHARED_SYMBOLS_PATH})
+        file(STRINGS ${symbol_file} PROV_BLOB_SYMBOLS LENGTH_MINIMUM 1)
+        list(APPEND PROV_BLOB_KEEP_SYMBOL_LIST ${PROV_BLOB_SYMBOLS})
+    endforeach()
+
+    set(PROV_BLOB_STRIP_SYMBOL_LIST ${PROV_BLOB_KEEP_SYMBOL_LIST})
+    list(TRANSFORM PROV_BLOB_STRIP_SYMBOL_LIST PREPEND --keep-symbol=)
+
+    if (RSE_BL1_LOADER)
+        set(PROV_BLOB_UNDEFINED_LIST ${PROV_BLOB_KEEP_SYMBOL_LIST})
+        list(TRANSFORM PROV_BLOB_UNDEFINED_LIST PREPEND "-Wl,--undefined=")
+        target_link_options(bl1_main PRIVATE ${PROV_BLOB_UNDEFINED_LIST})
+        target_link_options(bl1_main_unpatchable PRIVATE ${PROV_BLOB_UNDEFINED_LIST})
+
+        add_custom_target(bl1_main_prov_blob_shared_symbols
+            COMMAND ${CMAKE_OBJCOPY}
+                $<TARGET_FILE:bl1_main>
+                --wildcard ${PROV_BLOB_STRIP_SYMBOL_LIST}
+                --strip-all
+                ${CMAKE_BINARY_DIR}/bin/bl1_main_prov_blob_shared_symbols.axf
+        )
+
+        add_dependencies(bl1_main_prov_blob_shared_symbols bl1_main)
+    endif()
+endif()
+
 if (RSE_BL1_LOADER)
     target_sources(bl1_main_shared_lib
         PRIVATE
@@ -730,6 +775,13 @@ foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
             CC3XX_CLOCK_DIVIDER_SELECT=${CC3XX_CLOCK_DIVIDER_SELECT}
     )
 endforeach()
+
+if (TARGET platform_bl1_main_unpatchable)
+    target_compile_definitions(platform_bl1_main_unpatchable
+        PUBLIC
+            _LCM_FORCE_LCS=LCM_LCS_CM
+    )
+endif()
 
 if(RSE_USE_HOST_FLASH)
     add_subdirectory(./fip_parser)

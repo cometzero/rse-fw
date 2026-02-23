@@ -110,6 +110,7 @@ function(create_provisioning_code_target target linker_script entry_point
     target_link_libraries(${TARGET_NAME}
         PRIVATE
             $<$<TARGET_EXISTS:bl1_cc3xx>:bl1_cc3xx>
+            $<$<TARGET_EXISTS:platform_bl1_main>:platform_bl1_main>
     )
 
 

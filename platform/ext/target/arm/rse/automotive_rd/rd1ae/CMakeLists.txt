@@ -46,15 +46,17 @@ target_include_directories(platform_bl1_1_interface
 
 #========================= Platform BL1_MAIN =====================================#
 
-target_include_directories(platform_bl1_main
-    PUBLIC
-        cmsis_drivers
-        device
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/common
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata
-        $<$<BOOL:${RSE_USE_LOCAL_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011>
-)
+foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
+    target_include_directories(${bl1_main_target}
+        PUBLIC
+            cmsis_drivers
+            device
+            ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi
+            ${PLATFORM_DIR}/ext/target/arm/drivers/flash/common
+            ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata
+            $<$<BOOL:${RSE_USE_LOCAL_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011>
+    )
+endforeach()
 
 #========================= Platform BL2 =======================================#
 
