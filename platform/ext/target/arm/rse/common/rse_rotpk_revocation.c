@@ -12,7 +12,7 @@
 #include "tfm_plat_otp.h"
 #include "fatal_error.h"
 #include "rse_otp_dev.h"
-#include "rse_zero_count.h"
+#include "rse_zero_count_regions.h"
 
 static enum tfm_plat_err_t get_current_rotpk_idx(enum tfm_nv_counter_t counter_id,
                                                  uint32_t *idx_out)
@@ -83,7 +83,6 @@ enum tfm_plat_err_t rse_update_cm_rotpks(bool specify_idx, uint32_t new_idx, uin
 {
     enum tfm_plat_err_t err;
     enum lcm_error_t lcm_err;
-    uint32_t zero_count;
 
     if (rotpks_len != RSE_OTP_CM_ROTPK_AMOUNT * RSE_OTP_CM_ROTPK_SIZE) {
         return TFM_PLAT_ERR_CM_ROTPK_UPDATE_INVALID_SIZE;
@@ -126,17 +125,9 @@ enum tfm_plat_err_t rse_update_cm_rotpks(bool specify_idx, uint32_t new_idx, uin
         return (enum tfm_plat_err_t)lcm_err;
     }
 
-    err = rse_count_zero_bits(
-        (uint8_t *)((uint8_t *)&P_RSE_OTP_CM->rotpk_areas[new_idx].zero_count + sizeof(uint32_t)),
-        sizeof(struct rse_otp_cm_rotpk_area_t) - sizeof(uint32_t), &zero_count);
+    err = rse_zc_region_write_zero_count(ZC_OTP_CM_ROTPK_AREA_R0 + new_idx);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
-    }
-
-    lcm_err = lcm_otp_write(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_CM->rotpk_areas[new_idx].zero_count),
-                            sizeof(zero_count), (uint8_t *)&zero_count);
-    if (lcm_err != LCM_ERROR_NONE) {
-        return (enum tfm_plat_err_t)lcm_err;
     }
 
     /* Now reinit the OTP so that it picks up new keys */
@@ -148,7 +139,6 @@ enum tfm_plat_err_t rse_update_dm_rotpks(bool specify_idx, uint32_t new_idx, boo
 {
     enum tfm_plat_err_t err;
     enum lcm_error_t lcm_err;
-    uint32_t zero_count;
 
     if (rotpks_len != RSE_OTP_DM_ROTPK_AMOUNT * RSE_OTP_DM_ROTPK_SIZE) {
         return TFM_PLAT_ERR_DM_ROTPK_UPDATE_INVALID_SIZE;
@@ -195,17 +185,9 @@ enum tfm_plat_err_t rse_update_dm_rotpks(bool specify_idx, uint32_t new_idx, boo
         return (enum tfm_plat_err_t)lcm_err;
     }
 
-    err = rse_count_zero_bits(
-        (uint8_t *)((uint8_t *)&P_RSE_OTP_DM->rotpk_areas[new_idx].zero_count + sizeof(uint32_t)),
-        sizeof(struct rse_otp_dm_rotpk_area_t) - sizeof(uint32_t), &zero_count);
+    err = rse_zc_region_write_zero_count(ZC_OTP_DM_ROTPK_AREA_R0 + new_idx);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
-    }
-
-    lcm_err = lcm_otp_write(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_DM->rotpk_areas[new_idx].zero_count),
-                            sizeof(zero_count), (uint8_t *)&zero_count);
-    if (lcm_err != LCM_ERROR_NONE) {
-        return (enum tfm_plat_err_t)lcm_err;
     }
 
     /* Now reinit the OTP so that it picks up new keys */
