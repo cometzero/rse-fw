@@ -57,5 +57,6 @@ then
         --suppress=unusedFunction \
         --suppress=redundantInitialization:*/security_cnt.c \
         --suppress=unreadVariable:*/tfm_crypto_func_api.c \
-        --suppress=unreadVariable:*/tfm_crypto_secure_api.c
+        --suppress=unreadVariable:*/tfm_crypto_secure_api.c \
+        --suppress=preprocessorErrorDirective:*/mldsa/src/ct.h:362
 fi
