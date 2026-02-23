@@ -879,7 +879,7 @@ psa_status_t psa_key_derivation_output_key(const psa_key_attributes_t *attribute
                                            psa_key_derivation_operation_t *operation,
                                            psa_key_id_t *key)
 {
-    psa_status_t status;
+    psa_status_t status = PSA_ERROR_NOT_SUPPORTED;
 
     assert(attributes != NULL);
     assert(operation != NULL);
