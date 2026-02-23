@@ -132,6 +132,20 @@ do_generate_gpt() {
     echo "Built $gpt_image"
 }
 
+export_compile_commands() {
+    if test -e ${BUILD_DIR}/build-spe/compile_commands.json
+    then
+        cp ${BUILD_DIR}/build-spe/compile_commands.json ${SOURCE_DIR}
+
+        if ! test -z "${OUTSIDE_DOCKER_SOURCE_PATH}"
+        then
+            sed -i "s~/workspace/~${OUTSIDE_DOCKER_SOURCE_PATH}/~g" ${SOURCE_DIR}/compile_commands.json
+        fi
+    fi
+
+}
+trap export_compile_commands EXIT
+
 set -eo pipefail
 
 SCRIPT_DIR=$(dirname $(realpath "${BASH_SOURCE[0]}"))
