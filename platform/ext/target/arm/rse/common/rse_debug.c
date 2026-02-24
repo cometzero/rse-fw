@@ -1,0 +1,216 @@
+/*
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+ *
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
+ */
+
+#include "rse_debug.h"
+#include "device_definition.h"
+#include "lcm_drv.h"
+#include "rse_persistent_data.h"
+#include "rse_debug_config.h"
+#include "kmu_drv.h"
+#include "cc3xx_opaque_keys.h"
+#include "rse_kmu_slot_ids.h"
+#include "tfm_log.h"
+#include "tfm_hal_platform.h"
+#include "psa/crypto.h"
+
+#include <assert.h>
+#include <string.h>
+
+static bool any_bits_overlap(const uint32_t *v1, const uint32_t *v2) {
+    uint32_t out = 0;
+
+    for (uint32_t idx = 0; idx < LCM_DCU_WIDTH_IN_BYTES / sizeof(uint32_t); idx++) {
+        out |= (v1[idx] & v2[idx]);
+    }
+
+    return out != 0;
+}
+
+static bool rse_debug_would_be_enabled(const uint32_t *request)
+{
+    uint32_t mask[4] = RSE_DEBUG_CONFIG_RSE_DEBUG_MASK;
+
+    return any_bits_overlap(request, mask);
+}
+
+static bool high_value_debug_would_be_enabled(const uint32_t *request)
+{
+    uint32_t mask[4] = RSE_DEBUG_CONFIG_HIGH_VALUE_DEBUG_MASK;
+
+    return any_bits_overlap(request, mask);
+}
+
+static enum tfm_plat_err_t mac_op(const uint32_t *request, uint32_t *tag, bool is_check)
+{
+    psa_status_t status;
+    psa_mac_operation_t operation = PSA_MAC_OPERATION_INIT;
+    const psa_key_id_t key_id = cc3xx_get_opaque_key(RSE_KMU_SLOT_CM_AUTHENTICATION_KEY);
+
+    if (CC3XX_IS_OPAQUE_KEY_INVALID(key_id)) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
+    if (is_check) {
+        status = psa_mac_verify_setup(&operation, key_id, PSA_ALG_CMAC);
+    } else {
+        status = psa_mac_sign_setup(&operation, key_id, PSA_ALG_CMAC);
+    }
+    if (status != PSA_SUCCESS) {
+        return (enum tfm_plat_err_t)status;
+    }
+
+    status = psa_mac_update(&operation, (const uint8_t *)request, LCM_DCU_WIDTH_IN_BYTES);
+    if (status != PSA_SUCCESS) {
+        goto out;
+    }
+
+    if (is_check) {
+        status = psa_mac_verify_finish(&operation, (const uint8_t *)tag,
+                                       sizeof(RSE_PERSISTENT_DATA->bl1_data.debug_request.mac_tag));
+    } else {
+        size_t tag_len;
+
+        status = psa_mac_sign_finish(&operation, (uint8_t *)tag,
+                                     sizeof(RSE_PERSISTENT_DATA->bl1_data.debug_request.mac_tag),
+                                     &tag_len);
+        if ((status == PSA_SUCCESS) &&
+            (tag_len != sizeof(RSE_PERSISTENT_DATA->bl1_data.debug_request.mac_tag))) {
+            status = PSA_ERROR_DATA_INVALID;
+        }
+    }
+
+out:
+    psa_mac_abort(&operation);
+    return (status == PSA_SUCCESS) ? TFM_PLAT_ERR_SUCCESS : (enum tfm_plat_err_t)status;
+}
+
+static enum tfm_plat_err_t check_mac_tag(const uint32_t *request, const uint32_t *tag)
+{
+    return mac_op(request, (uint32_t *)tag, true);
+}
+
+static enum tfm_plat_err_t calc_mac_tag(const uint32_t *request, uint32_t *tag)
+{
+    return mac_op(request, tag, false);
+}
+
+static void clear_debug_request(void)
+{
+    memset(&RSE_PERSISTENT_DATA->bl1_data.debug_request, 0,
+           sizeof(RSE_PERSISTENT_DATA->bl1_data.debug_request));
+}
+
+enum tfm_plat_err_t handle_early_rse_debug_req(void)
+{
+    const uint32_t *req = RSE_PERSISTENT_DATA->bl1_data.debug_request.certified_debug_vector;
+    uint32_t high_value_mask[4] = RSE_DEBUG_CONFIG_HIGH_VALUE_DEBUG_MASK;
+    enum lcm_error_t lcm_err;
+    enum kmu_error_t kmu_err;
+
+    if (RSE_PERSISTENT_DATA->bl1_data.debug_request.cookie != RSE_DEBUG_REQUEST_COOKIE) {
+        return TFM_PLAT_ERR_SUCCESS;
+    }
+
+    /* We don't need to do anything now */
+    if (!rse_debug_would_be_enabled(req)) {
+        return TFM_PLAT_ERR_SUCCESS;
+    }
+
+    /* These two are not compatible, since we need the DCUs locked before we open the RSE debug */
+    if (high_value_debug_would_be_enabled(req)) {
+        assert(false);
+        return TFM_PLAT_ERR_INVALID_RSE_DEBUG_REQUEST;
+    }
+
+    kmu_err = kmu_invalidate_hardware_keys(&KMU_DEV_S);
+    if (kmu_err != KMU_ERROR_NONE) {
+        return (enum tfm_plat_err_t)kmu_err;
+    }
+
+    lcm_err = lcm_dcu_set_locked(&LCM_DEV_S, (uint8_t *)high_value_mask);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    lcm_err = lcm_dcu_set_enabled(&LCM_DEV_S, (uint8_t *)req);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    clear_debug_request();
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
+enum tfm_plat_err_t handle_debug_request_from_runtime(void)
+{
+    const uint32_t *req = RSE_PERSISTENT_DATA->bl1_data.debug_request.certified_debug_vector;
+    uint32_t high_value_mask[4] = RSE_DEBUG_CONFIG_HIGH_VALUE_DEBUG_MASK;
+    uint32_t lock_mask[4] = RSE_DEBUG_CONFIG_RESET_REQUIRED_MASK;
+    enum lcm_error_t lcm_err;
+
+    if (RSE_PERSISTENT_DATA->bl1_data.debug_request.cookie != RSE_DEBUG_REQUEST_COOKIE) {
+        return TFM_PLAT_ERR_SUCCESS;
+    }
+
+    if (rse_debug_would_be_enabled(req)) {
+        /* This should never happen */
+        assert(false);
+        return TFM_PLAT_ERR_INVALID_RSE_DEBUG_REQUEST;
+    }
+
+    if (high_value_debug_would_be_enabled(req)) {
+        enum tfm_plat_err_t err = check_mac_tag(req,
+                                                RSE_PERSISTENT_DATA->bl1_data.debug_request.mac_tag);
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            ERROR("Debug mac verification failed\n");
+            return err;
+        }
+    }
+
+    INFO("Setting DCUs from request %08X%08X%08X%08X\n", req[3], req[2], req[1], req[0]);
+    lcm_err = lcm_dcu_set_enabled(&LCM_DEV_S, (uint8_t *)req);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    lcm_err = lcm_dcu_set_locked(&LCM_DEV_S, (uint8_t *)high_value_mask);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    lcm_err = lcm_dcu_set_locked(&LCM_DEV_S, (uint8_t *)lock_mask);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    clear_debug_request();
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
+enum tfm_plat_err_t make_debug_request_and_reset(uint32_t *request)
+{
+    for (uint32_t idx = 0; idx < LCM_DCU_WIDTH_IN_BYTES / sizeof(uint32_t); idx++) {
+        RSE_PERSISTENT_DATA->bl1_data.debug_request.certified_debug_vector[idx] = request[idx];
+    }
+
+    if (high_value_debug_would_be_enabled(request)) {
+        enum tfm_plat_err_t err = calc_mac_tag(request,
+                                               RSE_PERSISTENT_DATA->bl1_data.debug_request.mac_tag);
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            ERROR("Debug mac signing failed\n");
+            return err;
+        }
+    }
+
+    RSE_PERSISTENT_DATA->bl1_data.debug_request.cookie = RSE_DEBUG_REQUEST_COOKIE;
+
+    INFO("Debug requested %08X%08X%08X%08X\n", request[3], request[2], request[1], request[0]);
+
+    tfm_hal_system_reset(0);
+}

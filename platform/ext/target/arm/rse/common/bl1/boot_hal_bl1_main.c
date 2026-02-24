@@ -37,7 +37,7 @@
 #include "rse_clocks.h"
 #include "rse_sam_config.h"
 #include "rse_bl1_main_helpers.h"
-#include "bl1_main_debug.h"
+#include "rse_debug.h"
 #include "sku_se_dev.h"
 #include "tfm_utils.h"
 #include "rse_postcodes.h"
@@ -359,11 +359,6 @@ int32_t rse_bl1_main_platform_post_init(void)
         return plat_err;
     }
 
-    rc = b1_2_platform_debug_init();
-    if (rc != 0) {
-        return rc;
-    }
-
     plat_err = rse_derive_vhuk_seed(vhuk_seed, sizeof(vhuk_seed), &vhuk_seed_len);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
@@ -571,6 +566,13 @@ int rse_bl1_main_pre_load(uint32_t image_id)
 int rse_bl1_main_post_load(uint32_t image_id)
 {
     int rc;
+
+#ifdef PLATFORM_PSA_ADAC_SECURE_DEBUG
+    enum tfm_plat_err_t plat_err = handle_debug_request_from_runtime();
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return (int)plat_err;
+    }
+#endif /* PLATFORM_PSA_ADAC_SECURE_DEBUG */
 
     rc = kmu_invalidate_hardware_keys(&KMU_DEV_S);
     if (rc != 0) {

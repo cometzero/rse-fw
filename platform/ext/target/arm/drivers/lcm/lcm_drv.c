@@ -14,6 +14,7 @@
 #include "lcm_otp_layout.h"
 
 #include "tfm_hal_device_header.h"
+#include "rse_debug_config.h"
 #include "device_definition.h"
 #include "fatal_error.h"
 #include "fih.h"

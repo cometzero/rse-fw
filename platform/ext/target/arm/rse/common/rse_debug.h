@@ -1,0 +1,74 @@
+/*
+ * SPDX-License-Identifier: BSD-3-Clause
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+ */
+
+#ifndef __RSE_DEBUG_H__
+#define __RSE_DEBUG_H__
+
+#include <stdint.h>
+#include <stddef.h>
+#include "tfm_plat_defs.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * @brief Sentinel value marking a valid pending debug request in persistent
+ *        data.
+ */
+#define RSE_DEBUG_REQUEST_COOKIE (0xD3B09C00)
+
+/**
+ * @brief Apply a pending runtime-originated debug request after reset.
+ *
+ * Reads the debug request from persistent data and applies the requested DCU
+ * state when the request targets runtime-managed debug domains. High-value
+ * debug requests are authenticated before they are applied. The stored request
+ * is cleared after successful handling.
+ *
+ * @retval TFM_PLAT_ERR_SUCCESS No pending request was present, or the request
+ *                              was handled successfully.
+ * @retval Other values         An error was returned by the MAC verification or
+ *                              DCU programming path.
+ */
+enum tfm_plat_err_t handle_debug_request_from_runtime(void);
+
+/**
+ * @brief Apply a pending early-boot RSE debug request after reset.
+ *
+ * Reads the debug request from persistent data and applies it during early
+ * boot when the request targets RSE debug domains that must be enabled before
+ * the normal runtime debug handling path. High-value debug requests are not
+ * permitted through this path.
+ *
+ * @retval TFM_PLAT_ERR_SUCCESS No pending request was present, or the request
+ *                              was handled successfully.
+ * @retval Other values         An error was returned by the KMU or DCU
+ *                              programming path, or the request was invalid
+ *                              for early handling.
+ */
+enum tfm_plat_err_t handle_early_rse_debug_req(void);
+
+/**
+ * @brief Stage a debug request in persistent data and reset the system.
+ *
+ * Stores the supplied debug vector for processing by the next boot stage. If
+ * the request enables any high-value debug functionality, an authentication tag
+ * is generated and stored alongside the request before reset is triggered.
+ *
+ * @param[in] request Pointer to the requested DCU enable vector.
+ *
+ * @retval TFM_PLAT_ERR_SUCCESS Not expected to be returned because the platform
+ *                              reset is triggered after staging the request.
+ * @retval Other values         An error was returned while generating the MAC
+ *                              tag for a high-value debug request.
+ */
+enum tfm_plat_err_t make_debug_request_and_reset(uint32_t *request);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* __RSE_DEBUG_H__ */

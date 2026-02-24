@@ -105,9 +105,11 @@ struct rse_persistent_data {
          * Vector that to store debug vector for ROM to open for certified
          * debug open
          */
-        uint32_t certified_debug_vector[4];
-        /* Whether the KMU HW keys are initialized or not */
-        bool is_hw_key_invalidated;
+        struct {
+            uint32_t certified_debug_vector[4];
+            uint32_t mac_tag[4];
+            uint32_t cookie;
+        } debug_request;
         // FIXME: rse_provisioning_reply_t might not get resolved in BL2/runtime
         /* This stores ~200B of COD reply in SRAM instead of wasting BL1 DATA
          * region

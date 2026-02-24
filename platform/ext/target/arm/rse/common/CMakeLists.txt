@@ -739,7 +739,7 @@ foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
     target_sources(${bl1_main_target}
         PRIVATE
             ./bl1/boot_hal_bl1_main.c
-            ./bl1/bl1_main_debug.c
+            ./rse_debug.c
             ./sam_interrupts.c
             $<$<BOOL:${TEST_BL1_MAIN}>:${CMAKE_CURRENT_SOURCE_DIR}/tests/bl1_main/sku_test_stubs.c>
             ${RSE_BL1_PLATFORM_COMMON_SOURCES}

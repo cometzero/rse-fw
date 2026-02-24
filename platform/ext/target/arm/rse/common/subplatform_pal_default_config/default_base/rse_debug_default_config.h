@@ -1,0 +1,38 @@
+/*
+ * SPDX-License-Identifier: BSD-3-Clause
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+ */
+
+#ifndef __RSE_DEBUG_DEFAULT_CONFIG_H__
+#define __RSE_DEBUG_DEFAULT_CONFIG_H__
+
+#define LCM_DCU_PARITY
+#define LCM_DCU_PAIR_COUNT 13
+
+#define RSE_DCU_WORD0_RSE_DBGEN_ENABLE              (1u << 0u)
+#define RSE_DCU_WORD0_RSE_NIDEN_ENABLE              (1u << 2u)
+#define RSE_DCU_WORD0_RSE_SPIDEN_ENABLE             (1u << 4u)
+#define RSE_DCU_WORD0_RSE_SPNIDEN_ENABLE            (1u << 6u)
+
+#define RSE_DCU_WORD0_RSE_DFTACCEN_ENABLE           (1u << 24u)
+
+#define RSE_DEBUG_CONFIG_RSE_DEBUG_MASK \
+{ \
+    RSE_DCU_WORD0_RSE_SPIDEN_ENABLE | \
+    RSE_DCU_WORD0_RSE_NIDEN_ENABLE | \
+    RSE_DCU_WORD0_RSE_SPNIDEN_ENABLE | \
+    RSE_DCU_WORD0_RSE_DFTACCEN_ENABLE, \
+    0x00000000, 0x00000000, 0x00000000, \
+}
+
+#define RSE_DEBUG_CONFIG_HIGH_VALUE_DEBUG_MASK \
+{ \
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, \
+}
+
+#define RSE_DEBUG_CONFIG_RESET_REQUIRED_MASK \
+{ \
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, \
+}
+
+#endif /* __RSE_DEBUG_DEFAULT_CONFIG_H__ */

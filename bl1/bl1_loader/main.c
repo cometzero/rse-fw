@@ -8,7 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
-#include "bl1_loader_debug.h"
+#include "rse_debug.h"
 #include "device_definition.h"
 #include "dma350_ch_drv.h"
 #include "dma350_regdef.h"
@@ -420,7 +420,9 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
     enum lcm_tp_mode_t tp_mode;
     enum lcm_bool_t sp_enable;
     enum rse_sam_init_setup_t sam_setup_mode;
+#ifdef PLATFORM_PSA_ADAC_SECURE_DEBUG
     enum tfm_plat_err_t plat_err;
+#endif /* PLATFORM_PSA_ADAC_SECURE_DEBUG */
     uint32_t sam_err;
 
     /* Initialize LCM and verify permanent disable status. */
@@ -454,12 +456,14 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
     rse_setup_persistent_data();
     RSE_PERSISTENT_DATA->bl1_data.bl1_main_patch_version = 0;
 
-    /* Apply debug enablement vector and invalidate HW keys if required. */
-    plat_err = b1_loader_platform_debug_init();
+#ifdef PLATFORM_PSA_ADAC_SECURE_DEBUG
+    /* Enable RSE debug if required */
+    plat_err = handle_early_rse_debug_req();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_DEBUG_INIT_FAILED);
         return TFM_PLAT_ERR_BL1_LOADER_DEBUG_INIT_FAILED;
     }
+#endif /* PLATFORM_PSA_ADAC_SECURE_DEBUG */
 
     lcm_err = lcm_get_tp_mode(&LCM_DEV_S, &tp_mode);
     if (lcm_err != LCM_ERROR_NONE) {

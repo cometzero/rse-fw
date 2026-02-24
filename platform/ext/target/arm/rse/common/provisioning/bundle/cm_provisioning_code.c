@@ -197,6 +197,7 @@ enum tfm_plat_err_t do_cm_provision(void) {
     enum lcm_error_t lcm_err;
     uint32_t zero_count;
     uint32_t krtl_usage_counter;
+    psa_status_t status;
 #ifdef RSE_ENABLE_CHIP_OUTPUT_DATA
     FIH_DECLARE(fih_rc, FIH_FAILURE);
     struct rse_chip_output_data_fields_t __ALIGNED(4) cod_fields = {0};
