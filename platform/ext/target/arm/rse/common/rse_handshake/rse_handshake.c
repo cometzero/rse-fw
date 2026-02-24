@@ -91,8 +91,8 @@ static enum tfm_plat_err_t construct_vhuk_msg(struct rse_handshake_msg *msg,
         return plat_err;
     }
 
-    dpa_hardened_word_copy(msg->body.vhuk_msg.vhuk_contribution,
-                           vhuk_seed, VHUK_SEED_WORD_SIZE);
+    uint32_t *ptr = __builtin_assume_aligned(msg->body.vhuk_msg.vhuk_contribution, sizeof(uint32_t));
+    dpa_hardened_word_copy(ptr, vhuk_seed, VHUK_SEED_WORD_SIZE);
 
     return TFM_PLAT_ERR_SUCCESS;
 }
@@ -107,8 +107,8 @@ static enum tfm_plat_err_t construct_vhuk_reply(struct rse_handshake_msg *msg,
         return plat_err;
     }
 
-    dpa_hardened_word_copy(msg->body.vhuk_reply.vhuk_contributions,
-                           vhuk_seeds, VHUK_SEED_WORD_SIZE * RSE_AMOUNT);
+    uint32_t *ptr = __builtin_assume_aligned(msg->body.vhuk_reply.vhuk_contributions, sizeof(uint32_t));
+    dpa_hardened_word_copy(ptr, vhuk_seeds, VHUK_SEED_WORD_SIZE * RSE_AMOUNT);
 
     return TFM_PLAT_ERR_SUCCESS;
 }
@@ -184,8 +184,8 @@ static enum tfm_plat_err_t exchange_vhuk_seeds_client(uint32_t rse_id, uint32_t 
         return TFM_PLAT_ERR_RSE_HANDSHAKE_CLIENT_VHUK_INVALID_HEADER;
     }
 
-    dpa_hardened_word_copy(vhuk_seeds_buf, rse_handshake_msg->body.vhuk_reply.vhuk_contributions,
-                           VHUK_SEED_WORD_SIZE * RSE_AMOUNT);
+    uint32_t *ptr = __builtin_assume_aligned(rse_handshake_msg->body.vhuk_reply.vhuk_contributions, sizeof(uint32_t));
+    dpa_hardened_word_copy(vhuk_seeds_buf, ptr, VHUK_SEED_WORD_SIZE * RSE_AMOUNT);
     /* Overwrite our VHUK contribution in the array, in case the sender has
      * overwritten it.
      */
@@ -287,9 +287,9 @@ static enum tfm_plat_err_t exchange_vhuk_seeds_server(uint32_t *vhuk_seeds_buf)
             goto reply_with_error;
         }
 
+        uint32_t *ptr = __builtin_assume_aligned(rse_handshake_msg->body.vhuk_msg.vhuk_contribution, sizeof(uint32_t));
         dpa_hardened_word_copy(vhuk_seeds_buf + (SESSION_KEY_IV_WORD_SIZE * msg_metadata.sender),
-                               rse_handshake_msg->body.vhuk_msg.vhuk_contribution,
-                               VHUK_SEED_WORD_SIZE);
+                               ptr, VHUK_SEED_WORD_SIZE);
 
         sfcp_err = sfcp_init_reply(sfcp_buf, sizeof(sfcp_buf), msg_metadata,
                                    (uint8_t **)&rse_handshake_msg, &payload_len, &reply,

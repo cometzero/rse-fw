@@ -380,7 +380,8 @@ static enum tfm_plat_err_t aes_sign_encrypt_test_image(cc3xx_aes_mode_t mode,
     }
 
     if ((mode == CC3XX_AES_MODE_CCM) || (data_size_to_encrypt != 0)) {
-        cc_err = cc3xx_lowlevel_aes_finish((uint32_t *)blob->header.signature, NULL);
+        uint32_t *ptr = __builtin_assume_aligned(blob->header.signature, sizeof(uint32_t));
+        cc_err = cc3xx_lowlevel_aes_finish(ptr, NULL);
         if (cc_err != CC3XX_ERR_SUCCESS) {
             return (enum tfm_plat_err_t)cc_err;
         }
