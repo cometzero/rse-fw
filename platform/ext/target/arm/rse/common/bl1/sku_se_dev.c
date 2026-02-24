@@ -11,6 +11,7 @@
 #include "platform_error_codes.h"
 #include "rse_otp_dev.h"
 #include "rse_otp_layout.h"
+#include "rse_sku_feature_control.h"
 #include "sku_se_dev.h"
 #include "fih.h"
 
@@ -22,11 +23,6 @@
 #define DCSU_SW_DEFINED0_PS_FC_MASK         ((1 << 3) - 1)
 #define DCSU_SW_DEFINED0_STATUS_OFFSET      (0)
 #define DCSU_SW_DEFINED0_STATUS_MASK        ((1 << 4) - 1)
-
-#define FEATURE_CONTROL_MAX     (16)
-#define DCU_OVERRIDE_BIT_OFFSET (8)
-#define DCU_OVERRIDE_BIT_WIDTH  (5)
-#define DCU_LINE                (3)
 
 /* Platform specific SE-DEV DCU enables - default do not
  * enable anything */
@@ -128,9 +124,9 @@ static enum tfm_plat_err_t apply_otp_feature_control_ps_fc(uint32_t *dcsu_swdefi
     }
 
     dcu_override_field =
-        (cm_policies >> DCU_OVERRIDE_BIT_OFFSET) & ((1 << (DCU_OVERRIDE_BIT_WIDTH)) - 1);
+        (cm_policies >> SKU_CM_POLICIES_DCU_OVERRIDE_OFFSET) & ((1 << (SKU_CM_POLICIES_DCU_OVERRIDE_WIDTH)) - 1);
 
-    if (dcu_override_field > FEATURE_CONTROL_MAX) {
+    if (dcu_override_field > SKU_FEATURE_CONTROL_MAX_BITS) {
         FATAL_ERR(TFM_PLAT_ERR_DCU_FEATURE_CONTROL_EXCEED_LIMIT);
         return TFM_PLAT_ERR_DCU_FEATURE_CONTROL_EXCEED_LIMIT;
     }
@@ -149,7 +145,7 @@ static enum tfm_plat_err_t apply_otp_feature_control_ps_fc(uint32_t *dcsu_swdefi
             return TFM_PLAT_ERR_DCU_FEATURE_CONTROL_ERROR;
         }
 
-        if ((dcu_disable_mask[DCU_LINE] & feature_en_mask) != feature_en_mask) {
+        if ((dcu_disable_mask[SKU_DCU_EN_REG] & feature_en_mask) != feature_en_mask) {
             return TFM_PLAT_ERR_DCU_FEATURE_CONTROL_SIGNAL_DISABLED;
         }
 
@@ -158,7 +154,7 @@ static enum tfm_plat_err_t apply_otp_feature_control_ps_fc(uint32_t *dcsu_swdefi
             return TFM_PLAT_ERR_DCU_FEATURE_CONTROL_ERROR;
         }
 
-        dcu_lines[DCU_LINE] |= feature_en_mask;
+        dcu_lines[SKU_DCU_EN_REG] |= feature_en_mask;
 
         lcm_err = lcm_dcu_set_enabled(&LCM_DEV_S, (uint8_t *)&dcu_lines);
         if (lcm_err != LCM_ERROR_NONE) {
