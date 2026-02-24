@@ -119,6 +119,19 @@ enum tfm_plat_err_t do_dm_provision(void) {
     uint32_t zero_count;
 #endif
 
+    INFO("Generating DM authentication key\n");
+    status = psa_generate_random((uint8_t *)generated_key_buf,
+                                 sizeof(generated_key_buf));
+    if (status != PSA_SUCCESS) {
+        return (enum tfm_plat_err_t)status;
+    }
+
+    err = tfm_plat_otp_write(PLAT_OTP_ID_DM_AUTHENTICATION_KEY_SEED,
+                             sizeof(generated_key_buf), (uint8_t *)generated_key_buf);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
     /* The OTP system hasn't got the area_infos set up yet, so this has to
      * bypass the OTP HAL and directly use the LCM.
      */

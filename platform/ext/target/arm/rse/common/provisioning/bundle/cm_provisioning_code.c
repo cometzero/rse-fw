@@ -245,6 +245,19 @@ enum tfm_plat_err_t do_cm_provision(void) {
         return err;
     }
 
+    INFO("Generating CM authentication key\n");
+    status = psa_generate_random((uint8_t *)generated_key_buf,
+                                 sizeof(generated_key_buf));
+    if (status != PSA_SUCCESS) {
+        return (enum tfm_plat_err_t)status;
+    }
+
+    err = tfm_plat_otp_write(PLAT_OTP_ID_CM_AUTHENTICATION_KEY_SEED,
+                             sizeof(generated_key_buf), (uint8_t *)generated_key_buf);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
     INFO("Provisioning DMA ICS\n");
     err = tfm_plat_otp_write(PLAT_OTP_ID_DMA_ICS,
                              values->otp_dma_ics_size,

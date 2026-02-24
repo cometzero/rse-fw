@@ -195,6 +195,23 @@ enum tfm_plat_err_t rse_setup_provisioning_key(const uint8_t *label, size_t labe
                                                const uint8_t *context, size_t context_len);
 
 /**
+ * \brief                     Setup the CM authentication key, and
+ *                            lock in a KMU slot.
+ *
+ * \return                    TFM_PLAT_ERR_SUCCESS on success, non-zero on error.
+ */
+enum tfm_plat_err_t rse_setup_cm_authentication_key(void);
+
+/**
+ * \brief                     Setup the DM authentication key, and
+ *                            lock in a KMU slot.
+ *
+ * \return                    TFM_PLAT_ERR_SUCCESS on success, non-zero on error.
+ */
+
+enum tfm_plat_err_t rse_setup_dm_authentication_key(void);
+
+/**
  * \brief                     Setup the CM image decryption keys, and
  *                            lock in a KMU slot.
  *

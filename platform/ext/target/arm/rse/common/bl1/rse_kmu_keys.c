@@ -768,6 +768,68 @@ enum tfm_plat_err_t rse_setup_provisioning_key(const uint8_t *label, size_t labe
     return TFM_PLAT_ERR_SUCCESS;
 }
 
+enum tfm_plat_err_t rse_setup_cm_authentication_key(void)
+{
+    enum tfm_plat_err_t err;
+    enum kmu_error_t kmu_err;
+    const uint8_t key_label[] = "CM_AUTHENTICATION_KEY_DERIVATION";
+    const boot_state_include_mask_t boot_state_config = RSE_BOOT_STATE_INCLUDE_NONE;
+
+    err =  setup_key_from_derivation(
+                (enum kmu_hardware_keyslot_t)RSE_KMU_SLOT_CM_AUTHENTICATION_KEY_SEED, NULL,
+                key_label, sizeof(key_label), NULL, 0,
+                RSE_KMU_SLOT_CM_AUTHENTICATION_KEY,
+                &aes_key0_export_config, NULL,
+                false, boot_state_config);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    /* Lock the key slot */
+    kmu_err = kmu_set_key_locked(&KMU_DEV_S, RSE_KMU_SLOT_CM_AUTHENTICATION_KEY);
+    if (kmu_err != KMU_ERROR_NONE) {
+        return (enum tfm_plat_err_t) kmu_err;
+    }
+
+    kmu_err = kmu_set_slot_invalid(&KMU_DEV_S, RSE_KMU_SLOT_CM_AUTHENTICATION_KEY_SEED);
+    if (kmu_err != KMU_ERROR_NONE) {
+        return (enum tfm_plat_err_t)kmu_err;
+    }
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
+enum tfm_plat_err_t rse_setup_dm_authentication_key(void)
+{
+    enum tfm_plat_err_t err;
+    enum kmu_error_t kmu_err;
+    const uint8_t key_label[] = "DM_AUTHENTICATION_KEY_DERIVATION";
+    const boot_state_include_mask_t boot_state_config = RSE_BOOT_STATE_INCLUDE_NONE;
+
+    err =  setup_key_from_derivation(
+                (enum kmu_hardware_keyslot_t)RSE_KMU_SLOT_DM_AUTHENTICATION_KEY_SEED, NULL,
+                key_label, sizeof(key_label), NULL, 0,
+                RSE_KMU_SLOT_DM_AUTHENTICATION_KEY,
+                &aes_key0_export_config, NULL,
+                false, boot_state_config);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    /* Lock the key slot */
+    kmu_err = kmu_set_key_locked(&KMU_DEV_S, RSE_KMU_SLOT_DM_AUTHENTICATION_KEY);
+    if (kmu_err != KMU_ERROR_NONE) {
+        return (enum tfm_plat_err_t) kmu_err;
+    }
+
+    kmu_err = kmu_set_slot_invalid(&KMU_DEV_S, RSE_KMU_SLOT_DM_AUTHENTICATION_KEY_SEED);
+    if (kmu_err != KMU_ERROR_NONE) {
+        return (enum tfm_plat_err_t)kmu_err;
+    }
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
 enum tfm_plat_err_t rse_setup_cm_image_encryption_keys(void)
 {
     enum tfm_plat_err_t plat_err;
