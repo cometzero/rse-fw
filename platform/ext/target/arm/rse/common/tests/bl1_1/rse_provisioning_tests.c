@@ -109,7 +109,8 @@ struct rse_provisioning_ecdsa_gen_key_data_t {
     size_t public_key_y_len;
 };
 
-static struct rse_provisioning_message_blob_with_data_t __test_blob_with_data;
+/* Make sure the compiler uses an expected alignment for the entire test blob */
+static struct rse_provisioning_message_blob_with_data_t __test_blob_with_data __attribute__((aligned(4)));
 static struct rse_provisioning_message_blob_t *const test_blob = &__test_blob_with_data.blob;
 
 static struct rse_provisioning_ecdsa_gen_key_data_t ecdsa_public_key_data;
