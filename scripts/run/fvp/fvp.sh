@@ -148,6 +148,7 @@ configure_one_rse() {
     fvp_add_param_if_exists "${rse_prefix}.CFGITCMSZ"                     "8"
     fvp_add_param_if_exists "${rse_prefix}.GRETREG_RESET"                 "0x2"
     fvp_add_param_if_exists "${rse_prefix}.RESET_SYNDROME_INIT_VAL"       "0x80000000"
+    fvp_add_param_if_exists "${rse_prefix}.otpw.GP_AON_0_INIT_VAL"        "0x80000000"
     fvp_add_param_if_exists "${rse_prefix}.GP_AON_0_INIT_VAL"             "0x80000000"
     fvp_add_param_if_exists "socket0.css0.sysctrl.otpw.GP_AON_0_INIT_VAL" "0x80000000"
     fvp_add_param_if_exists "socket0.board0.rse2rse_mhu0.NUM_CH"          "16"
