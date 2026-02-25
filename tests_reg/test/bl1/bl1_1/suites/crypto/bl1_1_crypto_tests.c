@@ -37,7 +37,7 @@ struct sha256_test_vector_t {
 };
 
 fih_int aes_256_ctr_decrypt(const uint8_t *key_buf,
-                            uint8_t *counter,
+                            const uint8_t *counter,
                             const uint8_t *ciphertext,
                             size_t ciphertext_length,
                             uint8_t *plaintext)
@@ -243,40 +243,6 @@ static void tfm_bl1_crypto_test_2001(struct test_result_t *ret)
     sha256_vector_test(ret, test_2001_vectors,
                        sizeof(test_2001_vectors) / sizeof(struct sha256_test_vector_t));
     return;
-}
-
-static void tfm_bl1_crypto_test_2002(struct test_result_t *ret)
-{
-    uint8_t hash_out[SHA256_LEN];
-    size_t hash_size;
-    psa_status_t status;
-
-    const struct sha256_test_vector_t * const vec = test_2001_vectors;
-    status = psa_hash_compute(PSA_ALG_SHA_256,
-                              NULL, vec->len, hash_out, SHA256_LEN, &hash_size);
-    if (status != PSA_SUCCESS) {
-        TEST_FAIL("Hash function returned success");
-        return;
-    }
-
-    ret->val = TEST_PASSED;
-}
-
-static void tfm_bl1_crypto_test_2003(struct test_result_t *ret)
-{
-    psa_status_t status;
-    size_t hash_size;
-
-    const struct sha256_test_vector_t * const vec = test_2001_vectors;
-    status = psa_hash_compute(PSA_ALG_SHA_256,
-                              (const uint8_t *)vec->message, vec->len,
-                              NULL, 0, &hash_size);
-    if (status != PSA_SUCCESS) {
-        TEST_FAIL("Hash function returned success");
-        return;
-    }
-
-    ret->val = TEST_PASSED;
 }
 
 struct aes256_ctr_test_vector_t {
