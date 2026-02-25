@@ -90,15 +90,15 @@ static void test_setup_key_from_derivation(struct test_result_t *ret)
 
     uint32_t *key;
 
-    const uint8_t *label   = "KEY_LABEL";
-    const uint8_t *context = "KEY_CONTEXT";
+    const char label[] = "KEY_LABEL";
+    const char context[] = "KEY_CONTEXT";
 
     for (uint32_t s = 0; s < ARRAY_SIZE(test_info); s++) {
         TEST_SETUP(kmu_set_slot_invalid(&KMU_DEV_S, SLOT));
 
         err = setup_key_from_derivation(test_info[s].hw_slot, key,
-                                        label,   sizeof(label),
-                                        context, sizeof(context),
+                                        (const uint8_t *)label,   sizeof(label),
+                                        (const uint8_t *)context, sizeof(context),
                                         SLOT,
                                         &export_config, &aead_export_config,
                                         true, 0);
@@ -113,8 +113,7 @@ static void test_setup_key_from_derivation(struct test_result_t *ret)
 static void test_setup_key_from_derivation_boot_state_check(struct test_result_t *ret)
 {
     enum tfm_plat_err_t err = TFM_PLAT_ERR_SUCCESS;
-
-    uint8_t context;
+    const uint8_t context = 0xFF;
 
     err = setup_key_from_derivation(0, NULL, NULL, 0,
                                     &context, sizeof(context),

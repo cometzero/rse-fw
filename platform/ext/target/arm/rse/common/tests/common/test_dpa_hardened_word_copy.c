@@ -10,7 +10,8 @@
 static void test_common_dpa_hardened_word_copy_singlechunk(struct test_result_t *ret)
 {
     /* create source and destination buffers (1-24 word chunk) */
-    volatile uint32_t dst[24], src[24] = {
+    volatile uint32_t dst[24];
+    volatile uint32_t src[24] = {
         1254748092,  455015731, 1388912787, 2029487105,
         1675780816,  816999272,   80056982,  430681497,
         4166163592, 3280565493, 1140898130, 2431713977,
@@ -20,7 +21,7 @@ static void test_common_dpa_hardened_word_copy_singlechunk(struct test_result_t 
     };
 
     /* copy the words */
-    dpa_hardened_word_copy(src, dst, 24);
+    dpa_hardened_word_copy(dst, src, 24);
 
     /* compare source and destination buffers */
     for (uint32_t i = 0; i < 24; i++) {
@@ -33,7 +34,8 @@ static void test_common_dpa_hardened_word_copy_singlechunk(struct test_result_t 
 static void test_common_dpa_hardened_word_copy_multichunk(struct test_result_t *ret)
 {
     /* create source and destination buffers (2-32 word chunks) */
-    volatile uint32_t dst[64], src[64] = {
+    volatile uint32_t dst[64];
+    volatile uint32_t src[64] = {
         1254748092,  455015731, 1388912787, 2029487105,
         1675780816,  816999272,   80056982,  430681497,
         4166163592, 3280565493, 1140898130, 2431713977,
@@ -53,7 +55,7 @@ static void test_common_dpa_hardened_word_copy_multichunk(struct test_result_t *
     };
 
     /* copy the words */
-    dpa_hardened_word_copy(src, dst, 64);
+    dpa_hardened_word_copy(dst, src, 64);
 
     /* compare source and destination buffers */
     for (uint32_t i = 0; i < 64; i++) {

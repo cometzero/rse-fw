@@ -12,7 +12,7 @@
 #include "device_definition.h"
 #include "integrity_checker_drv.h"
 
-#define TEST_VALUE { 7, 8 }
+#define TEST_VALUE { 7ULL, 8ULL }
 
 static void test_natdrv_compute_value_zero_count(struct test_result_t *ret)
 {
@@ -136,7 +136,7 @@ static void test_natdrv_compute_value_input_buffer_alignment(struct test_result_
     uint64_t input[2] = TEST_VALUE;
 
     /* test input alignment invalid */
-    uint32_t input_align_fail;
+    uint32_t input_align_fail = 0;
     err = integrity_checker_compute_value(&INTEGRITY_CHECKER_DEV_S, INTEGRITY_CHECKER_MODE_ZERO_COUNT,
                                           &input_align_fail,  sizeof(input),
                                           &output,            sizeof(output), NULL);

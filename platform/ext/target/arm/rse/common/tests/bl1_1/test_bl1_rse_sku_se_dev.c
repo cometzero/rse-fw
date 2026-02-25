@@ -70,7 +70,6 @@ void test_bl1_rse_sku_feature_control(struct test_result_t *ret)
 void test_bl1_rse_sku_ps_fc(struct test_result_t *ret)
 {
     enum tfm_plat_err_t plat_err;
-    enum lcm_error_t lcm_err;
     struct rse_otp_se_dev_control_ps_fc_t se_dev_control_ps_fc = {
         .se_dev_control = RSE_OTP_SE_DEV_CONTROL_PS_FC_VALUE_DISABLED,
         .ps_fc = {
@@ -120,7 +119,6 @@ void test_bl1_rse_sku_ps_fc(struct test_result_t *ret)
     ret->val = TEST_PASSED;
     return;
 }
-
 #endif /* RSE_SKU_ENABLED */
 
 #ifdef RSE_HAS_SE_DEV_SOFT_LCS

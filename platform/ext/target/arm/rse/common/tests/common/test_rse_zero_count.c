@@ -12,7 +12,7 @@
 /* device header */
 #include "integrity_checker_drv.h"
 
-#define TEST_VALUE {10496458194827692257, 4393878607423357066}
+#define TEST_VALUE {10496458194827692257ULL, 4393878607423357066ULL}
 
 /* retieve the software zero counter implementation */
 enum tfm_plat_err_t software_zero_count_compute(uint8_t *buf, size_t buf_len,
