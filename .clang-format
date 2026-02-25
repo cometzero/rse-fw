@@ -42,6 +42,7 @@ BraceWrapping:
     AfterEnum: false
     AfterStruct: false
     AfterUnion: false
+    AfterCaseLabel: true
 
 ## TODO: Decide if these need to be reintroduced in the future
 # AlignConsecutiveDeclarations: # https://clang.llvm.org/docs/ClangFormatStyleOptions.html#alignconsecutivedeclarations
