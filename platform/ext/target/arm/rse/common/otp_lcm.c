@@ -776,8 +776,10 @@ static enum tfm_plat_err_t check_lft_counter(void)
     enum tfm_plat_err_t plat_err;
     uint32_t counter_value;
 
+    assert(P_RSE_OTP_CM_IS_VALID);
+
     /* If the LFT counter should not cause bricking of the device we just return */
-    if (!rse_otp_policy_check(P_RSE_OTP_CM->cm_policies, CM_POLICIES_LFT_COUNTER_MAX_BRICKS_DEVICE)) {
+    if ((P_RSE_OTP_CM != NULL) && !rse_otp_policy_check(P_RSE_OTP_CM->cm_policies, CM_POLICIES_LFT_COUNTER_MAX_BRICKS_DEVICE)) {
         return TFM_PLAT_ERR_SUCCESS;
     }
 
