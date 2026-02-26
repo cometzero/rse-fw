@@ -69,6 +69,10 @@ enum tfm_plat_err_t tfm_attest_hal_get_verification_service(uint32_t *size, uint
     /* TODO: Put some sensible URL here */
     const char verification_service[] = "none";
 
+    if (size == NULL || buf == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
     if (*size < sizeof(verification_service) - 1) {
         return TFM_PLAT_ERR_SYSTEM_ERR;
     }
@@ -100,6 +104,10 @@ enum tfm_plat_err_t tfm_plat_get_implementation_id(uint32_t *size, uint8_t *buf)
 {
     /* TODO: Read SoC Family ID from SoC Identification Area */
     uint32_t dummy_implementation_id = 0xACDCABBA;
+
+    if (size == NULL || buf == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
 
     if (*size < sizeof(dummy_implementation_id)) {
         return TFM_PLAT_ERR_SYSTEM_ERR;
@@ -166,6 +174,10 @@ enum tfm_plat_err_t tfm_attest_hal_get_platform_hash_algo(uint32_t *size, const 
 #else
     static const char hash_algo[] = "not-hash-extended";
 #endif
+
+    if (size == NULL || buf == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
 
     /* Not including the null-terminator. */
     *size = (uint32_t)sizeof(hash_algo) - 1;

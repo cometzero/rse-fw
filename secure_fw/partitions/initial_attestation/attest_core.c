@@ -116,6 +116,10 @@ static enum psa_attest_err_t attest_add_all_sw_components(struct attest_token_en
     int32_t map_label = IAT_SW_COMPONENTS;
     enum psa_attest_err_t err;
 
+    if (token_ctx == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
     cbor_encode_ctx = attest_token_encode_borrow_cbor_cntxt(token_ctx);
 
     err = attest_encode_sw_components_array(cbor_encode_ctx, &map_label, &component_cnt);
@@ -156,6 +160,10 @@ attest_add_implementation_id_claim(struct attest_token_encode_ctx *token_ctx)
     uint32_t size = sizeof(implementation_id);
     struct q_useful_buf_c claim_value;
 
+    if (token_ctx == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
     res_plat = tfm_plat_get_implementation_id(&size, implementation_id);
     if (res_plat != TFM_PLAT_ERR_SUCCESS) {
         return PSA_ATTEST_ERR_CLAIM_UNAVAILABLE;
@@ -184,6 +192,10 @@ static enum psa_attest_err_t attest_add_instance_id_claim(struct attest_token_en
     enum psa_attest_err_t err;
     size_t instance_id_size;
     uint8_t *instance_id_buf;
+
+    if (token_ctx == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
 
     /* Leave the first byte for UEID type byte */
     err = tfm_plat_get_instance_id(&instance_id_size, &instance_id_buf);
@@ -215,6 +227,10 @@ attest_add_security_lifecycle_claim(struct attest_token_encode_ctx *token_ctx)
 {
     enum tfm_security_lifecycle_t security_lifecycle;
 
+    if (token_ctx == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
     /* Use callback function to get it from runtime SW */
     security_lifecycle = tfm_attest_hal_get_security_lifecycle();
 
@@ -245,6 +261,10 @@ attest_add_profile_definition(struct attest_token_encode_ctx *token_ctx)
         0};
     uint32_t size = sizeof(buf) - 1;
     enum tfm_plat_err_t err;
+
+    if (token_ctx == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
 
     err = tfm_attest_hal_get_profile_definition(&size, (uint8_t *)buf);
     if (err != TFM_PLAT_ERR_SUCCESS) {
@@ -288,6 +308,10 @@ attest_add_verification_service(struct attest_token_encode_ctx *token_ctx)
     uint32_t size = sizeof(buf);
     enum tfm_plat_err_t err;
 
+    if (token_ctx == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
     err = tfm_attest_hal_get_verification_service(&size, buf);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return PSA_ATTEST_ERR_GENERAL;
@@ -315,6 +339,10 @@ static enum psa_attest_err_t attest_add_boot_seed_claim(struct attest_token_enco
     enum tfm_plat_err_t res;
     struct q_useful_buf_c claim_value = {0};
 
+    if (token_ctx == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
     /* Use callback function to get it from runtime SW */
     res = tfm_plat_get_boot_seed(sizeof(boot_seed), boot_seed);
     if (res != TFM_PLAT_ERR_SUCCESS) {
@@ -339,6 +367,10 @@ static enum psa_attest_err_t attest_add_caller_id_claim(struct attest_token_enco
 {
     enum psa_attest_err_t res;
     int32_t caller_id;
+
+    if (token_ctx == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
 
     res = attest_get_caller_client_id(&caller_id);
     if (res != PSA_ATTEST_ERR_SUCCESS) {
@@ -365,6 +397,10 @@ static enum psa_attest_err_t attest_add_cert_ref_claim(struct attest_token_encod
     enum tfm_plat_err_t res_plat;
     uint32_t size = sizeof(buf);
     struct q_useful_buf_c claim_value = {0};
+
+    if (token_ctx == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
 
     /* Use callback function to get it from runtime SW */
     res_plat = tfm_plat_get_cert_ref(&size, buf);
@@ -398,6 +434,10 @@ static enum psa_attest_err_t attest_add_hash_algo_claim(struct attest_token_enco
     const char *buf = NULL;
     uint32_t size = 0;
     enum tfm_plat_err_t err;
+
+    if (token_ctx == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
 
     err = tfm_attest_hal_get_platform_hash_algo(&size, &buf);
     if (err != TFM_PLAT_ERR_SUCCESS && buf == NULL) {
@@ -433,6 +473,10 @@ attest_add_platform_config_claim(struct attest_token_encode_ctx *token_ctx)
     enum tfm_plat_err_t res;
     uint32_t size = sizeof(plat_config);
     struct q_useful_buf_c claim_value;
+
+    if (token_ctx == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
 
     res = tfm_attest_hal_get_platform_config(&size, plat_config);
     if (res != TFM_PLAT_ERR_SUCCESS) {
@@ -477,6 +521,10 @@ static enum psa_attest_err_t attest_get_t_cose_algorithm(int32_t *cose_algorithm
     psa_key_attributes_t attr;
     psa_key_handle_t handle = TFM_BUILTIN_KEY_ID_IAK;
     psa_key_type_t key_type;
+
+    if (cose_algorithm_id == NULL) {
+        return PSA_ATTEST_ERR_INVALID_INPUT;
+    }
 
     status = psa_get_key_attributes(handle, &attr);
     if (status != PSA_SUCCESS) {
@@ -576,6 +624,10 @@ static enum psa_attest_err_t attest_create_token(const struct q_useful_buf_c *ch
     int i;
     int32_t cose_algorithm_id;
 
+    if (challenge == NULL || token == NULL || completed_token == NULL) {
+        return PSA_ATTEST_ERR_INVALID_INPUT;
+    }
+
     attest_err = attest_get_t_cose_algorithm(&cose_algorithm_id);
     if (attest_err != PSA_ATTEST_ERR_SUCCESS) {
         return attest_err;
@@ -621,6 +673,10 @@ psa_status_t initial_attest_get_token(const void *challenge_buf, size_t challeng
     struct q_useful_buf token;
     struct q_useful_buf_c completed_token;
 
+    if (challenge_buf == NULL || token_buf == NULL || token_size == NULL) {
+        return PSA_ATTEST_ERR_INVALID_INPUT;
+    }
+
     challenge.ptr = challenge_buf;
     challenge.len = challenge_size;
     token.ptr = token_buf;
@@ -653,6 +709,10 @@ psa_status_t initial_attest_get_token_size(size_t challenge_size, size_t *token_
     struct q_useful_buf_c challenge;
     struct q_useful_buf token;
     struct q_useful_buf_c completed_token;
+
+    if (token_size == NULL) {
+        return PSA_ATTEST_ERR_INVALID_INPUT;
+    }
 
     /* Only the size of the challenge is needed */
     challenge.ptr = NULL;
