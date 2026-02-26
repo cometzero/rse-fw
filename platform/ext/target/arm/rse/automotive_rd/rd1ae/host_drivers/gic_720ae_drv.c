@@ -11,8 +11,7 @@
 #include <stdint.h>
 
 /* Definitions to access GICD and GICR registers. */
-#define GICD_READ_REG(dev, ofs) \
-    *(volatile uint32_t *)((dev)->gicd_base + (ofs))
+#define GICD_READ_REG(dev, ofs) *(volatile uint32_t *)((dev)->gicd_base + (ofs))
 
 #define GICD_WRITE_REG(dev, ofs, val) \
     (*(volatile uint32_t *)((dev)->gicd_base + (ofs))) = (uint32_t)(val)
@@ -21,18 +20,16 @@
     *(volatile uint32_t *)((dev)->gicr_base + (dev)->rdist_sz * (cpu) + (ofs))
 
 #define GICR_WRITE_REG(dev, cpu, ofs, val) \
-    (*(volatile uint32_t *) \
-    ((dev)->gicr_base + (dev)->rdist_sz * (cpu) + (ofs))) = (uint32_t)(val)
+    (*(volatile uint32_t *)((dev)->gicr_base + (dev)->rdist_sz * (cpu) + (ofs))) = (uint32_t)(val)
 
 /* Definitions to calculate SPI register index and bit offset. */
-#define SPI_TO_IVIEWRn_IDX(spi)     ((spi) >> 4)
-#define SPI_TO_IVIEWRnE_IDX(spi)    (((spi) - 4096) >> 4)
-#define SPI_TO_IVIEWRn_BIT(spi)     (((spi) % 16) << 1)
-#define SPI_IS_VALID(spi)           ((spi) >= 32 && (spi) < 992)
-#define SPI_IS_VALID_EXT(spi)       ((spi) >= 4096 && (spi) < 5120)
+#define SPI_TO_IVIEWRn_IDX(spi)  ((spi) >> 4)
+#define SPI_TO_IVIEWRnE_IDX(spi) (((spi) - 4096) >> 4)
+#define SPI_TO_IVIEWRn_BIT(spi)  (((spi) % 16) << 1)
+#define SPI_IS_VALID(spi)        ((spi) >= 32 && (spi) < 992)
+#define SPI_IS_VALID_EXT(spi)    ((spi) >= 4096 && (spi) < 5120)
 
-static int assign_pe_to_view(struct gic_mv_dev_t *dev,
-                             uint32_t mpid, uint8_t view)
+static int assign_pe_to_view(const struct gic_mv_dev_t *dev, uint32_t mpid, uint8_t view)
 {
     uint32_t val;
     uint32_t rdist_id;
@@ -59,8 +56,7 @@ static int assign_pe_to_view(struct gic_mv_dev_t *dev,
     return 0;
 }
 
-static int assign_spi_to_view(struct gic_mv_dev_t *dev,
-                              uint16_t spi, uint8_t view)
+static int assign_spi_to_view(const struct gic_mv_dev_t *dev, uint16_t spi, uint8_t view)
 {
     uint32_t val, offset;
     uint32_t nreg, nbit;
@@ -91,8 +87,7 @@ static int assign_spi_to_view(struct gic_mv_dev_t *dev,
     return 0;
 }
 
-int gic_multiple_view_config_pe(struct gic_mv_dev_t *dev,
-                                struct gic_mv_p2v_map *pe_map,
+int gic_multiple_view_config_pe(const struct gic_mv_dev_t *dev, const struct gic_mv_p2v_map *pe_map,
                                 uint32_t num)
 {
     int ret;
@@ -107,8 +102,7 @@ int gic_multiple_view_config_pe(struct gic_mv_dev_t *dev,
     return 0;
 }
 
-int gic_multiple_view_config_spi(struct gic_mv_dev_t *dev,
-                                 struct gic_mv_i2v_map *spi_map,
+int gic_multiple_view_config_spi(struct gic_mv_dev_t *dev, const struct gic_mv_i2v_map *spi_map,
                                  uint32_t num)
 {
     int ret;
@@ -135,19 +129,19 @@ int gic_multiple_view_config_spi(struct gic_mv_dev_t *dev,
     return 0;
 }
 
-static void gicr_wait_group_not_in_transit(struct gic_mv_dev_t *dev, uint8_t rdist_id)
+static void gicr_wait_group_not_in_transit(const struct gic_mv_dev_t *dev, uint8_t rdist_id)
 {
     uint32_t pwrr;
 
     do {
         pwrr = GICR_READ_REG(dev, rdist_id, GICR_PWRR);
 
-    /* Check group not transitioning: RDGPD == RDGPO */
+        /* Check group not transitioning: RDGPD == RDGPO */
     } while (((pwrr & GICR_PWRR_RDGPD) >> GICR_PWRR_RDGPD_SHIFT) !=
              ((pwrr & GICR_PWRR_RDGPO) >> GICR_PWRR_RDGPO_SHIFT));
 }
 
-static int gic_rdist_pwr_on(struct gic_mv_dev_t *dev, uint8_t rdist_id)
+static int gic_rdist_pwr_on(const struct gic_mv_dev_t *dev, uint8_t rdist_id)
 {
     /* Check if redistributor needs power management */
     if (GICR_READ_REG(dev, rdist_id, GICR_IIDR) < GICR_IIDR_ARM_GIC_720AE)
@@ -164,27 +158,23 @@ static int gic_rdist_pwr_on(struct gic_mv_dev_t *dev, uint8_t rdist_id)
          * Wait until the power on state is reflected.
          * If RDPD == 0 then powered on.
          */
-    } while ((GICR_READ_REG(dev, rdist_id, GICR_PWRR) & GICR_PWRR_RDPD)
-             != GICR_PWRR_ON);
+    } while ((GICR_READ_REG(dev, rdist_id, GICR_PWRR) & GICR_PWRR_RDPD) != GICR_PWRR_ON);
 
     return 0;
 }
 
-int gic_multiple_view_device_probe(struct gic_mv_dev_t *dev,
-                                   uintptr_t base_addr,
-                                   uint16_t view_num,
+int gic_multiple_view_device_probe(struct gic_mv_dev_t *dev, uintptr_t base_addr, uint16_t view_num,
                                    uint16_t rdist_num)
 {
     uint32_t val;
 
-    dev->view_num  = view_num;
+    dev->view_num = view_num;
     dev->rdist_num = rdist_num;
     dev->gicd_base = base_addr;
     dev->gicr_base = base_addr + SI_GICR_OFFSET;
 
     /* Check the GIC version to decide GICR frame size. */
-    val = GICD_READ_REG(dev, GICD_PIDR2) & GICD_PIDR2_ARCH_MASK;
-    val >>= 4;
+    val = (GICD_READ_REG(dev, GICD_PIDR2) & GICD_PIDR2_ARCH_MASK) >> 4;
     if (val == GICD_PIDR2_ARCH_GICv3)
         dev->rdist_sz = SI_GICR_FRAME_SZ_v3;
     else if (val == GICD_PIDR2_ARCH_GICv4)
@@ -203,8 +193,7 @@ int gic_multiple_view_device_probe(struct gic_mv_dev_t *dev,
 
     BOOT_LOG_INF("GIC: Multiple Views Support detected!");
 
-    if (gic_rdist_pwr_on(dev, GICR_CLUS0_ID) ||
-        gic_rdist_pwr_on(dev, GICR_CLUS1_ID) ||
+    if (gic_rdist_pwr_on(dev, GICR_CLUS0_ID) || gic_rdist_pwr_on(dev, GICR_CLUS1_ID) ||
         gic_rdist_pwr_on(dev, GICR_CLUS2_ID)) {
         BOOT_LOG_ERR("GIC: Could not power on redistributor!");
         return -1;

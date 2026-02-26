@@ -35,7 +35,7 @@ static int mhu_scp_rse_systop_on_doorbell_handler(uint32_t value)
 }
 
 /* Function prototype to use for mhu channel vector pointers */
-typedef int (*mhu_vector_t) (uint32_t);
+typedef int (*mhu_vector_t)(uint32_t);
 
 /* Array of function pointers to call if a message is received on a channel */
 static mhu_vector_t mhu_scp_rse_doorbell_vector[MHU_SCP_RSE_CHANNEL_COUNT] = {
@@ -60,12 +60,14 @@ void CMU_MHU4_Receiver_Handler(void)
 
             /* If no handler for channel then enter error state. */
             if (mhu_scp_rse_doorbell_vector[ch] == NULL) {
-                while (1) {};
+                while (1) {
+                };
             }
             /* Call the vector function for this channel */
             status = mhu_scp_rse_doorbell_vector[ch](value);
-            if (status != 0){
-                while (1) {};
+            if (status != 0) {
+                while (1) {
+                };
             }
 
             /* Update mask value to clear the doorbell */
@@ -78,10 +80,11 @@ void CMU_MHU4_Receiver_Handler(void)
     mhu_v3_x_doorbell_clear(&MHU_SCP_TO_RSE_DEV, ch, mask);
 }
 
-int32_t interrupts_bl2_init(void) {
+int32_t interrupts_bl2_init(void)
+{
     /* Register interrupt handler for SCP to RSE MHUv3 */
     NVIC_SetVector(CMU_MHU4_Receiver_IRQn, (uintptr_t)CMU_MHU4_Receiver_Handler);
-    if (NVIC_GetVector(CMU_MHU4_Receiver_IRQn) != CMU_MHU4_Receiver_Handler) {
+    if (NVIC_GetVector(CMU_MHU4_Receiver_IRQn) != (uintptr_t)CMU_MHU4_Receiver_Handler) {
         return 1;
     }
     return 0;
