@@ -187,7 +187,7 @@ python3 -m venv ${BUILD_DIR}/venv
 source ${BUILD_DIR}/venv/bin/activate
 python3 -m pip install uv
 python3 -m uv pip install -r ${SOURCE_DIR}/tools/requirements.txt
-python3 -m uv pip install ${SOURCE_DIR} || true
+python3 -m uv pip install --force-reinstall ${SOURCE_DIR} || true
 
 # Make sure if any build argument uses ${SOURCE_DIR} or variants it gets
 # expanded at this point. Required when trying to build_in_docker.sh
