@@ -6,7 +6,7 @@
  */
 #include "cc3xx_opaque_keys.h"
 #include "crypto_opaque_key_ids.h"
-#include "kmu_drv.h"
+#include "rse_kmu_slot_ids.h"
 #include "psa/crypto.h"
 
 /**
@@ -29,34 +29,62 @@ inline size_t cc3xx_get_opaque_key_buffer_size(mbedtls_svc_key_id_t key) {
  * @param[in] mbedtls_svc_key_id_t      The opaque key ID.
  * @return uint32_t                     The HW key slot ID.
  */
-inline uint32_t cc3xx_get_builtin_key(mbedtls_svc_key_id_t key) {
-    psa_key_id_t key_id = MBEDTLS_SVC_KEY_ID_GET_KEY_ID(key);
+inline uint32_t cc3xx_get_builtin_key(mbedtls_svc_key_id_t key)
+{
+    const psa_key_id_t key_id = MBEDTLS_SVC_KEY_ID_GET_KEY_ID(key);
 
     switch (key_id) {
+
     case PSA_OPAQUE_KEY_ID_KRTL:
         return KMU_HW_SLOT_KRTL;
-
     case PSA_OPAQUE_KEY_ID_HUK:
         return KMU_HW_SLOT_HUK;
-
     case PSA_OPAQUE_KEY_ID_GUK:
         return KMU_HW_SLOT_GUK;
-
     case PSA_OPAQUE_KEY_ID_KP_CM:
         return KMU_HW_SLOT_KP_CM;
-
     case PSA_OPAQUE_KEY_ID_KCE_CM:
         return KMU_HW_SLOT_KCE_CM;
-
     case PSA_OPAQUE_KEY_ID_KP_DM:
         return KMU_HW_SLOT_KP_DM;
-
     case PSA_OPAQUE_KEY_ID_KCE_DM:
         return KMU_HW_SLOT_KCE_DM;
-    }
-
-    if ((key_id >= PSA_OPAQUE_KEY_ID_USER_SLOT_MIN) && (key_id <= PSA_OPAQUE_KEY_ID_USER_SLOT_MAX)) {
-        return KMU_USER_SLOT_MIN + (key_id - PSA_OPAQUE_KEY_ID_USER_SLOT_MIN);
+    case PSA_OPAQUE_KEY_ID_TRAM_KEY:
+        return RSE_KMU_SLOT_TRAM_KEY;
+    case PSA_OPAQUE_KEY_ID_VHUK:
+        return RSE_KMU_SLOT_VHUK;
+    case PSA_OPAQUE_KEY_ID_IAK_SEED:
+        return RSE_KMU_SLOT_IAK_SEED;
+#ifdef RSE_BOOT_KEYS_CCA
+    case PSA_OPAQUE_KEY_ID_DAK_SEED:
+        return RSE_KMU_SLOT_DAK_SEED;
+#endif
+#ifdef RSE_BOOT_KEYS_DPE
+    case PSA_OPAQUE_KEY_ID_ROT_CDI:
+        return RSE_KMU_SLOT_ROT_CDI;
+#endif
+    case PSA_OPAQUE_KEY_ID_MASTER_KEY:
+        return RSE_KMU_SLOT_MASTER_KEY;
+    case PSA_OPAQUE_KEY_ID_PROVISIONING_KEY:
+        return RSE_KMU_SLOT_PROVISIONING_KEY;
+    case PSA_OPAQUE_KEY_ID_EXPORT_KEY:
+        return RSE_KMU_SLOT_EXPORT_KEY;
+    case PSA_OPAQUE_KEY_ID_CM_IMAGE_ENCRYPTION_KEY:
+        return RSE_KMU_SLOT_CM_IMAGE_ENCRYPTION_KEY;
+    case PSA_OPAQUE_KEY_ID_DM_IMAGE_ENCRYPTION_KEY:
+        return RSE_KMU_SLOT_DM_IMAGE_ENCRYPTION_KEY;
+    case PSA_OPAQUE_KEY_ID_CC3XX_PKA_SRAM_ENCRYPTION_KEY:
+        return RSE_KMU_SLOT_CC3XX_PKA_SRAM_ENCRYPTION_KEY;
+    case PSA_OPAQUE_KEY_ID_SECURE_SIC_ENCRYPTION_KEY:
+        return RSE_KMU_SLOT_SECURE_SIC_ENCRYPTION_KEY;
+    case PSA_OPAQUE_KEY_ID_NON_SECURE_SIC_ENCRYPTION_KEY:
+        return RSE_KMU_SLOT_NON_SECURE_SIC_ENCRYPTION_KEY;
+#ifdef RSE_BOOT_KEYS_BINDING
+    case PSA_OPAQUE_KEY_ID_SECURE_BINDING_KEY:
+        return RSE_KMU_SLOT_SECURE_BINDING_KEY;
+#endif
+    default:
+        break;
     }
 
     return CC3XX_OPAQUE_KEY_ID_INVALID;
@@ -69,35 +97,83 @@ inline uint32_t cc3xx_get_builtin_key(mbedtls_svc_key_id_t key) {
  * @param[in] hw_key_i              The HW key slot ID.
  * @return mbedtls_svc_key_id_t     The opaque key ID.
  */
-inline mbedtls_svc_key_id_t cc3xx_get_opaque_key(uint32_t hw_key_id) {
+inline mbedtls_svc_key_id_t cc3xx_get_opaque_key(uint32_t hw_key_id)
+{
     psa_key_id_t key_id = CC3XX_OPAQUE_KEY_ID_INVALID;
 
     switch (hw_key_id) {
+
     case KMU_HW_SLOT_KRTL:
         key_id = PSA_OPAQUE_KEY_ID_KRTL;
         break;
     case KMU_HW_SLOT_HUK:
         key_id = PSA_OPAQUE_KEY_ID_HUK;
         break;
-    case KMU_HW_SLOT_GUK :
+    case KMU_HW_SLOT_GUK:
         key_id = PSA_OPAQUE_KEY_ID_GUK;
         break;
-    case KMU_HW_SLOT_KP_CM :
+    case KMU_HW_SLOT_KP_CM:
         key_id = PSA_OPAQUE_KEY_ID_KP_CM;
         break;
-    case KMU_HW_SLOT_KCE_CM :
+    case KMU_HW_SLOT_KCE_CM:
         key_id = PSA_OPAQUE_KEY_ID_KCE_CM;
         break;
-    case KMU_HW_SLOT_KP_DM :
+    case KMU_HW_SLOT_KP_DM:
         key_id = PSA_OPAQUE_KEY_ID_KP_DM;
         break;
-    case KMU_HW_SLOT_KCE_DM :
+    case KMU_HW_SLOT_KCE_DM:
         key_id = PSA_OPAQUE_KEY_ID_KCE_DM;
         break;
-    }
-
-    if ((hw_key_id >= KMU_USER_SLOT_MIN ) && (hw_key_id <= KMU_USER_SLOT_MAX)) {
-        key_id = PSA_OPAQUE_KEY_ID_USER_SLOT_MIN + (hw_key_id - KMU_USER_SLOT_MIN);
+    case RSE_KMU_SLOT_TRAM_KEY:
+        key_id = PSA_OPAQUE_KEY_ID_TRAM_KEY;
+        break;
+    case RSE_KMU_SLOT_VHUK:
+        key_id = PSA_OPAQUE_KEY_ID_VHUK;
+        break;
+    case RSE_KMU_SLOT_IAK_SEED:
+        key_id = PSA_OPAQUE_KEY_ID_IAK_SEED;
+        break;
+#ifdef RSE_BOOT_KEYS_CCA
+    case RSE_KMU_SLOT_DAK_SEED:
+        key_id = PSA_OPAQUE_KEY_ID_DAK_SEED;
+        break;
+#endif
+#ifdef RSE_BOOT_KEYS_DPE
+    case RSE_KMU_SLOT_ROT_CDI:
+        key_id = PSA_OPAQUE_KEY_ID_ROT_CDI;
+        break;
+#endif
+    case RSE_KMU_SLOT_MASTER_KEY:
+        key_id = PSA_OPAQUE_KEY_ID_MASTER_KEY;
+        break;
+    case RSE_KMU_SLOT_PROVISIONING_KEY:
+        key_id = PSA_OPAQUE_KEY_ID_PROVISIONING_KEY;
+        break;
+    case RSE_KMU_SLOT_EXPORT_KEY:
+        key_id = PSA_OPAQUE_KEY_ID_EXPORT_KEY;
+        break;
+    case RSE_KMU_SLOT_CM_IMAGE_ENCRYPTION_KEY:
+        key_id = PSA_OPAQUE_KEY_ID_CM_IMAGE_ENCRYPTION_KEY;
+        break;
+    case RSE_KMU_SLOT_DM_IMAGE_ENCRYPTION_KEY:
+        key_id = PSA_OPAQUE_KEY_ID_DM_IMAGE_ENCRYPTION_KEY;
+        break;
+    case RSE_KMU_SLOT_CC3XX_PKA_SRAM_ENCRYPTION_KEY:
+        key_id = PSA_OPAQUE_KEY_ID_CC3XX_PKA_SRAM_ENCRYPTION_KEY;
+        break;
+    case RSE_KMU_SLOT_SECURE_SIC_ENCRYPTION_KEY:
+        key_id = PSA_OPAQUE_KEY_ID_SECURE_SIC_ENCRYPTION_KEY;
+        break;
+    case RSE_KMU_SLOT_NON_SECURE_SIC_ENCRYPTION_KEY:
+        key_id = PSA_OPAQUE_KEY_ID_NON_SECURE_SIC_ENCRYPTION_KEY;
+        break;
+#ifdef RSE_BOOT_KEYS_BINDING
+    case RSE_KMU_SLOT_SECURE_BINDING_KEY:
+        key_id = PSA_OPAQUE_KEY_ID_SECURE_BINDING_KEY;
+        break;
+#endif
+    default:
+        break;
     }
 
     return mbedtls_svc_key_id_make(0, key_id);
