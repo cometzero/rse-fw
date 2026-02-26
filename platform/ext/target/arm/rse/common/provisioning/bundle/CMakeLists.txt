@@ -386,6 +386,7 @@ if (TFM_DUMMY_PROVISIONING)
     endif()
 
     set(CM_BUNDLE_SCRIPT_DEPS
+        dma_icses
         ${CMAKE_BINARY_DIR}/bin/otp_dma_ics.bin
         ${TFM_BL2_ENCRYPTION_KEY_PATH}
     )
