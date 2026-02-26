@@ -36,6 +36,7 @@ target_compile_definitions(tfm_test_suite_attestation_ns
     PRIVATE
         DOMAIN_NS=1
         $<$<BOOL:${SYMMETRIC_INITIAL_ATTESTATION}>:SYMMETRIC_INITIAL_ATTESTATION>
+        $<$<BOOL:${DUMP_TOKEN}>:DUMP_TOKEN>
     INTERFACE
         TEST_NS_ATTESTATION
 )

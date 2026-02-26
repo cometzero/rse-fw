@@ -33,6 +33,7 @@ target_include_directories(tfm_test_suite_attestation_s
 target_compile_definitions(tfm_test_suite_attestation_s
     PRIVATE
         $<$<BOOL:${SYMMETRIC_INITIAL_ATTESTATION}>:SYMMETRIC_INITIAL_ATTESTATION>
+        $<$<BOOL:${DUMP_TOKEN}>:DUMP_TOKEN>
     INTERFACE
         TEST_S_ATTESTATION
 )
