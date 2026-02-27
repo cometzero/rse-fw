@@ -114,7 +114,7 @@ static enum tfm_plat_err_t get_tcg_insecure_lifecycle(struct security_config *se
     memcpy(&security_config->security_config_data.name, tcg_insecure_lifecycle_name,
            security_config->security_config_data.name_length);
 
-    security_config->security_config_data.data_length = sizeof(uint8_t);
+    security_config->security_config_data.config_data_length = sizeof(uint8_t);
     security_config->security_config_data.config_data[0] = (uint8_t)tcg_insecure_lifecycle;
 
     return TFM_PLAT_ERR_SUCCESS;
@@ -168,9 +168,9 @@ static enum tfm_plat_err_t get_arm_otp_code(struct security_config *security_con
 
     assert(sizeof(struct arm_otp_code) <= MAX_SECURITY_CONFIG_DATA_LEN);
 
-    security_config->security_config_data.data_length = sizeof(struct arm_otp_code);
+    security_config->security_config_data.config_data_length = sizeof(struct arm_otp_code);
     memcpy(security_config->security_config_data.config_data, &arm_otp_code,
-           security_config->security_config_data.data_length);
+           security_config->security_config_data.config_data_length);
 
     return TFM_PLAT_ERR_SUCCESS;
 }
@@ -214,7 +214,7 @@ static enum tfm_plat_err_t get_tcg_debug(struct security_config *security_config
     memcpy(&security_config->security_config_data.name, tcg_debug_name,
            security_config->security_config_data.name_length);
 
-    security_config->security_config_data.data_length = sizeof(uint8_t);
+    security_config->security_config_data.config_data_length = sizeof(uint8_t);
     security_config->security_config_data.config_data[0] = (uint8_t)tcg_debug;
 
     return TFM_PLAT_ERR_SUCCESS;
@@ -335,7 +335,7 @@ static enum tfm_plat_err_t get_arm_rotpk_data(struct security_config *security_c
             return TFM_PLAT_ERR_MAX_VALUE;
         }
 
-        security_config[i].security_config_data.data_length = sizeof(struct arm_rotpk_data);
+        security_config[i].security_config_data.config_data_length = sizeof(struct arm_rotpk_data);
         memcpy(security_config[i].security_config_data.config_data, &arm_rotpk_data[i],
                sizeof(struct arm_rotpk_data));
 
