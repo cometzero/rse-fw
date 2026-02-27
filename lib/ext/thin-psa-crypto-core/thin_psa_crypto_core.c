@@ -778,11 +778,14 @@ EXTERNAL_PSA_API(psa_key_derivation_input_bytes,
 
     /* Check buffer overflow */
     assert(data_length <= ctx_input_max_size);
-
-    memcpy(ctx->inputs + ctx_input_offset, data, data_length);
-
-    *ctx_input_length = data_length;
-    *ctx_input_provided = true;
+    if (data_length <= ctx_input_max_size) {
+        memcpy(ctx->inputs + ctx_input_offset, data, data_length);
+        *ctx_input_length = data_length;
+        *ctx_input_provided = true;
+    } else {
+        *ctx_input_length = 0;
+        *ctx_input_provided = false;
+    }
 #endif /* PSA_WANT_ALG_SP800_108_COUNTER_CMAC */
 
     return PSA_SUCCESS;
@@ -798,7 +801,7 @@ EXTERNAL_PSA_API(psa_key_derivation_output_bytes,
 
 #ifdef PSA_WANT_ALG_SP800_108_COUNTER_CMAC
     psa_sp800_108_cmac_key_derivation_t *ctx = &operation->ctx.sp800_108_cmac;
-    uint8_t *k0_input = &ctx->inputs[SP800_108_INTERATION_COUNTER_SIZE];
+    const uint8_t *k0_input = &ctx->inputs[SP800_108_INTERATION_COUNTER_SIZE];
     const size_t k0_input_size = ctx->label_length +
                                  SP800_108_NULL_BYTE_SIZE +
                                  ctx->context_length +
