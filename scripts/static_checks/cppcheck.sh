@@ -14,17 +14,17 @@ source ${SOURCE_DIR}/tools/util.sh
 
 if ! test -e ${BUILD_DIR}/bin
 then
-    echo "Skipped - BUILD_DIR not found"
+    echo "Skipped - ${BUILD_DIR}/bin does not exist"
     exit 0
 fi
 
 if ! command -v cppcheck &> /dev/null
 then
-    echo "Skipped - cppcheck not found"
+    echo "Skipped - cppcheck not found on path"
     exit 0
 fi
 
-FILTERED_COMMANDS_FILE=$(mktemp --suffix='.json')
+FILTERED_COMMANDS_FILE="${FILTERED_COMMANDS_FILE:-$(mktemp --suffix='.json')}"
 CHANGED_FILES="$(get_repo_changes name-only "${GIT_BEFORE_TAG}" "${GIT_TAG}")"
 
 jq --rawfile files <(echo "${CHANGED_FILES}") '
@@ -38,25 +38,32 @@ jq --rawfile files <(echo "${CHANGED_FILES}") '
 
 if test "$(jq length ${FILTERED_COMMANDS_FILE})" -ne 0
 then
-    cppcheck \
-        --error-exitcode=1 \
-        --enable=all \
-        --library=${SCRIPT_DIR}/arm-cortex-m.cfg \
-        --inline-suppr \
-        --project=${FILTERED_COMMANDS_FILE} \
-        --quiet \
-        --suppress=checkersReport \
-        --suppress=variableScope \
-        --suppress=preprocessorErrorDirective:*/tfm_spm_log.h:34 \
-        --suppress=preprocessorErrorDirective:*/cmsis_compiler.h:279 \
-        --suppress=preprocessorErrorDirective:*/check_config.h:35 \
-        --suppress=missingIncludeSystem \
-        --suppress=unmatchedSuppression \
-        --suppress=missingInclude:*/tfm_core.h:11 \
-        --suppress=missingInclude:*/tfm_secure_api.h:11 \
-        --suppress=unusedFunction \
-        --suppress=redundantInitialization:*/security_cnt.c \
-        --suppress=unreadVariable:*/tfm_crypto_func_api.c \
-        --suppress=unreadVariable:*/tfm_crypto_secure_api.c \
+    CPPCHECK_CMD=(
+        cppcheck
+        --error-exitcode=1
+        --enable=all
+        --library=${SCRIPT_DIR}/arm-cortex-m.cfg
+        --inline-suppr
+        --project=${FILTERED_COMMANDS_FILE}
+        --quiet
+        --suppress=checkersReport
+        --suppress=variableScope
+        --suppress=preprocessorErrorDirective:*/tfm_spm_log.h:34
+        --suppress=preprocessorErrorDirective:*/cmsis_compiler.h:279
+        --suppress=preprocessorErrorDirective:*/check_config.h:35
+        --suppress=missingIncludeSystem
+        --suppress=unmatchedSuppression
+        --suppress=missingInclude:*/tfm_core.h:11
+        --suppress=missingInclude:*/tfm_secure_api.h:11
+        --suppress=unusedFunction
+        --suppress=redundantInitialization:*/security_cnt.c
+        --suppress=unreadVariable:*/tfm_crypto_func_api.c
+        --suppress=unreadVariable:*/tfm_crypto_secure_api.c
         --suppress=preprocessorErrorDirective:*/mldsa/src/ct.h:362
+    )
+
+    printf 'Running command:\n%s\n\n' "${CPPCHECK_CMD[*]}"
+    "${CPPCHECK_CMD[@]}"
+else
+    echo "FILTERED_COMMANDS_FILE is empty, not running cppcheck"
 fi
