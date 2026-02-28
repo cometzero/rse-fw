@@ -677,24 +677,19 @@ EXTERNAL_PSA_API(psa_mac_compute,
 
 }
 
+#ifdef PSA_WANT_ALG_SP800_108_COUNTER_CMAC
 psa_status_t psa_key_derivation_setup(psa_key_derivation_operation_t *operation,
                                       psa_algorithm_t alg)
 {
     assert(operation != NULL);
     assert(alg == PSA_ALG_SP800_108_COUNTER_CMAC);
 
-#ifdef PSA_WANT_ALG_SP800_108_COUNTER_CMAC
     /* Ensure all of the context is zeroized */
     memset(operation, 0, sizeof(*operation));
 
     operation->alg = alg;
 
     return PSA_SUCCESS;
-
-#else /* PSA_WANT_ALG_SP800_108_COUNTER_CMAC */
-    FATAL_ERR(PSA_ERROR_NOT_SUPPORTED);
-    return PSA_ERROR_NOT_SUPPORTED;
-#endif /* PSA_WANT_ALG_SP800_108_COUNTER_CMAC */
 }
 
 psa_status_t psa_key_derivation_set_capacity(
@@ -714,10 +709,8 @@ psa_status_t psa_key_derivation_set_capacity(
 
     operation->capacity = capacity;
 
-#ifdef PSA_WANT_ALG_SP800_108_COUNTER_CMAC
     psa_sp800_108_cmac_key_derivation_t *ctx = &operation->ctx.sp800_108_cmac;
     ctx->L_bits = capacity * 8;
-#endif /* PSA_WANT_ALG_SP800_108_COUNTER_CMAC */
 
     return PSA_SUCCESS;
 }
@@ -729,7 +722,6 @@ EXTERNAL_PSA_API(psa_key_derivation_input_key,
     assert(operation->alg == PSA_ALG_SP800_108_COUNTER_CMAC);
     assert(step == PSA_KEY_DERIVATION_INPUT_SECRET);
 
-#ifdef PSA_WANT_ALG_SP800_108_COUNTER_CMAC
     psa_sp800_108_cmac_key_derivation_t *ctx = &operation->ctx.sp800_108_cmac;
 
     /* The key must be provided before label and context */
@@ -738,7 +730,6 @@ EXTERNAL_PSA_API(psa_key_derivation_input_key,
 
     ctx->key_provided = true;
     ctx->key = key;
-#endif /* PSA_WANT_ALG_SP800_108_COUNTER_CMAC */
 
     return PSA_SUCCESS;
 }
@@ -755,7 +746,6 @@ EXTERNAL_PSA_API(psa_key_derivation_input_bytes,
         return PSA_SUCCESS;
     }
 
-#ifdef PSA_WANT_ALG_SP800_108_COUNTER_CMAC
     psa_sp800_108_cmac_key_derivation_t *ctx = &operation->ctx.sp800_108_cmac;
     const size_t ctx_input_offset = (step == PSA_KEY_DERIVATION_INPUT_LABEL) ?
                                         SP800_108_INPUT_LABEL_OFFSET(ctx) :
@@ -786,7 +776,6 @@ EXTERNAL_PSA_API(psa_key_derivation_input_bytes,
         *ctx_input_length = 0;
         *ctx_input_provided = false;
     }
-#endif /* PSA_WANT_ALG_SP800_108_COUNTER_CMAC */
 
     return PSA_SUCCESS;
 }
@@ -799,7 +788,6 @@ EXTERNAL_PSA_API(psa_key_derivation_output_bytes,
     assert(operation->alg == PSA_ALG_SP800_108_COUNTER_CMAC);
     assert(output_length <= operation->capacity);
 
-#ifdef PSA_WANT_ALG_SP800_108_COUNTER_CMAC
     psa_sp800_108_cmac_key_derivation_t *ctx = &operation->ctx.sp800_108_cmac;
     const uint8_t *k0_input = &ctx->inputs[SP800_108_INTERATION_COUNTER_SIZE];
     const size_t k0_input_size = ctx->label_length +
@@ -875,7 +863,6 @@ EXTERNAL_PSA_API(psa_key_derivation_output_bytes,
     ctx->counter = (unaligned_block_size > 0) ?
                         ctx->counter + num_blocks - 1:
                         ctx->counter + num_blocks;
-#endif /* PSA_WANT_ALG_SP800_108_COUNTER_CMAC */
 
     operation->capacity -= output_length;
 
@@ -891,6 +878,7 @@ psa_status_t psa_key_derivation_abort(psa_key_derivation_operation_t *operation)
 
     return PSA_SUCCESS;
 }
+#endif /* PSA_WANT_ALG_SP800_108_COUNTER_CMAC */
 
 /**
  * The key management subsystem is simplified to support only the key encodings
