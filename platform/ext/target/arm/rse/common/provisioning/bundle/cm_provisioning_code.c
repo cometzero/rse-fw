@@ -160,8 +160,6 @@ enum tfm_plat_err_t do_cm_provision(void) {
         ERROR("KRTL Usage counter %d above the limit of %d\r\n",
                 krtl_usage_counter, RSE_ACCEPTABLE_MAX_KRTL_USAGE_VALUE);
         return TFM_PLAT_ERR_SET_OTP_COUNTER_MAX_VALUE;
-    } else if (krtl_usage_counter > 0) {
-        WARN("KTRL Usage counter expected to be 0, but read as %d", krtl_usage_counter);
     }
 
     INFO("Provisioning GUK\n");
