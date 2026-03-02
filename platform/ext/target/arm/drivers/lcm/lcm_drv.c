@@ -848,9 +848,17 @@ static enum lcm_error_t write_zero_count_if_needed(struct lcm_dev_t *dev,
 
 #ifdef LCM_HAS_WRITE_HW_KEY_VERIFY
 static enum lcm_error_t otp_write_hw_key_with_verify(struct lcm_dev_t *dev, uint32_t offset,
-                                                     uint32_t len, uint32_t *p_buf_word)
+                                                     uint32_t len, const uint8_t *buf)
 {
     struct _lcm_reg_map_t *p_lcm = (struct _lcm_reg_map_t *)dev->cfg->base;
+    uint32_t *p_buf_word = (uint32_t *)buf;
+    enum lcm_error_t err;
+
+    /* Write the zero count if needed */
+    err = write_zero_count_if_needed(dev, offset, len, buf);
+    if (err != LCM_ERROR_NONE) {
+        return err;
+    }
 
     /* Clear verify field and disable hw key writes verified to allow actual write */
     p_lcm->write_hw_key_verify = 0 << LCM_WRITE_HW_KEY_VERIFY_ENABLE_OFFSET;
@@ -875,6 +883,42 @@ static enum lcm_error_t otp_write_hw_key_with_verify(struct lcm_dev_t *dev, uint
 }
 #endif
 
+static enum lcm_error_t otp_write_no_hw_key_verify(struct lcm_dev_t *dev, uint32_t offset,
+                                                   uint32_t len, const uint8_t *buf)
+{
+    struct _lcm_reg_map_t *p_lcm = (struct _lcm_reg_map_t *)dev->cfg->base;
+    uint32_t idx;
+    enum lcm_error_t err;
+    uint32_t *p_buf_word = (uint32_t *)buf;
+
+    for (idx = 0; idx < len / sizeof(uint32_t); idx++) {
+        if (p_buf_word[idx] !=
+            (p_buf_word[idx] | p_lcm->raw_otp[(offset / sizeof(uint32_t)) + idx])) {
+            NONFATAL_ERR(LCM_ERROR_OTP_WRITE_INVALID_WRITE);
+            return LCM_ERROR_OTP_WRITE_INVALID_WRITE;
+        }
+    }
+
+    /* Write the zero count if needed */
+    err = write_zero_count_if_needed(dev, offset, len, buf);
+    if (err != LCM_ERROR_NONE) {
+        return err;
+    }
+
+    /* Perform the actual write */
+    otp_write_unchecked(dev, offset, len, p_buf_word);
+
+    /* Verify the write is correct */
+    for (idx = 0; idx < len / sizeof(uint32_t); idx++) {
+        if (p_buf_word[idx] != p_lcm->raw_otp[(offset / sizeof(uint32_t)) + idx]) {
+            NONFATAL_ERR(LCM_ERROR_OTP_WRITE_WRITE_VERIFY_FAIL);
+            return LCM_ERROR_OTP_WRITE_WRITE_VERIFY_FAIL;
+        }
+    }
+
+    return LCM_ERROR_NONE;
+}
+
 /* Armclang attempts to inline this function, which causes huge code size
  * increases. It is marked as __attribute__((noinline)) explicitly to prevent
  * this.
@@ -883,11 +927,8 @@ __attribute__((noinline))
 enum lcm_error_t lcm_otp_write(struct lcm_dev_t *dev, uint32_t offset, uint32_t len,
                                const uint8_t *buf)
 {
-    enum lcm_error_t err;
-    struct _lcm_reg_map_t *p_lcm = (struct _lcm_reg_map_t *)dev->cfg->base;
     uint32_t *p_buf_word = (uint32_t *)buf;
     uint32_t otp_size;
-    uint32_t idx;
 
     if (!is_pointer_word_aligned(p_buf_word)) {
         FATAL_ERR(LCM_ERROR_OTP_WRITE_INVALID_ALIGNMENT);
@@ -911,39 +952,14 @@ enum lcm_error_t lcm_otp_write(struct lcm_dev_t *dev, uint32_t offset, uint32_t 
         return LCM_ERROR_OTP_WRITE_INVALID_OFFSET;
     }
 
-    for (idx = 0; idx < len / sizeof(uint32_t); idx++) {
-        if (p_buf_word[idx] != (p_buf_word[idx] | p_lcm->raw_otp[(offset / sizeof(uint32_t)) + idx])) {
-            NONFATAL_ERR(LCM_ERROR_OTP_WRITE_INVALID_WRITE);
-            return LCM_ERROR_OTP_WRITE_INVALID_WRITE;
-        }
-    }
-
-    /* Write the zero count if needed */
-    err = write_zero_count_if_needed(dev, offset, len, buf);
-    if (err != LCM_ERROR_NONE) {
-        return err;
-    }
-
 #ifdef LCM_HAS_WRITE_HW_KEY_VERIFY
     if (offset <= offsetof(struct lcm_otp_layout_t, kce_dm)) {
-        return otp_write_hw_key_with_verify(dev, offset, len, p_buf_word);
+        return otp_write_hw_key_with_verify(dev, offset, len, buf);
     }
 #endif
 
-    /* Perform the actual write */
-    otp_write_unchecked(dev, offset, len, p_buf_word);
-
-    /* Verify the write is correct */
-    for (idx = 0; idx < len / sizeof(uint32_t); idx++) {
-        if (p_buf_word[idx] != p_lcm->raw_otp[(offset / sizeof(uint32_t)) + idx]) {
-            NONFATAL_ERR(LCM_ERROR_OTP_WRITE_WRITE_VERIFY_FAIL);
-            return LCM_ERROR_OTP_WRITE_WRITE_VERIFY_FAIL;
-        }
-    }
-
-    return LCM_ERROR_NONE;
+    return otp_write_no_hw_key_verify(dev, offset, len, buf);
 }
-
 
 /* Armclang attempts to inline this function, which causes huge code size
  * increases. It is marked as __attribute__((noinline)) explicitly to prevent
