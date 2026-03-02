@@ -48,6 +48,8 @@ static int get_and_verify_certificate_chain(int in_handle,
         TEST_LOG("DPE certificate chain verification failed");
         return -1;
     }
+
+    return err;
 }
 
 static int get_and_verify_leaf_certificate(int in_handle,
@@ -93,6 +95,8 @@ static int get_and_verify_leaf_certificate(int in_handle,
         TEST_LOG("DPE public key unregistration failed");
         return -1;
     }
+
+    return err;
 }
 
 /*
