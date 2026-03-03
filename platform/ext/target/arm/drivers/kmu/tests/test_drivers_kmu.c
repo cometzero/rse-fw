@@ -178,7 +178,7 @@ static void test_drivers_kmu_set_key_export_config_null_check(struct test_result
 static void test_drivers_kmu_set_key_export_config_unsupported_slot(struct test_result_t *ret)
 {
     enum kmu_error_t err = KMU_ERROR_FORCE_UINT_SIZE;
-    struct kmu_key_export_config_t dummy_config;
+    struct kmu_key_export_config_t dummy_config = {0};
 
     err = kmu_set_key_export_config(&KMU_DEV_S, UNSUPPORTED_SLOT, &dummy_config);
     TEST_FMT_ASSERT(err == KMU_ERROR_INVALID_SLOT,
