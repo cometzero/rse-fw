@@ -350,7 +350,7 @@ enum tfm_plat_err_t gpt_table_get_entry_by_name(const gpt_table_t *table,
 
     entry_ptr = (uint8_t *)table->entries;
     for (idx = 0; idx < table->entry_count; idx++, entry_ptr += table->entry_size) {
-        if (gpt_strncmp((const gpt_entry_t *)entry_ptr, (const uint8_t *)name,
+        if (gpt_strncmp((const gpt_entry_t *)entry_ptr, name,
                         name_size) == TFM_PLAT_ERR_SUCCESS) {
             *entry = (const gpt_entry_t *)entry_ptr;
             return TFM_PLAT_ERR_SUCCESS;
