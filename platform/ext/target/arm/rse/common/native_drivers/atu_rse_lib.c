@@ -15,12 +15,6 @@
 #include "atu_rse_drv.h"
 #include "atu_rse_lib.h"
 
-#if defined(ATU_STATIC_SLOT_COUNT) && (ATU_STATIC_SLOT_COUNT > 0)
-#define ATU_STATIC_CFG_ENABLED    1
-#else
-#define ATU_STATIC_CFG_ENABLED    0
-#endif
-
 #if ATU_DYNAMIC_CFG_ENABLED
 
 #define ATU_INVALID_U8             0xFFU
@@ -269,9 +263,8 @@ static enum atu_error_t atu_slot_alloc_any(struct atu_dev_t *dev, uint8_t *slot_
         return ATU_ERR_MEM_INVALID_ARG;
     }
 
-    for (uint8_t idx = ATU_DYN_SLOT_START;
-         idx < (uint8_t)(ATU_DYN_SLOT_START + ATU_DYN_SLOT_COUNT);
-         idx++) {
+    for (uint8_t idx = dev->cfg->dynamic_slot_start;
+         idx < (uint8_t)(dev->cfg->dynamic_slot_start + dev->cfg->number_dynamic_slots); idx++) {
 
         if (((p_atu->atuc >> idx) & 1U) == 0U) {
             *slot_idx = idx;
@@ -361,7 +354,7 @@ static enum atu_error_t atu_mem_alloc_init(struct atu_lib_t *atu)
         }
 
         /* Init per-slot tracking */
-        for (uint8_t s = 0; s < (uint8_t)ATU_DYN_SLOT_COUNT; s++) {
+        for (uint8_t s = 0; s < (uint8_t)atu->dev->cfg->number_dynamic_slots; s++) {
             las->slot_start_win[s] = ATU_INVALID_U8;
             las->slot_end_win[s] = ATU_INVALID_U8;
             las->window_refcnt[s] = 0U;
@@ -374,13 +367,6 @@ static enum atu_error_t atu_mem_alloc_init(struct atu_lib_t *atu)
 
 static enum atu_error_t atu_dyn_cfg_init(struct atu_lib_t *atu)
 {
-    uint8_t hw_avail_count = atu_rse_get_supported_region_count(atu->dev);
-
-    if ((ATU_DYN_SLOT_START >= hw_avail_count) ||
-        ((uint32_t)ATU_DYN_SLOT_START + (uint32_t)ATU_DYN_SLOT_COUNT > (uint32_t)hw_avail_count)) {
-        return ATU_ERR_SLOT_NOT_AVAIL;
-    }
-
     return atu_mem_alloc_init(atu);
 }
 
@@ -480,8 +466,8 @@ static enum atu_error_t check_log_overlap(struct atu_dev_t *dev,
     uint32_t region_log_start = 0;
     uint32_t region_log_end = 0;
 
-    for (*idx = ATU_DYN_SLOT_START;
-         *idx < (uint8_t)(ATU_DYN_SLOT_START + ATU_DYN_SLOT_COUNT);
+    for (*idx = dev->cfg->dynamic_slot_start;
+         *idx < (uint8_t)(dev->cfg->dynamic_slot_start + dev->cfg->number_dynamic_slots);
          (*idx)++) {
 
         if (((p_atu->atuc >> *idx) & 1U) == 0U) {
@@ -611,7 +597,8 @@ static enum atu_error_t atu_check_mapping(struct atu_dev_t *dev,
         }
     }
 
-    for (uint32_t idx = ATU_DYN_SLOT_START; idx < ATU_DYN_SLOT_START + ATU_DYN_SLOT_COUNT; idx ++) {
+    for (uint32_t idx = dev->cfg->dynamic_slot_start;
+         idx < dev->cfg->dynamic_slot_start + dev->cfg->number_dynamic_slots; idx++) {
 
         atu_err = check_if_region_usable(dev, idx, addr_req);
         switch (atu_err) {
@@ -642,9 +629,8 @@ static enum atu_error_t get_dyn_cfg_slot_idx(struct atu_dev_t *dev,
 
     *slot_idx = ATU_INVALID_U8;
 
-    for (idx = ATU_DYN_SLOT_START;
-         idx < (uint8_t)(ATU_DYN_SLOT_START + ATU_DYN_SLOT_COUNT);
-         idx++) {
+    for (idx = dev->cfg->dynamic_slot_start;
+         idx < (uint8_t)(dev->cfg->dynamic_slot_start + dev->cfg->number_dynamic_slots); idx++) {
 
         err = atu_rse_get_start_logical_address(dev, idx, &start_logical_address);
         if (ATU_ERR_NONE != err) {
@@ -816,8 +802,8 @@ static enum atu_error_t atu_map_addr(struct atu_lib_t *atu,
 
     /* Record per-slot span and bump per-window counters */
     {
-        uint8_t local = (uint8_t)(addr_req->region_idx - ATU_DYN_SLOT_START);
-        if (local < ATU_DYN_SLOT_COUNT) {
+        uint8_t local = (uint8_t)(addr_req->region_idx - dev->cfg->dynamic_slot_start);
+        if (local < dev->cfg->number_dynamic_slots) {
             las->slot_start_win[local] = (uint8_t)(start_win_id | (manual ? ATU_SLOT_FLAG_MANUAL : 0U));
             las->slot_end_win[local] = end_win_id;
         }
@@ -880,24 +866,23 @@ static enum atu_error_t atu_static_cfg_init(struct atu_dev_t *dev,
 {
     enum atu_error_t err;
 
-    err = (stat_count > ATU_STATIC_SLOT_COUNT) ? ATU_ERR_STAT_CFG_COUNT : atu_check_addr_overlap(ptr_reg, stat_count);
+    err = (stat_count > dev->cfg->number_static_slots)
+              ? ATU_ERR_STAT_CFG_COUNT
+              : atu_check_addr_overlap(ptr_reg, stat_count);
     if (err != ATU_ERR_NONE) {
         return err;
     }
 
     for (uint32_t idx = 0; idx < stat_count; idx++) {
 
-        err = atu_rse_initialize_region(dev,
-                                        (uint8_t)(idx + ATU_STATIC_SLOT_START),
-                                        ptr_reg[idx].log_addr,
-                                        ptr_reg[idx].phys_addr,
+        err = atu_rse_initialize_region(dev, (uint8_t)(idx + dev->cfg->static_slot_start),
+                                        ptr_reg[idx].log_addr, ptr_reg[idx].phys_addr,
                                         ptr_reg[idx].size);
         if (err != ATU_ERR_NONE) {
             return err;
         }
 
-        err = atu_rse_set_bus_attributes(dev,
-                                         (uint8_t)(idx + ATU_STATIC_SLOT_START),
+        err = atu_rse_set_bus_attributes(dev, (uint8_t)(idx + dev->cfg->static_slot_start),
                                          ptr_reg[idx].out_bus_attr);
         if (err != ATU_ERR_NONE) {
             return err;
@@ -912,14 +897,14 @@ static enum atu_error_t atu_static_cfg_uninit(struct atu_dev_t *dev,
 {
     enum atu_error_t err;
 
-    err = (atu_stat_count > ATU_STATIC_SLOT_COUNT) ? ATU_ERR_STAT_CFG_COUNT : ATU_ERR_NONE;
+    err = (atu_stat_count > dev->cfg->number_static_slots) ? ATU_ERR_STAT_CFG_COUNT : ATU_ERR_NONE;
     if (err != ATU_ERR_NONE) {
         return err;
     }
 
     for (uint32_t idx = 0; idx < atu_stat_count; idx++) {
         /* Pass each entry of static configuration to ATU unintialize */
-        err = atu_rse_uninitialize_region(dev, (uint8_t)(idx + ATU_STATIC_SLOT_START));
+        err = atu_rse_uninitialize_region(dev, (uint8_t)(idx + dev->cfg->static_slot_start));
         if (err != ATU_ERR_NONE) {
             return err;
         }
@@ -928,6 +913,41 @@ static enum atu_error_t atu_static_cfg_uninit(struct atu_dev_t *dev,
     return ATU_ERR_NONE;
 }
 #endif /* ATU_STATIC_CFG_ENABLED */
+
+static enum atu_error_t atu_check_slot_cfg_valid(struct atu_dev_t *dev)
+{
+    uint32_t stat_start;
+    uint32_t dyn_start;
+    uint32_t stat_end;
+    uint32_t dyn_end;
+    const uint8_t hw_avail_count = atu_rse_get_supported_region_count(dev);
+
+    if ((dev->cfg->number_static_slots == 0U) || (dev->cfg->number_dynamic_slots == 0U)) {
+        return ATU_ERR_NONE;
+    }
+
+    stat_start = dev->cfg->static_slot_start;
+    dyn_start = dev->cfg->dynamic_slot_start;
+
+    if ((stat_start > (UINT32_MAX - dev->cfg->number_static_slots)) ||
+        (dyn_start > (UINT32_MAX - dev->cfg->number_dynamic_slots))) {
+        return ATU_ERR_INIT_REGION_INVALID_ARG;
+    }
+
+    stat_end = stat_start + dev->cfg->number_static_slots;
+    dyn_end = dyn_start + dev->cfg->number_dynamic_slots;
+
+    if ((stat_start < dyn_end) && (dyn_start < stat_end)) {
+        return ATU_ERR_STAT_CFG_OVRLP;
+    }
+
+    if ((dev->cfg->number_static_slots + dev->cfg->number_dynamic_slots > hw_avail_count) ||
+        (dyn_end > hw_avail_count) || (dev->cfg->number_dynamic_slots > ATU_DYN_MAX_NUMBER_SLOTS)) {
+        return ATU_ERR_SLOT_NOT_AVAIL;
+    }
+
+    return ATU_ERR_NONE;
+}
 
 uint16_t atu_rse_get_page_size(struct atu_lib_t *atu)
 {
@@ -944,11 +964,17 @@ enum atu_error_t atu_rse_drv_init(struct atu_lib_t *atu,
 {
     enum atu_error_t err = ATU_ERR_NONE;
 
-    if (atu == NULL || dev == NULL) {
+    if (atu == NULL || dev == NULL || dev->cfg == NULL) {
         return ATU_ERR_INIT_REGION_INVALID_ARG;
     }
 
     atu->dev = dev;
+
+    /* Ensure no overlap in slot configuration */
+    err = atu_check_slot_cfg_valid(dev);
+    if (err != ATU_ERR_NONE) {
+        return err;
+    }
 
 #if ATU_STATIC_CFG_ENABLED
     if (atu_stat_cfg_cnt > 0U) {
@@ -1089,8 +1115,8 @@ enum atu_error_t atu_rse_free_addr(struct atu_lib_t *atu, uint32_t log_addr)
 
     /* Restore window span from tracking and decrement counters */
     {
-        uint8_t local = (uint8_t)(atu_slot_idx - ATU_DYN_SLOT_START);
-        if (local < ATU_DYN_SLOT_COUNT) {
+        uint8_t local = (uint8_t)(atu_slot_idx - dev->cfg->static_slot_start);
+        if (local < dev->cfg->number_static_slots) {
             start_id = (uint8_t)(las->slot_start_win[local] & ATU_SLOT_WIN_MASK);
             end_id = las->slot_end_win[local];
             manual = ((las->slot_start_win[local] & ATU_SLOT_FLAG_MANUAL) != 0U);

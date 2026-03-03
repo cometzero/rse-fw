@@ -18,7 +18,7 @@
 #include "tfm_utils.h"
 
 /* Use the slots of the dynamic ATU as this platform makes direct calls to the ATU driver instead */
-#define RSE_ATU_BASE_ID ATU_DYN_SLOT_START
+#define RSE_ATU_BASE_ID (10)
 
 enum rse_atu_ids {
     /*

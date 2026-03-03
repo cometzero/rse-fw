@@ -31,15 +31,10 @@ enum atu_log_type_t {
 #define ATU_DOMAIN_ROOT   (1u << 2)
 #define ATU_DOMAIN_REALM  (1u << 3)
 
-#if defined(ATU_DYN_SLOT_COUNT) && (ATU_DYN_SLOT_COUNT > 0)
-#define ATU_DYNAMIC_CFG_ENABLED    1
-#else
-#define ATU_DYNAMIC_CFG_ENABLED    0
-#endif
-
 #if ATU_DYNAMIC_CFG_ENABLED
 
 #define ATU_DYN_BANK_COUNT         4U
+#define ATU_DYN_MAX_NUMBER_SLOTS   26U
 
 /**
  * \brief ATU logical address space (LAS) context
@@ -76,8 +71,8 @@ struct atu_las_ctx_t {
      * window_manual_refcnt:
      *   Subset of window_refcnt corresponding to manually-addressed mappings
      */
-    uint8_t window_refcnt[ATU_DYN_SLOT_COUNT];
-    uint8_t window_manual_refcnt[ATU_DYN_SLOT_COUNT];
+    uint8_t window_refcnt[ATU_DYN_MAX_NUMBER_SLOTS];
+    uint8_t window_manual_refcnt[ATU_DYN_MAX_NUMBER_SLOTS];
 
     /**
      * Per-slot tracking (slot-local index = hw_slot - ATU_DYN_SLOT_START)
@@ -90,8 +85,8 @@ struct atu_las_ctx_t {
      * slot_end_win:
      *   End window ID (inclusive).
      */
-    uint8_t slot_start_win[ATU_DYN_SLOT_COUNT];
-    uint8_t slot_end_win[ATU_DYN_SLOT_COUNT];
+    uint8_t slot_start_win[ATU_DYN_MAX_NUMBER_SLOTS];
+    uint8_t slot_end_win[ATU_DYN_MAX_NUMBER_SLOTS];
 };
 
 #endif /* ATU_DYNAMIC_CFG_ENABLED */

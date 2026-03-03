@@ -19,25 +19,7 @@
 extern const struct atu_region_map_t atu_regions_static[];
 extern const uint8_t atu_stat_count;
 
-/*
- * Referred from platform base address
- * Approximately 80 MB of logical address space is used for mapping the Host flash image.
- */
-
-/* ATU Hardware usage for the platform */
-#define ATU_STATIC_SLOT_START               0
-#define ATU_STATIC_SLOT_COUNT               10
-
-#define ATU_NUMBER_OF_SLOTS                 32
-#define ATU_DYN_SLOT_START                  (ATU_STATIC_SLOT_START + ATU_STATIC_SLOT_COUNT)
-#define ATU_DYN_SLOT_COUNT                  (ATU_NUMBER_OF_SLOTS - ATU_DYN_SLOT_START)
-
-#if ATU_STATIC_SLOT_COUNT > (ATU_NUMBER_OF_SLOTS - ATU_STATIC_SLOT_START)
-#error "Exceeded maximum number of static slots"
-#endif
-
-#if ATU_DYN_SLOT_START > (ATU_NUMBER_OF_SLOTS - ATU_DYN_SLOT_COUNT)
-#error "Exceeded maximum number of dynamic slots"
-#endif
+#define ATU_STATIC_CFG_ENABLED  1
+#define ATU_DYNAMIC_CFG_ENABLED 1
 
 #endif /* _ATU_CONFIG_H_ */

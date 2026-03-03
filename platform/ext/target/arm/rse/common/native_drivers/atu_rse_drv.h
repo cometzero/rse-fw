@@ -222,11 +222,19 @@ struct atu_log_aperture_t {
  * \brief Arm ATU device configuration structure
  */
 struct atu_dev_cfg_t {
-    const uintptr_t                 base;         /*!< ATU base address */
-    const struct atu_log_aperture_t dyn_non_sec;  /*!< Logical address aperture
-                                                     for dynamic NS mappings */
-    const struct atu_log_aperture_t dyn_sec;      /*!< Logical address aperture
-                                                     for dynamic S mappings */
+    const uintptr_t                 base;                   /*!< ATU base address */
+    const struct atu_log_aperture_t dyn_non_sec;            /*!< Logical address aperture
+                                                              for dynamic NS mappings */
+    const struct atu_log_aperture_t dyn_sec;                /*!< Logical address aperture
+                                                              for dynamic S mappings */
+    const uint32_t                  static_slot_start;      /*!< Region number for start of static
+                                                              slots */
+    const uint32_t                  number_static_slots;    /*!< Number of static
+                                                              slots available */
+    const uint32_t                  dynamic_slot_start;     /*!< Region number for start of dynamic
+                                                              slots. Must be greater than static_slot_start */
+    const uint32_t                  number_dynamic_slots;   /*!< Number of dynamic
+                                                              slots available */
 };
 
 /**

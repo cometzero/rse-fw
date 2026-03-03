@@ -69,6 +69,10 @@ static const struct atu_dev_cfg_t HOST_SI_ATU_DEV_CFG = {
         .start = HOST_ACCESS_BASE_S,
         .size  = 0x8000000,
     },
+    .static_slot_start = 0,
+    .number_static_slots = 10,
+    .dynamic_slot_start = 10,
+    .number_dynamic_slots = 22,
 };
 struct atu_dev_t HOST_SI_ATU_DEV = {
     .cfg = &HOST_SI_ATU_DEV_CFG,
@@ -185,6 +189,10 @@ struct atu_map si_atu_regions[SI_ATU_REGION_COUNT] = {
 
 static const struct atu_dev_cfg_t HOST_SMDEXP2SMD_ATU_DEV_CFG = {
     .base = HOST_SMDEXP2SMD_ATU_BASE_S,
+    .static_slot_start = 0,
+    .number_static_slots = 10,
+    .dynamic_slot_start = 10,
+    .number_dynamic_slots = 22,
 };
 struct atu_dev_t HOST_SMDEXP2SMD_ATU_DEV = {
     .cfg = &HOST_SMDEXP2SMD_ATU_DEV_CFG,
@@ -209,6 +217,10 @@ static const struct atu_dev_cfg_t HOST_AP_ATU_DEV_CFG = {
         .start = HOST_ACCESS_BASE_S,
         .size  = 0x4000000,
     },
+    .static_slot_start = 0,
+    .number_static_slots = 10,
+    .dynamic_slot_start = 10,
+    .number_dynamic_slots = 22,
 };
 struct atu_dev_t HOST_AP_ATU_DEV = {
     .cfg = &HOST_AP_ATU_DEV_CFG,

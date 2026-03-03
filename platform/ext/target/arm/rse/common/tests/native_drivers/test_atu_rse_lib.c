@@ -89,9 +89,41 @@ static void test_natdrv_atu_rse_drv_init_static_count_overflow(struct test_resul
 {
     enum atu_error_t err;
 
-    err = atu_rse_drv_init(&ATU_LIB_S, &ATU_DEV_S, ATU_DOMAIN_ROOT,
-                           test_atu_regions_static, ATU_STATIC_SLOT_COUNT + 1);
+    err = atu_rse_drv_init(&ATU_LIB_S, &ATU_DEV_S, ATU_DOMAIN_ROOT, test_atu_regions_static,
+                           ATU_DEV_S.cfg->number_static_slots + 1);
     TEST_ASSERT(err == ATU_ERR_STAT_CFG_COUNT, "Not enough slots");
+
+    set_default_region_state();
+
+    ret->val = TEST_PASSED;
+}
+
+static void test_natdrv_atu_rse_drv_init_slot_cfg_overlap(struct test_result_t *ret)
+{
+    enum atu_error_t err;
+    const struct atu_dev_cfg_t overlapped_cfg = {
+        .base = ATU_DEV_S.cfg->base,
+        .dyn_non_sec = {
+            .start = ATU_DEV_S.cfg->dyn_non_sec.start,
+            .size = ATU_DEV_S.cfg->dyn_non_sec.size,
+        },
+        .dyn_sec = {
+            .start = ATU_DEV_S.cfg->dyn_sec.start,
+            .size = ATU_DEV_S.cfg->dyn_sec.size,
+        },
+        .static_slot_start = 0,
+        .number_static_slots = 2,
+        .dynamic_slot_start = 1,
+        .number_dynamic_slots = 2,
+    };
+    struct atu_dev_t overlapped_dev = {
+        .cfg = &overlapped_cfg,
+    };
+
+    err = atu_rse_drv_init(&ATU_LIB_S, &overlapped_dev, ATU_DOMAIN_ROOT, test_atu_regions_static,
+                           0);
+    TEST_ASSERT(err == ATU_ERR_STAT_CFG_OVRLP,
+                "Expected overlapping static/dynamic slot configuration");
 
     set_default_region_state();
 
@@ -132,7 +164,7 @@ static void test_natdrv_atu_rse_drv_deinit_static_count_overflow(struct test_res
 {
     enum atu_error_t err;
 
-    err = atu_rse_drv_deinit(&ATU_LIB_S, ATU_STATIC_SLOT_COUNT + 1);
+    err = atu_rse_drv_deinit(&ATU_LIB_S, ATU_DEV_S.cfg->number_static_slots + 1);
     TEST_ASSERT(err == ATU_ERR_STAT_CFG_COUNT, "Not enough slots");
 
     set_default_region_state();
@@ -468,7 +500,7 @@ static void test_natdrv_atu_dyn_map_and_free_all(struct test_result_t *ret)
                            test_atu_regions_static, test_atu_stat_count);
     TEST_ASSERT(err == ATU_ERR_NONE, "Expected successful atu driver initialization");
 
-    for (int i = 0; i < ATU_DYN_SLOT_COUNT; i++) {
+    for (int i = 0; i < ATU_DEV_S.cfg->number_dynamic_slots; i++) {
 
         err = atu_rse_map_addr_to_log_addr(&ATU_LIB_S,
                                        ATU_DUMMY_SLOT_PHY_ADDR + i * ATU_DUMMY_SLOT_SIZE,
@@ -478,14 +510,15 @@ static void test_natdrv_atu_dyn_map_and_free_all(struct test_result_t *ret)
     }
 
     /* Try another mapping a too high slot */
-    err = atu_rse_map_addr_to_log_addr(&ATU_LIB_S,
-                                   ATU_DUMMY_SLOT_PHY_ADDR + ATU_DYN_SLOT_COUNT * ATU_DUMMY_SLOT_SIZE,
-                                   ATU_DUMMY_SLOT_LOG_ADDR + ATU_DYN_SLOT_COUNT * ATU_DUMMY_SLOT_SIZE,
-                                   ATU_DUMMY_SLOT_SIZE, ATU_SEC_OUT_ATTR);
+    err = atu_rse_map_addr_to_log_addr(
+        &ATU_LIB_S,
+        ATU_DUMMY_SLOT_PHY_ADDR + ATU_DEV_S.cfg->number_dynamic_slots * ATU_DUMMY_SLOT_SIZE,
+        ATU_DUMMY_SLOT_LOG_ADDR + ATU_DEV_S.cfg->number_dynamic_slots * ATU_DUMMY_SLOT_SIZE,
+        ATU_DUMMY_SLOT_SIZE, ATU_SEC_OUT_ATTR);
     TEST_ASSERT(err == ATU_ERR_SLOT_NOT_AVAIL, "No more available slots");
 
     /* Free all slots */
-    for (int i = 0; i < ATU_DYN_SLOT_COUNT; i++) {
+    for (int i = 0; i < ATU_DEV_S.cfg->number_dynamic_slots; i++) {
         err = atu_rse_free_addr(&ATU_LIB_S, ATU_DUMMY_SLOT_LOG_ADDR + i * ATU_DUMMY_SLOT_SIZE);
         TEST_ASSERT(err == ATU_ERR_NONE, "Expected successful atu freeing");
     }
@@ -566,7 +599,7 @@ static void test_natdrv_atu_dyn_slot_user_counting(struct test_result_t *ret)
 
     TEST_ASSERT(err == ATU_ERR_NONE, "Expected successful atu driver initialization");
 
-    for (int i = 0; i < UINT8_MAX * ATU_DYN_SLOT_COUNT; i++) {
+    for (int i = 0; i < UINT8_MAX * ATU_DEV_S.cfg->number_dynamic_slots; i++) {
         err = atu_rse_map_addr_automatically(&ATU_LIB_S, ATU_DUMMY_SLOT_PHY_ADDR,
                                              ATU_DUMMY_SLOT_SIZE, ATU_SEC_OUT_ATTR,
                                              &log_addr, &size);
@@ -656,6 +689,16 @@ static struct conditional_test_t tests[] =
             &test_natdrv_atu_rse_drv_init_static_count_overflow,
             "ATU_RSE_LIB_TEST_0002",
             "atu_rse_drv_init slot count arg overflow"
+        },
+    },
+    {
+        .any_tp_mode  = true,
+        .any_sp_state = true,
+        .any_lcs      = true,
+        .test         = {
+            &test_natdrv_atu_rse_drv_init_slot_cfg_overlap,
+            "ATU_RSE_LIB_TEST_0024",
+            "atu_rse_drv_init slot overlap config test"
         },
     },
     {

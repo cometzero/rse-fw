@@ -39,6 +39,10 @@ static const struct atu_dev_cfg_t ATU_DEV_CFG_S = {
         .start = HOST_ACCESS_BASE_S,
         .size  = HOST_ACCESS_SIZE,
     },
+    .static_slot_start = 0,
+    .number_static_slots = 10,
+    .dynamic_slot_start = 10,
+    .number_dynamic_slots = 22,
 };
 struct atu_dev_t ATU_DEV_S = {&ATU_DEV_CFG_S};
 struct atu_lib_t ATU_LIB_S;
