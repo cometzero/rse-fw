@@ -184,8 +184,19 @@ python3 -m pip install uv
 python3 -m uv pip install -r ${SOURCE_DIR}/tools/requirements.txt
 python3 -m uv pip install ${SOURCE_DIR} || true
 
+# Make sure if any build argument uses ${SOURCE_DIR} or variants it gets
+# expanded at this point. Required when trying to build_in_docker.sh
+expanded_args=()
+for arg in "$@"; do
+    arg="${arg//\\\$\{SOURCE_DIR\}/${SOURCE_DIR}}"
+    arg="${arg//\$\{SOURCE_DIR\}/${SOURCE_DIR}}"
+    arg="${arg//\\\$SOURCE_DIR/${SOURCE_DIR}}"
+    arg="${arg//\$SOURCE_DIR/${SOURCE_DIR}}"
+    expanded_args+=("$arg")
+done
+
 echo "#!/bin/bash
-${SCRIPT_DIR}/build.sh $@
+${SCRIPT_DIR}/build.sh "${expanded_args[@]}"
 " > ${BUILD_DIR}/rebuild.sh
 chmod +x ${BUILD_DIR}/rebuild.sh
 
@@ -204,7 +215,7 @@ log_cmd cmake -S ${SOURCE_DIR}/lib/ext/tf-m-tests/repo/tests_reg/spe -B $(realpa
          ${CCACHE_ARGS} \
          ${CMAKE_EXTRA_ARGS} \
          -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-         $@
+         "${expanded_args[@]}"
 
 log_cmd cmake --build ${BUILD_DIR} ${PARALLEL_FLAG} -- install
 
@@ -213,7 +224,7 @@ then
     log_cmd cmake -S ${SOURCE_DIR}/lib/ext/tf-m-tests/repo/tests_reg -B ${NS_BUILD_DIR} \
                   ${CCACHE_ARGS} \
                   ${CMAKE_EXTRA_ARGS} \
-                   $@ \
+                  "${expanded_args[@]}" \
                   -DCONFIG_SPE_PATH=${BUILD_DIR}/api_ns
 
     log_cmd cmake --build ${NS_BUILD_DIR} ${PARALLEL_FLAG}
