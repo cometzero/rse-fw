@@ -188,7 +188,7 @@ int32_t boot_platform_post_init(void)
     atu_err = atu_rse_drv_init(&ATU_LIB_S, &ATU_DEV_S, ATU_DOMAIN_SECURE,
                                atu_regions_static, atu_stat_count);
     if (atu_err != ATU_ERR_NONE) {
-        return result;
+        return (int32_t)atu_err;
     }
 
     result = AP_FLASH_DEV_NAME.Initialize(NULL);
@@ -198,7 +198,7 @@ int32_t boot_platform_post_init(void)
 
     result = crypto_hw_accelerator_init();
     if (result) {
-        return 1;
+        return result;
     }
 
     (void)fih_delay_init();
@@ -273,7 +273,6 @@ static enum atu_error_t initialise_atu_regions(struct atu_dev_t *dev,
 
     for (uint8_t idx = 0; idx < region_count; idx++) {
         const struct atu_map *reg = &regions[idx];
-        enum atu_roba_t axnse, axprot1;
 
         atu_err = atu_rse_initialize_region(dev, idx, reg->log_addr, reg->phy_addr, reg->size);
         if (atu_err != ATU_ERR_NONE) {

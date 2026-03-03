@@ -101,8 +101,6 @@ enum tfm_plat_err_t comms_permissions_memory_check(sfcp_node_id_t node_id, uint6
 enum tfm_plat_err_t comms_permissions_service_check(psa_handle_t handle, const psa_invec *in_vec,
                                                     size_t in_len, int32_t type)
 {
-    uint32_t function_id = 0;
-
     switch (handle) {
 #ifdef TFM_PARTITION_CRYPTO
     case TFM_CRYPTO_HANDLE:
