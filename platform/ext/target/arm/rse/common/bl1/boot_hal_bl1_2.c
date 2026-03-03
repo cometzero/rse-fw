@@ -225,7 +225,6 @@ int32_t boot_platform_init(void)
 {
     int32_t result;
     enum tfm_plat_err_t plat_err;
-    enum atu_error_t atu_err;
 
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL12_EXECUTION_START);
 
@@ -275,12 +274,11 @@ int32_t boot_platform_init(void)
     }
 
     /* Initialize ATU driver */
-    atu_err = atu_rse_drv_init(&ATU_LIB_S, &ATU_DEV_S, ATU_DOMAIN_ROOT,
-                               atu_regions_static, atu_stat_count);
+    const enum atu_error_t atu_err = atu_rse_drv_init(
+        &ATU_LIB_S, &ATU_DEV_S, ATU_DOMAIN_ROOT, atu_regions_static, atu_stat_count);
     if (atu_err != ATU_ERR_NONE) {
-        return (enum tfm_plat_err_t)atu_err;
+        return atu_err;
     }
-
 #endif /* !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART)) */
 
 #ifdef LOGGING_ENABLED
@@ -297,7 +295,7 @@ int32_t boot_platform_init(void)
 #ifdef RSE_USE_HOST_FLASH
     plat_err = host_flash_atu_setup_image_input_slots(UUID_RSE_FIRMWARE_BL2, image_offsets);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        int32_t recovery_result = boot_initiate_recovery_mode(0);
+        const int32_t recovery_result = boot_initiate_recovery_mode(0);
         if (recovery_result != TFM_PLAT_ERR_BL1_2_PROVISIONING_NOT_REQUIRED) {
             return recovery_result;
         }
