@@ -542,6 +542,7 @@ static void init_test_image(struct rse_provisioning_message_blob_t *blob,
                              data_size, secret_size, encrypt_code_data, encrypt_secret);
 }
 
+#ifdef RSE_ROTPK_REVOCATION
 static void
 init_test_auth_plain(struct rse_provisioning_message_authenticated_plain_t *auth_plain,
                      enum rse_provisioning_auth_msg_signature_config_t signature_config,
@@ -551,6 +552,7 @@ init_test_auth_plain(struct rse_provisioning_message_authenticated_plain_t *auth
     return __init_test_image(&auth_plain->header, signature_config, non_rom_pk_config, 0, data_size,
                              0, false, false);
 }
+#endif /* RSE_ROTPK_REVOCATION */
 
 static enum tfm_plat_err_t test_teardown(enum rse_kmu_slot_id_t key, void *test_buffer)
 {
@@ -1182,6 +1184,7 @@ create_complete_signed_blob(struct rse_provisioning_message_blob_t *blob,
     }
 }
 
+#ifdef RSE_ROTPK_REVOCATION
 static enum tfm_plat_err_t create_complete_signed_auth_message(
     struct rse_provisioning_message_authenticated_plain_t *auth_plain, size_t data_size,
     enum lcm_lcs_t *valid_lcs, size_t num_lcs,
@@ -1200,6 +1203,7 @@ static enum tfm_plat_err_t create_complete_signed_auth_message(
     return ecdsa_sign_test_image(&auth_plain->header, key_data->private_key,
                                  key_data->private_key_len);
 }
+#endif /* RSE_ROTPK_REVOCATION */
 
 static void provisioning_test_complete_valid_blob(
     struct test_result_t *ret, enum lcm_tp_mode_t tp_mode,
