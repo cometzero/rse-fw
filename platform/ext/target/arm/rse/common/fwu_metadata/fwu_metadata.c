@@ -6,7 +6,7 @@
  */
 
 #include "fwu_metadata.h"
-
+#include <assert.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
@@ -204,9 +204,9 @@ enum tfm_plat_err_t get_active_index(uint64_t md_offset,
 
 enum tfm_plat_err_t get_active_image_uuid_by_type_uuid(uint64_t md_offset,
                                                        uuid_t type_uuid,
-                                                       uuid_t *image_uuid) {
+                                                       uuid_t *image_uuid)
+{
     struct fwu_metadata_t metadata;
-    int idx = 0;
     uint32_t calc_crc;
     enum tfm_plat_err_t plat_err;
 
@@ -219,21 +219,33 @@ enum tfm_plat_err_t get_active_image_uuid_by_type_uuid(uint64_t md_offset,
         return plat_err;
     }
 
-    /* DEN0118 A3.2.4 Metadata Integrity check for version 2 */
-    calc_crc = crc32((const uint32_t *)(&metadata + sizeof(metadata.crc_32)),
-                     metadata.metadata_size - sizeof(metadata.crc_32));
+    if (metadata.metadata_size > sizeof(struct fwu_metadata_t) ||
+        metadata.metadata_size < sizeof(metadata.crc_32)) {
+        return TFM_PLAT_ERR_FWU_METADATA_INVALID_SIZE;
+    }
 
+    /* DEN0118 A3.2.4 Metadata Integrity check for version 2 */
+    const uint8_t *crc_start = (const uint8_t *)&metadata + sizeof(metadata.crc_32);
+    calc_crc = crc32(crc_start, metadata.metadata_size - sizeof(metadata.crc_32));
     if (metadata.crc_32 != calc_crc) {
         return TFM_PLAT_ERR_FWU_METADATA_CRC_MISMATCH;
     }
 
-    /* Parse entries */
-    for (idx = 0; idx < metadata.fw_desc.num_images; idx++) {
-        /* Check type uuid */
-        if(memcmp(&type_uuid, &metadata.fw_desc.img_entry[idx].img_type_uuid,
-                  sizeof(uuid_t)) == 0) {
+    if (metadata.fw_desc.num_images > METADATA_NR_OF_IMAGES) {
+        return TFM_PLAT_ERR_FWU_METADATA_INVALID_NUM_IMAGES;
+    }
+
+    if (metadata.active_index >= METADATA_NR_OF_BANKS) {
+        return TFM_PLAT_ERR_FWU_METADATA_INVALID_BANK_INDEX;
+    }
+
+    for (uint16_t idx = 0; idx < metadata.fw_desc.num_images; idx++) {
+        if (memcmp(&type_uuid,
+                   &metadata.fw_desc.img_entry[idx].img_type_uuid,
+                   sizeof(uuid_t)) == 0) {
             memcpy(image_uuid,
-                   &metadata.fw_desc.img_entry[idx].img_bank_info[metadata.active_index].img_uuid,
+                   &metadata.fw_desc.img_entry[idx]
+                        .img_bank_info[metadata.active_index].img_uuid,
                    sizeof(uuid_t));
             return TFM_PLAT_ERR_SUCCESS;
         }
