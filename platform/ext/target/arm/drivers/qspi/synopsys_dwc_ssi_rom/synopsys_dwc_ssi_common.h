@@ -1,13 +1,17 @@
+/*
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+ *
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
+ */
+
 #ifndef SYNOPSYS_DWC_SSI_COMMON_H
 #define SYNOPSYS_DWC_SSI_COMMON_H
 
-#define RSE_LSIO_BASE_ADD               0xAE000000
-
-#define LSIO_QBASE_ADD              0x150B0000
-#define RSE_LSIO_QBASE_ADD          (RSE_LSIO_BASE_ADD + LSIO_QBASE_ADD)
-
-#define LSIO_QPAD_ADD               (0x15040000 + 0x94)
-#define RSE_LSIO_QPAD_ADD           (RSE_LSIO_BASE_ADD + LSIO_QPAD_ADD)
+#include <stdint.h>
+#include <stdbool.h>
+#include "rse_expansion_base_address.h"
+#include "rse_subplatform_expansion_regs.h"
 
 typedef struct dwc_ssi_registers {
     uint32_t volatile ctrlr0;
@@ -59,16 +63,6 @@ typedef struct dwc_ssi_registers {
     uint32_t volatile xip_write_ctrl;
 } dwc_ssi_registers_t;
 
-typedef struct qspi_pad_registers {
-    uint32_t volatile qspi_flash_clk;
-    uint32_t volatile qspi_flash_cs0;
-    uint32_t volatile qspi_flash_cs1;
-    uint32_t volatile qspi_flash_data0;
-    uint32_t volatile qspi_flash_data1;
-    uint32_t volatile qspi_flash_data2;
-    uint32_t volatile qspi_flash_data3;
-} boot_qspi_pad_registers_t;
-
 //QspiPad Reg Bit Positions
 #define QSPI_FLASH_RXEN_BIT_POS     0
 #define QSPI_FLASH_TXEN_BIT_POS     1
@@ -83,10 +77,6 @@ typedef struct qspi_pad_registers {
 #define QSPI_FLASH_PUEN_SHIFT       0x1 << QSPI_FLASH_PUEN_BIT_POS
 #define QSPI_FLASH_PDEN_SHIFT       0x1 << QSPI_FLASH_PDEN_BIT_POS
 #define QSPI_FLASH_SMTN_SHIFT       0x1 << QSPI_FLASH_SMTN_BIT_POS
-
-#define QSPI_FLASH_DATA_PAD_CONFIG  (QSPI_FLASH_PUEN_SHIFT | QSPI_FLASH_DRV_SHIFT | QSPI_FLASH_TXEN_SHIFT | QSPI_FLASH_RXEN_SHIFT)
-#define QSPI_FLASH_CS_PAD_CONFIG    (QSPI_FLASH_PUEN_SHIFT | QSPI_FLASH_DRV_SHIFT | QSPI_FLASH_TXEN_SHIFT)
-#define QSPI_FLASH_CLK_PAD_CONFIG   (QSPI_FLASH_PUEN_SHIFT | QSPI_FLASH_DRV_SHIFT | QSPI_FLASH_TXEN_SHIFT)
 
 #define QSPI_FLASH_DEFAULT_PAD_CONFIG   0x700
 //CTRL0 Reg Bit Positions
@@ -148,7 +138,7 @@ static bool is_flash_header_check_success = false;
 
 static inline void configure_gpio_pad_off(void)
 {
-    volatile boot_qspi_pad_registers_t* qspi_pad = (boot_qspi_pad_registers_t *)RSE_LSIO_QPAD_ADD;
+    volatile boot_qspi_pad_registers_t *qspi_pad = (boot_qspi_pad_registers_t *)LSIO_QSPI0_PAD_RING_CFG_BASE_S;
     qspi_pad->qspi_flash_clk = QSPI_FLASH_DEFAULT_PAD_CONFIG;
     qspi_pad->qspi_flash_cs0 = QSPI_FLASH_DEFAULT_PAD_CONFIG;
     qspi_pad->qspi_flash_cs1 = QSPI_FLASH_DEFAULT_PAD_CONFIG;
@@ -160,7 +150,7 @@ static inline void configure_gpio_pad_off(void)
 
 static inline void configure_gpio_pad_on(void)
 {
-    volatile boot_qspi_pad_registers_t* qspi_pad = (boot_qspi_pad_registers_t *)RSE_LSIO_QPAD_ADD;
+    volatile boot_qspi_pad_registers_t *qspi_pad = (boot_qspi_pad_registers_t *)LSIO_QSPI0_PAD_RING_CFG_BASE_S;
     if(qspi_pad->qspi_flash_clk != QSPI_FLASH_CLK_PAD_CONFIG)
         qspi_pad->qspi_flash_clk = QSPI_FLASH_CLK_PAD_CONFIG;
 

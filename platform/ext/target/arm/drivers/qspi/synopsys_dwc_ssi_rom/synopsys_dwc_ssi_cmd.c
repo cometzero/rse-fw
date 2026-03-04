@@ -1,9 +1,17 @@
+/*
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+ *
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
+ */
+
 #include <stdbool.h>
 #include <stdio.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 #include "synopsys_dwc_ssi_cmd.h"
+#include "rse_expansion_base_address.h"
 #include "tfm_log.h"
 
 #define ENABLE_FLASH_HEADER_CHECK
@@ -15,7 +23,7 @@ static struct quad_flash_params
     uint8_t fast_mode_cmd;
 } sfdp_quad_flash_params = {0, 0};
 
-static volatile dwc_ssi_registers_t *g_dwc_ssi = (dwc_ssi_registers_t *)RSE_LSIO_QBASE_ADD;
+static volatile dwc_ssi_registers_t *g_dwc_ssi = (dwc_ssi_registers_t *)IO_QSPI_BOOT_REG_BASE_S;
 
 /**
  * This function helps in reading the basic flash parameter table(BFPT).
