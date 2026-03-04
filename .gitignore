@@ -30,3 +30,6 @@ trusted_firmware_m.egg-info/
 
 # clangd
 .cache/
+
+# Copied compile_commands.json
+compile_commands.json
