@@ -12,11 +12,18 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+/* Set 0 to disable CFI flash log messages */
+#define ENABLE_CFI_FLASH_LOG 1
+
 #if defined(DOMAIN_NS) && (DOMAIN_NS == 1)
 #define CFI_FLASH_LOG_MSG(...)
 #else
+#if ENABLE_CFI_FLASH_LOG
 #include "tfm_log.h"
 #define CFI_FLASH_LOG_MSG(...) VERBOSE_RAW(__VA_ARGS__)
+#else
+#define CFI_FLASH_LOG_MSG(...)
+#endif
 #endif /* DOMAIN_NS && DOMAIN_NS == 1 */
 
 #if TFM_UNIQUE_ERROR_CODES == 1
@@ -54,9 +61,6 @@ extern "C" {
 #define NOR_PSS				(1 << 2)
 #define NOR_BLS				(1 << 1)
 #define NOR_BWS				(1 << 0)
-
-/* Set 1 to enable debug messages */
-#define DEBUG_CFI_FLASH         0
 
 enum cfi_error_t {
     CFI_ERR_NONE,
