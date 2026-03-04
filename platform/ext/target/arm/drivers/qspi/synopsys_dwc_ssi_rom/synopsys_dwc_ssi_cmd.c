@@ -23,7 +23,7 @@ static struct quad_flash_params
     uint8_t fast_mode_cmd;
 } sfdp_quad_flash_params = {0, 0};
 
-static volatile dwc_ssi_registers_t *g_dwc_ssi = (dwc_ssi_registers_t *)IO_QSPI_BOOT_REG_BASE_S;
+static volatile dwc_ssi_registers_t *g_dwc_ssi = (dwc_ssi_registers_t *)IO_QSPI_BOOT_REG_ACCESS_S;
 
 /**
  * This function helps in reading the basic flash parameter table(BFPT).

@@ -50,6 +50,8 @@ set(LCM_VERSION                         0          CACHE STRING    "The version 
 
 set(PLATFORM_DEFAULT_BL2_ENC_KEY_SELECT ON         CACHE BOOL      "Use default BL2 image encryption key selection implementation")
 
+set(RSE_HAS_LSIO_ATU                    OFF        CACHE BOOL       "Whether the RSE LSIO subsystem is behind an ATU that needs to be configured")
+
 # Clock divider for CC3XX:
 # 0: 1/1    (No division)
 # 1: 1/2

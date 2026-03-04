@@ -66,6 +66,11 @@
 #include "atu_rse_lib.h"
 #endif
 
+#if RSE_HAS_LSIO_ATU
+extern const struct atu_region_map_t lsio_atu_regions[];
+extern const uint8_t lsio_atu_regions_count;
+#endif /* RSE_HAS_LSIO_ATU */
+
 #ifdef RSE_USE_HOST_FLASH
 /* Needed to store the offset of primary and secondary slot of the BL2 firmware */
 static uint32_t image_offsets[2];
@@ -274,10 +279,10 @@ int32_t boot_platform_init(void)
     }
 
     /* Initialize ATU driver */
-    const enum atu_error_t atu_err = atu_rse_drv_init(
+    const enum atu_error_t atu_dev_init_err = atu_rse_drv_init(
         &ATU_LIB_S, &ATU_DEV_S, ATU_DOMAIN_ROOT, atu_regions_static, atu_stat_count);
-    if (atu_err != ATU_ERR_NONE) {
-        return atu_err;
+    if (atu_dev_init_err != ATU_ERR_NONE) {
+        return (enum tfm_plat_err_t)atu_dev_init_err;
     }
 #endif /* !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART)) */
 
@@ -300,6 +305,15 @@ int32_t boot_platform_init(void)
             return recovery_result;
         }
         return plat_err;
+    }
+#endif
+
+#ifdef RSE_HAS_LSIO_ATU
+    const enum atu_error_t atu_lsio_init_err = atu_rse_drv_init(&ATU_LIB_LSIO_S, &ATU_DEV_LSIO_S,
+                                                                ATU_DOMAIN_ROOT, lsio_atu_regions,
+                                                                lsio_atu_regions_count);
+    if (atu_lsio_init_err != ATU_ERR_NONE) {
+        return (enum tfm_plat_err_t)atu_lsio_init_err;
     }
 #endif
 

@@ -26,7 +26,7 @@
 #include "tfm_log.h"
 
 struct dwc_ssi_dev_cfg_t dwc_ssi_cfg = {
-    .base = IO_QSPI_BOOT_REG_BASE_S,
+    .base = IO_QSPI_BOOT_REG_ACCESS_S,
     .memory_base[0] = DWC_SSI_INVALID_XIP_ADDRESS,
     .memory_base[1] = DWC_SSI_INVALID_XIP_ADDRESS,
 };

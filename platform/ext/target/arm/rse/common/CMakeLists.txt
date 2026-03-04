@@ -78,6 +78,7 @@ target_compile_definitions(platform_region_defs
         $<$<BOOL:${RSE_HAS_SE_DEV_SOFT_LCS}>:RSE_HAS_SE_DEV_SOFT_LCS>
         $<$<BOOL:${RSE_ENABLE_CHIP_OUTPUT_DATA}>:RSE_ENABLE_CHIP_OUTPUT_DATA>
         $<$<BOOL:${RSE_PROVISION_RSE_ID}>:RSE_PROVISION_RSE_ID>
+        $<$<BOOL:${RSE_HAS_LSIO_ATU}>:RSE_HAS_LSIO_ATU>
 )
 
 target_link_options(platform_region_defs
