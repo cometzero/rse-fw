@@ -15,7 +15,7 @@ is_submodule_path() {
 }
 
 get_changed_paths() {
-    git -C ${SOURCE_DIR} diff --name-only "${GIT_BEFORE_TAG}..${GIT_TAG}"
+    git -C ${SOURCE_DIR} diff --name-only --no-merges "${GIT_BEFORE_TAG}..${GIT_TAG}"
 }
 
 # tf-m-tools contains binary files which generate false positives
