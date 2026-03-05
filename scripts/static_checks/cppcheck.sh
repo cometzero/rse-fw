@@ -48,6 +48,7 @@ then
         --quiet
         --suppress=checkersReport
         --suppress=variableScope
+        --suppress=preprocessorErrorDirective:*/crt_start.c:7
         --suppress=preprocessorErrorDirective:*/tfm_spm_log.h:34
         --suppress=preprocessorErrorDirective:*/cmsis_compiler.h:279
         --suppress=preprocessorErrorDirective:*/check_config.h:35
