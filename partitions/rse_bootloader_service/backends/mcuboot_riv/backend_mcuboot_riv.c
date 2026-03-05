@@ -200,7 +200,7 @@ static enum rse_bootloader_backend_error_t
 extract_final_boot_measurement(struct rse_image_verification_boot_measurement_t *riv_measurement,
                                size_t riv_measurement_size,
                                struct rse_boot_measurement_t *boot_measurement,
-                               size_t boot_measurement_len, size_t *boot_measurement_size)
+                               size_t boot_measurement_len, uint32_t *boot_measurement_size)
 {
     const size_t riv_boot_measurement_size =
         riv_measurement_size - (sizeof(struct rse_image_verification_boot_measurement_t) -
