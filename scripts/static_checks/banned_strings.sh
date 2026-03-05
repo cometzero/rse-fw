@@ -6,18 +6,6 @@ SCRIPT_DIR=$(dirname $(realpath "${BASH_SOURCE[0]}"))
 SOURCE_DIR=$(realpath ${SOURCE_DIR:-"$SCRIPT_DIR/../.."})
 source ${SOURCE_DIR}/tools/util.sh
 
-is_submodule_path() {
-  # Returns 0 if $1 exactly matches any submodule path in .gitmodules
-  [ -f .gitmodules ] || return 1
-  git config -f .gitmodules --get-regexp '^submodule\..*\.path$' 2>/dev/null \
-    | awk '{print $2}' \
-    | grep -Fxq -- "$1"
-}
-
-get_changed_paths() {
-    git -C ${SOURCE_DIR} diff --name-only --no-merges "${GIT_BEFORE_TAG}..${GIT_TAG}"
-}
-
 # tf-m-tools contains binary files which generate false positives
 # in agrep search
 BANNED_STRINGS_EXCLUDE_DIRS=(   \
@@ -28,7 +16,7 @@ set_default CHANGED_FILES \
 "$(get_repo_changes name-only "${GIT_BEFORE_TAG}" "${GIT_TAG}" "${BANNED_STRINGS_EXCLUDE_DIRS[@]}")"
 
 COMMIT_FILE=$(mktemp)
-git -C ${SOURCE_DIR} log ${GIT_BEFORE_TAG}..${GIT_TAG} > ${COMMIT_FILE}
+git -C ${SOURCE_DIR} log --no-merges ${GIT_BEFORE_TAG}..${GIT_TAG} > ${COMMIT_FILE}
 CHANGED_FILES="${CHANGED_FILES}$(printf '\n%s' "$COMMIT_FILE")"
 
 for banned_file in $(find "${SOURCE_DIR}" -name "banned_strings.txt"); do
