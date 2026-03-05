@@ -25,6 +25,9 @@ static struct quad_flash_params
 
 static volatile dwc_ssi_registers_t *g_dwc_ssi = (dwc_ssi_registers_t *)IO_QSPI_BOOT_REG_ACCESS_S;
 
+static bool is_flash_sfdp_compliant = false;
+static bool is_flash_header_check_success = false;
+
 /**
  * This function helps in reading the basic flash parameter table(BFPT).
  * BFPT has info on fast read mode command, dummy cycle and much more.
@@ -103,7 +106,6 @@ static bool read_sfdp(void)
  * This funtion uses the sfdp based fast read cmd code and corresponding dummy
  * cycle obtained via function read_sfdp.
  **/
-
 static void dwc_ssi_quad_read(uint32_t offs, uint8_t *data, uint32_t cnt)
 {
     uint32_t read_size;

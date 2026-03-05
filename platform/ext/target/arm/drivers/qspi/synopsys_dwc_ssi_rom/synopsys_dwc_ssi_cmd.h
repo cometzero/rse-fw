@@ -50,10 +50,6 @@
 #define SINGLE_SPI_READ_CMD 0x3
 
 // Function Prototype Declaration
-static bool read_sfdp(void);
-static bool flash_header_check_success(void);
-static void dwc_ssi_single_read(uint32_t offs, uint8_t *data, uint32_t cnt);
-static void dwc_ssi_quad_read(uint32_t offs, uint8_t *data, uint32_t cnt);
 bool dwc_ssi_cmd_initialize(void);
 void dwc_ssi_cmd_read(uint32_t offs, uint8_t *data, uint32_t cnt);
 

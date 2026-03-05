@@ -133,9 +133,6 @@ typedef struct dwc_ssi_registers {
 #define FLASH_GPT_HEADER1       0x54524150
 #define FLASH_GPT_VERSION       0x00010000
 
-static bool is_flash_sfdp_compliant = false;
-static bool is_flash_header_check_success = false;
-
 static inline void configure_gpio_pad_off(void)
 {
     volatile boot_qspi_pad_registers_t *qspi_pad = (boot_qspi_pad_registers_t *)LSIO_QSPI0_PAD_RING_CFG_BASE_S;
