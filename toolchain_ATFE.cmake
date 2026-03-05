@@ -128,11 +128,7 @@ add_library(bl2_build_flags INTERFACE)
 # BL1 specific compile and link options
 add_library(bl1_build_flags INTERFACE)
 
-if (CONFIG_TFM_INCLUDE_STDLIBC)
-    add_compile_definitions(CONFIG_TFM_INCLUDE_STDLIBC)
-else()
-    add_link_options(-nostdlib -lclang_rt.builtins)
-endif()
+add_link_options(-nostdlib -lclang_rt.builtins)
 
 # Macro for adding scatter files. Supports multiple files
 macro(target_add_scatter_file target)

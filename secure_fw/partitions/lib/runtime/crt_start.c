@@ -10,8 +10,6 @@
 #include <stddef.h>
 #include "cmsis_compiler.h"
 
-#if !defined(CONFIG_TFM_INCLUDE_STDLIBC)
-
 extern int main(int argc, char **argv);
 
 #if defined(__clang_major__)  /* effectively ATfE */
@@ -62,4 +60,3 @@ void _start(void)
         ;
 }
 #endif /* defined(__clang_major__) */
-#endif /* !defined(CONFIG_TFM_INCLUDE_STDLIBC) */

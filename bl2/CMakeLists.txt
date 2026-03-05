@@ -166,11 +166,7 @@ add_executable(bl2
     $<$<BOOL:${CONFIG_GNU_SYSCALL_STUB_ENABLED}>:${CMAKE_SOURCE_DIR}/platform/ext/common/syscalls_stub.c>
 )
 
-if (${CONFIG_TFM_INCLUDE_STDLIBC})
-    target_sources(bl2 PRIVATE src/crt_exit.c)
-else()
-    target_sources(bl2 PRIVATE src/mbedcrypto_stubs.c)
-endif()
+target_sources(bl2 PRIVATE src/mbedcrypto_stubs.c)
 
 set_target_properties(bl2
     PROPERTIES
