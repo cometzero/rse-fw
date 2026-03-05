@@ -122,6 +122,7 @@ static enum mt25q128a_error_t spi_flash_wait_for_ready(
  *
  * \return MT25Q128A_ERR_NONE on success, error code otherwise.
  */
+__attribute__((unused))
 static enum mt25q128a_error_t spi_flash_enter_4byte(
         struct spi_mt25q128a_dev_t* dev)
 {

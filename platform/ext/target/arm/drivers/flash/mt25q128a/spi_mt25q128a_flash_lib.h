@@ -63,17 +63,6 @@ struct spi_mt25q128a_dev_t {
     bool is_initialized;
 };
 
-static enum mt25q128a_error_t spi_flash_read_reg(struct spi_mt25q128a_dev_t* dev,
-        uint32_t *reg, uint32_t cmd);
-static enum mt25q128a_error_t spi_flash_wait_for_ready(
-        struct spi_mt25q128a_dev_t* dev);
-static enum mt25q128a_error_t spi_flash_enter_4byte(
-        struct spi_mt25q128a_dev_t* dev);
-static enum mt25q128a_error_t spi_flash_write_enable(
-        struct spi_mt25q128a_dev_t* dev);
-static enum mt25q128a_error_t spi_flash_identify_and_clear_error(
-                        struct spi_mt25q128a_dev_t* dev,
-                        uint32_t mask);
 enum mt25q128a_error_t spi_mt25q128a_initialize(struct spi_mt25q128a_dev_t* dev);
 
 void spi_mt25q128a_uninitialize(struct spi_mt25q128a_dev_t* dev);
@@ -83,9 +72,6 @@ enum mt25q128a_error_t spi_mt25q128a_erase(struct spi_mt25q128a_dev_t* dev,
 
 enum mt25q128a_error_t spi_mt25q128a_erase_chip(struct spi_mt25q128a_dev_t* dev);
 
-static enum mt25q128a_error_t spi_mt25q128a_program_data(
-                                struct spi_mt25q128a_dev_t* dev, uint32_t addr,
-                                const uint8_t *data, uint32_t cnt);
 enum mt25q128a_error_t spi_mt25q128a_program(struct spi_mt25q128a_dev_t* dev,
                                            uint32_t addr,
                                            const uint8_t *data, uint32_t cnt);
@@ -93,10 +79,6 @@ enum mt25q128a_error_t spi_mt25q128a_program(struct spi_mt25q128a_dev_t* dev,
 enum mt25q128a_error_t spi_mt25q128a_read(struct spi_mt25q128a_dev_t* dev,
                                         uint32_t addr,
                                         uint8_t *data, uint32_t cnt);
-static enum mt25q128a_error_t spi_mt25q128a_verify_id(
-                                struct spi_mt25q128a_dev_t* dev);
-enum mt25q128a_error_t spi_mt25q128a_initialize(struct spi_mt25q128a_dev_t* dev);
-void spi_mt25q128a_uninitialize(struct spi_mt25q128a_dev_t* dev);
 #ifdef __cplusplus
 }
 #endif
