@@ -190,7 +190,7 @@ static enum psa_attest_err_t attest_add_instance_id_claim(struct attest_token_en
 {
     struct q_useful_buf_c claim_value;
     enum psa_attest_err_t err;
-    size_t instance_id_size;
+    uint32_t instance_id_size;
     uint8_t *instance_id_buf;
 
     if (token_ctx == NULL) {
