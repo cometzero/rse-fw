@@ -57,7 +57,6 @@ add_compile_options(
     -Warray-parameter
     -Wno-unused-but-set-variable
     -Wnull-dereference
-    -Wno-error=incompatible-pointer-types
     -fdata-sections
     -ffunction-sections
     -fno-builtin
