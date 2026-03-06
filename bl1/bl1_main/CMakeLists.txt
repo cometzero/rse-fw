@@ -10,6 +10,7 @@ find_package(Python3)
 set(CMAKE_BUILD_TYPE ${BL1_2_BUILD_TYPE})
 
 add_subdirectory(lib)
+add_subdirectory(shared_lib)
 
 add_executable(bl1_main)
 
