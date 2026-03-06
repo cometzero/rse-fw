@@ -11,79 +11,72 @@ set(CMAKE_BUILD_TYPE ${BL1_2_BUILD_TYPE})
 
 add_subdirectory(lib)
 
-add_executable(bl1_2)
+add_executable(bl1_main)
 
-set_target_properties(bl1_2
+set_target_properties(bl1_main
     PROPERTIES
         SUFFIX ".axf"
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
 )
 
-add_convert_to_bin_target(bl1_2)
+add_convert_to_bin_target(bl1_main)
 
-target_link_options(bl1_2
+target_link_options(bl1_main
     PRIVATE
-        $<$<C_COMPILER_ID:GNU>:-Wl,-Map=${CMAKE_BINARY_DIR}/bin/bl1_2.map>
+        $<$<C_COMPILER_ID:GNU>:-Wl,-Map=${CMAKE_BINARY_DIR}/bin/bl1_main.map>
         $<$<C_COMPILER_ID:ARMClang>:--map>
-        $<$<C_COMPILER_ID:IAR>:--map\;${CMAKE_BINARY_DIR}/bin/bl1_2.map>
-        $<$<C_COMPILER_ID:Clang>:-Wl,-Map=${CMAKE_BINARY_DIR}/bin/bl1_2.map>
-)
-
-target_compile_options(bl1_2
-    PUBLIC
-        ${BL1_COMPILER_CP_FLAG}
-)
-
-target_link_options(bl1_2
+        $<$<C_COMPILER_ID:IAR>:--map\;${CMAKE_BINARY_DIR}/bin/bl1_main.map>
+        $<$<C_COMPILER_ID:Clang>:-Wl,-Map=${CMAKE_BINARY_DIR}/bin/bl1_main.map>
     PUBLIC
         ${BL1_LINKER_CP_OPTION}
 )
 
-target_sources(bl1_2
+target_compile_options(bl1_main
+    PUBLIC
+        ${BL1_COMPILER_CP_FLAG}
+)
+
+target_sources(bl1_main
     PRIVATE
         main.c
-        $<$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>:bl1_2_image_binding.c>
+        $<$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>:bl1_main_image_binding.c>
         $<$<BOOL:${CONFIG_GNU_SYSCALL_STUB_ENABLED}>:${CMAKE_SOURCE_DIR}/platform/ext/common/syscalls_stub.c>
         $<$<C_COMPILER_ID:GNU,Clang>:${CMAKE_SOURCE_DIR}/secure_fw/partitions/lib/runtime/crt_start.c>
         ${CMAKE_SOURCE_DIR}/secure_fw/shared/crt_memset.c
         ${CMAKE_SOURCE_DIR}/secure_fw/shared/crt_memcpy.c
+        ${CMAKE_SOURCE_DIR}/secure_fw/partitions/lib/runtime/crt_memcmp.c
 )
 
-target_link_libraries(bl1_2
+target_link_libraries(bl1_main
     PRIVATE
-        bl1_1_shared_lib_interface
-        bl1_2_lib
-        platform_bl1_1_interface
-        platform_bl1_2
-        $<$<AND:$<BOOL:${TEST_BL1_2}>,$<BOOL:${PLATFORM_DEFAULT_BL1_2_TESTS}>>:bl1_2_tests>
+        bl1_main_image_lib
+        bl1_main_shared_lib
+        tfm_log
+        tfm_vprintf
         bl1_build_flags
 )
 
-target_compile_definitions(bl1_2
+target_include_directories(bl1_main
     PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+target_compile_definitions(bl1_main
+    PRIVATE
+        BL1_MAIN
+        $<$<BOOL:${RSE_BL1_FAULT_LOG}>:RSE_BL1_FAULT_LOG>
         $<$<BOOL:${TFM_BL1_MEMORY_MAPPED_FLASH}>:TFM_BL1_MEMORY_MAPPED_FLASH>
         $<$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>:RSE_BOOT_KEYS_BINDING>
-        $<$<BOOL:${TEST_BL1_1}>:TEST_BL1_1>
-        $<$<BOOL:${TEST_BL1_2}>:TEST_BL1_2>
-        $<$<BOOL:${TFM_BL1_2_ENABLE_MLDSA}>:TFM_BL1_2_ENABLE_MLDSA>
         $<$<BOOL:${TFM_BL1_2_ENABLE_LMS}>:TFM_BL1_2_ENABLE_LMS>
         $<$<BOOL:${TFM_BL1_2_ENABLE_ECDSA}>:TFM_BL1_2_ENABLE_ECDSA>
         $<$<AND:$<BOOL:${CONFIG_TFM_BOOT_STORE_MEASUREMENTS}>,$<NOT:$<BOOL:${CONFIG_TFM_BOOT_STORE_ENCODED_MEASUREMENTS}>>>:TFM_MEASURED_BOOT_API>
 )
 
-if (BL1_2_SHARED_SYMBOLS_PATH)
-    target_share_symbols(bl1_2
-        ${BL1_2_SHARED_SYMBOLS_PATH}
+if (BL1_MAIN_SHARED_SYMBOLS_PATH)
+    target_share_symbols(bl1_main
+        ${BL1_MAIN_SHARED_SYMBOLS_PATH}
     )
 endif()
-
-target_link_shared_code(bl1_2
-    bl1_1
-)
-
-add_dependencies(bl1_2
-    bl1_1_shared_lib
-)
 
 ################################################################################
 
@@ -129,10 +122,10 @@ foreach(manufacturer "cm" "dm")
                 COMMAND ${CMAKE_COMMAND} -E copy
                     bl1_generated_rotpk_${manufacturer}.pub
                     bl1_generated_rotpk_${manufacturer}.prv
-                    $<TARGET_FILE_DIR:bl1_2>
+                    $<TARGET_FILE_DIR:bl1_main>
             )
 
-            set(TFM_BL1_2_${MANUFACTURER}_SIGNING_KEY_PATH "$<TARGET_FILE_DIR:bl1_2>/bl1_generated_rotpk_${manufacturer}.pub" CACHE FILEPATH "" FORCE)
+            set(TFM_BL1_2_${MANUFACTURER}_SIGNING_KEY_PATH "$<TARGET_FILE_DIR:bl1_main>/bl1_generated_rotpk_${manufacturer}.pub" CACHE FILEPATH "" FORCE)
         else()
             add_custom_target(${GENERATED_BL1_2_SIGNING_KEY_TARGET}
                 SOURCES
@@ -148,10 +141,10 @@ foreach(manufacturer "cm" "dm")
                     -t ecdsa-$<LOWER_CASE:${TFM_BL1_2_ECDSA_CURVE}>
                 COMMAND ${CMAKE_COMMAND} -E copy
                     generated-EC-${TFM_BL1_2_ECDSA_CURVE}_${manufacturer}.pem
-                    $<TARGET_FILE_DIR:bl1_2>
+                    $<TARGET_FILE_DIR:bl1_main>
             )
 
-            set(TFM_BL1_2_${MANUFACTURER}_SIGNING_KEY_PATH "$<TARGET_FILE_DIR:bl1_2>/generated-EC-${TFM_BL1_2_ECDSA_CURVE}_${manufacturer}.pem" CACHE FILEPATH "" FORCE)
+            set(TFM_BL1_2_${MANUFACTURER}_SIGNING_KEY_PATH "$<TARGET_FILE_DIR:bl1_main>/generated-EC-${TFM_BL1_2_ECDSA_CURVE}_${manufacturer}.pem" CACHE FILEPATH "" FORCE)
         endif()
     endif()
 endforeach()

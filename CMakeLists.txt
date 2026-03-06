@@ -80,7 +80,7 @@ if(BL1 AND PLATFORM_DEFAULT_BL1)
     if(RSE_BL1_LOADER)
         add_subdirectory(bl1/bl1_loader)
     endif()
-    add_subdirectory(bl1/bl1_2)
+    add_subdirectory(bl1/bl1_main)
     add_subdirectory(bl1/bl1_1)
 endif()
 

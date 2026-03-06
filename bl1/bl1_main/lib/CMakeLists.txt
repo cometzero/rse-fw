@@ -1,26 +1,29 @@
 #-------------------------------------------------------------------------------
-# Copyright (c) 2021-2023, Arm Limited. All rights reserved.
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
 #-------------------------------------------------------------------------------
 
-add_library(bl1_2_lib STATIC)
+add_library(bl1_main_image_lib STATIC)
 
-target_include_directories(bl1_2_lib
+target_include_directories(bl1_main_image_lib
     PUBLIC
         ./interface
 )
 
-target_sources(bl1_2_lib
+target_sources(bl1_main_image_lib
     PRIVATE
         ./image.c
 )
 
-target_link_libraries(bl1_2_lib
+target_link_libraries(bl1_main_image_lib
     PUBLIC
         platform_common_interface
+)
+
+target_link_libraries(bl1_main_image_lib
     PRIVATE
         platform_bl1_2
-        bl1_1_shared_lib_interface
+        bl1_main_shared_lib_interface
 )

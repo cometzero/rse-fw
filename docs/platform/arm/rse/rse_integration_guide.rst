@@ -151,7 +151,7 @@ parameter set lmots_sha256_n32_w8. This can be done using the
 
 This will generate a private key ``bl2_signing_key.prv`` and public key
 ``bl2_signing_key.pub``, which can be used to replace the development keys in
-``bl1/bl1_2/bl1_dummy_lms_rotpk.prv`` and ``bl1/bl1_2/bl1_dummy_lms_rotpk.pub`` by
+``bl1/bl1_main/bl1_dummy_lms_rotpk.prv`` and ``bl1/bl1_main/bl1_dummy_lms_rotpk.pub`` by
 building TF-M with the parameter
 ``TFM_BL2_CM_SIGNING_KEY_PATH=path/to/bl2_signing_key``.
 
@@ -165,7 +165,7 @@ output. For example, using openssl::
     openssl rand -out bl2_encryption_key 32
 
 The key generated can be used to replace the development key in
-``bl1/bl1_2/bl2_dummy_encryption_key.bin`` by building TF-M with the parameter
+``bl1/bl1_main/bl2_dummy_encryption_key.bin`` by building TF-M with the parameter
 ``TFM_BL2_ENCRYPTION_KEY_PATH=path/to/bl2_encryption_key``.
 
 The public key and encryption key must be added to the provisioning values (see

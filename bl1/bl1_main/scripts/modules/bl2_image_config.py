@@ -72,9 +72,9 @@ if __name__ == "__main__":
     parser.add_argument("--bl2_image_config_output_file", help="file to output bl2 image config to", required=True)
     args = parser.parse_args()
 
-    compiler = c_include.get_compiler(args.compile_commands_file, "bl1_2/main.c")
-    includes = c_include.get_includes(args.compile_commands_file, "bl1_2/main.c")
-    defines = c_include.get_defines(args.compile_commands_file, "bl1_2/main.c")
+    compiler = c_include.get_compiler(args.compile_commands_file, "bl1_main/main.c")
+    includes = c_include.get_includes(args.compile_commands_file, "bl1_main/main.c")
+    defines = c_include.get_defines(args.compile_commands_file, "bl1_main/main.c")
 
     bl2_image_config = BL2_image_config.from_h_file(args.bl2_image_layout_h_file,
                                                     compiler,

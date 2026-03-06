@@ -13,7 +13,7 @@ if BL1 && PLATFORM_DEFAULT_BL1
 
 config TFM_BL2_ENCRYPTION_KEY_PATH
     string
-    default "$(TFM_SOURCE_DIR)/bl1/bl1_2/bl2_dummy_encryption_key.bin"
+    default "$(TFM_SOURCE_DIR)/bl1/bl1_main/bl2_dummy_encryption_key.bin"
     help
       Path to binary key to use for encrypting BL2
 
@@ -37,7 +37,7 @@ config TFM_GENERATE_BL1_2_DM_SIGNING_KEY
 
 config TFM_BL2_CM_SIGNING_KEY_PATH
     string
-    default "$(TFM_SOURCE_DIR)/bl1/bl1_2/bl1_dummy_rotpk"
+    default "$(TFM_SOURCE_DIR)/bl1/bl1_main/bl1_dummy_rotpk"
     help
       Path to binary BL2 signing private key
 
