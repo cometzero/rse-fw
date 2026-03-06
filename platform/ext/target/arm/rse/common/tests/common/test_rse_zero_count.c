@@ -42,7 +42,8 @@ static void test_common_rse_zero_count_software_verify(struct test_result_t *ret
     if (hardware_err == INTEGRITY_CHECKER_ERROR_UNSUPPORTED_MODE) {
         /* if there is no hardware version to validate with,
          * and the software calc and check pass skip the test */
-        TEST_SKIPPED;
+        ret->val = TEST_SKIPPED;
+        return;
     }
     TEST_ASSERT(hardware_err == INTEGRITY_CHECKER_ERROR_NONE,
                 "Could not compute value for ZERO_COUNT mode");
