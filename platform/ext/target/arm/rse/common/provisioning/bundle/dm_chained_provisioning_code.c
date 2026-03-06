@@ -23,13 +23,13 @@
 #include "rse_provisioning_get_message.h"
 #include "rse_persistent_data.h"
 
-#ifndef TFM_DUMMY_PROVISIONING
+#ifndef RSE_TP_MODE_IS_TEST
 extern const uint8_t pci_rotpk_x[];
 extern const uint8_t pci_rotpk_y[];
 
 extern const size_t pci_rotpk_x_len;
 extern const size_t pci_rotpk_y_len;
-#endif /* TFM_DUMMY_PROVISIONING */
+#endif /* RSE_TP_MODE_IS_TEST */
 
 /* For now, use the same key as in the main provisioning flow, but
  * note that there is no reason why this has to be the case
@@ -40,7 +40,7 @@ static enum tfm_plat_err_t get_rotpk(const struct rse_provisioning_message_blob_
                                      uint32_t **public_key_y,
                                      size_t *public_key_y_size)
 {
-#ifdef TFM_DUMMY_PROVISIONING
+#ifdef RSE_TP_MODE_IS_TEST
     *public_key_x = (uint32_t *)tci_rotpk_x;
     *public_key_y = (uint32_t *)tci_rotpk_y;
     *public_key_x_size = tci_rotpk_x_len;
@@ -67,7 +67,7 @@ static enum tfm_plat_err_t get_rotpk(const struct rse_provisioning_message_blob_
         *public_key_x_size = pci_rotpk_x_len;
         *public_key_y_size = pci_rotpk_y_len;
     }
-#endif /* TFM_DUMMY_PROVISIONING */
+#endif /* RSE_TP_MODE_IS_TEST */
 
     return TFM_PLAT_ERR_SUCCESS;
 }

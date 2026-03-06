@@ -329,275 +329,272 @@ if (RSE_DM_CHAINED_PROVISIONING)
     )
 endif()
 
-if (TFM_DUMMY_PROVISIONING)
+file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/bin/provisioning)
 
-    file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/bin/provisioning)
+STRING(REGEX REPLACE "-.*$" "" MCUBOOT_ROTPK_TYPE ${MCUBOOT_SIGNATURE_TYPE})
+STRING(REGEX REPLACE "EC" "ECDSA" MCUBOOT_ROTPK_TYPE ${MCUBOOT_ROTPK_TYPE})
 
-    STRING(REGEX REPLACE "-.*$" "" MCUBOOT_ROTPK_TYPE ${MCUBOOT_SIGNATURE_TYPE})
-    STRING(REGEX REPLACE "EC" "ECDSA" MCUBOOT_ROTPK_TYPE ${MCUBOOT_ROTPK_TYPE})
+math(EXPR RSE_OTP_CM_POLICIES "${RSE_OTP_CM_POLICIES_FEATURE_CONTROL_BITS} << 8")
+if(RSE_NON_ENDORSED_DM_PROVISIONING)
+    math(EXPR RSE_OTP_CM_POLICIES "${RSE_OTP_CM_POLICIES} | 1 << 4")
+endif()
 
-    math(EXPR RSE_OTP_CM_POLICIES "${RSE_OTP_CM_POLICIES_FEATURE_CONTROL_BITS} << 8")
-    if(RSE_NON_ENDORSED_DM_PROVISIONING)
-        math(EXPR RSE_OTP_CM_POLICIES "${RSE_OTP_CM_POLICIES} | 1 << 4")
-    endif()
+set(CM_BUNDLE_SCRIPT_ARGS
+    --secret_cm:guk=${TFM_GUK_PATH}
+    --non_secret_cm:otp_dma_ics=${CMAKE_BINARY_DIR}/bin/otp_dma_ics.bin
+    --secret_cm:kce_cm=${TFM_BL2_ENCRYPTION_KEY_PATH}
+    --non_secret_cm:cm.cm_policies=${RSE_OTP_CM_POLICIES}
 
+    --non_secret_cm:cm.rotpk_areas_0.rotpk_0=${TFM_BL1_2_CM_SIGNING_KEY_PATH}
+    --non_secret_cm:cm.rotpk_areas_0.rotpk_policy_0 RSE_ROTPK_POLICY_SIG_REQUIRED
+    --non_secret_cm:cm.rotpk_areas_0.rotpk_type_0 RSE_ROTPK_TYPE_${TFM_BL1_2_CM_SIGNING_ALG}
+    --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_0 RSE_ROTPK_HASH_ALG_${TFM_BL1_2_ROTPK_HASH_ALG}
+
+    --non_secret_cm:cm.rotpk_areas_0.rotpk_1=${MCUBOOT_KEY_S}
+    --non_secret_cm:cm.rotpk_areas_0.rotpk_policy_1 RSE_ROTPK_POLICY_SIG_REQUIRED
+    --non_secret_cm:cm.rotpk_areas_0.rotpk_type_1 RSE_ROTPK_TYPE_${MCUBOOT_ROTPK_TYPE}
+    --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_1 RSE_ROTPK_HASH_ALG_${MCUBOOT_ROTPK_HASH_ALG}
+)
+
+if (DEFINED TFA_ROTPK_HASH_PATH)
+    list(APPEND CM_BUNDLE_SCRIPT_ARGS
+        # TF-A ROTPK hash
+        # Either the public key or the hash of the public key can be passed to TFA_ROTPK_HASH_PATH in a raw binary file.
+        --non_secret_cm:cm.rotpk_areas_0.rotpk_2=${TFA_ROTPK_HASH_PATH}
+        --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_2 RSE_ROTPK_HASH_ALG_${MCUBOOT_ROTPK_HASH_ALG}
+        # Unused parameters for simply exporting ROPTK hash
+        --non_secret_cm:cm.rotpk_areas_0.rotpk_policy_2 RSE_ROTPK_POLICY_SIG_REQUIRED
+        --non_secret_cm:cm.rotpk_areas_0.rotpk_type_2 RSE_ROTPK_TYPE_ECDSA
+    )
+endif()
+
+if (RSE_OTP_HAS_BL1_MAIN_HASH)
+    list(APPEND CM_BUNDLE_SCRIPT_ARGS
+        --non_secret_cm:bl1_patch.bl1_main_hash=${CMAKE_BINARY_DIR}/bin/bl1_main_hash.bin
+        --non_secret_cm:bl1_patch.patch_version=${TFM_BL1_MAIN_PATCH_VERSION}
+    )
+endif()
+
+if (${RSE_PROVISIONING_DM_SIGNATURE_CONFIG} STREQUAL "ROTPK_NOT_IN_ROM"
+    OR RSE_NON_ENDORSED_DM_PROVISIONING OR RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING)
     set(CM_BUNDLE_SCRIPT_ARGS
-        --secret_cm:guk=${TFM_GUK_PATH}
-        --non_secret_cm:otp_dma_ics=${CMAKE_BINARY_DIR}/bin/otp_dma_ics.bin
-        --secret_cm:kce_cm=${TFM_BL2_ENCRYPTION_KEY_PATH}
-        --non_secret_cm:cm.cm_policies=${RSE_OTP_CM_POLICIES}
-
-        --non_secret_cm:cm.rotpk_areas_0.rotpk_0=${TFM_BL1_2_CM_SIGNING_KEY_PATH}
-        --non_secret_cm:cm.rotpk_areas_0.rotpk_policy_0 RSE_ROTPK_POLICY_SIG_REQUIRED
-        --non_secret_cm:cm.rotpk_areas_0.rotpk_type_0 RSE_ROTPK_TYPE_${TFM_BL1_2_CM_SIGNING_ALG}
-        --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_0 RSE_ROTPK_HASH_ALG_${TFM_BL1_2_ROTPK_HASH_ALG}
-
-        --non_secret_cm:cm.rotpk_areas_0.rotpk_1=${MCUBOOT_KEY_S}
-        --non_secret_cm:cm.rotpk_areas_0.rotpk_policy_1 RSE_ROTPK_POLICY_SIG_REQUIRED
-        --non_secret_cm:cm.rotpk_areas_0.rotpk_type_1 RSE_ROTPK_TYPE_${MCUBOOT_ROTPK_TYPE}
-        --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_1 RSE_ROTPK_HASH_ALG_${MCUBOOT_ROTPK_HASH_ALG}
+        ${CM_BUNDLE_SCRIPT_ARGS}
+        --non_secret_cm:cm.rotpk_areas_0.rotpk_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX}=${RSE_CM_PROVISIONING_SIGNING_KEY}
+        --non_secret_cm:cm.rotpk_areas_0.rotpk_policy_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX} RSE_ROTPK_POLICY_SIG_REQUIRED
+        --non_secret_cm:cm.rotpk_areas_0.rotpk_type_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX} RSE_ROTPK_TYPE_${RSE_PROVISIONING_SIGN_ALG}
+        --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX} RSE_ROTPK_HASH_ALG_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_HASH_ALG}
     )
+endif()
 
-    if (DEFINED TFA_ROTPK_HASH_PATH)
-        list(APPEND CM_BUNDLE_SCRIPT_ARGS
-            # TF-A ROTPK hash
-            # Either the public key or the hash of the public key can be passed to TFA_ROTPK_HASH_PATH in a raw binary file.
-            --non_secret_cm:cm.rotpk_areas_0.rotpk_2=${TFA_ROTPK_HASH_PATH}
-            --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_2 RSE_ROTPK_HASH_ALG_${MCUBOOT_ROTPK_HASH_ALG}
-            # Unused parameters for simply exporting ROPTK hash
-            --non_secret_cm:cm.rotpk_areas_0.rotpk_policy_2 RSE_ROTPK_POLICY_SIG_REQUIRED
-            --non_secret_cm:cm.rotpk_areas_0.rotpk_type_2 RSE_ROTPK_TYPE_ECDSA
-        )
-    endif()
-
-    if (RSE_OTP_HAS_BL1_MAIN_HASH)
-        list(APPEND CM_BUNDLE_SCRIPT_ARGS
-            --non_secret_cm:bl1_patch.bl1_main_hash=${CMAKE_BINARY_DIR}/bin/bl1_main_hash.bin
-            --non_secret_cm:bl1_patch.patch_version=${TFM_BL1_MAIN_PATCH_VERSION}
-        )
-    endif()
-
-    if (${RSE_PROVISIONING_DM_SIGNATURE_CONFIG} STREQUAL "ROTPK_NOT_IN_ROM"
-        OR RSE_NON_ENDORSED_DM_PROVISIONING OR RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING)
-        set(CM_BUNDLE_SCRIPT_ARGS
-            ${CM_BUNDLE_SCRIPT_ARGS}
-            --non_secret_cm:cm.rotpk_areas_0.rotpk_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX}=${RSE_CM_PROVISIONING_SIGNING_KEY}
-            --non_secret_cm:cm.rotpk_areas_0.rotpk_policy_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX} RSE_ROTPK_POLICY_SIG_REQUIRED
-            --non_secret_cm:cm.rotpk_areas_0.rotpk_type_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX} RSE_ROTPK_TYPE_${RSE_PROVISIONING_SIGN_ALG}
-            --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX} RSE_ROTPK_HASH_ALG_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_HASH_ALG}
-        )
-    endif()
-
-    set(CM_BUNDLE_SCRIPT_DEPS
-        dma_icses
-        ${CMAKE_BINARY_DIR}/bin/otp_dma_ics.bin
-        ${TFM_BL2_ENCRYPTION_KEY_PATH}
+set(CM_BUNDLE_SCRIPT_DEPS
+    dma_icses
+    ${CMAKE_BINARY_DIR}/bin/otp_dma_ics.bin
+    ${TFM_BL2_ENCRYPTION_KEY_PATH}
+)
+if (RSE_OTP_HAS_BL1_MAIN_HASH)
+    list(APPEND CM_BUNDLE_SCRIPT_DEPS
+        bl1_main_hash_bin
+        ${CMAKE_BINARY_DIR}/bin/bl1_main_hash.bin
     )
-    if (RSE_OTP_HAS_BL1_MAIN_HASH)
-        list(APPEND CM_BUNDLE_SCRIPT_DEPS
-            bl1_main_hash_bin
-            ${CMAKE_BINARY_DIR}/bin/bl1_main_hash.bin
-        )
+endif()
+
+set(DM_BUNDLE_SCRIPT_DEPS
+    $<$<BOOL:${RSE_PROVISION_ROUTING_TABLES}>:routing_tables_pickle>
+    $<$<BOOL:${RSE_PROVISION_ROUTING_TABLES}>:${CMAKE_CURRENT_BINARY_DIR}/../../config/routing_tables.pickle>
+)
+
+set(DM_BUNDLE_SCRIPT_ARGS
+    $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_0=${TFM_BL1_2_DM_SIGNING_KEY_PATH}>
+    $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_policy_0=RSE_ROTPK_POLICY_SIG_OPTIONAL>
+    $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_type_0=RSE_ROTPK_TYPE_${TFM_BL1_2_DM_SIGNING_ALG}>
+    $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_hash_alg_0=RSE_ROTPK_HASH_ALG_${TFM_BL1_2_ROTPK_HASH_ALG}>
+
+    --non_secret_dm:dm.rotpk_areas_0.rotpk_1=${MCUBOOT_KEY_NS}
+    --non_secret_dm:dm.rotpk_areas_0.rotpk_policy_1 RSE_ROTPK_POLICY_SIG_REQUIRED
+    --non_secret_dm:dm.rotpk_areas_0.rotpk_type_1 RSE_ROTPK_TYPE_${MCUBOOT_ROTPK_TYPE}
+    --non_secret_dm:dm.rotpk_areas_0.rotpk_hash_alg_1 RSE_ROTPK_HASH_ALG_${MCUBOOT_ROTPK_HASH_ALG}
+    --secret_dm:kce_dm=${TFM_GUK_PATH}
+    $<$<BOOL:${RSE_PROVISION_ROUTING_TABLES}>:--routing_tables=${CMAKE_CURRENT_BINARY_DIR}/../../config/routing_tables.pickle>
+)
+
+if (RSE_DM_CHAINED_PROVISIONING)
+    set(MAIN_DM_BUNDLE_SIGNATURE_CONFIG ROTPK_NOT_IN_ROM)
+    set(MAIN_DM_BUNDLE_NOT_IN_ROM_SIGNATURE_CONFIG PREVIOUS_MESSAGE)
+else()
+    set(MAIN_DM_BUNDLE_SIGNATURE_CONFIG ${RSE_PROVISIONING_DM_SIGNATURE_CONFIG})
+    if (MAIN_DM_BUNDLE_SIGNATURE_CONFIG STREQUAL "ROTPK_NOT_IN_ROM")
+        set(MAIN_DM_BUNDLE_NOT_IN_ROM_SIGNATURE_CONFIG CM_ROTPK)
     endif()
+endif()
 
-    set(DM_BUNDLE_SCRIPT_DEPS
-        $<$<BOOL:${RSE_PROVISION_ROUTING_TABLES}>:routing_tables_pickle>
-        $<$<BOOL:${RSE_PROVISION_ROUTING_TABLES}>:${CMAKE_CURRENT_BINARY_DIR}/../../config/routing_tables.pickle>
-    )
+if (NOT RSE_PROVISION_RSE_ID AND NOT RSE_PROVISION_ROUTING_TABLES)
+    set(RSE_REQUIRES_UNIQUE_BUNDLES OFF)
+    set(RSE_AMOUNT_LOOP_RANGE 0)
+else()
+    set(RSE_REQUIRES_UNIQUE_BUNDLES ON)
+    math(EXPR RSE_AMOUNT_LOOP_RANGE "${RSE_AMOUNT} - 1")
+endif()
 
-    set(DM_BUNDLE_SCRIPT_ARGS
-        $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_0=${TFM_BL1_2_DM_SIGNING_KEY_PATH}>
-        $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_policy_0=RSE_ROTPK_POLICY_SIG_OPTIONAL>
-        $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_type_0=RSE_ROTPK_TYPE_${TFM_BL1_2_DM_SIGNING_ALG}>
-        $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_hash_alg_0=RSE_ROTPK_HASH_ALG_${TFM_BL1_2_ROTPK_HASH_ALG}>
-
-        --non_secret_dm:dm.rotpk_areas_0.rotpk_1=${MCUBOOT_KEY_NS}
-        --non_secret_dm:dm.rotpk_areas_0.rotpk_policy_1 RSE_ROTPK_POLICY_SIG_REQUIRED
-        --non_secret_dm:dm.rotpk_areas_0.rotpk_type_1 RSE_ROTPK_TYPE_${MCUBOOT_ROTPK_TYPE}
-        --non_secret_dm:dm.rotpk_areas_0.rotpk_hash_alg_1 RSE_ROTPK_HASH_ALG_${MCUBOOT_ROTPK_HASH_ALG}
-        --secret_dm:kce_dm=${TFM_GUK_PATH}
-        $<$<BOOL:${RSE_PROVISION_ROUTING_TABLES}>:--routing_tables=${CMAKE_CURRENT_BINARY_DIR}/../../config/routing_tables.pickle>
-    )
-
-    if (RSE_DM_CHAINED_PROVISIONING)
-        set(MAIN_DM_BUNDLE_SIGNATURE_CONFIG ROTPK_NOT_IN_ROM)
-        set(MAIN_DM_BUNDLE_NOT_IN_ROM_SIGNATURE_CONFIG PREVIOUS_MESSAGE)
+foreach(RSE_ID RANGE ${RSE_AMOUNT_LOOP_RANGE})
+    if (RSE_REQUIRES_UNIQUE_BUNDLES)
+        set(BUNDLE_SUFFIX "_${RSE_ID}")
     else()
-        set(MAIN_DM_BUNDLE_SIGNATURE_CONFIG ${RSE_PROVISIONING_DM_SIGNATURE_CONFIG})
-        if (MAIN_DM_BUNDLE_SIGNATURE_CONFIG STREQUAL "ROTPK_NOT_IN_ROM")
-            set(MAIN_DM_BUNDLE_NOT_IN_ROM_SIGNATURE_CONFIG CM_ROTPK)
-        endif()
+        set(BUNDLE_SUFFIX "")
     endif()
 
-    if (NOT RSE_PROVISION_RSE_ID AND NOT RSE_PROVISION_ROUTING_TABLES)
-        set(RSE_REQUIRES_UNIQUE_BUNDLES OFF)
-        set(RSE_AMOUNT_LOOP_RANGE 0)
-    else()
-        set(RSE_REQUIRES_UNIQUE_BUNDLES ON)
-        math(EXPR RSE_AMOUNT_LOOP_RANGE "${RSE_AMOUNT} - 1")
+    # Extract TRNG config
+    if(RSE_PROVISION_TRNG_CONFIG)
+        list(LENGTH RSE_TRNG_CONFIG _len)
+        if(NOT _len EQUAL 5)
+            message(FATAL_ERROR
+                "RSE_TRNG_CONFIG must contain exactly 5 integers "
+                "(trng_in_use + 4 subsample counts), got ${_len}"
+            )
+        endif()
+        list(GET RSE_TRNG_CONFIG 0 RSE_TRNG_ROSC_IN_USE)
+        list(GET RSE_TRNG_CONFIG 1 RSE_TRNG_SUBSAMPLE_COUNT_0)
+        list(GET RSE_TRNG_CONFIG 2 RSE_TRNG_SUBSAMPLE_COUNT_1)
+        list(GET RSE_TRNG_CONFIG 3 RSE_TRNG_SUBSAMPLE_COUNT_2)
+        list(GET RSE_TRNG_CONFIG 4 RSE_TRNG_SUBSAMPLE_COUNT_3)
+
+        u32_to_hex_bytes_le(${RSE_TRNG_SUBSAMPLE_COUNT_0} _hex_sc_0)
+        u32_to_hex_bytes_le(${RSE_TRNG_SUBSAMPLE_COUNT_1} _hex_sc_1)
+        u32_to_hex_bytes_le(${RSE_TRNG_SUBSAMPLE_COUNT_2} _hex_sc_2)
+        u32_to_hex_bytes_le(${RSE_TRNG_SUBSAMPLE_COUNT_3} _hex_sc_3)
+
+        set(RSE_TRNG_SUBSAMPLE_COUNT "${_hex_sc_0}${_hex_sc_1}${_hex_sc_2}${_hex_sc_3}")
     endif()
 
-    foreach(RSE_ID RANGE ${RSE_AMOUNT_LOOP_RANGE})
-        if (RSE_REQUIRES_UNIQUE_BUNDLES)
-            set(BUNDLE_SUFFIX "_${RSE_ID}")
-        else()
-            set(BUNDLE_SUFFIX "")
+    # Extract SP800-90B entropy test parameters
+    if(RSE_PROVISION_SP800_90B_ENTROPY_PARAMS)
+        list(LENGTH RSE_ENTROPY_PARAMS _len)
+        if(NOT _len EQUAL 2)
+            message(FATAL_ERROR
+                "RSE_ENTROPY_PARAMS must contain exactly 2 integers "
+                "(high_threshold and repetition_count), got ${_len}"
+            )
         endif()
-
-        # Extract TRNG config
-        if(RSE_PROVISION_TRNG_CONFIG)
-            list(LENGTH RSE_TRNG_CONFIG _len)
-            if(NOT _len EQUAL 5)
-                message(FATAL_ERROR
-                    "RSE_TRNG_CONFIG must contain exactly 5 integers "
-                    "(trng_in_use + 4 subsample counts), got ${_len}"
-                )
-            endif()
-            list(GET RSE_TRNG_CONFIG 0 RSE_TRNG_ROSC_IN_USE)
-            list(GET RSE_TRNG_CONFIG 1 RSE_TRNG_SUBSAMPLE_COUNT_0)
-            list(GET RSE_TRNG_CONFIG 2 RSE_TRNG_SUBSAMPLE_COUNT_1)
-            list(GET RSE_TRNG_CONFIG 3 RSE_TRNG_SUBSAMPLE_COUNT_2)
-            list(GET RSE_TRNG_CONFIG 4 RSE_TRNG_SUBSAMPLE_COUNT_3)
-
-            u32_to_hex_bytes_le(${RSE_TRNG_SUBSAMPLE_COUNT_0} _hex_sc_0)
-            u32_to_hex_bytes_le(${RSE_TRNG_SUBSAMPLE_COUNT_1} _hex_sc_1)
-            u32_to_hex_bytes_le(${RSE_TRNG_SUBSAMPLE_COUNT_2} _hex_sc_2)
-            u32_to_hex_bytes_le(${RSE_TRNG_SUBSAMPLE_COUNT_3} _hex_sc_3)
-
-            set(RSE_TRNG_SUBSAMPLE_COUNT "${_hex_sc_0}${_hex_sc_1}${_hex_sc_2}${_hex_sc_3}")
-        endif()
-
-        # Extract SP800-90B entropy test parameters
-        if(RSE_PROVISION_SP800_90B_ENTROPY_PARAMS)
-            list(LENGTH RSE_ENTROPY_PARAMS _len)
-            if(NOT _len EQUAL 2)
-                message(FATAL_ERROR
-                    "RSE_ENTROPY_PARAMS must contain exactly 2 integers "
-                    "(high_threshold and repetition_count), got ${_len}"
-                )
-            endif()
-            list(GET RSE_ENTROPY_PARAMS 0 RSE_ENTROPY_SP800_90B_HIGH_THRESHOLD)
-            list(GET RSE_ENTROPY_PARAMS 1 RSE_ENTROPY_SP800_90B_REPETITION_COUNT)
-        endif()
-
-        set(CM_BUNDLE_SCRIPT_ARGS_TEMP
-            ${CM_BUNDLE_SCRIPT_ARGS}
-            $<$<BOOL:${RSE_PROVISION_RSE_ID}>:--non_secret_cm:cm.rse_id=${RSE_ID}>
-            $<$<BOOL:${RSE_PROVISION_TRNG_CONFIG}>:--non_secret_cm:cm.cc_trng_config.trng_in_use=${RSE_TRNG_ROSC_IN_USE}>
-            $<$<BOOL:${RSE_PROVISION_TRNG_CONFIG}>:--non_secret_cm:cm.cc_trng_config.trng_rosc_sc="${RSE_TRNG_SUBSAMPLE_COUNT}">
-            $<$<BOOL:${RSE_PROVISION_SP800_90B_ENTROPY_PARAMS}>:--non_secret_cm:cm.entropy_config.high_threshold=${RSE_ENTROPY_SP800_90B_HIGH_THRESHOLD}>
-            $<$<BOOL:${RSE_PROVISION_SP800_90B_ENTROPY_PARAMS}>:--non_secret_cm:cm.entropy_config.repetition_count=${RSE_ENTROPY_SP800_90B_REPETITION_COUNT}>
-        )
-
-        set(DM_BUNDLE_SCRIPT_ARGS_TEMP
-            ${DM_BUNDLE_SCRIPT_ARGS}
-            $<$<BOOL:${RSE_PROVISION_ROUTING_TABLES}>:--routing_tables_idx=${RSE_ID}>
-        )
-
-        generate_provisioning_bundle(
-            "cm_provisioning${BUNDLE_SUFFIX}" # bundle type
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../scripts/create_cm_provisioning_bundle.py # script
-            cm_provisioning_code # cmake executable target
-            "${RSE_CM_BLOB_VERSION}" # blob version
-            "CM" # valid LCS states
-            "${RSE_SYMMETRIC_PROVISIONING}" # symmetric provisioning enabled
-            "${RSE_PROVISIONING_CM_SIGNATURE_CONFIG}" # signature config
-            "${RSE_CM_PROVISIONING_SIGNING_KEY}" # signature key (if asymmetric)
-            ${CMAKE_BINARY_DIR}/bin/keys/kprov_cm.bin # encryption key
-            "" # PK not in ROM configuration (not for CM)
-            "" # CM ROTPK index if PK not in ROM == CM_ROTPK (not for CM)
-            "${RSE_PROVISIONING_CM_ENCRYPT_CODE_DATA}" # encrypt code and data
-            ON # encrypt secret values
-            ON # sp mode required
-            "${CM_BUNDLE_SCRIPT_ARGS_TEMP}" # OTP values args
-            "${CM_BUNDLE_SCRIPT_DEPS}" # script specific CMake dependencies
-        )
-
-        generate_provisioning_bundle(
-            "dm_provisioning${BUNDLE_SUFFIX}" # bundle type
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../scripts/create_dm_provisioning_bundle.py # script
-            dm_provisioning_code # cmake executable target
-            "${RSE_DM_BLOB_VERSION}" # blob version
-            "DM" # valid LCS states
-            "${RSE_SYMMETRIC_PROVISIONING}" # symmetric provisioning enabled
-            "${MAIN_DM_BUNDLE_SIGNATURE_CONFIG}" # signature config
-            "${RSE_CM_PROVISIONING_SIGNING_KEY}" # signature key (if asymmetric)
-            ${CMAKE_BINARY_DIR}/bin/keys/kprov_dm.bin # encryption key
-            "${MAIN_DM_BUNDLE_NOT_IN_ROM_SIGNATURE_CONFIG}" # PK not in ROM configuration
-            "${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX}" # CM ROTPK index if PK not in ROM == CM_ROTPK
-            "${RSE_PROVISIONING_DM_ENCRYPT_CODE_DATA}" # encrypt code and data
-            ON # encrypt secret values
-            ON # sp mode required
-            "${DM_BUNDLE_SCRIPT_ARGS_TEMP}" # OTP values args
-            "" # No additional dependencies
-        )
-
-        generate_provisioning_bundle(
-            "combined_provisioning${BUNDLE_SUFFIX}" # bundle type
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../scripts/create_combined_provisioning_bundle.py # script
-            combined_provisioning_code # cmake executable target
-            "${RSE_CM_BLOB_VERSION}" # blob version
-            "CM;DM" # valid LCS states
-            "${RSE_SYMMETRIC_PROVISIONING}" # symmetric provisioning enabled
-            "${RSE_PROVISIONING_DM_SIGNATURE_CONFIG}" # signature config
-            "${RSE_CM_PROVISIONING_SIGNING_KEY}" # signature key (if asymmetric)
-            ${CMAKE_BINARY_DIR}/bin/keys/kprov_cm.bin # encryption key
-            "CM_ROTPK" # PK not in ROM configuration
-            "${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX}" # CM ROTPK index if PK not in ROM == CM_ROTPK
-            "${RSE_PROVISIONING_CM_ENCRYPT_CODE_DATA}" # encrypt code and data
-            ON # encrypt secret values
-            ON # sp mode required
-            "${CM_BUNDLE_SCRIPT_ARGS_TEMP};${DM_BUNDLE_SCRIPT_ARGS_TEMP}" # OTP values args
-            "${CM_BUNDLE_SCRIPT_DEPS}" # script specific CMake dependencies
-        )
-    endforeach()
-
-    if (RSE_DM_CHAINED_PROVISIONING)
-        generate_provisioning_bundle(
-            dm_chained_provisioning # bundle type
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../scripts/create_dm_chained_provisioning_bundle.py # script
-            dm_chained_provisioning_code # cmake executable target
-            "${RSE_DM_BLOB_VERSION}" # blob version
-            "DM" # valid LCS states
-            "${RSE_SYMMETRIC_PROVISIONING}" # symmetric provisioning enabled
-            "${RSE_PROVISIONING_DM_SIGNATURE_CONFIG}" # signature config
-            "${RSE_CM_PROVISIONING_SIGNING_KEY}" # signature key (if asymmetric)
-            ${CMAKE_BINARY_DIR}/bin/keys/kprov_dm.bin # encryption key
-            "CM_ROTPK" # PK not in ROM configuration
-            "${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX}" # CM ROTPK index if PK not in ROM == CM_ROTPK
-            "${RSE_PROVISIONING_DM_ENCRYPT_CODE_DATA}" # encrypt code and data
-            OFF  # No secret values in chained blob to encrypt
-            ON # sp mode required
-            "" # No provisioning values
-            "" # No additional dependencies
-        )
+        list(GET RSE_ENTROPY_PARAMS 0 RSE_ENTROPY_SP800_90B_HIGH_THRESHOLD)
+        list(GET RSE_ENTROPY_PARAMS 1 RSE_ENTROPY_SP800_90B_REPETITION_COUNT)
     endif()
 
-    if (RSE_NON_ENDORSED_DM_PROVISIONING OR RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING)
-        set(VALID_LCS_STATES)
-        list(APPEND VALID_LCS_STATES SE)
-        if (RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING)
-            list(APPEND VALID_LCS_STATES DM)
-        endif()
+    set(CM_BUNDLE_SCRIPT_ARGS_TEMP
+        ${CM_BUNDLE_SCRIPT_ARGS}
+        $<$<BOOL:${RSE_PROVISION_RSE_ID}>:--non_secret_cm:cm.rse_id=${RSE_ID}>
+        $<$<BOOL:${RSE_PROVISION_TRNG_CONFIG}>:--non_secret_cm:cm.cc_trng_config.trng_in_use=${RSE_TRNG_ROSC_IN_USE}>
+        $<$<BOOL:${RSE_PROVISION_TRNG_CONFIG}>:--non_secret_cm:cm.cc_trng_config.trng_rosc_sc="${RSE_TRNG_SUBSAMPLE_COUNT}">
+        $<$<BOOL:${RSE_PROVISION_SP800_90B_ENTROPY_PARAMS}>:--non_secret_cm:cm.entropy_config.high_threshold=${RSE_ENTROPY_SP800_90B_HIGH_THRESHOLD}>
+        $<$<BOOL:${RSE_PROVISION_SP800_90B_ENTROPY_PARAMS}>:--non_secret_cm:cm.entropy_config.repetition_count=${RSE_ENTROPY_SP800_90B_REPETITION_COUNT}>
+    )
 
-        # In SE LCS or in DM LCS when performing endorsement cert provisioning we do not need to be in secure provisioning
-        generate_provisioning_bundle(
-            plain_data_handler_provisioning # bundle type
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../scripts/create_plain_data_handler_provisioning_bundle.py # script
-            plain_data_handler_provisioning_code # cmake executable target
-            "${RSE_CM_BLOB_VERSION}" # blob version
-            "${VALID_LCS_STATES}" # valid LCS states
-            OFF # symmetric provisioning enabled
-            "ROTPK_NOT_IN_ROM" # signature config
-            "${RSE_CM_PROVISIONING_SIGNING_KEY}" # signature key (if asymmetric)
-            ${CMAKE_BINARY_DIR}/bin/keys/kprov_dm.bin # encryption key
-            "CM_ROTPK" # PK not in ROM configuration
-            "${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX}" # CM ROTPK index if PK not in ROM == CM_ROTPK
-            OFF # encrypt code and data
-            OFF # sp mode required
-            OFF # No secret values in blob to ecrypt
-            "" # No provisioning values
-            "" # No additional dependencies
-        )
+    set(DM_BUNDLE_SCRIPT_ARGS_TEMP
+        ${DM_BUNDLE_SCRIPT_ARGS}
+        $<$<BOOL:${RSE_PROVISION_ROUTING_TABLES}>:--routing_tables_idx=${RSE_ID}>
+    )
+
+    generate_provisioning_bundle(
+        "cm_provisioning${BUNDLE_SUFFIX}" # bundle type
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../scripts/create_cm_provisioning_bundle.py # script
+        cm_provisioning_code # cmake executable target
+        "${RSE_CM_BLOB_VERSION}" # blob version
+        "CM" # valid LCS states
+        "${RSE_SYMMETRIC_PROVISIONING}" # symmetric provisioning enabled
+        "${RSE_PROVISIONING_CM_SIGNATURE_CONFIG}" # signature config
+        "${RSE_CM_PROVISIONING_SIGNING_KEY}" # signature key (if asymmetric)
+        ${CMAKE_BINARY_DIR}/bin/keys/kprov_cm.bin # encryption key
+        "" # PK not in ROM configuration (not for CM)
+        "" # CM ROTPK index if PK not in ROM == CM_ROTPK (not for CM)
+        "${RSE_PROVISIONING_CM_ENCRYPT_CODE_DATA}" # encrypt code and data
+        ON # encrypt secret values
+        ON # sp mode required
+        "${CM_BUNDLE_SCRIPT_ARGS_TEMP}" # OTP values args
+        "${CM_BUNDLE_SCRIPT_DEPS}" # script specific CMake dependencies
+    )
+
+    generate_provisioning_bundle(
+        "dm_provisioning${BUNDLE_SUFFIX}" # bundle type
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../scripts/create_dm_provisioning_bundle.py # script
+        dm_provisioning_code # cmake executable target
+        "${RSE_DM_BLOB_VERSION}" # blob version
+        "DM" # valid LCS states
+        "${RSE_SYMMETRIC_PROVISIONING}" # symmetric provisioning enabled
+        "${MAIN_DM_BUNDLE_SIGNATURE_CONFIG}" # signature config
+        "${RSE_CM_PROVISIONING_SIGNING_KEY}" # signature key (if asymmetric)
+        ${CMAKE_BINARY_DIR}/bin/keys/kprov_dm.bin # encryption key
+        "${MAIN_DM_BUNDLE_NOT_IN_ROM_SIGNATURE_CONFIG}" # PK not in ROM configuration
+        "${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX}" # CM ROTPK index if PK not in ROM == CM_ROTPK
+        "${RSE_PROVISIONING_DM_ENCRYPT_CODE_DATA}" # encrypt code and data
+        ON # encrypt secret values
+        ON # sp mode required
+        "${DM_BUNDLE_SCRIPT_ARGS_TEMP}" # OTP values args
+        "" # No additional dependencies
+    )
+
+    generate_provisioning_bundle(
+        "combined_provisioning${BUNDLE_SUFFIX}" # bundle type
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../scripts/create_combined_provisioning_bundle.py # script
+        combined_provisioning_code # cmake executable target
+        "${RSE_CM_BLOB_VERSION}" # blob version
+        "CM;DM" # valid LCS states
+        "${RSE_SYMMETRIC_PROVISIONING}" # symmetric provisioning enabled
+        "${RSE_PROVISIONING_DM_SIGNATURE_CONFIG}" # signature config
+        "${RSE_CM_PROVISIONING_SIGNING_KEY}" # signature key (if asymmetric)
+        ${CMAKE_BINARY_DIR}/bin/keys/kprov_cm.bin # encryption key
+        "CM_ROTPK" # PK not in ROM configuration
+        "${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX}" # CM ROTPK index if PK not in ROM == CM_ROTPK
+        "${RSE_PROVISIONING_CM_ENCRYPT_CODE_DATA}" # encrypt code and data
+        ON # encrypt secret values
+        ON # sp mode required
+        "${CM_BUNDLE_SCRIPT_ARGS_TEMP};${DM_BUNDLE_SCRIPT_ARGS_TEMP}" # OTP values args
+        "${CM_BUNDLE_SCRIPT_DEPS}" # script specific CMake dependencies
+    )
+endforeach()
+
+if (RSE_DM_CHAINED_PROVISIONING)
+    generate_provisioning_bundle(
+        dm_chained_provisioning # bundle type
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../scripts/create_dm_chained_provisioning_bundle.py # script
+        dm_chained_provisioning_code # cmake executable target
+        "${RSE_DM_BLOB_VERSION}" # blob version
+        "DM" # valid LCS states
+        "${RSE_SYMMETRIC_PROVISIONING}" # symmetric provisioning enabled
+        "${RSE_PROVISIONING_DM_SIGNATURE_CONFIG}" # signature config
+        "${RSE_CM_PROVISIONING_SIGNING_KEY}" # signature key (if asymmetric)
+        ${CMAKE_BINARY_DIR}/bin/keys/kprov_dm.bin # encryption key
+        "CM_ROTPK" # PK not in ROM configuration
+        "${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX}" # CM ROTPK index if PK not in ROM == CM_ROTPK
+        "${RSE_PROVISIONING_DM_ENCRYPT_CODE_DATA}" # encrypt code and data
+        OFF  # No secret values in chained blob to encrypt
+        ON # sp mode required
+        "" # No provisioning values
+        "" # No additional dependencies
+    )
+endif()
+
+if (RSE_NON_ENDORSED_DM_PROVISIONING OR RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING)
+    set(VALID_LCS_STATES)
+    list(APPEND VALID_LCS_STATES SE)
+    if (RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING)
+        list(APPEND VALID_LCS_STATES DM)
     endif()
+
+    # In SE LCS or in DM LCS when performing endorsement cert provisioning we do not need to be in secure provisioning
+    generate_provisioning_bundle(
+        plain_data_handler_provisioning # bundle type
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../scripts/create_plain_data_handler_provisioning_bundle.py # script
+        plain_data_handler_provisioning_code # cmake executable target
+        "${RSE_CM_BLOB_VERSION}" # blob version
+        "${VALID_LCS_STATES}" # valid LCS states
+        OFF # symmetric provisioning enabled
+        "ROTPK_NOT_IN_ROM" # signature config
+        "${RSE_CM_PROVISIONING_SIGNING_KEY}" # signature key (if asymmetric)
+        ${CMAKE_BINARY_DIR}/bin/keys/kprov_dm.bin # encryption key
+        "CM_ROTPK" # PK not in ROM configuration
+        "${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX}" # CM ROTPK index if PK not in ROM == CM_ROTPK
+        OFF # encrypt code and data
+        OFF # sp mode required
+        OFF # No secret values in blob to ecrypt
+        "" # No provisioning values
+        "" # No additional dependencies
+    )
 endif()

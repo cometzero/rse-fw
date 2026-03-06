@@ -36,8 +36,6 @@ set(TFM_ISOLATION_LEVEL                 2          CACHE STRING   "Isolation lev
 
 set(TFM_DEBUG_OPTIMISATION              ON         CACHE BOOL      "Add basic -Og optimisation when CMAKE_BUILD_TYPE is Debug. Note that non Debug builds specify their own optimisation")
 
-set(TFM_DUMMY_PROVISIONING              ON          CACHE BOOL     "Provision with dummy values. NOT to be used in production")
-
 set(RSE_SUBPLATFORM_PAL_DEFAULT_IOCTL   OFF        CACHE BOOL      "Enable subplatform specific IOCTL service implementation")
 if (RSE_AMOUNT STREQUAL "1")
     set(RSE_PROVISION_RSE_ID                OFF        CACHE BOOL      "Enable subplatform specific RSE ID")
@@ -174,8 +172,6 @@ if (RSE_TP_MODE STREQUAL TCI)
         # For pre-RSE1.6 LCM, TCI key is not accessible and zero key is used instead
         set(RSE_RTL_KEY_PATH ${CMAKE_CURRENT_LIST_DIR}/provisioning/keys/krtl/tci_krtl_lcmv0.bin CACHE FILEPATH "Path to binary RTL key for encrypting provisioning bundles")
     endif()
-elseif (RSE_TP_MODE STREQUAL PCI AND TFM_DUMMY_PROVISIONING)
-    set(RSE_RTL_KEY_PATH ${CMAKE_CURRENT_LIST_DIR}/provisioning/keys/krtl/pci_krtl_dummy.bin CACHE FILEPATH "Path to binary RTL key for encrypting provisioning bundles")
 endif()
 
 set(RSE_PROVISIONING_CM_ENCRYPT_CODE_DATA      OFF        CACHE BOOL "Whether CM Provisioning blobs build should have encrypted code and data")
@@ -234,7 +230,7 @@ else()
     set(RSE_PROVISIONING_HASH_ALG                   SHA${CMAKE_MATCH_1}     CACHE STRING "Hash algorithm used to validate blobs [SHA256, SHA384]")
 
     # Specify the key to use for signing
-    if (RSE_TP_MODE STREQUAL TCI OR TFM_DUMMY_PROVISIONING)
+    if (RSE_TP_MODE STREQUAL TCI)
         set(RSE_CM_PROVISIONING_SIGNING_KEY         "${CMAKE_SOURCE_DIR}/bl2/ext/mcuboot/root-EC-${RSE_PROVISIONING_CURVE}.pem" CACHE FILEPATH "Path to provisioning root key")
     endif()
 
