@@ -17,8 +17,18 @@
 extern "C" {
 #endif
 
-/* Verify signature using the LMS stateful-hash post-quantum crypto algorithm as
- * per IETF RFC8554 and NIST SP800-208.
+/**
+ * \brief Verify signature using the LMS stateful-hash post-quantum crypto algorithm as
+ *        per IETF RFC8554 and NIST SP800-208.
+ *
+ * \param[in] key               Public key buffer.
+ * \param[in] key_size          Size of \p key in bytes.
+ * \param[in] data              Message buffer to verify.
+ * \param[in] data_length       Size of \p data in bytes.
+ * \param[in] signature         Signature buffer.
+ * \param[in] signature_length  Size of \p signature in bytes.
+ *
+ * \return FIH return code.
  */
 fih_ret pq_crypto_verify(uint8_t *key, size_t key_size,
                          const uint8_t *data,
@@ -26,7 +36,16 @@ fih_ret pq_crypto_verify(uint8_t *key, size_t key_size,
                          const uint8_t *signature,
                          size_t signature_length);
 
-/* Get the hash of the public key */
+/**
+ * \brief Get the hash of a stored public key.
+ *
+ * \param[in] key           Key identifier.
+ * \param[out] hash         Output buffer for hash bytes.
+ * \param[in] hash_size     Size of \p hash in bytes.
+ * \param[out] hash_length  Number of bytes written to \p hash.
+ *
+ * \return 0 on success, non-zero on error.
+ */
 int pq_crypto_get_pub_key_hash(enum tfm_bl1_key_id_t key,
                                uint8_t *hash,
                                size_t hash_size,
