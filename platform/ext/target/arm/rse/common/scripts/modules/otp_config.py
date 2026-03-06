@@ -10,9 +10,8 @@ from tfm_tools.c_macro import C_macro
 import pickle
 from os.path import isfile, dirname, isdir
 
-BASE_REGION_NAMES = ['header', 'cm', 'dm', 'soc', 'dynamic']
+BASE_REGION_NAMES = ['header', 'cm', 'bl1_patch', 'dm', 'soc', 'dynamic']
 OPTIONAL_REGION_DEFINES = (
-    ("bl1_patch", "RSE_OTP_HAS_BL1_PATCH"),
     ("bl1_main_hash", "RSE_OTP_HAS_BL1_MAIN_HASH"),
 )
 
@@ -23,7 +22,7 @@ def _macro_defined(defines, name):
     return name in definitions or hasattr(defines, name)
 
 def resolve_region_names(defines):
-    regions = ['header', 'cm']
+    regions = ['header', 'cm', 'bl1_patch']
     for region, macro in OPTIONAL_REGION_DEFINES:
         if _macro_defined(defines, macro):
             regions.append(region)

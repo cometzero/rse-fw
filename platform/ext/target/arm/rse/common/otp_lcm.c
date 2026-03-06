@@ -34,9 +34,7 @@ static const __ALIGNED(4) struct rse_otp_area_info_t header_area_info = {
 struct __ALIGNED(4) rse_otp_area_info_t cm_area_info = {0};
 struct __ALIGNED(4) rse_otp_area_info_t cm_rotpk_area_info = {0};
 #endif
-#ifdef RSE_OTP_HAS_BL1_PATCH
 struct __ALIGNED(4) rse_otp_area_info_t bl1_patch_area_info = {0};
-#endif
 #ifdef RSE_OTP_HAS_BL1_MAIN_HASH
 struct __ALIGNED(4) rse_otp_area_info_t bl1_main_hash_area_info = {0};
 #endif
@@ -114,18 +112,12 @@ struct otp_mapping_t{
     [PLAT_OTP_ID_CM_ROTPK_POLICIES] = ROTPK_AREA_MAPPING(cm, cm_rotpk_policies),
     [PLAT_OTP_ID_DM_ROTPK_POLICIES] = ROTPK_AREA_MAPPING(dm, dm_rotpk_policies),
 
-#ifdef RSE_OTP_HAS_BL1_PATCH
     [PLAT_OTP_ID_BL1_2_IMAGE] = USER_AREA_MAPPING(bl1_patch, patch_data),
     [PLAT_OTP_ID_BL1_2_IMAGE_LEN] = USER_AREA_MAPPING(bl1_patch, patch_size),
 #ifdef RSE_OTP_HAS_BL1_MAIN_HASH
     [PLAT_OTP_ID_BL1_2_IMAGE_HASH] = USER_AREA_MAPPING(bl1_main_hash, bl1_main_hash),
 #else
     [PLAT_OTP_ID_BL1_2_IMAGE_HASH] = USER_AREA_MAPPING(bl1_patch, patch_data),
-#endif
-#else
-    [PLAT_OTP_ID_BL1_2_IMAGE] = USER_AREA_MAPPING(bl1_2, bl1_2),
-    [PLAT_OTP_ID_BL1_2_IMAGE_LEN] = USER_AREA_MAPPING(bl1_2, bl1_2_size),
-    [PLAT_OTP_ID_BL1_2_IMAGE_HASH] = USER_AREA_MAPPING(bl1_2, bl1_2_hash),
 #endif
 
     [PLAT_OTP_ID_REPROVISIONING_BITS] = USER_AREA_MAPPING(dynamic, cm_reprovisioning),
@@ -310,11 +302,9 @@ static enum tfm_plat_err_t load_area_info(enum lcm_lcs_t lcs)
         has_invalid_pointers =
             !P_RSE_OTP_CM_IS_VALID ? true : has_invalid_pointers;
 #endif
-#ifdef RSE_OTP_HAS_BL1_PATCH
         bl1_patch_area_info = P_RSE_OTP_HEADER->bl1_patch_area_info;
         has_invalid_pointers =
             !P_RSE_OTP_BL1_PATCH_IS_VALID ? true : has_invalid_pointers;
-#endif
 #ifdef RSE_OTP_HAS_BL1_MAIN_HASH
         bl1_main_hash_area_info = P_RSE_OTP_HEADER->bl1_main_hash_area_info;
         has_invalid_pointers =
@@ -356,7 +346,6 @@ static enum tfm_plat_err_t load_area_info(enum lcm_lcs_t lcs)
     }
 #endif /* RSE_OTP_HAS_CM_AREA */
 
-#ifdef RSE_OTP_HAS_BL1_PATCH
     bl1_patch_area_info = P_RSE_OTP_HEADER->bl1_patch_area_info;
 
     err = rse_count_zero_bits((uint8_t *)&bl1_patch_area_info, sizeof(bl1_patch_area_info), &zero_count);
@@ -368,7 +357,6 @@ static enum tfm_plat_err_t load_area_info(enum lcm_lcs_t lcs)
         rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
         return TFM_PLAT_ERR_OTP_INIT_BL1_PATCH_ZERO_COUNT_ERR;
     }
-#endif /* RSE_OTP_HAS_BL1_PATCH */
 
 #ifdef RSE_OTP_HAS_BL1_MAIN_HASH
     bl1_main_hash_area_info = P_RSE_OTP_HEADER->bl1_main_hash_area_info;
@@ -606,14 +594,12 @@ static enum tfm_plat_err_t check_areas_for_tampering(enum lcm_lcs_t lcs)
     }
 #endif /* RSE_OTP_HAS_CM_AREA */
 
-#ifdef RSE_OTP_HAS_BL1_PATCH
     err = rse_zc_region_check_zero_count(ZC_OTP_BL1_PATCH_AREA, false);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_BL1_PATCH_ZERO_COUNT_ERR);
         return TFM_PLAT_ERR_OTP_INIT_BL1_PATCH_ZERO_COUNT_ERR;
     }
-#endif /* RSE_OTP_HAS_BL1_PATCH */
 
     /* If we are in DM LCS, don't check the DM area */
     if (lcs == LCM_LCS_DM) {
@@ -712,7 +698,6 @@ static enum tfm_plat_err_t write_zero_counts(enum lcm_lcs_t new_lcs)
         }
 #endif /* RSE_OTP_HAS_CM_AREA */
 
-#if defined(RSE_OTP_HAS_BL1_PATCH)
         err = rse_zc_region_write_zero_count(ZC_OTP_HEADER_BL1_PATCH_AREA);
         if (err != TFM_PLAT_ERR_SUCCESS) {
             return err;
@@ -723,7 +708,6 @@ static enum tfm_plat_err_t write_zero_counts(enum lcm_lcs_t new_lcs)
         if (err != TFM_PLAT_ERR_SUCCESS) {
             return err;
         }
-#endif /* RSE_OTP_HAS_BL1_PATCH */
 
 #if defined(RSE_OTP_HAS_BL1_MAIN_HASH)
         err = rse_zc_region_write_zero_count(ZC_OTP_HEADER_BL1_MAIN_HASH_AREA);
@@ -899,7 +883,6 @@ enum tfm_plat_err_t tfm_plat_otp_mini_init(void)
         return err;
     }
 
-#ifdef RSE_OTP_HAS_BL1_PATCH
     err = rse_count_zero_bits((uint8_t *)&bl1_patch_area_info, sizeof(bl1_patch_area_info), &zero_count);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
@@ -916,7 +899,6 @@ enum tfm_plat_err_t tfm_plat_otp_mini_init(void)
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_BL1_PATCH_ZERO_COUNT_ERR);
         return err;
     }
-#endif
 
 #ifdef RSE_OTP_HAS_BL1_MAIN_HASH
     err = rse_count_zero_bits((uint8_t *)&bl1_main_hash_area_info, sizeof(bl1_main_hash_area_info), &zero_count);

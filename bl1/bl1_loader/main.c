@@ -165,9 +165,6 @@ static bool read_u32_from_buf(volatile const uint8_t *buf, size_t len, size_t of
 
 static int apply_bl1_patches(void)
 {
-#ifndef RSE_OTP_HAS_BL1_PATCH
-    return 0;
-#else
     volatile const struct rse_otp_bl1_patch_area_t *patch_area = P_RSE_OTP_BL1_PATCH;
     volatile const uint8_t *data;
     size_t remaining, cursor;
@@ -224,7 +221,6 @@ static int apply_bl1_patches(void)
 
     EXTRA_BL1_LOG_INFO("BL1_loader: BL1 patches applied\n");
     return 0;
-#endif
 }
 
 static int verify_hash_in_lcs_cm(const uint8_t *computed_hash,

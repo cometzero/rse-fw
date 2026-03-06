@@ -209,14 +209,12 @@ enum tfm_plat_err_t do_cm_provision(void) {
     }
 
     struct rse_otp_area_info_t bl1_patch_area_info = values->bl1_patch_area_info;
-#ifdef RSE_OTP_HAS_BL1_PATCH
     if (bl1_patch_area_info.size == 0) {
         bl1_patch_area_info.offset =
             sizeof(struct rse_otp_header_area_t)
             + sizeof(struct rse_otp_cm_area_t);
         bl1_patch_area_info.size = sizeof(struct rse_otp_bl1_patch_area_t);
     }
-#endif
     INFO("Writing BL1 patch area info (offset=0x%08x size=0x%08x)\n",
          bl1_patch_area_info.offset, bl1_patch_area_info.size);
     lcm_err = lcm_otp_write(&LCM_DEV_S,
@@ -231,12 +229,7 @@ enum tfm_plat_err_t do_cm_provision(void) {
     struct rse_otp_area_info_t bl1_main_hash_area_info = values->bl1_main_hash_area_info;
     if (bl1_main_hash_area_info.size == 0) {
         bl1_main_hash_area_info.offset =
-#ifdef RSE_OTP_HAS_BL1_PATCH
             bl1_patch_area_info.offset + bl1_patch_area_info.size;
-#else
-            sizeof(struct rse_otp_header_area_t)
-            + sizeof(struct rse_otp_cm_area_t);
-#endif
         bl1_main_hash_area_info.size = sizeof(struct rse_otp_bl1_main_hash_area_t);
     }
     INFO("Writing BL1 main hash area info (offset=0x%08x size=0x%08x)\n",
@@ -285,14 +278,12 @@ enum tfm_plat_err_t do_cm_provision(void) {
 #endif /* RSE_OTP_HAS_DYNAMIC_AREA */
 #endif /* OTP_CONFIG_DM_SETS_DM_AND_DYNAMIC_AREA_SIZE */
 
-#ifdef RSE_OTP_HAS_BL1_PATCH
     INFO("Writing BL1 patch values\n");
     lcm_err = lcm_otp_write(&LCM_DEV_S, bl1_patch_area_info.offset,
                             sizeof(values->bl1_patch.bl1_2), (uint8_t *)(&values->bl1_patch.bl1_2));
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }
-#endif
 
 #ifdef RSE_OTP_HAS_BL1_MAIN_HASH
     INFO("Writing BL1 main hash values\n");

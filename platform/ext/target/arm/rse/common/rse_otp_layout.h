@@ -152,13 +152,11 @@ __PACKED_STRUCT rse_otp_cm_area_t {
     struct rse_otp_cm_rotpk_area_t rotpk_areas[RSE_OTP_CM_ROTPK_MAX_REVOCATIONS + 1];
 };
 
-#ifdef RSE_OTP_HAS_BL1_PATCH
 __PACKED_STRUCT rse_otp_bl1_patch_area_t {
     uint32_t zero_count;
     uint32_t patch_size;
     uint8_t patch_data[RSE_OTP_BL1_PATCH_MAX_SIZE];
 };
-#endif
 
 __PACKED_STRUCT rse_otp_bl1_2_area_t {
     uint32_t zero_count;
@@ -170,12 +168,8 @@ __PACKED_STRUCT rse_otp_bl1_2_area_t {
     struct rse_otp_subplatform_bl1_2_area_t subplatform;
 #endif
 
-#ifdef RSE_OTP_HAS_BL1_PATCH
     /* Reuse legacy BL1_2 payload slot to carry BL1 patch data */
     struct rse_otp_bl1_patch_area_t bl1_2;
-#else
-    uint8_t bl1_2[RSE_OTP_BL1_2_MAX_SIZE];
-#endif
 };
 
 #ifdef RSE_OTP_HAS_BL1_MAIN_HASH

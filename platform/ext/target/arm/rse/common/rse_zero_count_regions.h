@@ -27,9 +27,7 @@ extern "C"
 enum zero_count_regions_t {
     ZC_OTP_HEADER_CM_AREA = 0x1,
     ZC_OTP_HEADER_BL1_2_AREA,
-#ifdef RSE_OTP_HAS_BL1_PATCH
     ZC_OTP_HEADER_BL1_PATCH_AREA,
-#endif /* RSE_OTP_HAS_BL1_PATCH */
 #ifdef RSE_OTP_HAS_BL1_MAIN_HASH
     ZC_OTP_HEADER_BL1_MAIN_HASH_AREA,
 #endif /* RSE_OTP_HAS_BL1_MAIN_HASH */
@@ -39,9 +37,7 @@ enum zero_count_regions_t {
     ZC_OTP_CM_AREA,
     ZC_OTP_CM_ROTPK_AREA,
     ZC_OTP_BL1_2_AREA,
-#ifdef RSE_OTP_HAS_BL1_PATCH
     ZC_OTP_BL1_PATCH_AREA,
-#endif /* RSE_OTP_HAS_BL1_PATCH */
 #ifdef RSE_OTP_HAS_BL1_MAIN_HASH
     ZC_OTP_BL1_MAIN_HASH_AREA,
 #endif /* RSE_OTP_HAS_BL1_MAIN_HASH */

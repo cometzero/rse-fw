@@ -20,9 +20,7 @@ extern "C" {
 extern struct rse_otp_area_info_t cm_area_info;
 extern struct rse_otp_area_info_t cm_rotpk_area_info;
 #endif
-#ifdef RSE_OTP_HAS_BL1_PATCH
 extern struct rse_otp_area_info_t bl1_patch_area_info;
-#endif
 #ifdef RSE_OTP_HAS_BL1_MAIN_HASH
 extern struct rse_otp_area_info_t bl1_main_hash_area_info;
 #endif
