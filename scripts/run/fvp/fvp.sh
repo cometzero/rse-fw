@@ -9,7 +9,7 @@ FVP_PARAM_NAMES="$(printf '%s\n' "${FVP_LIST_PARAMS}" | awk '{print $1}')"
 # Discover RSE prefixes once
 RSE_PREFIXES="$(printf '%s\n' "${FVP_PARAM_NAMES}" \
   | grep -E '(\.rse\.|rseil\.|rseil\.rse\.)' \
-  | sed -E 's/(.*rseil\.rse)\..*/\1/; t; s/(.*rseil)\..*/\1/; t; s/(.*\.rse)\..*/\1/' \
+  | sed -E -e 's/(.*rseil\.rse)\..*/\1/; t done' -e 's/(.*rseil)\..*/\1/; t done' -e 's/(.*\.rse)\..*/\1/' -e ':done' \
   | sort -u)"
 set_default PRIMARY_RSE_PREFIX $(echo "$RSE_PREFIXES" | head -n 1)
 
