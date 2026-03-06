@@ -22,6 +22,7 @@
 #include "tfm_boot_measurement.h"
 #include "mcuboot_riv_backend_hal.h"
 #include "rse_image_verification_helpers.h"
+#include "mcuboot_encrypted_images.h"
 
 #ifdef FLASH_DEV_NAME
 extern ARM_DRIVER_FLASH FLASH_DEV_NAME;
@@ -659,6 +660,17 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
         backend_err = RSE_BOOTLOADER_BACKEND_ERROR_FLASH_LOAD_FAILED;
         goto cleanup_erase_image;
     }
+
+#ifdef RBS_MCUBOOT_RIV_BACKEND_SUPPORT_ENCRYPTED_IMAGES
+    if (IS_ENCRYPTED(&image_header)) {
+        backend_err = mcuboot_riv_decrypt_image(&image_header, (uint8_t *)image_header.ih_load_addr,
+                                                image_load_size, image_config);
+        if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
+            VERBOSE_UNPRIV("[RBS] Decrypt image failed: %x\n", backend_err);
+            return backend_err;
+        }
+    }
+#endif /* RBS_MCUBOOT_RIV_BACKEND_SUPPORT_ENCRYPTED_IMAGES */
 
     backend_err = setup_verification_chains(
         (uint8_t *)image_header.ih_load_addr, verification_data,

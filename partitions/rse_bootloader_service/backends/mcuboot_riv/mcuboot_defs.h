@@ -169,6 +169,14 @@ __PACKED_STRUCT image_tlv {
     uint16_t it_len;                    /* Data length (not including TLV header). */
 };
 
+#define IS_ENCRYPTED(hdr) \
+    (((hdr)->ih_flags & IMAGE_F_ENCRYPTED_AES128) || ((hdr)->ih_flags & IMAGE_F_ENCRYPTED_AES256))
+
+#define BOOT_ENC_KEY_SIZE 16
+
+#define BOOT_ENC_TLV_SIZE (BOOT_ENC_KEY_SIZE + 8)
+#define BOOT_ENC_TLV      IMAGE_TLV_ENC_KW
+
 #ifdef __cplusplus
 }
 #endif

@@ -25,5 +25,7 @@
   ],
   "dependencies": [
       "TFM_RSE_IMAGE_VERIFICATION_SERVICE", # Needed for RBS backend
+      "TFM_CRYPTO", # Needed for crypto operations
+      "TFM_MEASURED_BOOT" # Needed for boot measurement
   ]
 }
