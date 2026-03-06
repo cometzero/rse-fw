@@ -196,11 +196,6 @@ config PLATFORM_DEFAULT_OTP_WRITEABLE
     help
       Use OTP memory with write support
 
-config PLATFORM_DEFAULT_PROVISIONING
-    def_bool y
-    help
-      Use default provisioning implementation
-
 config PLATFORM_DEFAULT_SYSTEM_RESET_HALT
     bool "Use default system halt implementation"
     default y

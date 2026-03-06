@@ -61,12 +61,6 @@ config TFM_BL1_DEFAULT_OTP
     help
       Whether BL1_1 will use default OTP memory
 
-config TFM_BL1_DEFAULT_PROVISIONING
-    bool
-    default y
-    help
-      Whether BL1_1 will use default provisioning
-
 config TFM_BL1_SOFTWARE_CRYPTO
     bool
     default y

@@ -9,7 +9,6 @@ add_library(bl1_1_lib INTERFACE)
 
 target_sources(bl1_1_lib
     INTERFACE
-        $<$<BOOL:${TFM_BL1_DEFAULT_PROVISIONING}>:${CMAKE_CURRENT_SOURCE_DIR}/provisioning.c>
         $<$<BOOL:${TFM_BL1_2_IN_OTP}>:${CMAKE_CURRENT_SOURCE_DIR}/image_otp.c>
         $<$<BOOL:${TFM_BL1_2_IN_FLASH}>:${CMAKE_CURRENT_SOURCE_DIR}/image_flash.c>
 )
