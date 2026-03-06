@@ -23,8 +23,6 @@
 #include "bl1_log.h"
 #include "lcm_drv.h"
 #include "boot_hal.h"
-#include "bl1_crypto.h"
-#include "tfm_boot_status.h"
 
 #ifndef RSE_BL1_PATCH_ZC_REGION
 #define RSE_BL1_PATCH_ZC_REGION ZC_OTP_BL1_PATCH_AREA
@@ -65,12 +63,12 @@ int32_t bl1_loader_init_atu_for_host_uart(void)
 #endif
     };
 
-    FIH_CALL(mpu_armv8m_region_enable, rc, &dev_mpu_s, &atu_window_region_config);
+    rc = mpu_armv8m_region_enable(&dev_mpu_s, &atu_window_region_config);
     if (rc != 0) {
         return rc;
     }
 
-    FIH_CALL(mpu_armv8m_enable, rc, &dev_mpu_s, PRIVILEGED_DEFAULT_ENABLE, HARDFAULT_NMI_ENABLE);
+    rc = mpu_armv8m_enable(&dev_mpu_s, PRIVILEGED_DEFAULT_ENABLE, HARDFAULT_NMI_ENABLE);
     if (rc != 0) {
         return rc;
     }
@@ -165,10 +163,10 @@ static bool read_u32_from_buf(volatile const uint8_t *buf, size_t len, size_t of
     return true;
 }
 
-static fih_ret apply_bl1_patches(void)
+static int apply_bl1_patches(void)
 {
 #ifndef RSE_OTP_HAS_BL1_PATCH
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 #else
     volatile const struct rse_otp_bl1_patch_area_t *patch_area = P_RSE_OTP_BL1_PATCH;
     volatile const uint8_t *data;
@@ -177,7 +175,7 @@ static fih_ret apply_bl1_patches(void)
 
     if (!P_RSE_OTP_BL1_PATCH_IS_VALID) {
         ERROR("BL1_loader: BL1 patch area info invalid\n");
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
     data = patch_area->patch_data;
@@ -185,12 +183,12 @@ static fih_ret apply_bl1_patches(void)
 
     if (remaining == 0) {
         EXTRA_BL1_LOG_INFO("BL1_loader: no BL1 patches\n");
-        FIH_RET(FIH_SUCCESS);
+        return 0;
     }
 
     if (remaining > sizeof(patch_area->patch_data)) {
         ERROR("BL1_loader: BL1 patch size too large 0x%08lx\n", (unsigned long)remaining);
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
     cursor = 0;
@@ -199,25 +197,25 @@ static fih_ret apply_bl1_patches(void)
         if (!read_u32_from_buf(data, remaining, cursor, &offset) ||
             !read_u32_from_buf(data, remaining, cursor + sizeof(uint32_t), &size)) {
             ERROR("BL1_loader: BL1 patch header truncated\n");
-            FIH_RET(FIH_FAILURE);
+            return -1;
         }
         cursor += sizeof(uint32_t) * 2;
 
         if (size == 0) {
             ERROR("BL1_loader: BL1 patch size is zero\n");
-            FIH_RET(FIH_FAILURE);
+            return -1;
         }
 
         if (offset > BL1_MAIN_ROM_SIZE || size > BL1_MAIN_ROM_SIZE ||
             (offset + size) > BL1_MAIN_ROM_SIZE) {
             ERROR("BL1_loader: BL1 patch out of range offset=0x%08x size=0x%08x\n",
                   offset, size);
-            FIH_RET(FIH_FAILURE);
+            return -1;
         }
 
         if (cursor + size > remaining) {
             ERROR("BL1_loader: BL1 patch data truncated\n");
-            FIH_RET(FIH_FAILURE);
+            return -1;
         }
 
         memcpy((uint8_t *)BL1_MAIN_CODE_START + offset, (const uint8_t *)data + cursor, size);
@@ -225,26 +223,26 @@ static fih_ret apply_bl1_patches(void)
     }
 
     EXTRA_BL1_LOG_INFO("BL1_loader: BL1 patches applied\n");
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 #endif
 }
 
-static fih_ret verify_hash_in_lcs_cm(const uint8_t *computed_hash,
-                                     size_t computed_hash_size)
+static int verify_hash_in_lcs_cm(const uint8_t *computed_hash,
+                                 size_t computed_hash_size)
 {
     if (computed_hash_size != bl1_main_hash_rom_len) {
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
     if (memcmp(computed_hash, bl1_main_hash_rom, bl1_main_hash_rom_len) != 0) {
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 
-static fih_ret verify_hash_in_lcs_non_cm(const uint8_t *computed_hash,
-                                         size_t computed_hash_size)
+static int verify_hash_in_lcs_non_cm(const uint8_t *computed_hash,
+                                     size_t computed_hash_size)
 {
     enum lcm_error_t lcm_err;
 #ifdef RSE_OTP_HAS_BL1_MAIN_HASH
@@ -260,26 +258,25 @@ static fih_ret verify_hash_in_lcs_non_cm(const uint8_t *computed_hash,
 
     if (!P_RSE_OTP_BL1_MAIN_HASH_IS_VALID) {
         ERROR("BL1_loader: BL1 main hash area info invalid\n");
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
     lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_BL1_MAIN_HASH->bl1_main_hash),
                         expected_size, expected_hash);
     if (lcm_err != LCM_ERROR_NONE) {
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
     if (memcmp(computed_hash, expected_hash, expected_size) != 0) {
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
-    FIH_RET(FIH_SUCCESS);
-
+    return 0;
 }
 
-static fih_ret verify_bl1_main(void)
+static int verify_bl1_main(void)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    int ret;
     psa_status_t status;
     const enum lcm_lcs_t lcs = bl1_loader_lcs;
 
@@ -303,23 +300,23 @@ static fih_ret verify_bl1_main(void)
                        status, (unsigned long)bl1_main_hash_size);
     if (status != PSA_SUCCESS) {
         ERROR("BL1_loader: BL1 main hash compute failed %d\n", status);
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
     if (bl1_main_hash_size != sizeof(bl1_main_hash)) {
         ERROR("BL1_loader: BL1 main hash size mismatch %lu\n",
               (unsigned long)bl1_main_hash_size);
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
     if (lcs == LCM_LCS_CM) {
-        FIH_CALL(verify_hash_in_lcs_cm, fih_rc, bl1_main_hash, bl1_main_hash_size);
+        ret = verify_hash_in_lcs_cm(bl1_main_hash, bl1_main_hash_size);
     } else {
-        FIH_CALL(verify_hash_in_lcs_non_cm, fih_rc, bl1_main_hash, bl1_main_hash_size);
+        ret = verify_hash_in_lcs_non_cm(bl1_main_hash, bl1_main_hash_size);
     }
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    if (ret != 0) {
         ERROR("BL1_loader: BL1 main hash verification failed\n");
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
     EXTRA_BL1_LOG_INFO("BL1_loader: BL1 main hash verified\n");
@@ -340,15 +337,15 @@ static fih_ret verify_bl1_main(void)
         RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_valid = false;
     }
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 
-static fih_ret copy_bl1_main_image(void)
+static int copy_bl1_main_image(void)
 {
     if (BL1_MAIN_ROM_SIZE > BL1_MAIN_CODE_SIZE) {
         ERROR("BL1_loader: BL1 main ROM size 0x%lx > reserved 0x%lx\n",
               (unsigned long)BL1_MAIN_ROM_SIZE, (unsigned long)BL1_MAIN_CODE_SIZE);
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
     EXTRA_BL1_LOG_INFO("BL1_loader: Copy BL1 main 0x%08lx -> 0x%08lx (0x%lx)\n",
@@ -364,24 +361,24 @@ static fih_ret copy_bl1_main_image(void)
 
     memcpy((void *)BL1_MAIN_CODE_START, (const void *)BL1_MAIN_ROM_ADDR, BL1_MAIN_ROM_SIZE);
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 
-static fih_ret bl1_loader_prepare_bl1_main(void)
+static int bl1_loader_prepare_bl1_main(void)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    int ret;
 
-    FIH_CALL(copy_bl1_main_image, fih_rc);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    ret = copy_bl1_main_image();
+    if (ret != 0) {
         ERROR("BL1_loader: Failed to copy BL1 main image\n");
-        FIH_RET(fih_rc);
+        return -1;
     }
 
     if (bl1_loader_lcs == LCM_LCS_CM) {
-        FIH_CALL(verify_bl1_main, fih_rc);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        ret = verify_bl1_main();
+        if (ret != 0) {
             ERROR("BL1_loader: BL1 main verification failed in CM LCS\n");
-            FIH_RET(fih_rc);
+            return -1;
         }
     } else {
         enum tfm_plat_err_t zc_err;
@@ -391,24 +388,24 @@ static fih_ret bl1_loader_prepare_bl1_main(void)
         zc_err = rse_zc_region_check_zero_count(RSE_BL1_PATCH_ZC_REGION, false);
         if (zc_err != TFM_PLAT_ERR_SUCCESS) {
             ERROR("BL1_loader: BL1 patch area zero-count check failed 0x%08x\n", zc_err);
-            FIH_RET(FIH_FAILURE);
+            return -1;
         }
         EXTRA_BL1_LOG_INFO("BL1_loader: BL1 patch area zero-count OK\n");
 
-        FIH_CALL(apply_bl1_patches, fih_rc);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        ret = apply_bl1_patches();
+        if (ret != 0) {
             ERROR("BL1_loader: BL1 patch apply failed\n");
-            FIH_RET(fih_rc);
+            return -1;
         }
 
-        FIH_CALL(verify_bl1_main, fih_rc);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        ret = verify_bl1_main();
+        if (ret != 0) {
             ERROR("BL1_loader: BL1 main verification failed in non-CM LCS\n");
-            FIH_RET(fih_rc);
+            return -1;
         }
     }
 
-     FIH_RET(fih_rc);
+     return 0;
 
 }
 
@@ -513,23 +510,25 @@ static int32_t bl1_loader_platform_init(void)
 __attribute__((noreturn))
 int main(void)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    int ret;
 
-    fih_rc = fih_ret_encode_zero_equality(bl1_loader_platform_init());
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    ret = bl1_loader_platform_init();
+    if (ret != 0) {
         ERROR("BL1_loader: Platform init failed\n");
-        FIH_PANIC;
+        bl1_loader_panic();
     }
 
-    FIH_CALL(bl1_loader_prepare_bl1_main, fih_rc);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    ret = bl1_loader_prepare_bl1_main();
+    if (ret != 0) {
         ERROR("BL1_loader: BL1 main prepare failed\n");
-        FIH_PANIC;
+        bl1_loader_panic();
     }
 
     INFO("BL1_Loader: Jumping to BL1 main\n");
     boot_platform_start_next_image((struct boot_arm_vector_table *)BL1_MAIN_CODE_START);
 
     /* This should never happen */
-    FIH_PANIC;
+    while (1) {
+        __NOP();
+    }
 }

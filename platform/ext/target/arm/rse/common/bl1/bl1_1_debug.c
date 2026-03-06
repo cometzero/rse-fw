@@ -13,7 +13,6 @@
 #include "rse_persistent_data.h"
 #include "tfm_plat_defs.h"
 #include "platform_dcu.h"
-#include "fih.h"
 
 enum tfm_plat_err_t b1_1_platform_debug_init(void)
 {
@@ -33,8 +32,8 @@ enum tfm_plat_err_t b1_1_platform_debug_init(void)
 
     struct rse_bl1_persistent_data *rse_sram_persistent_data;
 
-    res = FIH_NEGATIVE_VALUE;
-    check_variable = FIH_NEGATIVE_VALUE;
+    res = -1;
+    check_variable = -1;
 
     rse_sram_persistent_data = &RSE_PERSISTENT_DATA->bl1_data;
 
@@ -73,9 +72,8 @@ enum tfm_plat_err_t b1_1_platform_debug_init(void)
     * further open debug based on certified debug vector if syndrome debug
     * flag set
     */
-    if (FIH_COND_CHECK_SAFE_SKIP(
-            RSE_GET_PERSISTENT_DATA_FLAG(RSE_PERSISTENT_DATA_FLAGS_LAST_BOOT_DEBUG_CODE) ==
-            LAST_BOOT_DEBUG_CODE_APPLY_CERT_DEBUG)) {
+    if (RSE_GET_PERSISTENT_DATA_FLAG(RSE_PERSISTENT_DATA_FLAGS_LAST_BOOT_DEBUG_CODE) ==
+            LAST_BOOT_DEBUG_CODE_APPLY_CERT_DEBUG) {
         /*
         * Get the certified debug vector for RSE with all bits positive by
         * inverting the negative bits.
@@ -200,10 +198,10 @@ enum tfm_plat_err_t b1_1_platform_debug_init(void)
      */
     check_variable = rse_dcu_vector_pos;
     rse_sram_persistent_data->is_hw_key_invalidated = false;
-    if (FIH_COND_CHECK_SAFE_ENTER(check_variable > 0)) {
+    if (check_variable > 0) {
         res = kmu_invalidate_hardware_keys(&KMU_DEV_S);
 
-        if (FIH_COND_CHECK_SAFE_ENTER(res != 0)) {
+        if (res != 0) {
             /*
              * If hardware keys could not be invalidated do not open rse
              * debug. Clear all vector flags that would open RSE debug.

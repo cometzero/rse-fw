@@ -95,7 +95,6 @@ target_sources(bl1_loader
         startup_bl1_loader.c
         ${RSE_COMMON_DIR}/sam_interrupts.c
         ${RSE_COMMON_DIR}/bl1/bl1_1_debug.c
-        ${RSE_COMMON_DIR}/bl1/bl1_fih_platform.c
         ${RSE_COMMON_DIR}/rse_attack_tracking_counter.c
         ${RSE_COMMON_DIR}/rse_persistent_data.c
         ${RSE_COMMON_DIR}/rse_sam_config.c
@@ -133,8 +132,6 @@ target_compile_definitions(bl1_loader
         $<$<AND:$<BOOL:${CONFIG_TFM_BOOT_STORE_MEASUREMENTS}>,$<NOT:$<BOOL:${CONFIG_TFM_BOOT_STORE_ENCODED_MEASUREMENTS}>>>:TFM_MEASURED_BOOT_API>
         $<$<AND:$<BOOL:${TFM_LOG_FATAL_ERRORS}>,$<NOT:$<STREQUAL:${TFM_BL1_LOG_LEVEL},"LOG_LEVEL_NONE">>>:LOG_FATAL_ERRORS>
         $<$<AND:$<BOOL:${TFM_LOG_NONFATAL_ERRORS}>,$<NOT:$<STREQUAL:${TFM_BL1_LOG_LEVEL},"LOG_LEVEL_NONE">>>:LOG_NONFATAL_ERRORS>
-        $<$<BOOL:${TFM_BL1_FIH_ENABLE}>:TFM_FIH_PROFILE_ON>
-        $<$<BOOL:${TFM_BL1_FIH_ENABLE}>:TFM_FIH_PROFILE_CUSTOM_FILE="bl1_fih_config.h">
         $<$<BOOL:${RSE_OTP_HAS_BL1_MAIN_HASH}>:RSE_OTP_HAS_BL1_MAIN_HASH>
     PRIVATE
         MBEDTLS_CONFIG_FILE="mbedcrypto_base_config.h"
@@ -155,6 +152,7 @@ target_include_directories(bl1_loader_psa_crypto_interface
 target_link_libraries(bl1_loader_psa_crypto_interface
     INTERFACE
         psa_interface
+        # below required by thin_psa_crypto_core.c to include fih.h
         tfm_fih_headers
 )
 
@@ -193,9 +191,9 @@ target_link_libraries(bl1_loader
         platform_region_defs
         bl1_loader_psa_crypto_interface
         bl1_loader_psa_crypto
-        tfm_fih
         tfm_log
         tfm_vprintf
+        # below required by rse_zero_count_regions.c. to include fih.h via tfm_hal_platform.h
         tfm_fih_headers
         cmsis_stack_override
         cmsis
