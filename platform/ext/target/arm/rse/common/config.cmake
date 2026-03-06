@@ -37,6 +37,8 @@ set(TFM_ISOLATION_LEVEL                 2          CACHE STRING   "Isolation lev
 
 set(TFM_DEBUG_OPTIMISATION              ON         CACHE BOOL      "Add basic -Og optimisation when CMAKE_BUILD_TYPE is Debug. Note that non Debug builds specify their own optimisation")
 
+set(TFM_DUMMY_PROVISIONING              ON          CACHE BOOL     "Provision with dummy values. NOT to be used in production")
+
 set(RSE_SUBPLATFORM_PAL_DEFAULT_IOCTL   OFF        CACHE BOOL      "Enable subplatform specific IOCTL service implementation")
 if (RSE_AMOUNT STREQUAL "1")
     set(RSE_PROVISION_RSE_ID                OFF        CACHE BOOL      "Enable subplatform specific RSE ID")
