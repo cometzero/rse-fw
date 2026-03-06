@@ -303,7 +303,7 @@ cleanup() {
 trap cleanup EXIT
 
 pushd "$WORKDIR" > /dev/null
-stdbuf -o L ${FVP} ${FVP_ARGS} | stdbuf -o 0 awk '{print "\033[35m[FVP]: " $0 "\033[0m"}' &
+( stdbuf -o L "${FVP}" ${FVP_ARGS} < /dev/null | stdbuf -o 0 awk '{print "\033[35m[FVP]: " $0 "\033[0m"; fflush() }' ) &
 FVP_PGRP="$!"
 popd > /dev/null
 
