@@ -12,8 +12,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-/* Set 0 to disable CFI flash log messages */
-#define ENABLE_CFI_FLASH_LOG 1
+/* Set 1 to enable CFI flash log messages */
+#define ENABLE_CFI_FLASH_LOG 0
 
 #if defined(DOMAIN_NS) && (DOMAIN_NS == 1)
 #define CFI_FLASH_LOG_MSG(...)
