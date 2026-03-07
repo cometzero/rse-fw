@@ -15,20 +15,22 @@ target_include_directories(platform_region_defs
         .
 )
 
-#========================= Platform BL1_1 =====================================#
+#========================= Platform BL1 =====================================#
 
-target_sources(platform_bl1_1
-    PRIVATE
-        cmsis_drivers/Driver_Flash.c
-        device/rse_expansion_device_definition.c
-        device/host_device_definition.c
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi/cfi_drv.c
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c
-        $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c>
-        $<$<BOOL:${RSE_USE_HOST_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_pl011.c>
-)
+foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
+    target_sources(${bl1_main_target}
+        PRIVATE
+            cmsis_drivers/Driver_Flash.c
+            device/rse_expansion_device_definition.c
+            device/host_device_definition.c
+            ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi/cfi_drv.c
+            ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c
+            $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c>
+            $<$<BOOL:${RSE_USE_HOST_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_pl011.c>
+    )
+endforeach()
 
-target_include_directories(platform_bl1_1_interface
+target_include_directories(platform_bl1_main_interface
     INTERFACE
         cmsis_drivers
         device
@@ -51,6 +53,24 @@ foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
             $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011>
     )
 endforeach()
+
+target_sources(bl1_loader
+    PRIVATE
+        $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c>
+        $<$<BOOL:${RSE_USE_HOST_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_pl011.c>
+        $<$<BOOL:${RSE_USE_HOST_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/device/host_device_definition.c>
+)
+
+target_include_directories(bl1_loader
+    PRIVATE
+        cmsis_drivers
+        device
+        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi
+        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/common
+        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata
+        $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011>
+        $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/common>
+)
 
 #========================= Platform BL2 =======================================#
 

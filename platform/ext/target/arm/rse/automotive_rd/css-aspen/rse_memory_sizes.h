@@ -29,6 +29,9 @@
 /* The maximum size for secret values in the provisioning bundle */
 #define PROVISIONING_BUNDLE_VALUES_SIZE (0x3000)
 
+/* Reducing stack size to accomodate slightly larger BL1 Loader RAM requirements for aspen */
+#define BL1_LOADER_MSP_STACK_SIZE (0x440)
+
 /* RSE flash layout */
 /*
  * ┌─────────────────────┬──────────────────────┬──────────────────────────┐
