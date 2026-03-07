@@ -44,28 +44,26 @@ target_link_libraries(platform_s
 
 # Currently only used by RSE handshake
 if (RSE_AMOUNT GREATER 1)
-    target_include_directories(platform_bl1_1
-        PUBLIC
-            .
-    )
+    foreach(bl1_main_target IN ITEMS bl1_main bl1_main_unpatchable)
+        if (TARGET ${bl1_main_target})
+            target_include_directories(${bl1_main_target}
+                PUBLIC
+                    .
+                    $<$<BOOL:${SFCP_ENABLE_ENCRYPTION}>:${PLATFORM_DIR}/ext/target/arm/drivers/cc3xx/psa_driver_api/include>
+            )
 
-    target_sources(platform_bl1_1
-        PRIVATE
-            sfcp_link_hal.c
-            sfcp.c
-            sfcp_random.c
-            sfcp_helpers.c
-            $<$<BOOL:${SFCP_ENABLE_ENCRYPTION}>:${CMAKE_CURRENT_SOURCE_DIR}/sfcp_encryption.c>
-            $<$<BOOL:${SFCP_ENABLE_ENCRYPTION}>:${CMAKE_CURRENT_SOURCE_DIR}/sfcp_encryption_hal.c>
-            $<$<BOOL:${SFCP_ENABLE_ENCRYPTION}>:${CMAKE_CURRENT_SOURCE_DIR}/sfcp_trusted_subnets.c>
-            $<$<BOOL:${SFCP_ENABLE_ENCRYPTION}>:${CMAKE_CURRENT_SOURCE_DIR}/sfcp_encryption_handshake.c>
-            $<$<NOT:$<BOOL:${SFCP_ENABLE_ENCRYPTION}>>:${CMAKE_CURRENT_SOURCE_DIR}/sfcp_encryption_stub.c>
-    )
-
-    foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
-        target_include_directories(${bl1_main_target}
-            PUBLIC
-                .
-        )
+            target_sources(${bl1_main_target}
+                PRIVATE
+                    sfcp_link_hal.c
+                    sfcp.c
+                    sfcp_random.c
+                    sfcp_helpers.c
+                    $<$<BOOL:${SFCP_ENABLE_ENCRYPTION}>:${CMAKE_CURRENT_SOURCE_DIR}/sfcp_encryption.c>
+                    $<$<BOOL:${SFCP_ENABLE_ENCRYPTION}>:${CMAKE_CURRENT_SOURCE_DIR}/sfcp_encryption_hal.c>
+                    $<$<BOOL:${SFCP_ENABLE_ENCRYPTION}>:${CMAKE_CURRENT_SOURCE_DIR}/sfcp_trusted_subnets.c>
+                    $<$<BOOL:${SFCP_ENABLE_ENCRYPTION}>:${CMAKE_CURRENT_SOURCE_DIR}/sfcp_encryption_handshake.c>
+                    $<$<NOT:$<BOOL:${SFCP_ENABLE_ENCRYPTION}>>:${CMAKE_CURRENT_SOURCE_DIR}/sfcp_encryption_stub.c>
+            )
+        endif()
     endforeach()
 endif()

@@ -5,6 +5,7 @@
  *
  */
 #include "bl1_random.h"
+#include "bl1_crypto.h"
 #include "tfm_plat_otp.h"
 #include "rse_provisioning_values.h"
 #include "device_definition.h"

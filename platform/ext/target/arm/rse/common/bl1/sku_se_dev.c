@@ -39,7 +39,7 @@
 #define PLAT_RSE_DCU_SE_DEV_ENABLE3_VALUE 0x00000000
 #endif
 
-#ifdef RSE_HAS_SE_DEV_SOFT_LCS
+#if defined(RSE_HAS_SE_DEV_SOFT_LCS) && defined(RSE_OTP_HAS_FEATURE_CONTROL)
 static enum tfm_plat_err_t check_apply_se_dev_dcus(uint32_t *dcsu_swdefined0)
 {
     enum lcm_error_t lcm_err;
@@ -90,9 +90,9 @@ static enum tfm_plat_err_t check_apply_se_dev_dcus(uint32_t *dcsu_swdefined0)
 
     return TFM_PLAT_ERR_SUCCESS;
 }
-#endif /* RSE_HAS_SE_DEV_SOFT_LCS */
+#endif /* RSE_HAS_SE_DEV_SOFT_LCS && RSE_OTP_HAS_FEATURE_CONTROL */
 
-#ifdef RSE_SKU_ENABLED
+#if defined(RSE_SKU_ENABLED) && defined(RSE_OTP_HAS_FEATURE_CONTROL)
 static enum tfm_plat_err_t apply_otp_feature_control_ps_fc(uint32_t *dcsu_swdefined0)
 {
     uint32_t feature_control;
@@ -192,31 +192,31 @@ static enum tfm_plat_err_t apply_otp_feature_control_ps_fc(uint32_t *dcsu_swdefi
 
     return TFM_PLAT_ERR_SUCCESS;
 }
-#endif /* RSE_SKU_ENABLED */
+#endif /* RSE_SKU_ENABLED && RSE_OTP_HAS_FEATURE_CONTROL */
 
 enum tfm_plat_err_t rse_apply_sku_se_dev_overrides(void)
 {
-#if defined(RSE_SKU_ENABLED) || defined(RSE_HAS_SE_DEV_SOFT_LCS)
+#if (defined(RSE_SKU_ENABLED) || defined(RSE_HAS_SE_DEV_SOFT_LCS)) && defined(RSE_OTP_HAS_FEATURE_CONTROL)
     enum tfm_plat_err_t plat_err;
     uint32_t dcsu_swdefined0 = 0;
     enum dcsu_error_t dcsu_err;
 #endif
 
-#ifdef RSE_SKU_ENABLED
+#if defined(RSE_SKU_ENABLED) && defined(RSE_OTP_HAS_FEATURE_CONTROL)
     plat_err = apply_otp_feature_control_ps_fc(&dcsu_swdefined0);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
 #endif
 
-#ifdef RSE_HAS_SE_DEV_SOFT_LCS
+#if defined(RSE_HAS_SE_DEV_SOFT_LCS) && defined(RSE_OTP_HAS_FEATURE_CONTROL)
     plat_err = check_apply_se_dev_dcus(&dcsu_swdefined0);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
 #endif
 
-#if defined(RSE_SKU_ENABLED) || defined(RSE_HAS_SE_DEV_SOFT_LCS)
+#if (defined(RSE_SKU_ENABLED) || defined(RSE_HAS_SE_DEV_SOFT_LCS)) && defined(RSE_OTP_HAS_FEATURE_CONTROL)
     /* Write the updated DCSU status info */
     dcsu_err = dcsu_write_sw_status(&DCSU_DEV_S, dcsu_swdefined0, 0);
     if (dcsu_err != DCSU_ERROR_NONE) {

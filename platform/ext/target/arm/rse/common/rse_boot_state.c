@@ -16,7 +16,11 @@
 #include "psa/crypto.h"
 
 #if defined(RSE_BL1_LOADER)
-extern uint8_t computed_bl1_main_hash[];
+/*
+ * The BL1 main image defines this symbol strongly. Keep a weak fallback here
+ * so auxiliary executables (for example provisioning bundles) can still link.
+ */
+__attribute__((weak)) uint8_t computed_bl1_main_hash[32];
 #define COMPUTED_BL1_HASH_BUFFER computed_bl1_main_hash
 #else
 extern uint8_t computed_bl1_2_hash[];

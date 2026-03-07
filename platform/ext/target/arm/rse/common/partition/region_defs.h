@@ -308,10 +308,13 @@
 #define SECONDARY_PARTITION_SIZE (HOST_IMAGE_MAX_SIZE)
 
 /* Blob chainloading requires us to limit the size of the blob
- * to allow for loading two blobs simultaneously. It is simpler just
- * to always limit the main blob size and it should still have
- * plenty of space */
+ * to allow for loading two blobs simultaneously.
+ * BL1-loader flow uses the whole provisioning bundle code window. */
+#ifdef RSE_BL1_LOADER
+#define MAIN_BUNDLE_CODE_SIZE (PROVISIONING_BUNDLE_CODE_SIZE)
+#else
 #define MAIN_BUNDLE_CODE_SIZE (PROVISIONING_BUNDLE_CODE_SIZE / 2)
+#endif
 
 //==============================================================================
 

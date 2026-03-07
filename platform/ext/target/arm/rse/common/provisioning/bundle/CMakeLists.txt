@@ -98,6 +98,7 @@ function(create_provisioning_code_target target linker_script entry_point
             $<$<BOOL:${CONFIG_GNU_SYSCALL_STUB_ENABLED}>:${CMAKE_SOURCE_DIR}/platform/ext/common/syscalls_stub.c>
             ${CMAKE_SOURCE_DIR}/secure_fw/shared/crt_memcpy.c
             ${CMAKE_SOURCE_DIR}/secure_fw/shared/crt_memset.c
+            ${CMAKE_SOURCE_DIR}/secure_fw/partitions/lib/runtime/crt_memcmp.c
             $<$<NOT:$<BOOL:${RSE_OTP_TRNG}>>:${CMAKE_CURRENT_SOURCE_DIR}/../../bl1/cc3xx/cc3xx_rom_random.c>
             $<$<BOOL:${RSE_OTP_TRNG}>:${CMAKE_CURRENT_SOURCE_DIR}/../../rse_trng.c>
     )
@@ -111,6 +112,7 @@ function(create_provisioning_code_target target linker_script entry_point
         PRIVATE
             $<$<TARGET_EXISTS:bl1_cc3xx>:bl1_cc3xx>
             $<$<TARGET_EXISTS:platform_bl1_main>:platform_bl1_main>
+            $<$<TARGET_EXISTS:bl1_main_psa_crypto>:bl1_main_psa_crypto>
     )
 
 
