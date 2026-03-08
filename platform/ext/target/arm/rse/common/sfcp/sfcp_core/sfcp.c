@@ -253,7 +253,9 @@ static enum sfcp_error_t send_msg_reply(struct sfcp_packet_t *packet, size_t pac
     sfcp_link_id_t link_id;
     size_t packet_transfer_size;
     sfcp_node_id_t remote_node;
+#ifdef SFCP_SUPPORT_LEGACY_MSG_PROTOCOL
     sfcp_node_id_t my_node_id;
+#endif
 
     if (packet == NULL) {
         return SFCP_ERROR_INVALID_PACKET;
@@ -267,10 +269,14 @@ static enum sfcp_error_t send_msg_reply(struct sfcp_packet_t *packet, size_t pac
     uses_id_extension = GET_METADATA_FIELD(USES_ID_EXTENSION, packet->header.metadata);
     if (is_msg) {
         remote_node = packet->header.receiver_id;
+#ifdef SFCP_SUPPORT_LEGACY_MSG_PROTOCOL
         my_node_id = packet->header.sender_id;
+#endif
     } else {
         remote_node = packet->header.sender_id;
+#ifdef SFCP_SUPPORT_LEGACY_MSG_PROTOCOL
         my_node_id = packet->header.receiver_id;
+#endif
     }
 
     if (packet_size < SFCP_PACKET_SIZE_WITHOUT_PAYLOAD(uses_cryptography, uses_id_extension)) {
@@ -320,7 +326,7 @@ static enum sfcp_error_t send_msg_reply(struct sfcp_packet_t *packet, size_t pac
     } else if (sfcp_err != SFCP_ERROR_LEGACY_FORMAT_CONVERSION_NOT_REQUIRED) {
         return sfcp_err;
     }
-#endif
+#endif /* SFCP_SUPPORT_LEGACY_MSG_PROTOCOL */
 
     return __send_msg_reply(remote_node, link_id, packet, packet_transfer_size, is_msg);
 }
