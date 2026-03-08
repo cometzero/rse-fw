@@ -155,7 +155,7 @@ static uint8_t las_window_id_from_bank_win(const struct atu_las_ctx_t *las,
     /* Must fit in 7 bits */
     assert((win_id & ~ATU_SLOT_WIN_MASK) == 0);
 
-    return (uint8_t)(prefix + win_idx);
+    return (win_id & ~ATU_SLOT_WIN_MASK) ? ATU_INVALID_U8 : win_id;
 }
 
 static enum atu_error_t las_window_id_from_log_addr(const struct atu_las_ctx_t *las,
