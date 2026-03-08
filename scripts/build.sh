@@ -141,6 +141,11 @@ export_compile_commands() {
         then
             sed -i "s~/workspace/~${OUTSIDE_DOCKER_SOURCE_PATH}/~g" ${SOURCE_DIR}/compile_commands.json
         fi
+
+        if ! test -z "${OUTSIDE_DOCKER_BUILD_PATH}"
+        then
+            sed -i "s~/build/~${OUTSIDE_DOCKER_BUILD_PATH}/~g" ${SOURCE_DIR}/compile_commands.json
+        fi
     fi
 
 }
