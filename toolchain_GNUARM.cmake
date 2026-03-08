@@ -55,7 +55,6 @@ add_compile_options(
     -Wall
     -Wno-format
     -Warray-parameter
-    -Wno-unused-but-set-variable
     -Wnull-dereference
     -fdata-sections
     -ffunction-sections
