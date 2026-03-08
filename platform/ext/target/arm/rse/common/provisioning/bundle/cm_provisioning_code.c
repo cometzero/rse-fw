@@ -130,8 +130,8 @@ enum tfm_plat_err_t do_cm_provision(void) {
 #ifdef RSE_ENABLE_CHIP_OUTPUT_DATA
     FIH_DECLARE(fih_rc, FIH_FAILURE);
     struct rse_otp_cm_area_t cm_area_temp;
-    struct rse_chip_output_data_fields_t cod_fields = {0};
-    uint8_t rak[48]; /* ECDSA, P-384 private key */
+    struct rse_chip_output_data_fields_t __ALIGNED(4) cod_fields = {0};
+    uint32_t rak[48 / sizeof(uint32_t)]; /* ECDSA, P-384 private key */
     cc3xx_err_t cc_err;
 #endif /* RSE_ENABLE_CHIP_OUTPUT_DATA */
 
@@ -290,13 +290,13 @@ enum tfm_plat_err_t do_cm_provision(void) {
     }
 
     /* Clear the HUK as is not needed anymore */
-    (void)bl1_random_generate_fast(generated_key_buf, sizeof(generated_key_buf));
+    (void)bl1_random_generate_fast((uint8_t *)generated_key_buf, sizeof(generated_key_buf));
 
     INFO("Deriving RAK\r\n");
     /* Derive RAK from IAK seed */
     FIH_CALL(bl1_ecc_derive_key, fih_rc, TFM_BL1_CURVE_P384, TFM_BL1_KEY_IAK_SEED,
                                 (const uint8_t*)"RAPK_PRIV", sizeof("RAPK_PRIV"),
-                                NULL, 0, (uint32_t*)rak, sizeof(rak));
+                                NULL, 0, rak, sizeof(rak));
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
         return fih_ret_decode_zero_equality(fih_rc);
     }
@@ -314,8 +314,8 @@ enum tfm_plat_err_t do_cm_provision(void) {
      *        thin layer needs to be extended to support such export feature
      */
     cc_err = cc3xx_lowlevel_ecdsa_getpub(CC3XX_EC_CURVE_SECP_384_R1, rak, sizeof(rak),
-                                         &cod_fields.rak_pub[0], 48, NULL,
-                                         &(cod_fields.rak_pub[48]), 48, NULL);
+                                         (uint32_t *)&cod_fields.rak_pub[0], 48, NULL,
+                                         (uint32_t *)&(cod_fields.rak_pub[48]), 48, NULL);
     if (cc_err != CC3XX_ERR_SUCCESS) {
         return (enum tfm_plat_err_t)cc_err;
     }
@@ -323,7 +323,7 @@ enum tfm_plat_err_t do_cm_provision(void) {
     memcpy(cm_area_temp.cod.rak_pub, cod_fields.rak_pub, sizeof(cm_area_temp.cod.rak_pub));
 
     /* Clear the RAK private key as is not needed anymore */
-    (void)bl1_random_generate_fast(rak, sizeof(rak));
+    (void)bl1_random_generate_fast((uint8_t *)rak, sizeof(rak));
 
     /* Fetch OTP fields to fill the cod_data structure, don't read the CM area */
     err = rse_fetch_cod_data_fields_from_otp(&cod_fields, false);
