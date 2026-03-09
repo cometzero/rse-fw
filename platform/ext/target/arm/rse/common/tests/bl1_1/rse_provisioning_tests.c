@@ -1355,6 +1355,8 @@ ecdsa_key_write_otp(const struct rse_provisioning_ecdsa_gen_key_data_t *data, ui
     if (status != PSA_SUCCESS) {
         return (enum tfm_plat_err_t)status;
     }
+    assert(key_hash_size == rotpk_size);
+    (void)rotpk_size;
 
     if (cm) {
         memcpy(cm_dm_rotpk_area.cm.rotpk[rotpk_idx], key_hash, key_hash_size);
