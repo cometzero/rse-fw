@@ -633,6 +633,26 @@ static enum tfm_plat_err_t run_blob(void *code_ptr, uint32_t code_size)
     return TFM_PLAT_ERR_SUCCESS;
 }
 
+#if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
+static bool blob_soc_uid_matches(const uint8_t *blob_soc_uid, size_t blob_soc_uid_size)
+{
+    const uint32_t *p_blob = (const uint32_t *)blob_soc_uid;
+    const uintptr_t otp_soc_uid_addr = (const uintptr_t)P_RSE_OTP_SOC_ID->unique_id;
+    const uint32_t *p_otp = (const uint32_t *)otp_soc_uid_addr;
+    bool matches = true;
+
+    assert(blob_soc_uid_size == sizeof(P_RSE_OTP_SOC_ID->unique_id));
+
+    for (size_t i = 0; i < sizeof(P_RSE_OTP_SOC_ID->unique_id) / sizeof(uint32_t); i++) {
+        if (p_blob[i] != p_otp[i]) {
+            matches = false;
+        }
+    }
+
+    return matches;
+}
+#endif /* RSE_OTP_HAS_SOC_AREA || RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER */
+
 enum tfm_plat_err_t default_blob_handler(const struct rse_provisioning_message_blob_t *blob,
                                          size_t msg_size, const void *ctx)
 {
@@ -745,8 +765,7 @@ enum tfm_plat_err_t default_blob_handler(const struct rse_provisioning_message_b
 
     if (is_message_personalized(&blob->header)) {
 #if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
-        if (memcmp(blob->header.soc_uid, (void *)P_RSE_OTP_SOC_ID->unique_id,
-                   sizeof(P_RSE_OTP_SOC_ID->unique_id)) != 0) {
+        if (!blob_soc_uid_matches(blob->header.soc_uid, sizeof(blob->header.soc_uid))) {
             FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_INVALID_BLOB_PERSONALIZATION);
             return TFM_PLAT_ERR_PROVISIONING_INVALID_BLOB_PERSONALIZATION;
         }
