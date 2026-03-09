@@ -90,9 +90,11 @@ enum tfm_otp_element_id_t rse_get_host_counter(uint32_t host_counter_id)
 {
     counter_mapping_sanity_check();
 
+#if RSE_NV_COUNTER_HOST_AMOUNT > 0
     if (host_counter_id < RSE_NV_COUNTER_HOST_AMOUNT) {
         return PLAT_OTP_ID_NV_COUNTER_BANK_0_COUNTER + BANK_0_COUNTER_HOST + host_counter_id;
     }
+#endif /* RSE_NV_COUNTER_HOST_AMOUNT > 0 */
 
     return PLAT_OTP_ID_INVALID;
 }
@@ -101,9 +103,11 @@ enum tfm_otp_element_id_t rse_get_subplatform_counter(uint32_t subplatform_count
 {
     counter_mapping_sanity_check();
 
-    if (subplatform_counter_id < RSE_NV_COUNTER_HOST_AMOUNT) {
+#if RSE_NV_COUNTER_SUBPLATFORM_AMOUNT > 0
+    if (subplatform_counter_id < RSE_NV_COUNTER_SUBPLATFORM_AMOUNT) {
         return PLAT_OTP_ID_NV_COUNTER_BANK_0_COUNTER + BANK_0_COUNTER_SUBPLATFORM + subplatform_counter_id;
     }
+#endif /* RSE_NV_COUNTER_SUBPLATFORM_AMOUNT > 0 */
 
     return PLAT_OTP_ID_INVALID;
 }
