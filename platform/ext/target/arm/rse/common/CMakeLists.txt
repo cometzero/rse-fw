@@ -57,6 +57,8 @@ target_compile_definitions(platform_region_defs
         $<$<BOOL:${PLAT_MHU_VERSION}>:PLAT_MHU_VERSION=${PLAT_MHU_VERSION}>
         $<$<BOOL:${RSE_BL1_TEST_BINARY}>:RSE_BL1_TEST_BINARY>
         $<$<BOOL:${RSE_TEST_BINARY_IN_SRAM}>:RSE_TEST_BINARY_IN_SRAM>
+        $<$<BOOL:${TEST_BL1_LOADER}>:TEST_BL1_LOADER>
+        $<$<BOOL:${TEST_BL1_MAIN}>:TEST_BL1_MAIN>
         $<$<BOOL:${TEST_BL1_2}>:TEST_BL1_2>
         MEASURED_BOOT_HASH_ALG=${PSA_MEASUREMENT_HASH_ALG}
         $<$<BOOL:${RSE_PROVISIONING_CURVE}>:RSE_PROVISIONING_CURVE=TFM_BL1_CURVE_${RSE_PROVISIONING_CURVE}>
@@ -615,7 +617,7 @@ if (TARGET platform_bl1_1)
         PRIVATE
             ./bl1/boot_hal_bl1_1.c
             ./bl1/bl1_1_debug.c
-            $<$<BOOL:${TEST_BL1_1}>:${CMAKE_CURRENT_SOURCE_DIR}/tests/bl1_1/sku_test_stubs.c>
+            $<$<OR:$<BOOL:${TEST_BL1_1}>,$<BOOL:${TEST_BL1_MAIN}>>:${CMAKE_CURRENT_SOURCE_DIR}/tests/bl1_main/sku_test_stubs.c>
             ${RSE_BL1_PLATFORM_COMMON_SOURCES}
     )
 endif()

@@ -211,8 +211,8 @@ set(RSE_DM_BLOB_VERSION                        0          CACHE STRING "Version 
 
 set(RSE_OTP_CM_POLICIES_FEATURE_CONTROL_BITS   0          CACHE STRING "Feature control bitfield of cm_policies")
 
-# Specific BL1_1 provisioning tests configuration
-if (TEST_BL1_1)
+# Specific BL1 provisioning tests configuration
+if (TEST_BL1_1 OR TEST_BL1_MAIN)
     # This is distinct from RSE_TP_MODE in that RSE_TP_MODE sets the default TP mode for the ROM binary. This leaves the ROM binary the same
     # and only modifies the TP mode that the RSE enters before running the tests
     set(RSE_TESTS_TP_MODE                          TCI    CACHE STRING "Whether to use Test or Production mode when running RSE tests")
@@ -352,7 +352,7 @@ endif()
 
 ######################## TEST ##################################################
 
-if (TEST_BL1_1 OR TEST_BL1_2)
+if (TEST_BL1_1 OR TEST_BL1_2 OR TEST_BL1_MAIN OR TEST_BL1_LOADER)
     set(RSE_BL1_TEST_BINARY                 ON         CACHE BOOL "Create and run a separate BL1 test binary")
     set(RSE_TEST_BINARY_IN_SRAM             ON         CACHE BOOL "Whether the RSE BL1 test binary is stored in SRAM")
 endif()
@@ -360,18 +360,27 @@ endif()
 if (RSE_BL1_TEST_BINARY)
     set(PLATFORM_DEFAULT_BL1_1_TESTS    OFF        CACHE BOOL "Whether to use platform-specific BL1_1 testsuite")
     set(PLATFORM_DEFAULT_BL1_2_TESTS    OFF        CACHE BOOL "Whether to use platform-specific BL1_2 testsuite")
+    set(BL1_LOADER_PLATFORM_SPECIFIC_LINK_LIBRARIES rse_bl1_tests_platform)
+    set(BL1_MAIN_PLATFORM_SPECIFIC_LINK_LIBRARIES rse_bl1_tests_platform)
     set(BL1_1_PLATFORM_SPECIFIC_LINK_LIBRARIES rse_bl1_tests_platform)
     set(BL1_2_PLATFORM_SPECIFIC_LINK_LIBRARIES rse_bl1_tests_platform)
 endif()
 
-set(BL1_MAIN_SHARED_SYMBOLS_PATH          ${CMAKE_CURRENT_LIST_DIR}/provisioning/bundle/bl1_main_prov_blob_shared_symbols.txt CACHE FILEPATH "Path to list of BL1 main symbols that the provisioning blob may reference")
+set(TEMP_BL1_MAIN_SHARED_SYMBOLS_PATH
+    ${CMAKE_CURRENT_LIST_DIR}/provisioning/bundle/bl1_main_prov_blob_shared_symbols.txt)
+if (TEST_BL1_MAIN AND RSE_BL1_TEST_BINARY)
+    list(APPEND TEMP_BL1_MAIN_SHARED_SYMBOLS_PATH
+         ${CMAKE_CURRENT_LIST_DIR}/tests/rse_test_executable/bl1_main_tests_shared_symbols.txt)
+endif()
+set(BL1_MAIN_SHARED_SYMBOLS_PATH ${TEMP_BL1_MAIN_SHARED_SYMBOLS_PATH} CACHE FILEPATH "Path to list of BL1 main symbols that may be referenced externally")
 
 if (TEST_BL1_2 AND RSE_BL1_TEST_BINARY)
     set(BL1_2_SHARED_SYMBOLS_PATH ${CMAKE_CURRENT_LIST_DIR}/tests/rse_test_executable/bl1_2_tests_shared_symbols.txt CACHE FILEPATH "Path to list of symbols that BL1_2 that can be referenced from tests")
 endif()
 
-# TODO uncomment this once we have some extra BL1_2 tests, else this causes an error
-# set(EXTRA_BL1_MAIN_TEST_SUITE_PATH      "${CMAKE_CURRENT_LIST_DIR}/tests/bl1_main" CACHE STRING "path to extra BL1 main testsuite")
+if (TEST_BL1_MAIN)
+    set(EXTRA_BL1_MAIN_TEST_SUITE_PATH "${CMAKE_CURRENT_LIST_DIR}/tests/bl1_main" CACHE STRING "path to extra BL1 main testsuite")
+endif()
 # TODO remove this conditional once we have some extra secure, else this causes an error
 if (${TEST_CC3XX})
     set(EXTRA_S_TEST_SUITE_PATH         "${CMAKE_CURRENT_LIST_DIR}/tests/secure" CACHE STRING "path to extra secure testsuite")

@@ -35,6 +35,16 @@ void run_bl1_2_testsuite(void)
     run_test_executable();
 }
 
+void run_bl1_main_testsuite(void)
+{
+    run_test_executable();
+}
+
+void run_bl1_loader_testsuite(void)
+{
+    run_test_executable();
+}
+
 void run_bl1_1_testsuite(void)
 {
 #ifndef TEST_BL1_2

@@ -41,6 +41,7 @@ target_compile_options(bl1_main_shared_lib_interface
 
 target_compile_definitions(bl1_main_shared_lib_interface
     INTERFACE
+        $<$<BOOL:${TEST_BL1_MAIN}>:TEST_BL1_MAIN>
         $<$<BOOL:${TEST_BL1_1}>:TEST_BL1_1>
         $<$<BOOL:${TFM_BL1_FIH_ENABLE}>:TFM_FIH_PROFILE_ON>
         $<$<BOOL:${TFM_BL1_FIH_ENABLE}>:TFM_FIH_PROFILE_CUSTOM_FILE="bl1_fih_config.h">

@@ -14,10 +14,10 @@
 #include "tfm_plat_nv_counters.h"
 #include "util.h"
 
-#ifdef TEST_BL1_1
+#if defined(TEST_BL1_1) || defined(TEST_BL1_MAIN)
 extern uint8_t tfm_bl1_key_test_1_buf[];
 extern uint8_t tfm_bl1_key_test_2_buf[];
-#endif /* TEST_BL1_1 */
+#endif /* defined(TEST_BL1_1) || defined(TEST_BL1_MAIN) */
 
 fih_ret bl1_otp_read(uint8_t *dst, uint8_t *src, size_t size);
 fih_ret bl1_otp_write(uint8_t *dst, uint8_t *src, size_t size);

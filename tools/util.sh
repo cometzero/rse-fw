@@ -24,9 +24,15 @@ parse_from_cmakecache()
 
 wait_until_end()
 {
-    if test "$(parse_from_cmakecache TEST_BL1_2)" == "ON"
+    if test "$(parse_from_cmakecache TEST_BL1_MAIN)" == "ON"
+    then
+        ENDMARKER="*** End of BL1_MAIN test suites ***"
+    elif test "$(parse_from_cmakecache TEST_BL1_2)" == "ON"
     then
         ENDMARKER="*** End of BL1_2 test suites ***"
+    elif test "$(parse_from_cmakecache TEST_BL1_LOADER)" == "ON"
+    then
+        ENDMARKER="*** End of BL1_LOADER test suites ***"
     elif test "$(parse_from_cmakecache TEST_BL1_1)" == "ON"
     then
         ENDMARKER="*** End of BL1_1 test suites ***"

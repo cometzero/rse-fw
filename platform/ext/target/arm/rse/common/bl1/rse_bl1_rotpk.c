@@ -17,10 +17,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#ifdef TEST_BL1_1
+#if defined(TEST_BL1_1) || defined(TEST_BL1_MAIN)
 extern uint8_t tfm_bl1_key_test_1_buf[];
 extern uint8_t tfm_bl1_key_test_2_buf[];
-#endif /* TEST_BL1_1 */
+#endif /* defined(TEST_BL1_1) || defined(TEST_BL1_MAIN) */
 
 static enum tfm_otp_element_id_t bl1_key_id_to_otp_id(enum tfm_bl1_key_id_t key_id)
 {

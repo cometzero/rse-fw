@@ -10,9 +10,17 @@
 #include "uart_stdout.h"
 #include "region_defs.h"
 
-#ifdef TEST_BL1_1
+#ifdef TEST_BL1_LOADER
+#include "bl1_loader_suites.h"
+#endif /* TEST_BL1_LOADER */
+
+#ifdef TEST_BL1_MAIN
+#include "bl1_main_regression_suites.h"
+#endif /* TEST_BL1_MAIN */
+
+#if defined(TEST_BL1_1) && !defined(TEST_BL1_MAIN)
 #include "bl1_1_suites.h"
-#endif /* TEST_BL1_1 */
+#endif /* defined(TEST_BL1_1) && !defined(TEST_BL1_MAIN) */
 
 #ifdef TEST_BL1_2
 #include "bl1_2_suites.h"
@@ -38,12 +46,18 @@ int main(void)
 #endif /* RSE_SUPPORT_ROM_LIB_RELOCATION */
     stdio_init();
 
+#ifdef TEST_BL1_LOADER
+    run_bl1_loader_testsuite();
+#endif /* TEST_BL1_LOADER */
+#ifdef TEST_BL1_MAIN
+    run_bl1_main_testsuite();
+#endif /* TEST_BL1_MAIN */
+#if defined(TEST_BL1_1) && !defined(TEST_BL1_MAIN)
+    run_bl1_1_testsuite();
+#endif /* defined(TEST_BL1_1) && !defined(TEST_BL1_MAIN) */
 #ifdef TEST_BL1_2
     run_bl1_2_testsuite();
 #endif /* TEST_BL1_2 */
-#ifdef TEST_BL1_1
-    run_bl1_1_testsuite();
-#endif /* TEST_BL1_1 */
 
     while(1){
         __asm volatile("wfi");

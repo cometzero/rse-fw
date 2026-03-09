@@ -27,7 +27,7 @@ extern const size_t pci_rotpk_x_len;
 extern const size_t pci_rotpk_y_len;
 #endif /* TFM_DUMMY_PROVISIONING */
 
-#ifdef TEST_BL1_1
+#if defined(TEST_BL1_1) || defined(TEST_BL1_MAIN)
 #define TEST_STATIC
 #else
 #define TEST_STATIC static

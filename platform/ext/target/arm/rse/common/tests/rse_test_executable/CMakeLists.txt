@@ -22,15 +22,17 @@ endif()
 
 add_executable(rse_bl1_tests)
 
-target_sources(platform_bl1_1
-    PRIVATE
-        $<$<BOOL:${PLATFORM_DEFAULT_BL1_TEST_EXECUTION}>:${CMAKE_CURRENT_SOURCE_DIR}/run_test_executable.c>
-)
+if (TARGET platform_bl1_1)
+    target_sources(platform_bl1_1
+        PRIVATE
+            $<$<BOOL:${PLATFORM_DEFAULT_BL1_TEST_EXECUTION}>:${CMAKE_CURRENT_SOURCE_DIR}/run_test_executable.c>
+    )
 
-target_include_directories(platform_bl1_1
-    PUBLIC
-        $<$<BOOL:${PLATFORM_DEFAULT_BL1_TEST_EXECUTION}>:${CMAKE_CURRENT_SOURCE_DIR}>
-)
+    target_include_directories(platform_bl1_1
+        PUBLIC
+            $<$<BOOL:${PLATFORM_DEFAULT_BL1_TEST_EXECUTION}>:${CMAKE_CURRENT_SOURCE_DIR}>
+    )
+endif()
 
 foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
     target_sources(${bl1_main_target}
@@ -82,16 +84,45 @@ target_sources(rse_bl1_tests
         ${CMAKE_SOURCE_DIR}/secure_fw/shared/crt_memcpy.c
 )
 
+target_include_directories(rse_bl1_tests
+    PRIVATE
+        ${CMAKE_SOURCE_DIR}/secure_fw/include
+)
+
 target_link_libraries(rse_bl1_tests
     PRIVATE
+        $<$<BOOL:${TEST_BL1_LOADER}>:bl1_loader_tests>
         $<$<BOOL:${TEST_BL1_1}>:bl1_1_tests>
         $<$<BOOL:${TEST_BL1_2}>:bl1_2_tests>
-        platform_bl1_1_interface
+        $<$<TARGET_EXISTS:platform_bl1_main_interface>:platform_bl1_main_interface>
+        $<$<TARGET_EXISTS:bl1_main_shared_lib_interface>:bl1_main_shared_lib_interface>
+        $<$<TARGET_EXISTS:platform_bl1_1_interface>:platform_bl1_1_interface>
         tfm_log
 )
 
+if (TEST_BL1_MAIN)
+    target_link_libraries(rse_bl1_tests
+        PRIVATE
+            bl1_main_tests
+            tfm_test_suite_extra_bl1_main
+            bl1_main_test_suite_crypto
+            bl1_main_test_suite_random
+            bl1_main_test_suite_integration
+            bl1_main_image_lib
+            bl1_main_shared_lib
+            bl1_main_psa_crypto
+            bl1_cc3xx_psa_driver_api
+            bl1_cc3xx
+            platform_bl1_main
+            platform_bl1_2
+            gcc
+    )
+endif()
+
 target_compile_definitions(rse_bl1_tests
     PRIVATE
+        $<$<BOOL:${TEST_BL1_LOADER}>:TEST_BL1_LOADER>
+        $<$<BOOL:${TEST_BL1_MAIN}>:TEST_BL1_MAIN>
         $<$<BOOL:${TEST_BL1_1}>:TEST_BL1_1>
         $<$<BOOL:${TEST_BL1_2}>:TEST_BL1_2>
 )
@@ -103,6 +134,12 @@ set(CODE_SHARING_INPUT_FILE_SUFFIX ${CODE_SHARING_OUTPUT_FILE_SUFFIX})
 if (TEST_BL1_1)
     target_link_shared_code(rse_bl1_tests
         bl1_1
+    )
+endif()
+
+if (TEST_BL1_MAIN)
+    target_link_shared_code(rse_bl1_tests
+        bl1_main
     )
 endif()
 

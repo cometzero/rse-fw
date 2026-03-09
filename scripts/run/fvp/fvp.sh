@@ -44,6 +44,32 @@ fvp_add_data() {
     FVP_ARGS="${FVP_ARGS} --data ${target}=${spec}"
 }
 
+get_rse_test_sram_offset() {
+    local elf_path="${BUILD_DIR}/bin/rse_bl1_tests.elf"
+    local platform_base_header="${SOURCE_DIR}/platform/ext/target/arm/rse/common/partition/platform_base_address.h"
+    local vector_addr
+    local vm0_base
+
+    if ! test -e "${elf_path}"; then
+        return 1
+    fi
+
+    vector_addr="$(
+        arm-none-eabi-nm "${elf_path}" 2>/dev/null \
+            | awk '$3 == "__Vectors" { print $1; exit }'
+    )"
+    vm0_base="$(
+        sed -n 's/^#define VM0_BASE_S[[:space:]]*0x\([0-9A-Fa-f]\+\).*/\1/p' "${platform_base_header}" \
+            | head -n 1
+    )"
+
+    if test -z "${vector_addr}" || test -z "${vm0_base}"; then
+        return 1
+    fi
+
+    printf '0x%x' "$((16#${vector_addr} - 16#${vm0_base}))"
+}
+
 # Apply a parameter to every discovered RSE instance
 # Usage: rse_add_param_all "<suffix>" "<value>"
 # Example: rse_add_param_all "unmapped_range.warn_on_reads" "1"
@@ -131,7 +157,11 @@ configure_one_rse() {
     # BL1 tests in SRAM
     if test -e "${BUILD_DIR}/bin/rse_bl1_tests.bin" && \
        test "$(parse_from_cmakecache RSE_TEST_BINARY_IN_SRAM)" = "ON"; then
-        fvp_add_data "${rse_prefix}.sram0" "${BUILD_DIR}/bin/rse_bl1_tests.bin@0x400"
+        local rse_test_sram_offset
+
+        rse_test_sram_offset="$(get_rse_test_sram_offset)" || rse_test_sram_offset="0x400"
+        fvp_add_data "${rse_prefix}.sram0" \
+                     "${BUILD_DIR}/bin/rse_bl1_tests.bin@${rse_test_sram_offset}"
     fi
 
     # Common RSE settings (per-instance)

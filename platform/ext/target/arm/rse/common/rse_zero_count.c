@@ -12,7 +12,7 @@
 #include "rse_otp_dev.h"
 
 #define TEST_STATIC static
-#ifdef TEST_BL1_1
+#if defined(TEST_BL1_1) || defined(TEST_BL1_MAIN)
 #undef TEST_STATIC
 #define TEST_STATIC
 #endif
@@ -148,4 +148,3 @@ enum tfm_plat_err_t rse_check_zero_bit_count(uint8_t *buf, size_t buf_len,
 
     return software_zero_count_check(buf, buf_len, expected_zero_count);
 }
-

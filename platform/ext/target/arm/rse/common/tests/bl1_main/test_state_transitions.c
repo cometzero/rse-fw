@@ -10,6 +10,9 @@
 
 #include "cc3xx_drv.h"
 #include "device_definition.h"
+#include "psa/crypto.h"
+#include "region_defs.h"
+#include "rse_otp_dev.h"
 #include "tfm_plat_otp.h"
 #include "rse_otp_layout.h"
 #include "tfm_hal_platform.h"
@@ -66,6 +69,28 @@ static enum tfm_plat_err_t setup_otp_area_infos(void)
     }
 
     offset += sizeof(struct rse_otp_cm_area_t);
+#ifdef RSE_BL1_LOADER
+    struct rse_otp_area_info_t bl1_patch_area_info = {
+        .offset = offset,
+        .size = sizeof(struct rse_otp_bl1_patch_area_t),
+    };
+    lcm_err = lcm_otp_write(&LCM_DEV_S, offsetof(struct rse_otp_header_area_t, bl1_patch_area_info),
+                            sizeof(bl1_patch_area_info), (uint8_t *)&bl1_patch_area_info);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    offset += sizeof(struct rse_otp_bl1_patch_area_t);
+    struct rse_otp_area_info_t bl1_main_hash_area_info = {
+        .offset = offset,
+        .size = sizeof(struct rse_otp_bl1_main_hash_area_t),
+    };
+    lcm_err = lcm_otp_write(&LCM_DEV_S, offsetof(struct rse_otp_header_area_t, bl1_main_hash_area_info),
+                            sizeof(bl1_main_hash_area_info), (uint8_t *)&bl1_main_hash_area_info);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+#else
     struct rse_otp_area_info_t bl1_2_area_info = { .offset = offset,
                                                    .size = sizeof(struct rse_otp_bl1_2_area_t) };
     lcm_err = lcm_otp_write(&LCM_DEV_S, offsetof(struct rse_otp_header_area_t, bl1_2_area_info),
@@ -73,6 +98,7 @@ static enum tfm_plat_err_t setup_otp_area_infos(void)
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }
+#endif
 
     struct rse_otp_area_info_t soc_area_info = { .offset = RSE_OTP_SIZE -
                                                            sizeof(struct rse_otp_soc_area_t),
@@ -84,7 +110,11 @@ static enum tfm_plat_err_t setup_otp_area_infos(void)
     }
 
 #ifndef OTP_CONFIG_DM_SETS_DM_AND_DYNAMIC_AREA_SIZE
+#ifdef RSE_BL1_LOADER
+    offset += sizeof(struct rse_otp_bl1_main_hash_area_t);
+#else
     offset += sizeof(struct rse_otp_bl1_2_area_t);
+#endif
     struct rse_otp_area_info_t dm_area_info = { .offset = offset,
                                                 .size = sizeof(struct rse_otp_dm_area_t) };
     lcm_err = lcm_otp_write(&LCM_DEV_S, offsetof(struct rse_otp_header_area_t, dm_area_info),
@@ -106,6 +136,41 @@ static enum tfm_plat_err_t setup_otp_area_infos(void)
     return TFM_PLAT_ERR_SUCCESS;
 }
 
+#ifdef RSE_BL1_LOADER
+static enum tfm_plat_err_t setup_bl1_main_hash_area(void)
+{
+    struct rse_otp_bl1_main_hash_area_t bl1_main_hash_area = {0};
+    enum lcm_error_t lcm_err;
+    psa_status_t status;
+    size_t hash_size;
+    uint32_t bl1_main_hash_area_offset;
+
+    bl1_main_hash_area_offset = sizeof(struct rse_otp_header_area_t) +
+                                sizeof(struct rse_otp_cm_area_t) +
+                                sizeof(struct rse_otp_bl1_patch_area_t);
+
+    status = psa_hash_compute(PSA_ALG_SHA_384,
+                              (const uint8_t *)BL1_MAIN_CODE_START,
+                              BL1_MAIN_ROM_SIZE,
+                              bl1_main_hash_area.bl1_main_hash,
+                              sizeof(bl1_main_hash_area.bl1_main_hash),
+                              &hash_size);
+    if (status != PSA_SUCCESS || hash_size != sizeof(bl1_main_hash_area.bl1_main_hash)) {
+        return (enum tfm_plat_err_t)status;
+    }
+
+    lcm_err = lcm_otp_write(&LCM_DEV_S,
+                            bl1_main_hash_area_offset,
+                            sizeof(bl1_main_hash_area),
+                            (uint8_t *)&bl1_main_hash_area);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+#endif
+
 void rse_test_cm_to_dm(struct test_result_t *ret)
 {
     enum tfm_plat_err_t plat_err;
@@ -122,6 +187,14 @@ void rse_test_cm_to_dm(struct test_result_t *ret)
         TEST_FAIL("Setup OTP area info failed");
         return;
     }
+
+#ifdef RSE_BL1_LOADER
+    plat_err = setup_bl1_main_hash_area();
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        TEST_FAIL("Setup BL1 main hash area failed");
+        return;
+    }
+#endif
 
     new_lcs = PLAT_OTP_LCS_PSA_ROT_PROVISIONING;
     plat_err = tfm_plat_otp_write(PLAT_OTP_ID_LCS, sizeof(new_lcs),

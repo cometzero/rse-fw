@@ -26,7 +26,7 @@
 
 #include <string.h>
 
-#ifdef TEST_BL1_1
+#if defined(TEST_BL1_1) || defined(TEST_BL1_MAIN)
 #define TEST_STATIC
 #define TEST_STATIC_INLINE
 #else
