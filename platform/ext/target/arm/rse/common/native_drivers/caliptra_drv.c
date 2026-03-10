@@ -301,7 +301,8 @@ static uint32_t calculate_checksum(uint32_t cmd, uint8_t *data, size_t data_len)
 enum caliptra_error_t caliptra_is_available(struct caliptra_dev_t *caliptra_dev, bool *is_enabled)
 {
     struct _caliptra_ss_reg_map_t *p_caliptra = NULL;
-    const struct rse_sysinfo_t *rse_sysinfo = (const struct rse_sysinfo_t *)RSE_SYSINFO_BASE_S;
+    /* FIXME Restore when SYSINFO is implemented */
+    /* const struct rse_sysinfo_t *rse_sysinfo = (const struct rse_sysinfo_t *)RSE_SYSINFO_BASE_S; */
 
     if ((caliptra_dev == NULL) || (is_enabled == NULL)) {
         return CALIPTRA_ERROR_INVALID_ARGUMENT;
@@ -310,8 +311,10 @@ enum caliptra_error_t caliptra_is_available(struct caliptra_dev_t *caliptra_dev,
     p_caliptra = (struct _caliptra_ss_reg_map_t *)caliptra_dev->cfg->ss_base;
 
     /* Check if Caliptra is available in the system */
-    *is_enabled = (rse_sysinfo->sys_config1 & SYSCONFIG1_HAS_CALIPTRA) &&
-        (p_caliptra->sku_en == SKU_ENABLED_VALUE);
+    /* FIXME Restore when SYSINFO is implemented */
+    /* *is_enabled = (rse_sysinfo->sys_config1 & SYSCONFIG1_HAS_CALIPTRA) &&
+        (p_caliptra->sku_en == SKU_ENABLED_VALUE); */
+    *is_enabled = (p_caliptra->sku_en == SKU_ENABLED_VALUE);
 
 
     return CALIPTRA_ERROR_NONE;
