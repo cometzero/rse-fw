@@ -11,5 +11,5 @@ if(NOT BL1)
     return()
 endif()
 
-add_subdirectory(bl1_1)
+add_subdirectory(bl1_main)
 add_subdirectory(bl1_2)

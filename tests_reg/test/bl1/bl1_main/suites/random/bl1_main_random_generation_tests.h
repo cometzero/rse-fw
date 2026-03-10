@@ -5,8 +5,8 @@
  *
  */
 
-#ifndef __BL1_1_RANDOM_GENERATION_TESTS_H__
-#define __BL1_1_RANDOM_GENERATION_TESTS_H__
+#ifndef __BL1_MAIN_RANDOM_GENERATION_TESTS_H__
+#define __BL1_MAIN_RANDOM_GENERATION_TESTS_H__
 
 #include "test_framework.h"
 
@@ -20,4 +20,4 @@ void register_testsuite_bl1_random_generation_interface(struct test_suite_t *p_t
 }
 #endif
 
-#endif /* __BL1_1_RANDOM_GENERATION_TESTS_H__ */
+#endif /* __BL1_MAIN_RANDOM_GENERATION_TESTS_H__ */

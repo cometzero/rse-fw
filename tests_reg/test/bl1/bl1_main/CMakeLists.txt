@@ -5,34 +5,34 @@
 #
 #-------------------------------------------------------------------------------
 
-if(NOT TEST_BL1_1)
+if(NOT TEST_BL1_MAIN)
     return()
 endif()
 
-add_library(bl1_1_tests STATIC)
+add_library(bl1_main_tests STATIC)
 
 set(LOG_SOURCE_ROOT ${TFM_TESTS_ROOT_DIR}/lib/log)
 
-add_library(bl1_1_log INTERFACE)
+add_library(bl1_main_log INTERFACE)
 
-target_sources(bl1_1_log
+target_sources(bl1_main_log
     INTERFACE
         ${LOG_SOURCE_ROOT}/tfm_log_raw.c
 )
 
-target_include_directories(bl1_1_log
+target_include_directories(bl1_main_log
     INTERFACE
         ${LOG_SOURCE_ROOT}
 )
 
-target_link_libraries(bl1_1_log
+target_link_libraries(bl1_main_log
     INTERFACE
-        platform_bl1_1_interface
+        platform_bl1_main_interface
 )
 
 target_link_libraries(tfm_test_framework_common
     INTERFACE
-        bl1_1_log
+        bl1_main_log
 )
 
 add_subdirectory(suites/crypto)
@@ -40,23 +40,24 @@ add_subdirectory(suites/random)
 add_subdirectory(suites/integration)
 add_subdirectory(suites/extra)
 
-target_sources(bl1_1_tests
+target_sources(bl1_main_tests
     PRIVATE
-        ./bl1_1_suites.c
+        ./bl1_main_suites.c
 )
 
-target_include_directories(bl1_1_tests
+target_include_directories(bl1_main_tests
     PUBLIC
         interface
 )
 
-target_link_libraries(bl1_1_tests
+target_link_libraries(bl1_main_tests
     PRIVATE
         tfm_test_framework_common
-        platform_bl1_1_interface
-        bl1_1_shared_lib_interface
-        bl1_1_test_suite_crypto
-        bl1_1_test_suite_random
-        bl1_1_test_suite_integration
-        ${BL1_1_PLATFORM_SPECIFIC_LINK_LIBRARIES}
+        bl1_main_shared_lib_interface
+        platform_bl1_main_interface
+        bl1_main_image_lib
+        bl1_main_test_suite_crypto
+        bl1_main_test_suite_random
+        bl1_main_test_suite_integration
+        ${BL1_MAIN_PLATFORM_SPECIFIC_LINK_LIBRARIES}
 )

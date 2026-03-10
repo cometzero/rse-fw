@@ -5,7 +5,7 @@
  *
  */
 
-#include "bl1_1_random_generation_tests.h"
+#include "bl1_main_random_generation_tests.h"
 
 #include <stdint.h>
 #include <stdlib.h>

@@ -5,21 +5,21 @@
 #
 #-------------------------------------------------------------------------------
 
-add_library(bl1_1_test_suite_random)
+add_library(bl1_main_test_suite_random)
 
-target_sources(bl1_1_test_suite_random
+target_sources(bl1_main_test_suite_random
     PRIVATE
-        bl1_1_random_generation_tests.c
+        ./bl1_main_random_generation_tests.c
 )
 
-target_include_directories(bl1_1_test_suite_random
+target_include_directories(bl1_main_test_suite_random
     PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}
+        .
 )
 
-target_link_libraries(bl1_1_test_suite_random
+target_link_libraries(bl1_main_test_suite_random
     PRIVATE
         tfm_test_framework_common
-        bl1_1_shared_lib_interface
-        ${BL1_1_PLATFORM_SPECIFIC_LINK_LIBRARIES}
+        bl1_main_shared_lib_interface
+        ${BL1_MAIN_PLATFORM_SPECIFIC_LINK_LIBRARIES}
 )

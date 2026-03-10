@@ -1,12 +1,12 @@
 /*
- * Copyright (c) 2021-2022, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
  */
 
-#ifndef BL1_1_CRYPTO_TESTS_H
-#define BL1_1_CRYPTO_TESTS_H
+#ifndef BL1_MAIN_CRYPTO_TESTS_H
+#define BL1_MAIN_CRYPTO_TESTS_H
 
 #include "test_framework.h"
 
@@ -20,4 +20,4 @@ void register_testsuite_bl1_crypto_interface(struct test_suite_t *p_test_suite);
 }
 #endif
 
-#endif /* BL1_1_CRYPTO_TESTS_H */
+#endif /* BL1_MAIN_CRYPTO_TESTS_H */

@@ -304,9 +304,9 @@ to include the source code.
   An absolute directory of the out-of-tree secure test suite
   source code folder.
 
-- ``EXTRA_BL1_1_TEST_SUITE_PATH``
+- ``EXTRA_BL1_MAIN_TEST_SUITE_PATH``
 
-  An absolute directory of the out-of-tree BL1_1 test suite
+  An absolute directory of the out-of-tree BL1_MAIN test suite
   source code folder.
 
 - ``EXTRA_BL1_2_TEST_SUITE_PATH``

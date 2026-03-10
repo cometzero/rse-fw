@@ -5,7 +5,7 @@
  *
  */
 
-#include "bl1_1_crypto_tests.h"
+#include "bl1_main_crypto_tests.h"
 
 #include <stdint.h>
 #include <stddef.h>
@@ -899,4 +899,3 @@ void register_testsuite_bl1_crypto_interface(struct test_suite_t *p_test_suite)
     set_testsuite("CRYPTO interface test (TFM_BL1_CRYPTO_TEST_2XXX)",
                   crypto_tests, list_size, p_test_suite);
 }
-
