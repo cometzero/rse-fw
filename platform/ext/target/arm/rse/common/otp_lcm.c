@@ -252,9 +252,9 @@ static enum tfm_plat_err_t otp_write_encrypted(uint32_t offset, uint32_t len,
         return (enum tfm_plat_err_t)cc_err;
     }
 
-    cc3xx_lowlevel_aes_set_output_buffer((void *)(OTP_BASE_S + offset), buf_len);
+    cc3xx_lowlevel_aes_set_output_buffer((void *)(OTP_BASE_S + offset), len);
 
-    cc_err = cc3xx_lowlevel_aes_update(buf, len);
+    cc_err = cc3xx_lowlevel_aes_update(buf, buf_len);
     if (cc_err != CC3XX_ERR_SUCCESS) {
         cc3xx_lowlevel_aes_uninit();
         return (enum tfm_plat_err_t)cc_err;
