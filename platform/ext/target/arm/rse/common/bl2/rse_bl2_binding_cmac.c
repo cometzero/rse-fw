@@ -8,12 +8,10 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "psa/crypto.h"
-#include "bootutil/image.h"
-#include "bootutil/security_cnt.h"
 #include "fih.h"
 #include "rse_bl2_binding.h"
 #include "rse_bl2_binding_util.h"
-#include "flash_map/flash_map.h"
+#include "rse_bl2_binding_defs.h"
 #include "tfm_log.h"
 
 struct rse_bind_ctx g_bind_ctx[MCUBOOT_IMAGE_NUMBER];
@@ -29,8 +27,7 @@ static bool is_all_ff(const uint8_t *p, size_t n)
     return true;
 }
 
-int rse_read_binding_data(uint8_t image_id,
-                          const struct flash_area *fa,
+int rse_read_binding_data(uint8_t image_id, const struct rse_bind_flash_area_t *fa,
                           const struct image_header *hdr)
 {
     uint8_t meta[RSE_TLV_BIND_LEN], tag[RSE_TLV_BIND_LEN];
@@ -82,8 +79,7 @@ fih_ret rse_bind_has_tag(uint8_t image_id)
     return FIH_FAILURE;
 }
 
-static int write_bind_tag(const struct flash_area *fa,
-                          const struct image_header *hdr,
+static int write_bind_tag(const struct rse_bind_flash_area_t *fa, const struct image_header *hdr,
                           const uint8_t tag[RSE_TLV_BIND_LEN])
 {
     uint32_t val_off;
@@ -94,7 +90,7 @@ static int write_bind_tag(const struct flash_area *fa,
         return -1;
     }
 
-    return flash_area_write(fa, val_off, tag, RSE_TLV_BIND_LEN);
+    return binding_write_flash(fa, val_off, tag, RSE_TLV_BIND_LEN);
 }
 
 static psa_status_t compute_cmac_tag(const struct image_header *hdr,
@@ -167,8 +163,7 @@ out:
     return PSA_ERROR_GENERIC_ERROR;
 }
 
-int rse_do_binding(uint8_t img_index,
-                   const struct flash_area *fa,
+int rse_do_binding(uint8_t img_index, const struct rse_bind_flash_area_t *fa,
                    const struct image_header *hdr)
 {
     int rc;
@@ -184,7 +179,6 @@ int rse_do_binding(uint8_t img_index,
     key = rse_get_cmac_key_for_image(img_index);
     if (key == PSA_KEY_ID_NULL) {
         ERROR("BL2 binding: CMAC key unavailable for image %d\n", img_index);
-        flash_area_close(fa);
         return -1;
     }
 
@@ -192,7 +186,6 @@ int rse_do_binding(uint8_t img_index,
     st = compute_cmac_tag(hdr, ctx->body_base, ctx->body_len, ctx->sec_cnt, key, tag);
     if (st != PSA_SUCCESS) {
         ERROR("BL2 binding: CMAC compute failed (%d)", (int)st);
-        flash_area_close(fa);
         return -1;
     }
 
@@ -200,7 +193,6 @@ int rse_do_binding(uint8_t img_index,
     rc = write_bind_tag(fa, hdr, tag);
     if (rc) {
         ERROR("BL2 binding: tag write failed");
-        flash_area_close(fa);
         return -1;
     }
 
@@ -214,8 +206,6 @@ int rse_do_binding(uint8_t img_index,
     }
     memcpy(ctx->meta, meta, RSE_TLV_BIND_LEN);
     memcpy(ctx->tag, tag, RSE_TLV_BIND_LEN);
-
-    flash_area_close(fa);
 
     return 0;
 }
@@ -278,7 +268,7 @@ fih_ret rse_enforce_rollback(uint8_t image_id)
     fih_int stored;
     uint32_t img_sec_cnt = g_bind_ctx[image_id].sec_cnt;
 
-    int rc = boot_nv_security_counter_get(image_id, &stored);
+    int rc = get_security_counter_value(image_id, &stored);
     if (rc != 0) {
         ERROR("secctr: read failed (image %d rc=%d)", image_id, rc);
         return FIH_FAILURE;

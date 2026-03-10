@@ -10,12 +10,10 @@
 #include <stdbool.h>
 #include <assert.h>
 #include "psa/crypto.h"
-#include "bootutil/image.h"
-#include "bootutil/security_cnt.h"
 #include "fih.h"
 #include "rse_bl2_binding.h"
 #include "rse_bl2_binding_util.h"
-#include "flash_map/flash_map.h"
+#include "rse_bl2_binding_defs.h"
 #include "tfm_log.h"
 
 #define MIN(a,b) (((a)<(b))?(a):(b))
@@ -83,8 +81,7 @@ static bool is_all_ff(const uint8_t *p, size_t n)
     return true;
 }
 
-int rse_read_binding_data(uint8_t image_id,
-                          const struct flash_area *fa,
+int rse_read_binding_data(uint8_t image_id, const struct rse_bind_flash_area_t *fa,
                           const struct image_header *hdr)
 {
     uint8_t meta[RSE_TLV_BIND_LEN], tag[RSE_TLV_BIND_LEN];
@@ -136,8 +133,7 @@ fih_ret rse_bind_has_tag(uint8_t image_id)
     return FIH_FAILURE;
 }
 
-int rse_do_binding(uint8_t img_index,
-                   const struct flash_area *fa,
+int rse_do_binding(uint8_t img_index, const struct rse_bind_flash_area_t *fa,
                    const struct image_header *hdr)
 {
     int rc;
@@ -172,7 +168,6 @@ int rse_do_binding(uint8_t img_index,
     binding_key_id = rse_get_cmac_key_for_image(img_index);
     if (binding_key_id == PSA_KEY_ID_NULL) {
         ERROR("BL2 binding: CCM key unavailable for image %d\n", img_index);
-        flash_area_close(fa);
         return -1;
     }
 
@@ -212,7 +207,7 @@ int rse_do_binding(uint8_t img_index,
             return -1;
         }
 
-        rc = flash_area_write(fa, write_offset, out, out_len);
+        rc = binding_write_flash(fa, write_offset, out, out_len);
         if (rc) {
             ERROR("BL2 binding: CCM write failed");
             return -1;
@@ -229,7 +224,7 @@ int rse_do_binding(uint8_t img_index,
 
     /* Write any remaining ciphertext produced at finish() */
     if (tail_len) {
-        rc = flash_area_write(fa, write_offset, tail, tail_len);
+        rc = binding_write_flash(fa, write_offset, tail, tail_len);
         if (rc) {
             ERROR("BL2 binding: CCM tail write failed");
             return -1;
@@ -342,7 +337,7 @@ fih_ret rse_enforce_rollback(uint8_t image_id)
     fih_int stored;
     const uint32_t img_sec_cnt = g_bind_ctx[image_id].sec_cnt;
 
-    rc = boot_nv_security_counter_get(image_id, &stored);
+    rc = get_security_counter_value(image_id, &stored);
     if (rc != 0) {
         ERROR("BL2 binding: security counter read failed (image %d rc=%d)", image_id, rc);
         return FIH_FAILURE;

@@ -10,13 +10,38 @@
 
 #include <stdint.h>
 #include <stdbool.h>
-#include "psa/crypto.h"
-#include "bootutil/image.h"
+#include "rse_bl2_binding.h"
 #include "fih.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/**
+ * \brief Write bytes to a flash area at a given offset
+ *
+ * \param[in] area  Pointer to the flash area descriptor
+ * \param[in] off   Offset from flash area base where the write begins
+ * \param[in] src   Pointer to source buffer
+ * \param[in] len   Number of bytes to write
+ *
+ * \return 0 on success, negative value on failure
+ */
+int32_t binding_write_flash(const struct rse_bind_flash_area_t *area, uint32_t off,
+                            const void *src, uint32_t len);
+
+/**
+ * \brief Read bytes from a flash area at a given offset
+ *
+ * \param[in]  area  Pointer to the flash area descriptor
+ * \param[in]  off   Offset from flash area base where the read begins
+ * \param[out] dst   Pointer to destination buffer
+ * \param[in]  len   Number of bytes to read
+ *
+ * \return 0 on success, negative value on failure
+ */
+int32_t binding_read_flash(const struct rse_bind_flash_area_t *area, uint32_t off, void *dst,
+                           uint32_t len);
 
 /* Find a TLV in UNPROTECTED block, return offset of its VALUE bytes */
 /**
@@ -34,10 +59,8 @@ extern "C" {
  *
  * @return 0 on success (TLV entry found), -1 on failure (not found or error).
  */
-int find_unprot_tlv(const struct flash_area *fa,
-                    const struct image_header *hdr,
-                    uint16_t type,
-                    uint32_t *val_off_out);
+int find_unprot_tlv(const struct rse_bind_flash_area_t *fa, const struct image_header *hdr,
+                    uint16_t type, uint32_t *val_off_out);
 
 /**
  * @brief Reads a 16-byte unprotected TLV (Type-Length-Value) entry of a specified type.
@@ -54,10 +77,8 @@ int find_unprot_tlv(const struct flash_area *fa,
  *
  * @return 0 on success (TLV entry found and read), -1 on failure.
  */
-int read_unprot_tlv16(const struct flash_area *fa,
-                      const struct image_header *hdr,
-                      uint16_t type,
-                      uint8_t *out, size_t out_len);
+int read_unprot_tlv16(const struct rse_bind_flash_area_t *fa, const struct image_header *hdr,
+                      uint16_t type, uint8_t *out, size_t out_len);
 /**
  * @brief Reads the secure counter value from the image TLV area in flash.
  *
@@ -72,8 +93,7 @@ int read_unprot_tlv16(const struct flash_area *fa,
  *
  * @return 0 on success (SEC_CNT found and read), -1 on failure (e.g., read error, TLV not found).
  */
-int read_sec_cnt(const struct flash_area *fa,
-                 const struct image_header *hdr,
+int read_sec_cnt(const struct rse_bind_flash_area_t *fa, const struct image_header *hdr,
                  uint32_t *sec_cnt_out);
 
 /**
@@ -87,10 +107,18 @@ int read_sec_cnt(const struct flash_area *fa,
  *
  * \return 0 on success, non-zero error code on failure
  */
-int write_unprot_tlv(const struct flash_area *fa,
-                     const struct image_header *hdr,
-                     uint16_t type, const uint8_t *val,
-                     size_t val_len);
+int write_unprot_tlv(const struct rse_bind_flash_area_t *fa, const struct image_header *hdr,
+                     uint16_t type, const uint8_t *val, size_t val_len);
+
+/**
+ * \brief Get the stored security counter for an image
+ *
+ * \param[in]  image_id      Image identifier
+ * \param[out] security_cnt  Pointer to output FIH-encoded security counter
+ *
+ * \return FIH_SUCCESS if the counter is read successfully, otherwise FIH_FAILURE
+ */
+fih_ret get_security_counter_value(uint8_t image_id, fih_int *security_cnt);
 
 #ifdef __cplusplus
 }

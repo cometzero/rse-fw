@@ -11,7 +11,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "psa/crypto.h"
-#include "bootutil/image.h"
+#include "Driver_Flash.h"
 #include "fih.h"
 
 #ifdef __cplusplus
@@ -55,6 +55,12 @@ extern "C" {
 /* Byte 5 - 16 represents nonce / ctr_iv */
 #define RSE_META_BIND_CCM_NONCE_OFFSET 4
 
+struct rse_bind_flash_area_t {
+    ARM_DRIVER_FLASH *fa_driver;
+    uint32_t fa_off;
+    uint32_t fa_size;
+};
+
 struct rse_bind_ctx {
     bool    has_tag;                 /*!< TLVs present */
     bool    is_authenticated;        /*!< binding verified */
@@ -69,6 +75,8 @@ struct rse_bind_ctx {
     uint8_t  nonce[RSE_BIND_CCM_IV_LEN];  /*!< CCM nonce / ctr_iv */
 #endif
 };
+
+struct image_header;
 
 /**
  * @brief Retrieves the CMAC key identifier for a specific image index.
@@ -96,8 +104,7 @@ psa_key_id_t rse_get_cmac_key_for_image(int img_index);
  *
  * @return           0 on success, or a negative error code on failure.
  */
-int rse_read_binding_data(uint8_t image_id,
-                          const struct flash_area *fa,
+int rse_read_binding_data(uint8_t image_id, const struct rse_bind_flash_area_t *fa,
                           const struct image_header *hdr);
 
 /**
@@ -111,8 +118,7 @@ int rse_read_binding_data(uint8_t image_id,
  * @param hdr        Pointer to the image header structure containing metadata about the image.
  * @return           Status code indicating the result of the binding operation.
  */
-int rse_do_binding(uint8_t image_id,
-                   const struct flash_area *fa,
+int rse_do_binding(uint8_t image_id, const struct rse_bind_flash_area_t *fa,
                    const struct image_header *hdr);
 
 /**
