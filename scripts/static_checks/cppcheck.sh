@@ -66,6 +66,7 @@ then
 
     printf 'Running command:\n%s\n\n' "${CPPCHECK_CMD[*]}"
     "${CPPCHECK_CMD[@]}"
+    echo "** no cppcheck errors found **"
 else
     echo "FILTERED_COMMANDS_FILE is empty, not running cppcheck"
 fi
