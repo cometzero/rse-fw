@@ -41,6 +41,10 @@
 	path = lib/ext/mbedcrypto/repo
 	url = ../ext/mbedtls
 	branch = main
+[submodule "platform/ext/target/arm/drivers/cc3xx/repo"]
+	path = platform/ext/target/arm/drivers/cc3xx/repo
+	url = ../ext/tf-psa-crypto-drivers
+	branch = main
 [submodule "lib/ext/cmsis/repo"]
 	path = lib/ext/cmsis/repo
 	url = ../ext/cmsis_6

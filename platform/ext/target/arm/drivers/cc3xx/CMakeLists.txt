@@ -5,11 +5,4 @@
 #
 #-------------------------------------------------------------------------------
 
-set(CC3XX_TARGET_NAME ${CC3XX_TARGET_PREFIX}cc3xx)
-
-add_subdirectory(low_level_driver)
-add_subdirectory(psa_driver_api)
-
-if (TEST_CC3XX)
-    add_subdirectory(tests)
-endif()
+set(CC3XX_DRIVER_PATH ${CMAKE_CURRENT_SOURCE_DIR}/repo/vendor/arm/cc3xx CACHE PATH "CC3XX Crypto driver path")

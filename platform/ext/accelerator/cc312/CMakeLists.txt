@@ -47,7 +47,7 @@ if (BL2)
     set(CC3XX_TARGET_PREFIX bl2_)
     set(SAVED_BUILD_TYPE ${CMAKE_BUILD_TYPE})
     set(CMAKE_BUILD_TYPE ${MBEDCRYPTO_BUILD_TYPE})
-    add_subdirectory(${PLATFORM_DIR}/ext/target/arm/drivers/cc3xx ${CMAKE_CURRENT_BINARY_DIR}/${CC3XX_TARGET_PREFIX}cc3xx)
+    add_subdirectory(${CC3XX_DRIVER_PATH} ${CMAKE_CURRENT_BINARY_DIR}/${CC3XX_TARGET_PREFIX}cc3xx)
     set(CMAKE_BUILD_TYPE ${SAVED_BUILD_TYPE})
 
     target_link_libraries(bl2_crypto
@@ -177,7 +177,7 @@ if (TFM_PARTITION_CRYPTO)
     if (NOT ${CC312_LEGACY_DRIVER_API_ENABLED} AND ${CC3XX_RUNTIME_ENABLED})
         set(CC3XX_TARGET_PREFIX crypto_service_)
         set(CC3XX_PLATFORM_INTERFACE platform_s)
-        add_subdirectory(${PLATFORM_DIR}/ext/target/arm/drivers/cc3xx ${CMAKE_CURRENT_BINARY_DIR}/${CC3XX_TARGET_PREFIX}cc3xx)
+        add_subdirectory(${CC3XX_DRIVER_PATH} ${CMAKE_CURRENT_BINARY_DIR}/${CC3XX_TARGET_PREFIX}cc3xx)
     endif()
 
     # Adding two targets as link-time dependencies of each other seems bad, but
