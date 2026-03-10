@@ -181,6 +181,8 @@ static enum tfm_plat_err_t otp_read_encrypted(uint32_t offset, uint32_t len,
     uint32_t iv[4] = {offset, 0, 0, 0};
     cc3xx_err_t cc_err;
 
+    assert(buf_len <= len);
+
     if (buf_len < len) {
         len = buf_len;
     }
@@ -240,6 +242,8 @@ static enum tfm_plat_err_t otp_write_encrypted(uint32_t offset, uint32_t len,
 {
     uint32_t iv[4] = {offset, 0, 0, 0};
     cc3xx_err_t cc_err;
+
+    assert(buf_len <= len);
 
     cc_err = cc3xx_lowlevel_aes_init(CC3XX_AES_DIRECTION_ENCRYPT, CC3XX_AES_MODE_CTR,
                             (cc3xx_aes_key_id_t)key, NULL, CC3XX_AES_KEYSIZE_256,
