@@ -16,8 +16,8 @@
 #include "rse_zero_count.h"
 #include "rse_zero_count_regions.h"
 #include "rse_kmu_slot_ids.h"
-
-#include "cc3xx_drv.h"
+#include "psa/crypto.h"
+#include "cc3xx_opaque_keys.h"
 
 static const __ALIGNED(4) struct rse_otp_area_info_t lcm_hardware_area_info = {
     .offset = offsetof(struct rse_otp_header_area_t, lcm_hardware_area),
@@ -155,6 +155,63 @@ static enum tfm_plat_err_t get_bit_counter_counter_value(uint32_t *counter,
     return err;
 }
 
+static psa_status_t otp_encrypt_decrypt(enum kmu_hardware_keyslot_t key,
+                                        const uint8_t *input,
+                                        size_t input_length,
+                                        const uint8_t *iv,
+                                        const uint8_t iv_length,
+                                        uint8_t *output,
+                                        size_t output_size)
+ {
+     psa_cipher_operation_t op = psa_cipher_operation_init();
+     mbedtls_svc_key_id_t psa_key_id;
+     size_t output_length = 0;
+     psa_status_t status;
+
+     psa_key_id = cc3xx_get_opaque_key(key);
+     if (CC3XX_IS_OPAQUE_KEY_INVALID(psa_key_id)) {
+         return PSA_ERROR_INVALID_ARGUMENT;
+     }
+
+     /**
+      * Single-part CTR cannot be used because the OTP layout does not place
+      * the IV before the data to encrypt, thus use multi-part CTR.
+      */
+     status = psa_cipher_decrypt_setup(&op,
+                                       psa_key_id,
+                                       PSA_ALG_CTR);
+     if (status != PSA_SUCCESS) {
+         return status;
+     }
+
+     status = psa_cipher_set_iv(&op, iv, iv_length);
+     if (status != PSA_SUCCESS) {
+         (void)psa_cipher_abort(&op);
+         return status;
+     }
+
+     status = psa_cipher_update(&op,
+                                input,
+                                input_length,
+                                output,
+                                output_size,
+                                &output_length);
+     if (status != PSA_SUCCESS) {
+         (void)psa_cipher_abort(&op);
+         return status;
+     }
+
+     status = psa_cipher_finish(&op,
+                                NULL,
+                                0,
+                                &output_length);
+     if (status != PSA_SUCCESS) {
+         return status;
+     }
+
+     return PSA_SUCCESS;
+ }
+
 static enum tfm_plat_err_t otp_read(uint32_t offset, uint32_t len,
                                     uint32_t buf_len, uint8_t *buf)
 {
@@ -179,19 +236,13 @@ static enum tfm_plat_err_t otp_read_encrypted(uint32_t offset, uint32_t len,
     enum tfm_plat_err_t plat_err;
     uint8_t tmp[32];
     uint32_t iv[4] = {offset, 0, 0, 0};
-    cc3xx_err_t cc_err;
+    psa_status_t status;
 
     assert(buf_len <= len);
+    assert(sizeof(tmp) >= len);
 
     if (buf_len < len) {
         len = buf_len;
-    }
-
-    cc_err = cc3xx_lowlevel_aes_init(CC3XX_AES_DIRECTION_DECRYPT, CC3XX_AES_MODE_CTR,
-                                     (cc3xx_aes_key_id_t)key, NULL, CC3XX_AES_KEYSIZE_256,
-                                     iv, sizeof(iv));
-    if (cc_err != CC3XX_ERR_SUCCESS) {
-        return (enum tfm_plat_err_t)cc_err;
     }
 
     /**
@@ -201,19 +252,13 @@ static enum tfm_plat_err_t otp_read_encrypted(uint32_t offset, uint32_t len,
      */
     plat_err = otp_read(offset, len, sizeof(tmp), tmp);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        cc3xx_lowlevel_aes_uninit();
         return TFM_PLAT_ERR_SUCCESS;
     }
 
-    cc3xx_lowlevel_aes_set_output_buffer(buf, buf_len);
-
-    cc_err = cc3xx_lowlevel_aes_update(tmp, len);
-    if (cc_err != CC3XX_ERR_SUCCESS) {
-        cc3xx_lowlevel_aes_uninit();
-        return (enum tfm_plat_err_t)cc_err;
+    status = otp_encrypt_decrypt(key, tmp, len, (const uint8_t *)iv, sizeof(iv), buf, buf_len);
+    if (status != PSA_SUCCESS) {
+        return (enum tfm_plat_err_t)status;
     }
-
-    cc3xx_lowlevel_aes_finish(NULL, NULL);
 
     return TFM_PLAT_ERR_SUCCESS;
 }
@@ -240,27 +285,28 @@ static enum tfm_plat_err_t otp_write_encrypted(uint32_t offset, uint32_t len,
                                                const uint8_t *buf,
                                                enum kmu_hardware_keyslot_t key)
 {
+    enum tfm_plat_err_t plat_err;
+    uint8_t tmp[32];
     uint32_t iv[4] = {offset, 0, 0, 0};
-    cc3xx_err_t cc_err;
+    psa_status_t status;
 
     assert(buf_len <= len);
+    assert(sizeof(tmp) >= len);
 
-    cc_err = cc3xx_lowlevel_aes_init(CC3XX_AES_DIRECTION_ENCRYPT, CC3XX_AES_MODE_CTR,
-                            (cc3xx_aes_key_id_t)key, NULL, CC3XX_AES_KEYSIZE_256,
-                            iv, sizeof(iv));
-    if (cc_err != CC3XX_ERR_SUCCESS) {
-        return (enum tfm_plat_err_t)cc_err;
+    status = otp_encrypt_decrypt(key, buf, buf_len, (const uint8_t *)iv, sizeof(iv), tmp, len);
+    if (status != PSA_SUCCESS) {
+        return (enum tfm_plat_err_t)status;
     }
 
-    cc3xx_lowlevel_aes_set_output_buffer((void *)(OTP_BASE_S + offset), len);
-
-    cc_err = cc3xx_lowlevel_aes_update(buf, buf_len);
-    if (cc_err != CC3XX_ERR_SUCCESS) {
-        cc3xx_lowlevel_aes_uninit();
-        return (enum tfm_plat_err_t)cc_err;
+    /**
+     * FIXME remove this once the FVP is fixed. CC3XX DMA is currently unable
+     * to access OTP address map, thus an intermediate copy to a scratch buffer
+     * is necessary.
+     */
+    plat_err = otp_write(offset, len, sizeof(tmp), tmp);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return TFM_PLAT_ERR_SUCCESS;
     }
-
-    cc3xx_lowlevel_aes_finish(NULL, NULL);
 
     return TFM_PLAT_ERR_SUCCESS;
 }

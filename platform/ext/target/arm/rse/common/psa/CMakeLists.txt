@@ -17,6 +17,11 @@ if(RSE_BL1_LOADER)
             MBEDTLS_ACCELERATOR_PSA_CRYPTO_CONFIG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/psa_accelerator_config.h"
     )
 
+    target_include_directories(bl1_loader_psa_crypto_interface
+        INTERFACE
+            ${CC3XX_DRIVER_PATH}/psa_driver_api/include
+    )
+
     target_include_directories(bl1_main_psa_crypto_interface
         INTERFACE
             ${CC3XX_DRIVER_PATH}/psa_driver_api
