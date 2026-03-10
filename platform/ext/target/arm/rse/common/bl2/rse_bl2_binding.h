@@ -12,6 +12,7 @@
 #include <stdbool.h>
 #include "psa/crypto.h"
 #include "Driver_Flash.h"
+#include "uuid.h"
 #include "fih.h"
 
 #ifdef __cplusplus
@@ -79,84 +80,83 @@ struct rse_bind_ctx {
 struct image_header;
 
 /**
- * @brief Retrieves the CMAC key identifier for a specific image index.
+ * @brief Retrieves the CMAC key identifier for a specific image UUID.
  *
  * This function returns the PSA key ID associated with the CMAC (Cipher-based
- * Message Authentication Code) key that corresponds to the provided image index.
+ * Message Authentication Code) key that corresponds to the provided image UUID.
  * The key is used for image authentication during the boot process.
  *
- * @param[in] img_index  The index of the image for which to retrieve the CMAC key.
+ * @param[in] uuid  UUID of the image for which to retrieve the CMAC key.
  *
- * @return psa_key_id_t  The PSA key identifier for the CMAC key associated with
- *                       the specified image index.
+ * @return psa_key_id_t  The PSA key identifier for the CMAC key associated with the specified UUID.
  */
-psa_key_id_t rse_get_cmac_key_for_image(int img_index);
+psa_key_id_t rse_get_cmac_key_for_image(uuid_t uuid);
 
 /**
- * @brief Reads binding data for a specified image from flash memory.
+ * @brief Reads binding data for a specified image UUID from flash memory.
  *
- * This function retrieves binding data associated with a given image ID,
+ * This function retrieves binding data associated with a given image UUID,
  * using the provided flash area and image header information.
  *
- * @param image_id   The identifier of the image whose binding data is to be read.
- * @param fa         Pointer to the flash_area structure representing the flash region.
- * @param hdr        Pointer to the image_header structure containing image metadata.
+ * @param uuid   UUID of the image whose binding data is to be read.
+ * @param fa     Pointer to the flash_area structure representing the flash region.
+ * @param hdr    Pointer to the image_header structure containing image metadata.
  *
- * @return           0 on success, or a negative error code on failure.
+ * @return 0 on success, or a negative error code on failure.
  */
-int rse_read_binding_data(uint8_t image_id, const struct rse_bind_flash_area_t *fa,
+int rse_read_binding_data(uuid_t uuid, const struct rse_bind_flash_area_t *fa,
                           const struct image_header *hdr);
 
 /**
- * @brief Performs the binding process for a specified image.
+ * @brief Performs the binding process for a specified image UUID.
  *
- * This function handles the binding operation for a given image, identified by its image ID.
+ * This function handles the binding operation for a given image, identified by its UUID.
  * It utilizes the provided flash area and image header to complete the binding process.
  *
- * @param image_id   Identifier for the image to be bound.
- * @param fa         Pointer to the flash area structure associated with the image.
- * @param hdr        Pointer to the image header structure containing metadata about the image.
- * @return           Status code indicating the result of the binding operation.
+ * @param uuid   UUID for the image to be bound.
+ * @param fa     Pointer to the flash area structure associated with the image.
+ * @param hdr    Pointer to the image header structure containing metadata about the image.
+ *
+ * @return Status code indicating the result of the binding operation.
  */
-int rse_do_binding(uint8_t image_id, const struct rse_bind_flash_area_t *fa,
+int rse_do_binding(uuid_t uuid, const struct rse_bind_flash_area_t *fa,
                    const struct image_header *hdr);
 
 /**
- * @brief Sets the RAM window for a specified image.
+ * @brief Sets the RAM window for a specified image UUID.
  *
  * This function configures the RAM window for the given image by specifying
- * the image identifier, the base address of the image body, and the length
+ * the image UUID, the base address of the image body, and the length
  * of the image body in bytes.
  *
- * @param image_id   Identifier of the image to set the RAM window for.
+ * @param uuid       UUID of the image to set the RAM window for.
  * @param body_base  Pointer to the base address of the image body in memory.
  * @param body_len   Length of the image body in bytes.
  */
-void rse_bind_set_ram_window(uint8_t image_id,
-                             const uint8_t *body_base, size_t body_len);
+void rse_bind_set_ram_window(uuid_t uuid, const uint8_t *body_base, size_t body_len);
 
 /**
- * @brief Verifies the binding of a given image.
+ * @brief Verifies the binding of a given image UUID.
  *
  * This function checks the integrity and authenticity of the specified image
  * by verifying its binding information using the provided image header.
  *
- * @param image_id   Identifier of the image to verify.
+ * @param uuid       UUID of the image to verify.
  * @param hdr        Pointer to the image header structure containing metadata.
  *
  * @return fih_ret   Returns a fault injection hardened result indicating
  *                   success or failure of the verification process.
  */
-fih_ret rse_verify_binding(uint8_t image_id, const struct image_header *hdr);
+fih_ret rse_verify_binding(uuid_t uuid, const struct image_header *hdr);
 
 /**
  * @brief Decrypts and authenticates an encrypted boot image in SRAM
  *
  * This function performs decryption and authentication of an encrypted boot image
- * that has been loaded into SRAM. It uses the provided image ID and header information
+ * that has been loaded into SRAM. It uses the provided image UUID and header information
  * to locate and verify the image data.
  *
- * @param[in] image_id    The identifier of the boot image to decrypt and authenticate
+ * @param[in] uuid        UUID of the boot image to decrypt and authenticate
  * @param[in] hdr         Pointer to the image header structure containing metadata
  *                        about the image (size, version, encryption parameters, etc.)
  *
@@ -165,44 +165,44 @@ fih_ret rse_verify_binding(uint8_t image_id, const struct image_header *hdr);
  *                        - Error code if decryption fails, authentication fails, or
  *                          other errors occur during processing
  */
-fih_ret boot_enc_decrypt_and_auth_in_sram(uint8_t img_index,
-                                          const struct image_header *hdr);
+fih_ret boot_enc_decrypt_and_auth_in_sram(uuid_t uuid, const struct image_header *hdr);
 
 /* Optional tiny getters if you want visibility without exposing the struct */
 /**
- * @brief Checks if the specified image has an associated binding tag.
+ * @brief Checks if the specified image UUID has an associated binding tag.
  *
  * This function determines whether a binding tag exists for the image
- * identified by the given image ID.
+ * identified by the given UUID.
  *
- * @param image_id The identifier of the image to check for a binding tag.
+ * @param uuid UUID of the image to check for a binding tag.
  * @return fih_ret Returns a fault injection hardened result indicating
  *         whether the binding tag is present.
  */
-fih_ret rse_bind_has_tag(uint8_t image_id);
+fih_ret rse_bind_has_tag(uuid_t uuid);
 
 /**
- * @brief Check if an image has been authenticated during binding
+ * @brief Check if an image UUID has been authenticated during binding
  *
- * \param[in] image_id  The image identifier to check
+ * \param[in] uuid  UUID of the image to check
  *
  * \return Returns a fault injection hardened (FIH) return code indicating
  *         whether the image is authenticated or not
  */
-fih_ret rse_bind_is_authenticated(uint8_t image_id);
+fih_ret rse_bind_is_authenticated(uuid_t uuid);
 
 /**
- * @brief Enforces rollback protection for a specified image.
+ * @brief Enforces rollback protection for a specified image UUID.
  *
  * This function checks and enforces rollback protection for the image identified
- * by the given image_id. It ensures that only images with a version equal to or
+ * by the given UUID. It ensures that only images with a version equal to or
  * greater than the currently stored version are allowed, preventing downgrades
  * to older, potentially vulnerable images.
  *
- * @param image_id The identifier of the image to check for rollback protection.
+ * @param uuid UUID of the image to check for rollback protection.
+ * @param nv_counter_idx Non-volatile counter index for rollback enforcement.
  * @return fih_ret Returns a fault injection hardened result indicating success or failure.
  */
-fih_ret rse_enforce_rollback(uint8_t image_id);
+fih_ret rse_enforce_rollback(uuid_t uuid, uint32_t nv_counter_idx);
 
 #ifdef __cplusplus
 }

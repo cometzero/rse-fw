@@ -43,6 +43,15 @@ int32_t binding_write_flash(const struct rse_bind_flash_area_t *area, uint32_t o
 int32_t binding_read_flash(const struct rse_bind_flash_area_t *area, uint32_t off, void *dst,
                            uint32_t len);
 
+/**
+ * \brief Get binding context for a given UUID
+ *
+ * \param[in] uuid  UUID associated with the binding context
+ *
+ * \return Pointer to the stored binding context
+ */
+struct rse_bind_ctx *get_binding_ctx(uuid_t uuid);
+
 /* Find a TLV in UNPROTECTED block, return offset of its VALUE bytes */
 /**
  * @brief Searches for an unprotected TLV (Type-Length-Value) entry of a specified type
@@ -113,12 +122,12 @@ int write_unprot_tlv(const struct rse_bind_flash_area_t *fa, const struct image_
 /**
  * \brief Get the stored security counter for an image
  *
- * \param[in]  image_id      Image identifier
- * \param[out] security_cnt  Pointer to output FIH-encoded security counter
+ * \param[in]  nv_counter_idx   Non-volatile counter index
+ * \param[out] security_cnt     Pointer to output FIH-encoded security counter
  *
  * \return FIH_SUCCESS if the counter is read successfully, otherwise FIH_FAILURE
  */
-fih_ret get_security_counter_value(uint8_t image_id, fih_int *security_cnt);
+fih_ret get_security_counter_value(uint32_t nv_counter_idx, fih_int *security_cnt);
 
 #ifdef __cplusplus
 }

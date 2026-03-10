@@ -7,17 +7,42 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <assert.h>
 #include "rse_bl2_binding_util.h"
 #include "tfm_plat_nv_counters.h"
 #include "rse_bl2_binding_defs.h"
-
-#define TFM_BOOT_NV_COUNTER_FIRST PLAT_NV_COUNTER_BL2_0
-#define TFM_BOOT_NV_COUNTER_MAX   (TFM_BOOT_NV_COUNTER_FIRST + MCUBOOT_IMAGE_NUMBER)
+#include "tfm_utils.h"
 
 struct __attribute__((packed)) tlv_info_le {
     uint16_t magic;
     uint16_t tlv_tot;
 };
+
+static struct {
+    uuid_t uuid;
+    struct rse_bind_ctx ctx;
+} g_bind_ctx[MCUBOOT_IMAGE_NUMBER];
+
+struct rse_bind_ctx *get_binding_ctx(uuid_t uuid)
+{
+    uuid_t zero_uuid = {0};
+
+    for (size_t i = 0; i < ARRAY_SIZE(g_bind_ctx); i++) {
+        if (uuid_is_equal(g_bind_ctx[i].uuid, uuid)) {
+            return &g_bind_ctx[i].ctx;
+        }
+    }
+
+    for (size_t i = 0; i < ARRAY_SIZE(g_bind_ctx); i++) {
+        if (uuid_is_equal(g_bind_ctx[i].uuid, zero_uuid)) {
+            g_bind_ctx[i].uuid = uuid;
+            return &g_bind_ctx[i].ctx;
+        }
+    }
+
+    assert(false);
+    return NULL;
+}
 
 int32_t binding_write_flash(const struct rse_bind_flash_area_t *area, uint32_t off, const void *src,
                             uint32_t len)
@@ -172,29 +197,8 @@ int write_unprot_tlv(const struct rse_bind_flash_area_t *fa, const struct image_
     return binding_write_flash(fa, tlv_off, &info, sizeof(info));
 }
 
-static enum tfm_nv_counter_t get_nv_counter_from_image_id(uint32_t image_id)
+fih_ret get_security_counter_value(uint32_t nv_counter_idx, fih_int *security_cnt)
 {
-    uint32_t nv_counter;
-
-    /* Avoid integer overflow */
-    /* Assumes BL2 NV counters are contiguous */
-    if ((UINT32_MAX - TFM_BOOT_NV_COUNTER_FIRST) < image_id) {
-        return TFM_BOOT_NV_COUNTER_MAX;
-    }
-
-    nv_counter = TFM_BOOT_NV_COUNTER_FIRST + image_id;
-
-    /* Check the existence of the enumerated counter value */
-    if (nv_counter >= TFM_BOOT_NV_COUNTER_MAX) {
-        return TFM_BOOT_NV_COUNTER_MAX;
-    }
-
-    return (enum tfm_nv_counter_t)nv_counter;
-}
-
-fih_ret get_security_counter_value(uint8_t image_id, fih_int *security_cnt)
-{
-    enum tfm_nv_counter_t nv_counter;
     FIH_DECLARE(fih_rc, FIH_FAILURE);
     uint32_t security_cnt_soft;
 
@@ -203,13 +207,8 @@ fih_ret get_security_counter_value(uint8_t image_id, fih_int *security_cnt)
         FIH_RET(FIH_FAILURE);
     }
 
-    nv_counter = get_nv_counter_from_image_id(image_id);
-    if (nv_counter >= TFM_BOOT_NV_COUNTER_MAX) {
-        FIH_RET(FIH_FAILURE);
-    }
-
     fih_rc = fih_ret_encode_zero_equality(tfm_plat_read_nv_counter(
-        nv_counter, sizeof(security_cnt_soft), (uint8_t *)&security_cnt_soft));
+        nv_counter_idx, sizeof(security_cnt_soft), (uint8_t *)&security_cnt_soft));
     *security_cnt = fih_int_encode(security_cnt_soft);
 
     FIH_RET(fih_rc);

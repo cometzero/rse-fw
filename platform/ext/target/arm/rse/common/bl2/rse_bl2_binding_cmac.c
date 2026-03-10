@@ -14,8 +14,6 @@
 #include "rse_bl2_binding_defs.h"
 #include "tfm_log.h"
 
-struct rse_bind_ctx g_bind_ctx[MCUBOOT_IMAGE_NUMBER];
-
 static bool is_all_ff(const uint8_t *p, size_t n)
 {
     size_t i;
@@ -27,12 +25,12 @@ static bool is_all_ff(const uint8_t *p, size_t n)
     return true;
 }
 
-int rse_read_binding_data(uint8_t image_id, const struct rse_bind_flash_area_t *fa,
+int rse_read_binding_data(uuid_t uuid, const struct rse_bind_flash_area_t *fa,
                           const struct image_header *hdr)
 {
     uint8_t meta[RSE_TLV_BIND_LEN], tag[RSE_TLV_BIND_LEN];
     int rc;
-    struct rse_bind_ctx *ctx = &g_bind_ctx[image_id];
+    struct rse_bind_ctx *ctx = get_binding_ctx(uuid);
 
     memset(ctx, 0, sizeof *ctx);
 
@@ -50,7 +48,8 @@ int rse_read_binding_data(uint8_t image_id, const struct rse_bind_flash_area_t *
 
     /* Check if binding TLVs are unset (all 0xFF) */
     if (is_all_ff(meta, RSE_TLV_BIND_LEN) || is_all_ff(tag, RSE_TLV_BIND_LEN)) {
-        INFO("BL2 binding: binding TLVs are not set for image %d\n", image_id);
+        INFO("BL2 binding: binding TLVs are not set for image starting UUID %x %x %x %x\n",
+             uuid.time_low[0], uuid.time_low[1], uuid.time_low[2], uuid.time_low[3]);
         return 0;
     }
 
@@ -70,9 +69,9 @@ int rse_read_binding_data(uint8_t image_id, const struct rse_bind_flash_area_t *
     return 0;
 }
 
-fih_ret rse_bind_has_tag(uint8_t image_id)
+fih_ret rse_bind_has_tag(uuid_t uuid)
 {
-    if (g_bind_ctx[image_id].has_tag) {
+    if (get_binding_ctx(uuid)->has_tag) {
         return FIH_SUCCESS;
     }
 
@@ -163,7 +162,7 @@ out:
     return PSA_ERROR_GENERIC_ERROR;
 }
 
-int rse_do_binding(uint8_t img_index, const struct rse_bind_flash_area_t *fa,
+int rse_do_binding(uuid_t uuid, const struct rse_bind_flash_area_t *fa,
                    const struct image_header *hdr)
 {
     int rc;
@@ -171,14 +170,15 @@ int rse_do_binding(uint8_t img_index, const struct rse_bind_flash_area_t *fa,
     uint8_t meta[RSE_TLV_BIND_LEN];
     psa_key_id_t key;
     psa_status_t st;
-    struct rse_bind_ctx *ctx = &g_bind_ctx[img_index];
+    struct rse_bind_ctx *ctx = get_binding_ctx(uuid);
 
     memcpy(meta, ctx->meta, RSE_TLV_BIND_LEN);
 
     /* Resolve device binding key */
-    key = rse_get_cmac_key_for_image(img_index);
+    key = rse_get_cmac_key_for_image(uuid);
     if (key == PSA_KEY_ID_NULL) {
-        ERROR("BL2 binding: CMAC key unavailable for image %d\n", img_index);
+        ERROR("BL2 binding: CMAC key unavailable for image starting UUID %x %x %x %x\n",
+              uuid.time_low[0], uuid.time_low[1], uuid.time_low[2], uuid.time_low[3]);
         return -1;
     }
 
@@ -210,28 +210,27 @@ int rse_do_binding(uint8_t img_index, const struct rse_bind_flash_area_t *fa,
     return 0;
 }
 
-void rse_bind_set_ram_window(uint8_t image_id,
-                             const uint8_t *body_base, size_t body_len)
+void rse_bind_set_ram_window(uuid_t uuid, const uint8_t *body_base, size_t body_len)
 {
-    struct rse_bind_ctx *ctx = &g_bind_ctx[image_id];
+    struct rse_bind_ctx *ctx = get_binding_ctx(uuid);
     ctx->body_base = body_base;
     ctx->body_len  = body_len;
 }
 
-fih_ret rse_verify_binding(uint8_t img_index,
-                           const struct image_header *hdr)
+fih_ret rse_verify_binding(uuid_t uuid, const struct image_header *hdr)
 {
     psa_key_id_t key;
     uint8_t computed_tag[RSE_TLV_BIND_LEN];
     psa_status_t st;
     FIH_DECLARE(fih_rc, FIH_FAILURE);
-    struct rse_bind_ctx *ctx = &g_bind_ctx[img_index];
+    struct rse_bind_ctx *ctx = get_binding_ctx(uuid);
 
     ctx->is_authenticated = false;
     /* Resolve device binding key */
-    key = rse_get_cmac_key_for_image(img_index);
+    key = rse_get_cmac_key_for_image(uuid);
     if (key == PSA_KEY_ID_NULL) {
-        ERROR("BL2 binding: CMAC key unavailable for image %d\n", img_index);
+        ERROR("BL2 binding: CMAC key unavailable for image starting UUID %x %x %x %x\n",
+              uuid.time_low[0], uuid.time_low[1], uuid.time_low[2], uuid.time_low[3]);
         return FIH_FAILURE;
     }
 
@@ -248,35 +247,38 @@ fih_ret rse_verify_binding(uint8_t img_index,
         ERROR("BL2 binding: tag mismatch");
         return FIH_FAILURE;
     }
-    INFO("BL2 binding: tag verified for image %d\n", img_index);
+    INFO("BL2 binding: tag verified for image starting UUID %x %x %x %x\n", uuid.time_low[0],
+         uuid.time_low[1], uuid.time_low[2], uuid.time_low[3]);
     ctx->is_authenticated = true;
 
     return FIH_SUCCESS;
 }
 
-fih_ret rse_bind_is_authenticated(uint8_t image_id)
+fih_ret rse_bind_is_authenticated(uuid_t uuid)
 {
-    if (g_bind_ctx[image_id].is_authenticated) {
+    if (get_binding_ctx(uuid)->is_authenticated) {
         return FIH_SUCCESS;
     }
 
     return FIH_FAILURE;
 }
 
-fih_ret rse_enforce_rollback(uint8_t image_id)
+fih_ret rse_enforce_rollback(uuid_t uuid, uint32_t nv_counter_idx)
 {
     fih_int stored;
-    uint32_t img_sec_cnt = g_bind_ctx[image_id].sec_cnt;
+    uint32_t img_sec_cnt = get_binding_ctx(uuid)->sec_cnt;
 
-    int rc = get_security_counter_value(image_id, &stored);
+    int rc = get_security_counter_value(nv_counter_idx, &stored);
     if (rc != 0) {
-        ERROR("secctr: read failed (image %d rc=%d)", image_id, rc);
+        ERROR("secctr: read failed (image starting UUID %x %x %x %x rc=%d)", uuid.time_low[0],
+              uuid.time_low[1], uuid.time_low[2], uuid.time_low[3], rc);
         return FIH_FAILURE;
     }
 
     if (img_sec_cnt < stored) {
-        ERROR("secctr: rollback detected (image %d image %u < nv=%u)",
-                       image_id, (unsigned)img_sec_cnt, (unsigned)stored);
+        ERROR("secctr: rollback detected (image starting UUID %x %x %x %x image %u < nv=%u)",
+              uuid.time_low[0], uuid.time_low[1], uuid.time_low[2], uuid.time_low[3],
+              (unsigned)img_sec_cnt, (unsigned)stored);
         return FIH_FAILURE;
     }
     return FIH_SUCCESS;
