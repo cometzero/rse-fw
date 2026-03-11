@@ -56,13 +56,6 @@ target_compile_definitions(tfm_test_suite_extra_bl1_main
         ${PLAT_RSE_SKU_SE_DEV_DEFS}
 )
 
-if (TARGET platform_bl1_main)
-    target_compile_definitions(platform_bl1_main
-        PRIVATE
-            ${PLAT_RSE_SKU_SE_DEV_DEFS}
-    )
-endif()
-
 add_subdirectory(
     ${CMAKE_CURRENT_SOURCE_DIR}/../native_drivers/
     ${CMAKE_CURRENT_BINARY_DIR}/native_drivers/tests

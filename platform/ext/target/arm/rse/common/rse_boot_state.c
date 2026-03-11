@@ -15,17 +15,7 @@
 #include "fatal_error.h"
 #include "psa/crypto.h"
 
-#if defined(RSE_BL1_LOADER)
-/*
- * The BL1 main image defines this symbol strongly. Keep a weak fallback here
- * so auxiliary executables (for example provisioning bundles) can still link.
- */
-__attribute__((weak)) uint8_t computed_bl1_main_hash[32];
-#define COMPUTED_BL1_HASH_BUFFER computed_bl1_main_hash
-#else
-extern uint8_t computed_bl1_2_hash[];
-#define COMPUTED_BL1_HASH_BUFFER computed_bl1_2_hash
-#endif
+extern uint8_t computed_bl1_main_hash[];
 
 enum tfm_plat_err_t rse_get_boot_state(uint8_t *state, size_t state_buf_len,
                        size_t *state_size, boot_state_include_mask_t mask)
@@ -92,7 +82,7 @@ enum tfm_plat_err_t rse_get_boot_state(uint8_t *state, size_t state_buf_len,
     }
 
     if (mask & RSE_BOOT_STATE_INCLUDE_BL1_2_HASH) {
-        status = psa_hash_update(&hash_op, COMPUTED_BL1_HASH_BUFFER, 32);
+        status = psa_hash_update(&hash_op, computed_bl1_main_hash, 32);
         if (status != PSA_SUCCESS) {
             return (enum tfm_plat_err_t)status;
         }
