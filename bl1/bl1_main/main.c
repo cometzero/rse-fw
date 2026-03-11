@@ -15,7 +15,6 @@
 #include "psa/crypto.h"
 #include "uart_stdout.h"
 #include "fih.h"
-#include "util.h"
 #include "tfm_log.h"
 #include "bl1_log.h"
 #include "bl1_main_image.h"
@@ -31,9 +30,7 @@
 #include "bl1_random.h"
 #include "rse_persistent_data.h"
 #include "tfm_plat_shared_measurement_data.h"
-#ifdef CRYPTO_HW_ACCELERATOR
 #include "cc3xx_drv.h"
-#endif /* CRYPTO_HW_ACCELERATOR */
 
 #ifdef TFM_BL1_MAIN_IMAGE_BINDING
 #include "bl1_main_image_binding.h"
@@ -67,15 +64,12 @@ static int32_t bl1_main_crypto_init(void)
     enum kmu_error_t kmu_err;
     psa_status_t status;
     uint8_t prbg_seed[KMU_PRBG_SEED_LEN];
-#ifdef CRYPTO_HW_ACCELERATOR
     cc3xx_err_t cc_err;
     enum tfm_plat_err_t plat_err;
-#endif /* CRYPTO_HW_ACCELERATOR */
 
     bl1_random_set_noise_source_config();
     bl1_random_set_sp800_90b_continuous_health_tests_thresholds();
 
-#ifdef CRYPTO_HW_ACCELERATOR
     cc_err = cc3xx_lowlevel_init();
     if (cc_err != CC3XX_ERR_SUCCESS) {
         return cc_err;
@@ -84,7 +78,6 @@ static int32_t bl1_main_crypto_init(void)
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_CRYPTO_INIT_COMPLETE);
 
     fih_delay_init();
-#endif /* CRYPTO_HW_ACCELERATOR */
 
 #ifdef RSE_ENABLE_ROM_SELF_TESTS
     const rse_boot_self_test_ret_t self_tests = rse_boot_do_boot_self_tests();
@@ -105,12 +98,10 @@ static int32_t bl1_main_crypto_init(void)
         return kmu_err;
     }
 
-#ifdef CRYPTO_HW_ACCELERATOR
     plat_err = rse_setup_cc3xx_pka_sram_encryption_key();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
-#endif /* CRYPTO_HW_ACCELERATOR */
 
     return 0;
 }

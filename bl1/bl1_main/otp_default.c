@@ -12,7 +12,6 @@
 #include "region_defs.h"
 #include "tfm_plat_otp.h"
 #include "tfm_plat_nv_counters.h"
-#include "util.h"
 
 #if defined(TEST_BL1_1) || defined(TEST_BL1_MAIN)
 extern uint8_t tfm_bl1_key_test_1_buf[];

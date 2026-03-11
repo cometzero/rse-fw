@@ -15,18 +15,22 @@
 extern "C" {
 #endif
 
+/** @brief Size in bytes of the hardware unique key. */
 #ifndef HUK_SIZE
 #define HUK_SIZE (32)
 #endif /* HUK_SIZE */
 
+/** @brief Size in bytes of the global unique key. */
 #ifndef GUK_SIZE
 #define GUK_SIZE (32)
 #endif /* GUK_SIZE */
 
+/** @brief Size in bytes of the BL2 image encryption key. */
 #ifndef BL2_ENCRYPTION_KEY_SIZE
 #define BL2_ENCRYPTION_KEY_SIZE (32)
 #endif /* BL2_ENCRYPTION_KEY_SIZE */
 
+/** @brief Default number of BL1 signers supported by BL1_2-compatible images. */
 #ifndef TFM_BL1_2_SIGNER_AMOUNT
 #define TFM_BL1_2_SIGNER_AMOUNT 1
 #endif /* TFM_BL1_2_SIGNER_AMOUNT */

@@ -14,7 +14,6 @@
 #ifdef TFM_BL1_2_IMAGE_BINDING
 #include <string.h>
 #include "tfm_log.h"
-#include "util.h"
 #endif /* TFM_BL1_2_IMAGE_BINDING */
 
 #ifndef TFM_BL1_MEMORY_MAPPED_FLASH
@@ -145,8 +144,8 @@ fih_ret bl1_2_store_image_binding_tag(uint32_t image_id,
     }
 
     /* If already the same tag, nothing to do. */
-    FIH_CALL(bl_fih_memeql, fih_rc, flash_bytes, tag, tag_len);
-    if (FIH_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = memcmp(flash_bytes, tag, tag_len);
+    if (rc == 0) {
         INFO("Image binding_tag already up to date; no action taken\n");
         FIH_RET(FIH_SUCCESS);
     }
@@ -203,8 +202,8 @@ fih_ret bl1_2_store_image_binding_tag(uint32_t image_id,
         FIH_RET(FIH_FAILURE);
     }
 
-    FIH_CALL(bl_fih_memeql, fih_rc, confirm_bytes, tag, tag_len);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = memcmp(confirm_bytes, tag, tag_len);
+    if (rc != 0) {
         ERROR("Failed to store image binding tag \n");
         FIH_RET(FIH_FAILURE);
     }

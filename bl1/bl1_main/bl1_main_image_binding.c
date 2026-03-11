@@ -12,7 +12,6 @@
 #include "bl1_crypto.h"
 #include "fih.h"
 #include "tfm_builtin_key_ids.h"
-#include "util.h"
 #include "psa/crypto.h"
 #include "image.h"
 #include "tfm_log.h"
@@ -28,10 +27,10 @@ static inline psa_key_id_t get_binding_key(void)
 FIH_RET_TYPE(int) is_binding_tag_present(const struct bl1_2_image_t *image)
 {
     static const uint8_t zero_tag[16] = {0};
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    int rc;
 
-    FIH_CALL(bl_fih_memeql, fih_rc, image->header.binding_tag, zero_tag, sizeof(zero_tag));
-    if (FIH_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = memcmp(image->header.binding_tag, zero_tag, sizeof(zero_tag));
+    if (rc == 0) {
         /* Tag is all-zero, so not present */
         FIH_RET(FIH_FAILURE);
     } else {
@@ -133,6 +132,7 @@ FIH_RET_TYPE(int) bl1_2_do_image_binding(struct bl1_2_image_t *image, uint32_t i
 FIH_RET_TYPE(int) bl1_2_validate_image_binding(struct bl1_2_image_t *image)
 {
     uint8_t computed[16];
+    int rc;
     FIH_DECLARE(fih_rc, FIH_FAILURE);
 
     FIH_CALL(compute_binding_tag, fih_rc, image, computed);
@@ -141,10 +141,10 @@ FIH_RET_TYPE(int) bl1_2_validate_image_binding(struct bl1_2_image_t *image)
     }
 
     /* Compare computed vs stored tag from image header */
-    FIH_CALL(bl_fih_memeql, fih_rc, computed, image->header.binding_tag, sizeof(computed));
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = memcmp(computed, image->header.binding_tag, sizeof(computed));
+    if (rc != 0) {
         memset(computed, 0, sizeof(computed));
-        FIH_RET(fih_rc);
+        FIH_RET(FIH_FAILURE);
     }
 
     memset(computed, 0, sizeof(computed));

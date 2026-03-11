@@ -11,6 +11,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/** @brief Length in bytes of the AES-CTR initialization vector. */
 #define CTR_IV_LEN 16
 
 #include "psa/crypto.h"
@@ -116,6 +117,7 @@ fih_ret bl1_hash_compute(enum tfm_bl1_hash_alg_t alg,
                          uint8_t *hash,
                          size_t hash_length,
                          size_t *hash_size);
+
 /**
  * @brief Initialises a multipart hashing operation
  *
@@ -135,6 +137,7 @@ fih_ret bl1_hash_init(enum tfm_bl1_hash_alg_t alg);
  */
 fih_ret bl1_hash_update(const uint8_t *data,
                         size_t data_length);
+
 /**
  * @brief Finalises an ongoing multipart hashing operation
  *
@@ -147,6 +150,7 @@ fih_ret bl1_hash_update(const uint8_t *data,
 fih_ret bl1_hash_finish(uint8_t *hash,
                         size_t hash_length,
                         size_t *hash_size);
+
 /**
  * @brief Derives a key using a cryptographic method which depends on the underlying
  *        platform capabilities

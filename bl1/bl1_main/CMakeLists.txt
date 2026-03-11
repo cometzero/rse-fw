@@ -89,18 +89,16 @@ function(rse_setup_bl1_main_target target_name platform_lib map_file)
 endfunction()
 
 rse_setup_bl1_main_target(bl1_main platform_bl1_main ${CMAKE_BINARY_DIR}/bin/bl1_main.map)
-if (RSE_BL1_LOADER)
-    add_executable(bl1_main_unpatchable)
+add_executable(bl1_main_unpatchable)
 
-    set_target_properties(bl1_main_unpatchable
-        PROPERTIES
-            SUFFIX ".axf"
-            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
-    )
+set_target_properties(bl1_main_unpatchable
+    PROPERTIES
+        SUFFIX ".axf"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+)
 
-    rse_setup_bl1_main_target(bl1_main_unpatchable platform_bl1_main_unpatchable
-        ${CMAKE_BINARY_DIR}/bin/bl1_main_unpatchable.map)
-endif()
+rse_setup_bl1_main_target(bl1_main_unpatchable platform_bl1_main_unpatchable
+    ${CMAKE_BINARY_DIR}/bin/bl1_main_unpatchable.map)
 
 add_convert_to_bin_target(bl1_main)
 
