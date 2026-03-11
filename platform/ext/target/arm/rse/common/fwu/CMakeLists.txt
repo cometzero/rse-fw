@@ -29,8 +29,6 @@ target_include_directories(tfm_bootloader_fwu_abstraction
 target_sources(tfm_bootloader_fwu_abstraction
     INTERFACE
         ${CMAKE_CURRENT_SOURCE_DIR}/tfm_bootloader_fwu_abstraction.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/fwu_metadata.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/fwu_esrt.c
         ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/rse/common/soft_crc/soft_crc.c
         ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/rse/common/fip_parser/fip_parser.c
         ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/rse/common/fip_parser/host_flash_atu.c

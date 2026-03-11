@@ -84,21 +84,6 @@ struct fwu_metadata_t {
     struct metadata_fw_store_desc_t fw_desc;
 } __PACKED;
 
-/* ESRT entries */
-struct esrt_info_entry {
-    uint32_t lowest_supported_fw_version[FWU_NUM_BANKS];
-    uint32_t last_attempt_version;
-    uint32_t last_attempt_status;
-};
-
-/* FWU Private metadata is stored in RSE FLASH */
-struct fwu_private_metadata {
-    uint8_t boot_index;           /* The bank from which system is booted from */
-    uint8_t fwu_image_state[4];   /* FWU state of image component */
-    struct esrt_info_entry esrt_entries[FWU_COMPONENT_NUMBER]; /* ESRT entries */
-};
-
-
 /**
  * \brief                             Read FWU metadata.
  *
@@ -118,26 +103,6 @@ enum tfm_plat_err_t fwu_metadata_read(struct fwu_metadata_t *metadata);
  *                                    platform error code on failure.
  */
 enum tfm_plat_err_t fwu_metadata_write(struct fwu_metadata_t *metadata);
-
-/**
- * \brief                             Read FWU metadata.
- *
- * \param[out] metadata               The FWU metadata read.
- *                                    be read.
- * \param[out] metadata               The FWU metadata read from given offset.
- * \return                            TFM_PLAT_ERR_SUCCESS on success,
- *                                    platform error code on failure.
- */
-enum tfm_plat_err_t fwu_private_metadata_read(struct fwu_private_metadata *metadata);
-
-/**
- * \brief                             Write FWU metadata.
- *
- * \param[in] metadata                The FWU metadata to be written.
- * \return                            TFM_PLAT_ERR_SUCCESS on success,
- *                                    platform error code on failure.
- */
-enum tfm_plat_err_t fwu_private_metadata_write(const struct fwu_private_metadata *metadata);
 
 /**
  * \brief                             Get active index.

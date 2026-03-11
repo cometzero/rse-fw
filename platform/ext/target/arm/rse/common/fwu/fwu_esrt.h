@@ -13,6 +13,7 @@ extern "C" {
 #endif
 
 #include "fwu_metadata.h"
+#include "fwu_private_metadata.h"
 #include "psa/error.h"
 #include "psa/update.h"
 
