@@ -26,6 +26,8 @@
 #include "tfm_plat_otp.h"
 #include "tfm_plat_provisioning.h"
 #include "rse_kmu_keys.h"
+#include "rse_boot_self_tests.h"
+#include "rse_postcodes.h"
 #include "bl1_random.h"
 #include "rse_persistent_data.h"
 #include "tfm_plat_shared_measurement_data.h"
@@ -71,6 +73,7 @@ static int32_t bl1_main_crypto_init(void)
 #endif /* CRYPTO_HW_ACCELERATOR */
 
     bl1_random_set_noise_source_config();
+    bl1_random_set_sp800_90b_continuous_health_tests_thresholds();
 
 #ifdef CRYPTO_HW_ACCELERATOR
     cc_err = cc3xx_lowlevel_init();
@@ -78,8 +81,19 @@ static int32_t bl1_main_crypto_init(void)
         return cc_err;
     }
 
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_CRYPTO_INIT_COMPLETE);
+
     fih_delay_init();
 #endif /* CRYPTO_HW_ACCELERATOR */
+
+#ifdef RSE_ENABLE_ROM_SELF_TESTS
+    const rse_boot_self_test_ret_t self_tests = rse_boot_do_boot_self_tests();
+    if (!RSE_BOOT_SELF_TESTS_CHECK_OK(self_tests)) {
+        return (int32_t)self_tests;
+    }
+
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_ROM_SELF_TEST_PASS);
+#endif /* RSE_ENABLE_ROM_SELF_TESTS */
 
     status = psa_generate_random(prbg_seed, sizeof(prbg_seed));
     if (status != PSA_SUCCESS) {

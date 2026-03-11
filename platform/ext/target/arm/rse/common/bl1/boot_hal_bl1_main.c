@@ -44,6 +44,10 @@
 #include "bl1_2_debug.h"
 #include "sku_se_dev.h"
 #include "tfm_utils.h"
+#include "rse_postcodes.h"
+#ifdef RSE_SUBPLATFORM_BOOT_HAL_HOOKS
+#include "rse_boot_hal_bl1_2.h"
+#endif /* RSE_SUBPLATFORM_BOOT_HAL_HOOKS */
 
 #define __CONCAT_(a, b) a##b
 #define _CONCAT(a, b)  __CONCAT_(a, b)
@@ -61,6 +65,11 @@
 #include "atu_config.h"
 #include "atu_rse_lib.h"
 #endif
+
+#if RSE_HAS_LSIO_ATU
+extern const struct atu_region_map_t lsio_atu_regions[];
+extern const uint8_t lsio_atu_regions_count;
+#endif /* RSE_HAS_LSIO_ATU */
 
 #ifdef RSE_USE_HOST_FLASH
 /* Needed to store the offset of primary and secondary slot of the BL2 firmware */
@@ -227,6 +236,8 @@ int32_t boot_platform_init(void)
     int32_t result;
     enum tfm_plat_err_t plat_err;
 
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL12_EXECUTION_START);
+
 #ifdef RSE_SUPPORT_ROM_LIB_RELOCATION
     setup_got_register();
 #endif /* RSE_SUPPORT_ROM_LIB_RELOCATION */
@@ -292,6 +303,8 @@ int32_t boot_platform_init(void)
         return result;
     }
 
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL12_FLASH_INIT_COMPLETE);
+
 #ifdef RSE_USE_HOST_FLASH
     plat_err = host_flash_atu_setup_image_input_slots(UUID_RSE_FIRMWARE_BL2, image_offsets);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
@@ -302,6 +315,15 @@ int32_t boot_platform_init(void)
         return plat_err;
     }
 #endif
+
+#ifdef RSE_HAS_LSIO_ATU
+    const enum atu_error_t atu_lsio_init_err = atu_rse_drv_init(&ATU_LIB_LSIO_S, &ATU_DEV_LSIO_S,
+                                                                ATU_DOMAIN_ROOT, lsio_atu_regions,
+                                                                lsio_atu_regions_count);
+    if (atu_lsio_init_err != ATU_ERR_NONE) {
+        return (enum tfm_plat_err_t)atu_lsio_init_err;
+    }
+#endif /* RSE_HAS_LSIO_ATU */
 
     return 0;
 }
@@ -396,6 +418,13 @@ int32_t boot_platform_post_init(void)
         return plat_err;
     }
 #endif /* TFM_LOAD_NS_IMAGE */
+
+#ifdef RSE_SUBPLATFORM_BOOT_HAL_HOOKS
+    plat_err = bl1_2_rse_subplatform_post_init();
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
+#endif /* RSE_SUBPLATFORM_BOOT_HAL_HOOKS */
 
     return 0;
 }

@@ -5,11 +5,15 @@
  */
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 #include "bl1_1_debug.h"
 #include "device_definition.h"
+#include "dma350_ch_drv.h"
+#include "dma350_regdef.h"
 #include "platform_base_address.h"
+#include "platform_regs.h"
 #include "rse_otp_dev.h"
 #include "rse_persistent_data.h"
 #include "rse_sam_config.h"
@@ -41,6 +45,12 @@
 /* device_status[31:17] contains permanent disable error code */
 #define RSE_OTP_DEVICE_STATUS_ERROR_SHIFT 17
 #define RSE_OTP_DEVICE_STATUS_ERROR_MASK (0x7FFFu << RSE_OTP_DEVICE_STATUS_ERROR_SHIFT)
+#define CMSDK_SECRESPCFG_BUS_ERR_MASK   (1UL)
+
+#define REG32(addr) (*(volatile uint32_t *)(addr))
+
+#define DMA350_CH_REG(channel_idx, reg) \
+    REG32(DMA_350_BASE_S + 0x1000 + 0x100 * (channel_idx) + offsetof(DMACH_TypeDef, reg))
 
 #ifdef RSE_USE_HOST_UART
 static struct mpu_armv8m_dev_t dev_mpu_s = { MPU_BASE };
@@ -118,6 +128,20 @@ __WEAK __attribute__((naked)) void boot_jump_to_next_image(uint32_t reset_handle
         "mov     lr,  r0                 \n"
         "bx      r7                      \n" /* Jump to Reset_handler */
     );
+}
+
+static void wait_for_vm_erase_to_finish_and_enable_cache(void)
+{
+    /* Wait for the startup DMA erase of VM0/VM1 to complete before use. */
+    uint32_t dma_channel_amount =
+        ((*(volatile uint32_t *)(DMA_350_BASE_S + 0xfb0) >> 4) & 0xF) + 1;
+
+    for (uint32_t idx = 0; idx < dma_channel_amount; idx++) {
+        while ((DMA350_CH_REG(idx, CH_CMD) & DMA350_CH_CMD_ENABLECMD) != 0) {}
+    }
+
+    SCB_EnableICache();
+    SCB_EnableDCache();
 }
 
 void boot_platform_start_next_image(struct boot_arm_vector_table *vt)
@@ -317,18 +341,13 @@ static int verify_bl1_main(void)
 
     EXTRA_BL1_LOG_INFO("BL1_loader: BL1 main hash verified\n");
 
-    if (lcs != LCM_LCS_CM) {
-        if (bl1_main_hash_size <= sizeof(RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash)) {
-            memcpy(RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash,
-                   bl1_main_hash, bl1_main_hash_size);
-            RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_size = bl1_main_hash_size;
-            RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_valid = true;
-        } else {
-            WARN("BL1_loader: BL1 main hash too large to persist\n");
-            RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_size = 0;
-            RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_valid = false;
-        }
+    if (bl1_main_hash_size <= sizeof(RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash)) {
+        memcpy(RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash,
+               bl1_main_hash, bl1_main_hash_size);
+        RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_size = bl1_main_hash_size;
+        RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_valid = true;
     } else {
+        WARN("BL1_loader: BL1 main hash too large to persist\n");
         RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_size = 0;
         RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_valid = false;
     }
@@ -401,7 +420,7 @@ static int bl1_loader_prepare_bl1_main(void)
         }
     }
 
-     return 0;
+    return 0;
 
 }
 
@@ -432,6 +451,8 @@ static int32_t bl1_loader_platform_init(void)
     enum rse_sam_init_setup_t sam_setup_mode;
     int32_t err;
 
+    wait_for_vm_erase_to_finish_and_enable_cache();
+
     /* Initialize LCM and verify permanent disable status. */
     lcm_err = lcm_init(&LCM_DEV_S);
     if (lcm_err != LCM_ERROR_NONE) {
@@ -454,6 +475,14 @@ static int32_t bl1_loader_platform_init(void)
         bl1_loader_panic();
         return -1;
     }
+
+    /* Enable system reset requests for CPU0 during early boot. */
+    struct rse_sysctrl_t *rse_sysctrl = (void *)RSE_SYSCTRL_BASE_S;
+    rse_sysctrl->reset_mask |= (1U << 8U);
+
+    /* Raise a bus error on security violations instead of RAZ/WI. */
+    struct rse_sacfg_t *sacfg = (struct rse_sacfg_t *)RSE_SACFG_BASE_S;
+    sacfg->secrespcfg |= CMSDK_SECRESPCFG_BUS_ERR_MASK;
 
     lcm_err = lcm_get_tp_mode(&LCM_DEV_S, &tp_mode);
     if (lcm_err != LCM_ERROR_NONE || tp_mode == LCM_TP_MODE_INVALID) {
@@ -497,7 +526,7 @@ static int32_t bl1_loader_platform_init(void)
     }
 #endif
     stdio_init();
-    INFO("BL1_loader: Platform init done\n");
+        INFO("BL1_loader: Platform init done\n");
 #endif
 
     return 0;
