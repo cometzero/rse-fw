@@ -18,11 +18,11 @@
 #include "rse_otp_dev.h"
 #include "rse_persistent_data.h"
 #include "rse_sam_config.h"
+#include "rse_security_state.h"
 #include "rse_zero_count_regions.h"
 #include "tfm_hal_device_header.h"
 #include "tfm_log.h"
 #include "uart_stdout.h"
-#include "platform_dcu.h"
 #include "psa/crypto.h"
 #include "bl1_main_hash_rom.h"
 #include "bl1_log.h"
@@ -131,6 +131,17 @@ static void bl1_loader_panic(void)
 static enum lcm_lcs_t bl1_loader_lcs = LCM_LCS_INVALID;
 static uint8_t bl1_main_hash[48];
 static size_t bl1_main_hash_size;
+#ifdef RSE_OTP_HAS_BL1_MAIN_HASH
+static uint32_t hash_sram_area[RSE_OTP_BL1_MAIN_HASH_SIZE / sizeof(uint32_t)];
+#endif
+
+struct bl1_main_hash_desc_t {
+    const uint8_t *ptr;
+    size_t size;
+    const char *name;
+    enum tfm_plat_err_t size_mismatch_err;
+    enum tfm_plat_err_t mismatch_err;
+};
 
 static bool read_u32_from_buf(volatile const uint8_t *buf, size_t len, size_t offset, uint32_t *out)
 {
@@ -208,34 +219,21 @@ static enum tfm_plat_err_t apply_bl1_patches(void)
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-static enum tfm_plat_err_t verify_hash_in_lcs_cm(const uint8_t *computed_hash,
-                                                 size_t computed_hash_size)
+static enum tfm_plat_err_t get_hash_cm(struct bl1_main_hash_desc_t *expected_hash)
 {
-    if (computed_hash_size != bl1_main_hash_rom_len) {
-        ERROR("BL1_loader: CM BL1 main hash reference size mismatch computed=0x%08lx expected=0x%08lx\n",
-              (unsigned long)computed_hash_size, (unsigned long)bl1_main_hash_rom_len);
-        FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_CM_HASH_REFERENCE_SIZE_MISMATCH);
-        return TFM_PLAT_ERR_BL1_LOADER_CM_HASH_REFERENCE_SIZE_MISMATCH;
-    }
-
-    if (memcmp(computed_hash, bl1_main_hash_rom, bl1_main_hash_rom_len) != 0) {
-        ERROR("BL1_loader: CM BL1 main hash mismatch\n");
-        FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_CM_HASH_MISMATCH);
-        return TFM_PLAT_ERR_BL1_LOADER_CM_HASH_MISMATCH;
-    }
+    expected_hash->ptr = bl1_main_hash_rom;
+    expected_hash->size = bl1_main_hash_rom_len;
+    expected_hash->name = "CM";
+    expected_hash->size_mismatch_err = TFM_PLAT_ERR_BL1_LOADER_CM_HASH_REFERENCE_SIZE_MISMATCH;
+    expected_hash->mismatch_err = TFM_PLAT_ERR_BL1_LOADER_CM_HASH_MISMATCH;
 
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-static enum tfm_plat_err_t verify_hash_in_lcs_non_cm(const uint8_t *computed_hash,
-                                                     size_t computed_hash_size)
+static enum tfm_plat_err_t get_hash_non_cm(struct bl1_main_hash_desc_t *expected_hash)
 {
     enum lcm_error_t lcm_err;
-#ifdef RSE_OTP_HAS_BL1_MAIN_HASH
-    uint32_t expected_hash_words[RSE_OTP_BL1_MAIN_HASH_SIZE / sizeof(uint32_t)];
-    uint8_t *expected_hash = (uint8_t *)expected_hash_words;
-    const size_t expected_size = sizeof(expected_hash_words);
-#endif
+    uint8_t *expected_hash_ptr = (uint8_t *)hash_sram_area;
 
     EXTRA_BL1_LOG_INFO("BL1_loader: bl1_main_hash area valid=%d offset=0x%08x size=0x%08x\n",
                        (int)P_RSE_OTP_BL1_MAIN_HASH_IS_VALID,
@@ -249,24 +247,49 @@ static enum tfm_plat_err_t verify_hash_in_lcs_non_cm(const uint8_t *computed_has
     }
 
     lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_BL1_MAIN_HASH->bl1_main_hash),
-                        expected_size, expected_hash);
+                           sizeof(hash_sram_area), expected_hash_ptr);
     if (lcm_err != LCM_ERROR_NONE) {
         ERROR("BL1_loader: Failed to read BL1 main hash from OTP %d\n", lcm_err);
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_NON_CM_HASH_READ_FAILED);
         return TFM_PLAT_ERR_BL1_LOADER_NON_CM_HASH_READ_FAILED;
     }
 
-    if (computed_hash_size != expected_size) {
-        ERROR("BL1_loader: non-CM BL1 main hash size mismatch computed=0x%08lx expected=0x%08lx\n",
-              (unsigned long)computed_hash_size, (unsigned long)expected_size);
-        FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_NON_CM_HASH_SIZE_MISMATCH);
-        return TFM_PLAT_ERR_BL1_LOADER_NON_CM_HASH_SIZE_MISMATCH;
+    expected_hash->ptr = expected_hash_ptr;
+    expected_hash->size = sizeof(hash_sram_area);
+    expected_hash->name = "non-CM";
+    expected_hash->size_mismatch_err = TFM_PLAT_ERR_BL1_LOADER_NON_CM_HASH_SIZE_MISMATCH;
+    expected_hash->mismatch_err = TFM_PLAT_ERR_BL1_LOADER_NON_CM_HASH_MISMATCH;
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
+static enum tfm_plat_err_t get_hash(enum lcm_lcs_t lcs,
+                                    struct bl1_main_hash_desc_t *expected_hash)
+{
+    if (lcs == LCM_LCS_CM) {
+        return get_hash_cm(expected_hash);
     }
 
-    if (memcmp(computed_hash, expected_hash, expected_size) != 0) {
-        ERROR("BL1_loader: non-CM BL1 main hash mismatch\n");
-        FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_NON_CM_HASH_MISMATCH);
-        return TFM_PLAT_ERR_BL1_LOADER_NON_CM_HASH_MISMATCH;
+    return get_hash_non_cm(expected_hash);
+}
+
+static enum tfm_plat_err_t compare_hash(const uint8_t *computed_hash,
+                                        size_t computed_hash_size,
+                                        const struct bl1_main_hash_desc_t *expected_hash)
+{
+    if (computed_hash_size != expected_hash->size) {
+        ERROR("BL1_loader: %s BL1 main hash size mismatch computed=0x%08lx expected=0x%08lx\n",
+              expected_hash->name,
+              (unsigned long)computed_hash_size,
+              (unsigned long)expected_hash->size);
+        FATAL_ERR(expected_hash->size_mismatch_err);
+        return expected_hash->size_mismatch_err;
+    }
+
+    if (memcmp(computed_hash, expected_hash->ptr, expected_hash->size) != 0) {
+        ERROR("BL1_loader: %s BL1 main hash mismatch\n", expected_hash->name);
+        FATAL_ERR(expected_hash->mismatch_err);
+        return expected_hash->mismatch_err;
     }
 
     return TFM_PLAT_ERR_SUCCESS;
@@ -277,16 +300,15 @@ static enum tfm_plat_err_t verify_bl1_main(void)
     enum tfm_plat_err_t plat_err;
     psa_status_t status;
     const enum lcm_lcs_t lcs = bl1_loader_lcs;
+    struct bl1_main_hash_desc_t expected_hash;
 
     EXTRA_BL1_LOG_INFO("BL1_loader: verify_bl1_main lcs=0x%08x msp=0x%08x rom_size=0x%08lx\n",
                        (unsigned)lcs, __get_MSP(), (unsigned long)BL1_MAIN_ROM_SIZE);
 
-#if defined(__DCACHE_PRESENT) && (__DCACHE_PRESENT == 1U)
     /* Ensure hardware hashing sees the freshly copied/patched BL1 main bytes. */
     SCB_CleanDCache_by_Addr((void *)BL1_MAIN_CODE_START, BL1_MAIN_ROM_SIZE);
     __DSB();
     __ISB();
-#endif
 
     status = psa_hash_compute(PSA_ALG_SHA_384,
                               (const uint8_t *)BL1_MAIN_CODE_START,
@@ -309,11 +331,12 @@ static enum tfm_plat_err_t verify_bl1_main(void)
         return TFM_PLAT_ERR_BL1_LOADER_HASH_SIZE_MISMATCH;
     }
 
-    if (lcs == LCM_LCS_CM) {
-        plat_err = verify_hash_in_lcs_cm(bl1_main_hash, bl1_main_hash_size);
-    } else {
-        plat_err = verify_hash_in_lcs_non_cm(bl1_main_hash, bl1_main_hash_size);
+    plat_err = get_hash(lcs, &expected_hash);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
     }
+
+    plat_err = compare_hash(bl1_main_hash, bl1_main_hash_size, &expected_hash);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
@@ -326,9 +349,10 @@ static enum tfm_plat_err_t verify_bl1_main(void)
         RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_size = bl1_main_hash_size;
         RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_valid = true;
     } else {
-        WARN("BL1_loader: BL1 main hash too large to persist\n");
         RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_size = 0;
         RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_valid = false;
+        FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_HASH_TOO_LARGE);
+        return TFM_PLAT_ERR_BL1_LOADER_HASH_TOO_LARGE;
     }
 
     return TFM_PLAT_ERR_SUCCESS;
@@ -347,12 +371,10 @@ static enum tfm_plat_err_t copy_bl1_main_image(void)
                         (unsigned long)BL1_MAIN_ROM_ADDR, (unsigned long)BL1_MAIN_CODE_START,
                         (unsigned long)BL1_MAIN_ROM_SIZE);
 
-    #if defined(__DCACHE_PRESENT) && (__DCACHE_PRESENT == 1U)
-        /* Ensure hardware hashing sees the fresh BL1 main bytes */
-        SCB_CleanDCache_by_Addr((void *)BL1_MAIN_CODE_START, BL1_MAIN_ROM_SIZE);
-        __DSB();
-        __ISB();
-    #endif
+    /* Ensure hardware hashing sees the fresh BL1 main bytes */
+    SCB_CleanDCache_by_Addr((void *)BL1_MAIN_CODE_START, BL1_MAIN_ROM_SIZE);
+    __DSB();
+    __ISB();
 
     memcpy((void *)BL1_MAIN_CODE_START, (const void *)BL1_MAIN_ROM_ADDR, BL1_MAIN_ROM_SIZE);
 
@@ -400,24 +422,6 @@ static enum tfm_plat_err_t bl1_loader_prepare_bl1_main(void)
     return TFM_PLAT_ERR_SUCCESS;
 
 }
-
-#ifdef RSE_ENABLE_BRINGUP_HELPERS
-static bool bl1_loader_is_rse_debug_enabled(void)
-{
-    enum lcm_error_t lcm_err;
-    uint32_t dcu_state[LCM_DCU_WIDTH_IN_BYTES / sizeof(uint32_t)];
-
-    lcm_err = lcm_dcu_get_enabled(&LCM_DEV_S, (uint8_t *)&dcu_state);
-    if (lcm_err != LCM_ERROR_NONE) {
-        return false;
-    }
-
-    return ((dcu_state[0] & DCU_RSE_DEBUG_MASK_REG0) != 0) ||
-           ((dcu_state[1] & DCU_RSE_DEBUG_MASK_REG1) != 0) ||
-           ((dcu_state[2] & DCU_RSE_DEBUG_MASK_REG2) != 0) ||
-           ((dcu_state[3] & DCU_RSE_DEBUG_MASK_REG3) != 0);
-}
-#endif /* RSE_ENABLE_BRINGUP_HELPERS */
 
 static enum tfm_plat_err_t bl1_loader_platform_init(void)
 {
@@ -475,7 +479,7 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
     }
 
 #ifdef RSE_ENABLE_BRINGUP_HELPERS
-    if (bl1_loader_is_rse_debug_enabled()) {
+    if (!rse_is_in_secure_state()) {
         rse_run_bringup_helpers_if_requested();
     }
 #endif /* RSE_ENABLE_BRINGUP_HELPERS */

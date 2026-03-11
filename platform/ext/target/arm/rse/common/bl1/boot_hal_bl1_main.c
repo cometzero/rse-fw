@@ -161,19 +161,6 @@ static int32_t init_mpu_region_for_atu(void)
 
 #endif /* !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART)) */
 
-#ifdef RSE_SUPPORT_ROM_LIB_RELOCATION
-static void setup_got_register(void)
-{
-    __asm volatile(
-        "mov r9, %0 \n"
-        "mov r2, %1 \n"
-        "lsl r9, #16 \n"
-        "orr r9, r9, r2 \n"
-        : : "I" (BL1_1_DATA_START >> 16), "I" (BL1_1_DATA_START & 0xFFFF) : "r2"
-    );
-}
-#endif /* RSE_SUPPORT_ROM_LIB_RELOCATION */
-
 #ifdef RSE_USE_ROM_LIB_FROM_SRAM
 static void copy_rom_library_into_sram(void)
 {
@@ -238,9 +225,6 @@ int32_t boot_platform_init(void)
 
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL12_EXECUTION_START);
 
-#ifdef RSE_SUPPORT_ROM_LIB_RELOCATION
-    setup_got_register();
-#endif /* RSE_SUPPORT_ROM_LIB_RELOCATION */
 #ifdef RSE_USE_ROM_LIB_FROM_SRAM
     copy_rom_library_into_sram();
     /* Patch faulty instruction and functions */

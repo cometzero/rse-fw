@@ -96,6 +96,7 @@ target_sources(bl1_loader
         ${RSE_COMMON_DIR}/rse_attack_tracking_counter.c
         ${RSE_COMMON_DIR}/rse_persistent_data.c
         ${RSE_COMMON_DIR}/rse_sam_config.c
+        ${RSE_COMMON_DIR}/rse_security_state.c
         ${RSE_COMMON_DIR}/tfm_hal_platform_reset.c
         $<$<AND:$<BOOL:${CONFIG_TFM_BOOT_STORE_MEASUREMENTS}>,$<NOT:$<BOOL:${CONFIG_TFM_BOOT_STORE_ENCODED_MEASUREMENTS}>>>:${RSE_COMMON_DIR}/platform_shared_measurement_data.c>
         ${RSE_COMMON_DIR}/otp_lcm.c

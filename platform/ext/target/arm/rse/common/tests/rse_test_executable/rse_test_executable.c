@@ -27,30 +27,11 @@
 #include "bl1_2_suites.h"
 #endif /* TEST_BL1_2 */
 
-#ifdef RSE_SUPPORT_ROM_LIB_RELOCATION
-static void setup_got_register(void)
-{
-    __asm volatile(
-        "mov r9, %0 \n"
-        "mov r2, %1 \n"
-        "lsl r9, #16 \n"
-        "orr r9, r9, r2 \n"
-        : : "I" (BL1_1_DATA_START >> 16), "I" (BL1_1_DATA_START & 0xFFFF) : "r2"
-    );
-}
-#endif /* RSE_SUPPORT_ROM_LIB_RELOCATION */
-
 int main(void)
 {
 #ifdef TEST_BL1_MAIN
     int32_t rc;
-#endif
 
-#ifdef RSE_SUPPORT_ROM_LIB_RELOCATION
-    setup_got_register();
-#endif /* RSE_SUPPORT_ROM_LIB_RELOCATION */
-
-#ifdef TEST_BL1_MAIN
     rc = boot_platform_init();
     if (rc != 0) {
         while (1) {

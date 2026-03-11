@@ -102,28 +102,7 @@ rse_setup_bl1_main_target(bl1_main_unpatchable platform_bl1_main_unpatchable
 
 add_convert_to_bin_target(bl1_main)
 
-################################################################################
-# Calculate ROM padding size and generate bl1_main hash binary
-################################################################################
 get_target_property(bin_dir bl1_main RUNTIME_OUTPUT_DIRECTORY)
-
-set(BL1_MAIN_ROM_PAD_SIZE "")
-file(READ ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/rse/common/partition/platform_base_address.h _rse_base_addr)
-file(READ ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/rse/common/partition/rse_memory_sizes_common.h _rse_mem_sizes)
-
-string(REGEX MATCH "#define ROM_SIZE[^\n]*0x[0-9A-Fa-f]+" _rom_size_line "${_rse_base_addr}")
-string(REGEX MATCH "#define ROM_DMA_ICS_SIZE[^\n]*0x[0-9A-Fa-f]+" _rom_dma_ics_line "${_rse_mem_sizes}")
-string(REGEX MATCH "#define ROM_BL1_LOADER_CODE_SIZE[^\n]*0x[0-9A-Fa-f]+" _rom_bl1_loader_line "${_rse_mem_sizes}")
-
-string(REGEX REPLACE ".*0x([0-9A-Fa-f]+).*" "0x\\1" ROM_SIZE_HEX "${_rom_size_line}")
-string(REGEX REPLACE ".*0x([0-9A-Fa-f]+).*" "0x\\1" ROM_DMA_ICS_HEX "${_rom_dma_ics_line}")
-string(REGEX REPLACE ".*0x([0-9A-Fa-f]+).*" "0x\\1" ROM_BL1_LOADER_HEX "${_rom_bl1_loader_line}")
-
-if (RSE_BL1_LOADER)
-    math(EXPR BL1_MAIN_ROM_PAD_SIZE "${ROM_SIZE_HEX} - ${ROM_DMA_ICS_HEX} - ${ROM_BL1_LOADER_HEX}")
-else()
-    math(EXPR BL1_MAIN_ROM_PAD_SIZE "${ROM_SIZE_HEX} - ${ROM_DMA_ICS_HEX}")
-endif()
 
 add_custom_target(bl1_main_hash_bin
     ALL
@@ -136,13 +115,9 @@ add_custom_command(OUTPUT bl1_main_hash.bin
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_bl1_main_hash.py
                     --input_file ${bin_dir}/bl1_main.bin
                     --hash_alg SHA384
-                    $<$<BOOL:${BL1_MAIN_ROM_PAD_SIZE}>:--pad_to> $<$<BOOL:${BL1_MAIN_ROM_PAD_SIZE}>:${BL1_MAIN_ROM_PAD_SIZE}>
                     --hash_output_file bl1_main_hash.bin
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/bl1_main_hash.bin ${bin_dir}
 )
-################################################################################
-# End of ROM padding and hash generation setup
-################################################################################
 
 if (BL1_MAIN_SHARED_SYMBOLS_PATH)
     target_share_symbols(bl1_main

@@ -41,7 +41,6 @@ target_compile_definitions(platform_region_defs
         $<$<BOOL:${RSE_BIT_PROGRAMMABLE_OTP}>:RSE_BIT_PROGRAMMABLE_OTP>
         $<$<BOOL:${RSE_USE_OTP_EMULATION_IN_SRAM}>:RSE_USE_OTP_EMULATION_IN_SRAM>
         $<$<BOOL:${RSE_USE_ROM_LIB_FROM_SRAM}>:RSE_USE_ROM_LIB_FROM_SRAM>
-        $<$<BOOL:${RSE_SUPPORT_ROM_LIB_RELOCATION}>:RSE_SUPPORT_ROM_LIB_RELOCATION>
         $<$<BOOL:${RSE_BL1_LOADER}>:RSE_BL1_LOADER>
         $<$<BOOL:${RSE_SUBPLATFORM_PAL_PERSISTENT_DATA}>:RSE_SUBPLATFORM_PAL_PERSISTENT_DATA>
         RSE_AMOUNT=${RSE_AMOUNT}
@@ -279,6 +278,7 @@ target_sources(platform_s
         spm_dma_copy.c
         ${PLATFORM_DIR}/ext/target/arm/drivers/gpio/pl061/gpio_pl061_drv.c
         ./platform_fatal_error.c
+        ./rse_security_state.c
         ./cc3xx/cc3xx_aes_external_key_loader.c
         ./cc3xx/cc3xx_platform_helpers.c
         ./rse_sam_config.c
@@ -455,6 +455,7 @@ target_sources(platform_bl2
         $<$<BOOL:${RSE_XIP}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/sic_boot.c>
         ${PLATFORM_DIR}/ext/target/arm/drivers/gpio/pl061/gpio_pl061_drv.c
         ./platform_fatal_error.c
+        ./rse_security_state.c
         ${PLATFORM_DIR}/ext/target/arm/drivers/sam/sam_drv.c
         ./rse_sam_config.c
         ./rse_attack_tracking_counter.c
@@ -585,6 +586,7 @@ set(RSE_BL1_PLATFORM_COMMON_SOURCES
     ./rse_boot_state.c
     ${PLATFORM_DIR}/ext/target/arm/drivers/gpio/pl061/gpio_pl061_drv.c
     ./platform_fatal_error.c
+    ./rse_security_state.c
     ${CMAKE_CURRENT_SOURCE_DIR}/bl1/cc3xx/cc3xx_rom_crypto.c
     ${CMAKE_CURRENT_SOURCE_DIR}/bl1/bl1_fih_platform.c
     ${CMAKE_CURRENT_SOURCE_DIR}/bl1/cc3xx/cc3xx_rom_random.c
@@ -668,34 +670,6 @@ target_link_libraries(platform_s
     PRIVATE
         qcbor
 )
-
-if(RSE_SUPPORT_ROM_LIB_RELOCATION)
-    set(ROM_LIB_RELOCATION_COMPILE_FLAGS
-            # Enable position independent code
-            -fpic
-            # Tell the compiler that it can't assume the offset between the data
-            # and code sections doesn't change
-            -mno-pic-data-is-text-relative
-            # Set r9 as the register to use for the GOT. This register will not
-            # be used for any other purpose. If this is changed, some of the ASM
-            # setup functions will need to be changed.
-            -mpic-register=r9
-            # Tell the compiler it can assume that r9 will always contain the
-            # address of the GOT, and that it doesn't need to try to set r9
-            # itself (we do it in the initial setup).
-            -msingle-pic-base
-            # Force function calls through the GOT instead of short-range
-            # BL instructions
-            -mlong-calls
-    )
-
-    foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
-        target_compile_options(${bl1_main_target}
-            PUBLIC
-                ${ROM_LIB_RELOCATION_COMPILE_FLAGS}
-        )
-    endforeach()
-endif()
 
 if (RSE_PROV_BLOB_DEBUG_SHARED_SYMBOLS)
     if (NOT RSE_PROV_BLOB_SHARED_SYMBOLS_PATH)
@@ -816,17 +790,6 @@ endif()
 
 if(RSE_USE_HOST_FLASH)
     add_subdirectory(./fip_parser)
-endif()
-
-if(RSE_SUPPORT_ROM_LIB_RELOCATION)
-    target_compile_options(platform_bl1_2
-        PUBLIC
-            # Prevent BL1_2 from using r9
-            -ffixed-r9
-            # Inlining causes gcc to generate reads and writes to r9. This is
-            # probably a bug, but work around it by not inlining functions.
-            -fno-inline
-    )
 endif()
 
 #========================= ns_agent_mailbox ===================================#
