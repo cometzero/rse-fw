@@ -12,11 +12,9 @@ foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
     )
 endforeach()
 
-foreach(bl1_main_target IN ITEMS bl1_main bl1_main_unpatchable)
-    if (TARGET ${bl1_main_target})
-        target_sources(${bl1_main_target}
-            PRIVATE
-                rse_handshake.c
-        )
-    endif()
+foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
+    target_sources(${bl1_main_target}
+        PRIVATE
+            rse_handshake.c
+    )
 endforeach()

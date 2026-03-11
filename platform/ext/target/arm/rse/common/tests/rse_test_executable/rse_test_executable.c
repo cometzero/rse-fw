@@ -7,8 +7,9 @@
 
 #include <stdbool.h>
 
-#include "uart_stdout.h"
+#include "boot_hal.h"
 #include "region_defs.h"
+#include "uart_stdout.h"
 
 #ifdef TEST_BL1_LOADER
 #include "bl1_loader_suites.h"
@@ -41,9 +42,23 @@ static void setup_got_register(void)
 
 int main(void)
 {
+#ifdef TEST_BL1_MAIN
+    int32_t rc;
+#endif
+
 #ifdef RSE_SUPPORT_ROM_LIB_RELOCATION
     setup_got_register();
 #endif /* RSE_SUPPORT_ROM_LIB_RELOCATION */
+
+#ifdef TEST_BL1_MAIN
+    rc = boot_platform_init();
+    if (rc != 0) {
+        while (1) {
+            __asm volatile("wfi");
+        }
+    }
+#endif
+
     stdio_init();
 
 #ifdef TEST_BL1_LOADER

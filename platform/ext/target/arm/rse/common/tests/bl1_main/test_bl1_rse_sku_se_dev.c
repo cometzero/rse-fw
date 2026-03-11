@@ -15,6 +15,19 @@
 #include "lcm_drv.h"
 #include "sku_test_stubs.h"
 
+static enum tfm_plat_err_t get_dynamic_area_offset(uint32_t field_offset, uint32_t *offset)
+{
+    const struct rse_otp_area_info_t dynamic_header_info = P_RSE_OTP_HEADER->dynamic_area_info;
+
+    if (dynamic_header_info.offset == 0 || dynamic_header_info.size == 0) {
+        return TFM_PLAT_ERR_OTP_ID_NOT_SET_UP;
+    }
+
+    *offset = dynamic_header_info.offset + field_offset;
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
 #ifdef RSE_SKU_ENABLED
 #define TEST_FEATURE_CONTROL_BITS (8)
 #define TEST_FEATURE_CONTROL_VALUE (0x12340000)
@@ -45,9 +58,15 @@ void test_bl1_rse_sku_feature_control(struct test_result_t *ret)
     enum lcm_error_t lcm_err;
     uint32_t feature_control = TEST_FEATURE_CONTROL_VALUE;
     uint32_t expected_dcu_en = feature_control & (~0u << (32 - TEST_FEATURE_CONTROL_BITS));
+    uint32_t feature_control_offset;
     uint32_t dcu_lines[4];
 
-    plat_err = lcm_otp_write(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_DYNAMIC->feature_control),
+    plat_err = get_dynamic_area_offset(offsetof(struct rse_otp_dynamic_area_t, feature_control),
+                                       &feature_control_offset);
+    TEST_ASSERT(plat_err == TFM_PLAT_ERR_SUCCESS,
+                "Failed to get feature control offset");
+
+    plat_err = lcm_otp_write(&LCM_DEV_S, feature_control_offset,
                              sizeof(feature_control), (uint8_t *)&feature_control);
     TEST_ASSERT(plat_err == TFM_PLAT_ERR_SUCCESS,
                 "Failed to write feature control to otp");
@@ -70,6 +89,7 @@ void test_bl1_rse_sku_feature_control(struct test_result_t *ret)
 void test_bl1_rse_sku_ps_fc(struct test_result_t *ret)
 {
     enum tfm_plat_err_t plat_err;
+    uint32_t se_dev_control_ps_fc_offset;
     struct rse_otp_se_dev_control_ps_fc_t se_dev_control_ps_fc = {
         .se_dev_control = RSE_OTP_SE_DEV_CONTROL_PS_FC_VALUE_DISABLED,
         .ps_fc = {
@@ -87,13 +107,18 @@ void test_bl1_rse_sku_ps_fc(struct test_result_t *ret)
         RSE_OTP_SE_DEV_CONTROL_PS_FC_VALUE_DISABLED_LOCKED
     };
 
+    plat_err = get_dynamic_area_offset(
+        offsetof(struct rse_otp_dynamic_area_t, se_dev_control_ps_fc),
+        &se_dev_control_ps_fc_offset);
+    TEST_ASSERT(plat_err == TFM_PLAT_ERR_SUCCESS,
+                "Failed to get product specific feature control offset");
+
     /* Test each PS FC channels for each possible values */
     for (uint8_t i = 0; i < sizeof(ps_fc_states); i++) {
         for (uint8_t j = 0; j < 3; j++) {
             se_dev_control_ps_fc.ps_fc[j] = ps_fc_states[i];
 
-            plat_err = lcm_otp_write(&LCM_DEV_S,
-                                     OTP_OFFSET(P_RSE_OTP_DYNAMIC->se_dev_control_ps_fc),
+            plat_err = lcm_otp_write(&LCM_DEV_S, se_dev_control_ps_fc_offset,
                                      sizeof(se_dev_control_ps_fc),
                                      (uint8_t *)&se_dev_control_ps_fc);
             TEST_ASSERT(plat_err == TFM_PLAT_ERR_SUCCESS,
@@ -129,6 +154,7 @@ void test_bl1_rse_sku_se_dev(struct test_result_t *ret)
 {
     enum tfm_plat_err_t plat_err;
     enum lcm_error_t lcm_err;
+    uint32_t se_dev_control_ps_fc_offset;
     struct rse_otp_se_dev_control_ps_fc_t se_dev_control_ps_fc = {
         .se_dev_control = RSE_OTP_SE_DEV_CONTROL_PS_FC_VALUE_DISABLED,
         .ps_fc = {
@@ -149,6 +175,12 @@ void test_bl1_rse_sku_se_dev(struct test_result_t *ret)
     uint32_t new_dcu_lines[4];
     uint32_t orig_dcu_lines[4];
 
+    plat_err = get_dynamic_area_offset(
+        offsetof(struct rse_otp_dynamic_area_t, se_dev_control_ps_fc),
+        &se_dev_control_ps_fc_offset);
+    TEST_ASSERT(plat_err == TFM_PLAT_ERR_SUCCESS,
+                "Failed to get se-dev control offset");
+
     for (uint8_t i = 0; i < sizeof(se_dev_states); i++) {
         se_dev_control_ps_fc.se_dev_control = se_dev_states[i];
 
@@ -156,7 +188,7 @@ void test_bl1_rse_sku_se_dev(struct test_result_t *ret)
         TEST_ASSERT(lcm_err == LCM_ERROR_NONE,
                     "Failed to get DCU enabled lines");
 
-        plat_err = lcm_otp_write(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_DYNAMIC->se_dev_control_ps_fc),
+        plat_err = lcm_otp_write(&LCM_DEV_S, se_dev_control_ps_fc_offset,
                                 sizeof(se_dev_control_ps_fc), (uint8_t *)&se_dev_control_ps_fc);
         TEST_ASSERT(plat_err == TFM_PLAT_ERR_SUCCESS,
                     "Failed to write se-dev control to otp");

@@ -39,6 +39,31 @@
 #define PLAT_RSE_DCU_SE_DEV_ENABLE3_VALUE 0x00000000
 #endif
 
+#if (defined(RSE_SKU_ENABLED) || defined(RSE_HAS_SE_DEV_SOFT_LCS)) && defined(RSE_OTP_HAS_FEATURE_CONTROL)
+static enum tfm_plat_err_t ensure_sku_area_info_loaded(void)
+{
+    enum lcm_error_t lcm_err;
+
+    if (P_RSE_OTP_CM_IS_VALID && P_RSE_OTP_DYNAMIC_IS_VALID) {
+        return TFM_PLAT_ERR_SUCCESS;
+    }
+
+    lcm_err = lcm_init(&LCM_DEV_S);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    cm_area_info.raw_data = P_RSE_OTP_HEADER->cm_area_info.raw_data;
+    dynamic_area_info.raw_data = P_RSE_OTP_HEADER->dynamic_area_info.raw_data;
+
+    if (!P_RSE_OTP_CM_IS_VALID || !P_RSE_OTP_DYNAMIC_IS_VALID) {
+        return TFM_PLAT_ERR_OTP_ID_NOT_SET_UP;
+    }
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+#endif
+
 #if defined(RSE_HAS_SE_DEV_SOFT_LCS) && defined(RSE_OTP_HAS_FEATURE_CONTROL)
 static enum tfm_plat_err_t check_apply_se_dev_dcus(uint32_t *dcsu_swdefined0)
 {
@@ -200,6 +225,11 @@ enum tfm_plat_err_t rse_apply_sku_se_dev_overrides(void)
     enum tfm_plat_err_t plat_err;
     uint32_t dcsu_swdefined0 = 0;
     enum dcsu_error_t dcsu_err;
+
+    plat_err = ensure_sku_area_info_loaded();
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
 #endif
 
 #if defined(RSE_SKU_ENABLED) && defined(RSE_OTP_HAS_FEATURE_CONTROL)
