@@ -594,7 +594,7 @@ psa_status_t psa_mac_verify_finish(psa_mac_operation_t *operation,
                                    const uint8_t *mac,
                                    size_t mac_length)
 {
-    return PSA_ERROR_NOT_SUPPORTED;
+    return psa_driver_wrapper_mac_verify_finish(operation, mac, mac_length);
 }
 
 psa_status_t psa_mac_sign_finish(psa_mac_operation_t *operation,
