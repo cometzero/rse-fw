@@ -6,6 +6,7 @@
  */
 
 #include <stdint.h>
+#include <assert.h>
 #include <string.h>
 
 #include "tfm_log_unpriv.h"
@@ -23,6 +24,7 @@
 #include "mcuboot_riv_backend_hal.h"
 #include "rse_image_verification_helpers.h"
 #include "mcuboot_encrypted_images.h"
+#include "mcuboot_image_binding.h"
 
 #ifdef FLASH_DEV_NAME
 extern ARM_DRIVER_FLASH FLASH_DEV_NAME;
@@ -55,6 +57,12 @@ extern ARM_DRIVER_FLASH FLASH_DEV_NAME;
 #ifndef RBS_MCUBOOT_RIV_BACKEND_NUMBER_VERIFICATION_CHAINS
 #define RBS_MCUBOOT_RIV_BACKEND_NUMBER_VERIFICATION_CHAINS (2)
 #endif /* RBS_MCUBOOT_RIV_BACKEND_NUMBER_VERIFICATION_CHAINS*/
+
+/*
+ * Calculate the hash by chunks because the whole image might not fit into the
+ * PSA IOV buffers
+ */
+#define HASH_CHUNK_SIZE_BYTES 0x1000
 
 #define VERIFICATION_CHAIN_SIZE                           \
     (sizeof(struct rse_image_verification_chain_t) +      \
@@ -166,37 +174,21 @@ get_num_must_sign_keys(const struct mcuboot_riv_backend_hal_image_config_t *imag
     return num_must_sign;
 }
 
-static enum rse_bootloader_backend_error_t iniatialise_boot_measurements(
-    struct rse_image_verification_boot_measurement_t *riv_boot_measurement,
-    size_t riv_boot_measurement_size, struct rse_boot_measurement_t *boot_measurement,
-    size_t boot_measurement_len, size_t measurement_index,
-    const struct mcuboot_riv_backend_hal_image_config_t *image_config, size_t key_index,
-    const uint8_t *version, size_t version_size)
+static enum rse_bootloader_backend_error_t
+initialise_rbs_boot_measurements(struct rse_boot_measurement_t *boot_measurement,
+                                 size_t boot_measurement_len, size_t measurement_index,
+                                 const struct mcuboot_riv_backend_hal_image_config_t *image_config,
+                                 size_t key_index, const uint8_t *version, size_t version_size)
 {
     struct rse_boot_measurement_t *measurement;
-    struct rse_image_verification_boot_measurement_t *riv_measurement;
     const struct mcuboot_riv_backend_hal_key_config_t *key_config;
     size_t sw_type_size;
-
-    if ((boot_measurement == NULL) || (riv_boot_measurement == NULL) || (version == NULL)) {
-        return RSE_BOOTLOADER_BACKEND_ERROR_INVALID_ARG;
-    }
 
     if (measurement_index >= (boot_measurement_len / sizeof(struct rse_boot_measurement_t))) {
         return RSE_BOOTLOADER_BACKEND_ERROR_INSUFFICIENT_SPACE;
     }
 
-    if (measurement_index >=
-        (riv_boot_measurement_size / sizeof(struct rse_image_verification_boot_measurement_t))) {
-        return RSE_BOOTLOADER_BACKEND_ERROR_INSUFFICIENT_SPACE;
-    }
-
-    if (key_index >= image_config->num_keys) {
-        return RSE_BOOTLOADER_BACKEND_ERROR_INSUFFICIENT_SPACE;
-    }
-
     measurement = &boot_measurement[measurement_index];
-    riv_measurement = &riv_boot_measurement[measurement_index];
     key_config = &image_config->key_configs[key_index];
 
     if (version_size >= sizeof(measurement->metadata.version)) {
@@ -208,6 +200,35 @@ static enum rse_bootloader_backend_error_t iniatialise_boot_measurements(
     sw_type_size = strnlen((const char *)key_config->sw_type, sizeof(key_config->sw_type));
     memcpy(measurement->metadata.sw_type, key_config->sw_type, sw_type_size);
     measurement->metadata.sw_type_size = sw_type_size;
+
+    return RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS;
+}
+
+static enum rse_bootloader_backend_error_t iniatialise_all_boot_measurements(
+    struct rse_image_verification_boot_measurement_t *riv_boot_measurement,
+    size_t riv_boot_measurement_size, struct rse_boot_measurement_t *boot_measurement,
+    size_t boot_measurement_len, size_t measurement_index,
+    const struct mcuboot_riv_backend_hal_image_config_t *image_config, size_t key_index,
+    const uint8_t *version, size_t version_size)
+{
+    enum rse_bootloader_backend_error_t backend_err;
+    struct rse_boot_measurement_t *measurement;
+    struct rse_image_verification_boot_measurement_t *riv_measurement;
+
+    if (measurement_index >=
+        (riv_boot_measurement_size / sizeof(struct rse_image_verification_boot_measurement_t))) {
+        return RSE_BOOTLOADER_BACKEND_ERROR_INSUFFICIENT_SPACE;
+    }
+
+    backend_err = initialise_rbs_boot_measurements(boot_measurement, boot_measurement_len,
+                                                   measurement_index, image_config, key_index,
+                                                   version, version_size);
+    if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
+        return backend_err;
+    }
+
+    riv_measurement = &riv_boot_measurement[measurement_index];
+    measurement = &boot_measurement[measurement_index];
 
     riv_measurement->measurement_slot = image_config->key_configs[key_index].boot_measurement_slot;
     memcpy(&riv_measurement->measurement, measurement, sizeof(*boot_measurement));
@@ -318,7 +339,7 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
 
             chain->signing_policy = image_config->key_configs[root_key_idx].signing_policy;
 
-            backend_err = iniatialise_boot_measurements(
+            backend_err = iniatialise_all_boot_measurements(
                 riv_boot_measurement, riv_boot_measurement_size, boot_measurement,
                 boot_measurement_len, verification_data->chains_amount, image_config, root_key_idx,
                 version, version_size);
@@ -388,7 +409,7 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
                 chain->signing_policy = image_config->key_configs[verification_data->chains_amount]
                                             .signing_policy;
 
-                backend_err = iniatialise_boot_measurements(
+                backend_err = iniatialise_all_boot_measurements(
                     riv_boot_measurement, riv_boot_measurement_size, boot_measurement,
                     boot_measurement_len, verification_data->chains_amount, image_config,
                     verification_data->chains_amount, version, version_size);
@@ -588,6 +609,132 @@ verify_load_address(const struct mcuboot_riv_backend_hal_image_config_t *image_c
     return RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS;
 }
 
+#ifdef RBS_MCUBOOT_RIV_BACKEND_SUPPORT_IMAGE_BINDING
+static psa_status_t compute_hash(uint8_t *data, uint32_t data_len, uint8_t *hash,
+                                 uint32_t hash_size, size_t *hash_length, psa_algorithm_t alg)
+{
+    psa_hash_operation_t ctx;
+    psa_status_t status;
+    uint8_t *data_ptr = data;
+    uint32_t remaining = data_len;
+
+    ctx = psa_hash_operation_init();
+    status = psa_hash_setup(&ctx, alg);
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+
+    while (remaining > 0) {
+        uint32_t chunk_size = remaining > HASH_CHUNK_SIZE_BYTES ? HASH_CHUNK_SIZE_BYTES : remaining;
+
+        status = psa_hash_update(&ctx, data_ptr, chunk_size);
+        if (status != PSA_SUCCESS) {
+            psa_hash_abort(&ctx);
+            return status;
+        }
+
+        data_ptr += chunk_size;
+        remaining -= chunk_size;
+    }
+
+    return psa_hash_finish(&ctx, hash, hash_size, hash_length);
+}
+
+static enum rse_bootloader_backend_error_t populate_submit_boot_measurement_for_binding(
+    uint8_t *image, uint32_t image_len,
+    const struct mcuboot_riv_backend_hal_image_config_t *image_config,
+    const struct image_header *header, struct rse_boot_measurement_t *boot_measurement,
+    uint32_t boot_measurement_len, uint32_t *boot_measurement_size)
+{
+    int ret;
+    psa_status_t status;
+    struct image_tlv_iter iter;
+    uint32_t offset;
+    uint16_t length;
+    psa_key_attributes_t key_attributes = psa_key_attributes_init();
+    psa_key_type_t root_key_type;
+    uint8_t key_bytes_der[RBS_MCUBOOT_RIV_BACKEND_PUBLIC_KEY_DER_SIZE];
+    size_t image_hash_length;
+
+    if (boot_measurement_len < sizeof(struct rse_boot_measurement_t)) {
+        return RSE_BOOTLOADER_BACKEND_ERROR_INVALID_ARG;
+    }
+
+    /* Initially for key binding, only generate the boot measurement for the first key
+     * when we have multiple keys. We assume here as well that the platform only provides
+     * a single signing key.
+     * TODO: Consider stashing which keys successfully verified the image before the binding
+     * and submitting measurements for all of these keys
+     */
+    ret = mcuboot_riv_backend_tlv_iter_begin(&iter, header, IMAGE_TLV_PUBKEY, false);
+    if (ret != 0) {
+        return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_MEASUREMENT_FAILED;
+    }
+
+    ret = mcuboot_riv_backend_tlv_iter_next(&iter, &offset, &length, NULL);
+    if (ret != 0) {
+        return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_MEASUREMENT_FAILED;
+    }
+
+    if (length != RBS_MCUBOOT_RIV_BACKEND_PUBLIC_KEY_DER_SIZE) {
+        return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_MEASUREMENT_FAILED;
+    }
+
+    memcpy(key_bytes_der, (const uint8_t *)((uint32_t)image + offset), length);
+
+    status = compute_hash(key_bytes_der, length,
+                          boot_measurement->metadata.additional_signers[0].signer_id,
+                          sizeof(boot_measurement->metadata.additional_signers[0].signer_id),
+                          &boot_measurement->metadata.additional_signers[0].signer_id_size,
+                          boot_measurement->metadata.measurement_algo);
+    if (status != PSA_SUCCESS) {
+        return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_MEASUREMENT_FAILED;
+    }
+
+    boot_measurement->metadata.additional_signer_amount++;
+
+    status = compute_hash(image, image_len, boot_measurement->value.hash_buf,
+                          sizeof(boot_measurement->value.hash_buf), &image_hash_length,
+                          boot_measurement->metadata.measurement_algo);
+    if (status != PSA_SUCCESS) {
+        return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_MEASUREMENT_FAILED;
+    }
+
+    assert(image_hash_length < UINT8_MAX);
+    boot_measurement->value.hash_buf_size = image_hash_length;
+
+    status = psa_get_key_attributes(image_config->key_configs[0].key, &key_attributes);
+    if (status != PSA_SUCCESS) {
+        return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_MEASUREMENT_FAILED;
+    }
+
+    root_key_type = psa_get_key_type(&key_attributes);
+    /* Currently only support key hashes in OTP */
+    assert(PSA_KEY_TYPE_IS_UNSTRUCTURED(root_key_type));
+
+    status = psa_export_key(image_config->key_configs[0].key, boot_measurement->metadata.signer_id,
+                            sizeof(boot_measurement->metadata.signer_id),
+                            &boot_measurement->metadata.signer_id_size);
+    if (status != PSA_SUCCESS) {
+        return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_MEASUREMENT_FAILED;
+    }
+
+    status = tfm_measured_boot_extend_measurement(
+        image_config->key_configs[0].boot_measurement_slot, boot_measurement->metadata.signer_id,
+        boot_measurement->metadata.signer_id_size, boot_measurement->metadata.version,
+        boot_measurement->metadata.version_size, boot_measurement->metadata.measurement_algo,
+        boot_measurement->metadata.sw_type, boot_measurement->metadata.sw_type_size,
+        boot_measurement->value.hash_buf, boot_measurement->value.hash_buf_size, false);
+    if (status != PSA_SUCCESS) {
+        return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_MEASUREMENT_FAILED;
+    }
+
+    *boot_measurement_size = sizeof(struct rse_boot_measurement_t);
+
+    return RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS;
+}
+#endif /* RBS_MCUBOOT_RIV_BACKEND_SUPPORT_IMAGE_BINDING */
+
 enum rse_bootloader_backend_error_t
 rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t flash_size,
                                   struct rse_boot_measurement_t *boot_measurement,
@@ -621,6 +768,15 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
         VERBOSE_UNPRIV("[RBS] Reading image header from flash failed\n");
         return RSE_BOOTLOADER_BACKEND_ERROR_FLASH_LOAD_FAILED;
     }
+
+#ifdef RBS_MCUBOOT_RIV_BACKEND_SUPPORT_IMAGE_BINDING
+    backend_err = mcuboot_riv_image_binding_pre_load(uuid, &FLASH_DEV_NAME, flash_offset,
+                                                     flash_size, &image_header);
+    if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
+        VERBOSE_UNPRIV("[RBS] Failed to get image binding data: %x\n", backend_err);
+        return backend_err;
+    }
+#endif /* RBS_MCUBOOT_RIV_BACKEND_SUPPORT_IMAGE_BINDING */
 
     backend_err = validate_image_header_and_get_image_size(flash_offset, flash_size,
                                                            &image_header, &image_load_size);
@@ -661,8 +817,29 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
         goto cleanup_erase_image;
     }
 
+    image_verify_size = image_header.ih_hdr_size + image_header.ih_img_size +
+                        image_header.ih_protect_tlv_size;
+
 #ifdef RBS_MCUBOOT_RIV_BACKEND_SUPPORT_ENCRYPTED_IMAGES
     if (IS_ENCRYPTED(&image_header)) {
+#ifdef RBS_MCUBOOT_RIV_BACKEND_SUPPORT_IMAGE_BINDING
+        bool authenticated = false;
+
+        backend_err = mcuboot_riv_image_binding_post_ramload_decrypt(uuid, image_config->nv_counter,
+                                                                     &image_header, &authenticated);
+        if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
+            VERBOSE_UNPRIV("[RBS] Image binding failed: %x\n", backend_err);
+            return backend_err;
+        }
+
+        if (authenticated) {
+            VERBOSE_UNPRIV("[RBS] Image binding already authenticated\n");
+            return populate_submit_boot_measurement_for_binding(
+                (uint8_t *)image_header.ih_load_addr, image_verify_size, image_config,
+                &image_header, boot_measurement, boot_measurement_len, boot_measurement_size);
+        }
+#endif /* RBS_MCUBOOT_RIV_BACKEND_SUPPORT_IMAGE_BINDING */
+
         backend_err = mcuboot_riv_decrypt_image(&image_header, (uint8_t *)image_header.ih_load_addr,
                                                 image_load_size, image_config);
         if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
@@ -670,6 +847,26 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
             return backend_err;
         }
     }
+#else  /* !RBS_MCUBOOT_RIV_BACKEND_SUPPORT_ENCRYPTED_IMAGES */
+#ifdef RBS_MCUBOOT_RIV_BACKEND_SUPPORT_IMAGE_BINDING
+    {
+        bool verified = false;
+
+        backend_err = mcuboot_riv_image_binding_post_ramload_verify(uuid, image_config->nv_counter,
+                                                                    &image_header, &verified);
+        if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
+            VERBOSE_UNPRIV("[RBS] Image binding failed: %x\n", backend_err);
+            return backend_err;
+        }
+
+        if (verified) {
+            VERBOSE_UNPRIV("[RBS] Image binding already verified\n");
+            return populate_submit_boot_measurement_for_binding(
+                (uint8_t *)image_header.ih_load_addr, image_verify_size, image_config,
+                &image_header, boot_measurement, boot_measurement_len, boot_measurement_size);
+        }
+    }
+#endif /* RBS_MCUBOOT_RIV_BACKEND_SUPPORT_IMAGE_BINDING */
 #endif /* RBS_MCUBOOT_RIV_BACKEND_SUPPORT_ENCRYPTED_IMAGES */
 
     backend_err = setup_verification_chains(
@@ -684,8 +881,6 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
         goto cleanup_erase_image;
     }
 
-    image_verify_size =
-        image_header.ih_hdr_size + image_header.ih_img_size + image_header.ih_protect_tlv_size;
     verification_data_length = sizeof(struct rse_image_verification_data_t) +
                                (verification_data->chains_amount * VERIFICATION_CHAIN_SIZE);
 
@@ -699,6 +894,15 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
         backend_err = RSE_BOOTLOADER_BACKEND_ERROR_VERIFICATION_FAILED;
         goto cleanup_erase_image;
     }
+
+#ifdef RBS_MCUBOOT_RIV_BACKEND_SUPPORT_IMAGE_BINDING
+    backend_err = mcuboot_riv_image_binding_post_validation(uuid, &FLASH_DEV_NAME, flash_offset,
+                                                            flash_size, &image_header);
+    if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
+        VERBOSE_UNPRIV("[RBS] Image binding post validation failed: %x\n", backend_err);
+        return backend_err;
+    }
+#endif /* RBS_MCUBOOT_RIV_BACKEND_SUPPORT_IMAGE_BINDING */
 
     backend_err = extract_final_boot_measurement(
         image_verification_boot_measurement, image_verification_measurement_size, boot_measurement,

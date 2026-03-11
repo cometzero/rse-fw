@@ -67,6 +67,8 @@ struct mcuboot_riv_backend_hal_image_config_t {
                                   protection. */
     psa_key_id_t encryption_wrapping_key;                           /*!< PSA key identifier used to unwrap
                                                                          encryption key in image. */
+    psa_key_id_t binding_key;                                       /*!< PSA key identifier used for image
+                                                                         binding. */
     const struct mcuboot_riv_backend_hal_key_config_t *key_configs; /*!< Array of key configurations
                                                                           allowed for this image. */
     size_t num_keys; /*!< Number of entries in \ref key_configs. */
