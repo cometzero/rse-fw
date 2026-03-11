@@ -635,8 +635,6 @@ enum dcsu_error_t dcsu_handle_rx_command(struct dcsu_dev_t *dev, enum dcsu_rx_co
 
     received_command = get_rx_command(dev);
 
-    INFO("DCSU command: %s\n", dcsu_rx_cmd_name(received_command));
-
     switch(received_command) {
     case DCSU_RX_COMMAND_GENERATE_SOC_UNIQUE_ID:
         err = rx_generate_soc_unique_id(dev, &msg_resp);
@@ -702,8 +700,15 @@ enum dcsu_error_t dcsu_handle_rx_command(struct dcsu_dev_t *dev, enum dcsu_rx_co
         msg_resp = DCSU_RX_MSG_RESP_INVALID_COMMAND;
     }
 
+    /* Avoid flooding the UART when importing large provisioning blobs. */
+    if (!((received_command == DCSU_RX_COMMAND_IMPORT_DATA_NO_CHECKSUM ||
+           received_command == DCSU_RX_COMMAND_IMPORT_DATA_CHECKSUM) &&
+          msg_resp == DCSU_RX_MSG_RESP_SUCCESS)) {
+        INFO("DCSU command: %s\n", dcsu_rx_cmd_name(received_command));
+        INFO("Resp: %s\n", dcsu_rx_rsp_name(msg_resp));
+    }
+
     /* Send response unless 0. If zero assume that response will be handled externally */
-    INFO("Resp: %s\n", dcsu_rx_rsp_name(msg_resp));
     if (msg_resp != 0) {
         /*
         * Clear interrupt here as after sending response tooling will be able to

@@ -11,3 +11,4 @@ dm_area_info
 LCM_DEV_S
 rse_check_zero_bit_count
 rse_permanently_disable_device
+cc3xx_lowlevel_ecdsa_getpub

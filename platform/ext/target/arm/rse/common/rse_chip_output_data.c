@@ -112,9 +112,10 @@ enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
     enum tfm_plat_err_t plat_err;
     size_t hash_size;
     uint8_t otp_dma_ics[RSE_OTP_DMA_ICS_SIZE];
-    const struct rse_otp_area_info_t bl1_patch_area_info = P_RSE_OTP_HEADER->bl1_patch_area_info;
-    const size_t bl1_2_hash_offset = bl1_patch_area_info.offset +
-                                     offsetof(struct rse_otp_bl1_2_area_t, bl1_2_hash);
+    const struct rse_otp_area_info_t bl1_hash_area_info =
+        P_RSE_OTP_HEADER->bl1_main_hash_area_info;
+    const size_t bl1_hash_offset = bl1_hash_area_info.offset +
+                                   offsetof(struct rse_otp_bl1_main_hash_area_t, bl1_main_hash);
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
 
 #if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
@@ -139,8 +140,8 @@ enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
     }
 #endif /* RSE_OTP_HAS_SOC_AREA || RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER */
 
-    lcm_err = lcm_otp_read(&LCM_DEV_S, bl1_2_hash_offset,
-                           RSE_OTP_BL1_2_HASH_SIZE,
+    lcm_err = lcm_otp_read(&LCM_DEV_S, bl1_hash_offset,
+                           sizeof(cod_fields->bl1_2_hash),
                            (uint8_t *)cod_fields->bl1_2_hash);
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
