@@ -77,7 +77,6 @@ target_include_directories(bl1_loader
         ${PLATFORM_DIR}/ext/target/arm/drivers/ppc
         ${PLATFORM_DIR}/ext/target/arm/drivers/sam
         ${PLATFORM_DIR}/ext/target/arm/drivers/timer/armv8m
-        $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/mpu/armv8m>
         ${PLATFORM_DIR}/ext/target/arm/drivers/dma/dma350
         ${PLATFORM_DIR}/ext/target/arm/drivers/kmu
         ${PLATFORM_DIR}/ext/target/arm/drivers/lcm
@@ -86,7 +85,6 @@ target_include_directories(bl1_loader
         ${PLATFORM_DIR}/ext/target/arm/drivers/gpio/pl061
         ${PLATFORM_DIR}/ext/target/arm/drivers/watchdog
         ${CMAKE_SOURCE_DIR}/interface/include
-        ${CMAKE_SOURCE_DIR}/bl1/bl1_main/include
 )
 
 target_sources(bl1_loader
@@ -117,11 +115,7 @@ target_sources(bl1_loader
         ${CMAKE_CURRENT_BINARY_DIR}/bl1_main_hash_rom.c
         $<$<BOOL:${RSE_ENABLE_BRINGUP_HELPERS}>:${RSE_COMMON_DIR}/bringup_helpers/rse_bringup_helpers.c>
         $<$<BOOL:${RSE_ENABLE_BRINGUP_HELPERS}>:${PLATFORM_DIR}/ext/target/arm/drivers/gpio/pl061/gpio_pl061_drv.c>
-        $<$<OR:$<BOOL:${RSE_USE_LOCAL_UART}>,$<BOOL:${RSE_USE_HOST_UART}>,$<BOOL:${RSE_HAS_EXPANSION_PERIPHERALS}>>:${PLATFORM_DIR}/ext/common/uart_stdout.c>
-        $<$<BOOL:${RSE_USE_HOST_UART}>:${RSE_COMMON_DIR}/device/source/atu_config_bl1.c>
-        $<$<BOOL:${RSE_USE_HOST_UART}>:${RSE_COMMON_DIR}/native_drivers/atu_rse_drv.c>
-        $<$<BOOL:${RSE_USE_HOST_UART}>:${RSE_COMMON_DIR}/native_drivers/atu_rse_lib.c>
-        $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/mpu/armv8m/mpu_armv8m_drv.c>
+        $<$<OR:$<BOOL:${RSE_USE_LOCAL_UART}>,$<BOOL:${RSE_HAS_EXPANSION_PERIPHERALS}>>:${PLATFORM_DIR}/ext/common/uart_stdout.c>
         $<$<C_COMPILER_ID:GNU,Clang>:${CMAKE_SOURCE_DIR}/secure_fw/partitions/lib/runtime/crt_start.c>
 )
 

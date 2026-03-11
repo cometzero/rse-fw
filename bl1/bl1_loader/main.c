@@ -32,11 +32,6 @@
 #define RSE_BL1_PATCH_ZC_REGION ZC_OTP_BL1_PATCH_AREA
 #endif
 
-#ifdef RSE_USE_HOST_UART
-#include "atu_config.h"
-#include "atu_rse_lib.h"
-#include "mpu_armv8m_drv.h"
-#endif
 #ifdef RSE_ENABLE_BRINGUP_HELPERS
 #include "rse_bringup_helpers.h"
 #include "region_defs.h"
@@ -51,47 +46,6 @@
 
 #define DMA350_CH_REG(channel_idx, reg) \
     REG32(DMA_350_BASE_S + 0x1000 + 0x100 * (channel_idx) + offsetof(DMACH_TypeDef, reg))
-
-#ifdef RSE_USE_HOST_UART
-static struct mpu_armv8m_dev_t dev_mpu_s = { MPU_BASE };
-
-int32_t bl1_loader_init_atu_for_host_uart(void)
-{
-    int32_t rc;
-
-    /* Set entire RSE ATU window to device memory to prevent caching. */
-    struct mpu_armv8m_region_cfg_t atu_window_region_config = {
-        0,
-        HOST_ACCESS_BASE_NS,
-        HOST_ACCESS_LIMIT_S,
-        MPU_ARMV8M_MAIR_ATTR_DEVICE_IDX,
-        MPU_ARMV8M_XN_EXEC_NEVER,
-        MPU_ARMV8M_AP_RW_PRIV_UNPRIV,
-        MPU_ARMV8M_SH_NONE,
-#ifdef TFM_PXN_ENABLE
-        MPU_ARMV8M_PRIV_EXEC_NEVER,
-#endif
-    };
-
-    rc = mpu_armv8m_region_enable(&dev_mpu_s, &atu_window_region_config);
-    if (rc != 0) {
-        return rc;
-    }
-
-    rc = mpu_armv8m_enable(&dev_mpu_s, PRIVILEGED_DEFAULT_ENABLE, HARDFAULT_NMI_ENABLE);
-    if (rc != 0) {
-        return rc;
-    }
-
-    rc = atu_rse_drv_init(&ATU_LIB_S, &ATU_DEV_S, ATU_DOMAIN_ROOT,
-                          atu_regions_static, atu_stat_count);
-    if (rc != ATU_ERR_NONE) {
-        return rc;
-    }
-
-    return 0;
-}
-#endif
 
 /*!
  * \brief Chain-loading the next image in the boot sequence.
@@ -518,15 +472,9 @@ static int32_t bl1_loader_platform_init(void)
         return -1;
     }
 
-#if defined(RSE_USE_LOCAL_UART) || defined(RSE_USE_HOST_UART) || defined(RSE_HAS_EXPANSION_PERIPHERALS)
-#ifdef RSE_USE_HOST_UART
-    if (bl1_loader_init_atu_for_host_uart() != 0) {
-        bl1_loader_panic();
-        return -1;
-    }
-#endif
+#if defined(RSE_USE_LOCAL_UART) || defined(RSE_HAS_EXPANSION_PERIPHERALS)
     stdio_init();
-        INFO("BL1_loader: Platform init done\n");
+    INFO("BL1_loader: Platform init done\n");
 #endif
 
     return 0;
