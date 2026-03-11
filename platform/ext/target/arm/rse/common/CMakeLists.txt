@@ -474,10 +474,10 @@ if (BL2)
             ./platform_shared_measurement_data.c
             ${PLATFORM_DIR}/ext/target/arm/drivers/watchdog/arm_watchdog_drv.c
             $<$<NOT:$<BOOL:${RSE_SUBPLATFORM_BOOT_MEASUREMENTS}>>:${CMAKE_CURRENT_SOURCE_DIR}/boot_measurement/tfm_plat_boot_measurement.c>
-            $<$<BOOL:${MCUBOOT_IMAGE_BINDING}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_binding_util.c>
-            $<$<BOOL:${MCUBOOT_IMAGE_BINDING}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_binding_keys.c>
-            $<$<AND:$<BOOL:${MCUBOOT_IMAGE_BINDING}>,$<NOT:$<BOOL:${MCUBOOT_ENC_IMAGES}>>>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_binding_cmac.c>
-            $<$<AND:$<BOOL:${MCUBOOT_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_ENC_IMAGES}>>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_binding_ccm.c>
+            $<$<BOOL:${MCUBOOT_IMAGE_BINDING}>:${CMAKE_CURRENT_SOURCE_DIR}/image_binding/rse_binding_util.c>
+            $<$<BOOL:${MCUBOOT_IMAGE_BINDING}>:${CMAKE_CURRENT_SOURCE_DIR}/image_binding/rse_binding_keys.c>
+            $<$<AND:$<BOOL:${MCUBOOT_IMAGE_BINDING}>,$<NOT:$<BOOL:${MCUBOOT_ENC_IMAGES}>>>:${CMAKE_CURRENT_SOURCE_DIR}/image_binding/rse_binding_cmac.c>
+            $<$<AND:$<BOOL:${MCUBOOT_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_ENC_IMAGES}>>:${CMAKE_CURRENT_SOURCE_DIR}/image_binding/rse_binding_ccm.c>
             ./rse_postcodes.c
             $<$<BOOL:${RSE_PROVISION_RSE_ID}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_get_rse_id.c>
     )
@@ -520,6 +520,7 @@ if (BL2)
             ${RSE_SUBPLATFORM_PAL_CONFIG_DIR}
         PRIVATE
             ${PLATFORM_DIR}/..
+            $<$<BOOL:${MCUBOOT_IMAGE_BINDING}>:${CMAKE_CURRENT_SOURCE_DIR}/image_binding>
     )
 
     target_compile_definitions(platform_bl2

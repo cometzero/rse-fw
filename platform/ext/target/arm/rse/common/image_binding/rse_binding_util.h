@@ -10,7 +10,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
-#include "rse_bl2_binding.h"
+#include "rse_binding.h"
 #include "fih.h"
 
 #ifdef __cplusplus

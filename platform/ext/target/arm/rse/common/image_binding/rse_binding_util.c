@@ -8,9 +8,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <assert.h>
-#include "rse_bl2_binding_util.h"
+#include "rse_binding_util.h"
 #include "tfm_plat_nv_counters.h"
-#include "rse_bl2_binding_defs.h"
+#include "rse_binding_defs.h"
 #include "tfm_utils.h"
 
 struct __attribute__((packed)) tlv_info_le {

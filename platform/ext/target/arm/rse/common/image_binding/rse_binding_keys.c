@@ -9,7 +9,7 @@
 #include "tfm_plat_otp.h"
 #include "rse_kmu_slot_ids.h"
 #include "cc3xx_opaque_keys.h"
-#include "rse_bl2_binding.h"
+#include "rse_binding.h"
 
 static inline uint16_t rse_bind_slot_for_img(uuid_t uuid)
 {

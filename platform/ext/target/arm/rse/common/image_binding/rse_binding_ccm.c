@@ -11,9 +11,9 @@
 #include <assert.h>
 #include "psa/crypto.h"
 #include "fih.h"
-#include "rse_bl2_binding.h"
-#include "rse_bl2_binding_util.h"
-#include "rse_bl2_binding_defs.h"
+#include "rse_binding.h"
+#include "rse_binding_util.h"
+#include "rse_binding_defs.h"
 #include "tfm_log.h"
 
 #define MIN(a,b) (((a)<(b))?(a):(b))

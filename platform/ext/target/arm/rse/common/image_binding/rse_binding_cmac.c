@@ -9,9 +9,9 @@
 #include <stdbool.h>
 #include "psa/crypto.h"
 #include "fih.h"
-#include "rse_bl2_binding.h"
-#include "rse_bl2_binding_util.h"
-#include "rse_bl2_binding_defs.h"
+#include "rse_binding.h"
+#include "rse_binding_util.h"
+#include "rse_binding_defs.h"
 #include "tfm_log.h"
 
 static bool is_all_ff(const uint8_t *p, size_t n)

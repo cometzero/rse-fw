@@ -72,7 +72,7 @@ Operational notes
 References
 ----------
 
-- Implementation: ``platform/ext/target/arm/rse/common/bl2/rse_bl2_binding*.c``
+- Implementation: ``platform/ext/target/arm/rse/common/image_binding/rse_binding*.c``
 - Boot integration hook: ``platform/ext/target/arm/rse/tc/common/bl2/boot_hal_bl2.c``
 
 ------
