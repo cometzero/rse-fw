@@ -363,6 +363,10 @@ else()
     list(APPEND TFM_EXTRAS_REPO_EXTRA_MANIFEST_LIST "partitions/scmi/scmi_comms_manifest_list.yaml")
 endif()
 
+################# RSE Bootloader Service #########################
+
+set(RBS_MCUBOOT_RIV_BACKEND_SUPPORT_ENCRYPTED_IMAGES    OFF        CACHE BOOL "Whether to enable encrypted image support in RBS")
+set(RBS_MCUBOOT_RIV_BACKEND_SUPPORT_IMAGE_BINDING       OFF        CACHE BOOL "Whether to enable image binding support in RBS")
 
 ################################################################################
 

@@ -46,7 +46,7 @@ target_compile_definitions(platform_region_defs
         $<$<BOOL:${RSE_OTP_HAS_SP800_90B_ENTROPY_PARAMS}>:RSE_OTP_HAS_SP800_90B_ENTROPY_PARAMS>
         $<$<BOOL:${TFM_PARTITION_DELEGATED_ATTESTATION}>:RSE_BOOT_KEYS_CCA>
         $<$<BOOL:${TFM_PARTITION_DPE}>:RSE_BOOT_KEYS_DPE>
-        $<$<OR:$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_IMAGE_BINDING}>>:RSE_BOOT_KEYS_BINDING>
+        $<$<OR:$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_IMAGE_BINDING}>,$<BOOL:${RBS_MCUBOOT_RIV_BACKEND_SUPPORT_IMAGE_BINDING}>>:RSE_BOOT_KEYS_BINDING>
         TFM_UNIQUE_ERROR_CODES=1
         LCM_VERSION=${LCM_VERSION}
         RSE_TP_MODE=LCM_TP_MODE_${RSE_TP_MODE}
@@ -391,6 +391,19 @@ if (TFM_PARTITION_RSE_BOOTLOADER_SERVICE)
         INTERFACE
             ${CMAKE_CURRENT_SOURCE_DIR}/bl2
     )
+
+    # RBS MCUBoot backend required sources and include directories
+    target_sources(rse_bootloader_service_hal
+        INTERFACE
+            $<$<BOOL:${RBS_MCUBOOT_RIV_BACKEND_SUPPORT_IMAGE_BINDING}>:${CMAKE_CURRENT_SOURCE_DIR}/image_binding/rse_binding_util.c>
+            $<$<AND:$<BOOL:${RBS_MCUBOOT_RIV_BACKEND_SUPPORT_IMAGE_BINDING}>,$<NOT:$<BOOL:${RBS_MCUBOOT_RIV_BACKEND_SUPPORT_ENCRYPTED_IMAGES}>>>:${CMAKE_CURRENT_SOURCE_DIR}/image_binding/rse_binding_cmac.c>
+            $<$<AND:$<BOOL:${RBS_MCUBOOT_RIV_BACKEND_SUPPORT_IMAGE_BINDING}>,$<BOOL:${RBS_MCUBOOT_RIV_BACKEND_SUPPORT_ENCRYPTED_IMAGES}>>:${CMAKE_CURRENT_SOURCE_DIR}/image_binding/rse_binding_ccm.c>
+    )
+
+    target_include_directories(rse_bootloader_service_hal
+        INTERFACE
+            $<$<BOOL:${RBS_MCUBOOT_RIV_BACKEND_SUPPORT_IMAGE_BINDING}>:${CMAKE_CURRENT_SOURCE_DIR}/image_binding>
+    )
 endif()
 
 #========================= Platform Crypto Keys ===============================#
@@ -531,7 +544,6 @@ if (BL2)
         PRIVATE
             $<$<BOOL:${TFM_PARTITION_DELEGATED_ATTESTATION}>:RSE_BOOT_KEYS_CCA>
             $<$<BOOL:${TFM_PARTITION_DPE}>:RSE_BOOT_KEYS_DPE>
-            $<$<OR:$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_IMAGE_BINDING}>>:RSE_BOOT_KEYS_BINDING>
             # Needed for DMA-350 library
             $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:CMSIS_device_header="rse.h">
             $<$<BOOL:${PLATFORM_HAS_NOC_S3}>:PLATFORM_HAS_NOC_S3>
@@ -661,7 +673,6 @@ target_compile_definitions(platform_bl1_main_interface
     INTERFACE
         $<$<BOOL:${TFM_PARTITION_DELEGATED_ATTESTATION}>:RSE_BOOT_KEYS_CCA>
         $<$<BOOL:${TFM_PARTITION_DPE}>:RSE_BOOT_KEYS_DPE>
-        $<$<OR:$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_IMAGE_BINDING}>>:RSE_BOOT_KEYS_BINDING>
         KMU_CONFIG_EXTERNAL_SECURE_WORD_COPY
 )
 
@@ -763,7 +774,6 @@ foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
         PUBLIC
             $<$<BOOL:${TFM_PARTITION_DELEGATED_ATTESTATION}>:RSE_BOOT_KEYS_CCA>
             $<$<BOOL:${TFM_PARTITION_DPE}>:RSE_BOOT_KEYS_DPE>
-            $<$<OR:$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_IMAGE_BINDING}>>:RSE_BOOT_KEYS_BINDING>
         PRIVATE
             $<$<BOOL:${PLATFORM_PSA_ADAC_SECURE_DEBUG}>:PLATFORM_PSA_ADAC_SECURE_DEBUG>
             $<$<BOOL:${RSE_ENABLE_FIH_SW_DELAY}>:RSE_ENABLE_FIH_SW_DELAY>
