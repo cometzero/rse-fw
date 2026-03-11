@@ -1115,8 +1115,8 @@ enum atu_error_t atu_rse_free_addr(struct atu_lib_t *atu, uint32_t log_addr)
 
     /* Restore window span from tracking and decrement counters */
     {
-        uint8_t local = (uint8_t)(atu_slot_idx - dev->cfg->static_slot_start);
-        if (local < dev->cfg->number_static_slots) {
+        uint8_t local = (uint8_t)(atu_slot_idx - dev->cfg->dynamic_slot_start);
+        if (local < dev->cfg->number_dynamic_slots) {
             start_id = (uint8_t)(las->slot_start_win[local] & ATU_SLOT_WIN_MASK);
             end_id = las->slot_end_win[local];
             manual = ((las->slot_start_win[local] & ATU_SLOT_FLAG_MANUAL) != 0U);
