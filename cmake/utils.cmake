@@ -82,11 +82,17 @@ endfunction()
 # output - variable to return the calibrated string
 
 function(format_string output input size filler)
-    string(LENGTH ${input} length)
-    foreach(i RANGE ${length} ${size})
-        string(CONCAT input ${input} ${filler})
-    endforeach()
-    set(${output} ${input} PARENT_SCOPE)
+    string(LENGTH "${input}" length)
+
+    if(length LESS size)
+        math(EXPR pad "${size} - ${length}")
+        string(REPEAT "${filler}" ${pad} padding)
+        string(CONCAT result "${input}" "${padding}")
+    else()
+        set(result "${input}")
+    endif()
+
+    set(${output} "${result}" PARENT_SCOPE)
 endfunction()
 
 # Prints formatted list of options with a title
@@ -116,8 +122,8 @@ function(dump_options title options)
         string(STRIP ${option} option)
         # avoid errors on empty strings to tolerate ';' at the end of list
         if((DEFINED ${option}) AND NOT ${option} STREQUAL "")
-            format_string(option_name ${option} 40 " ")
-            message(STATUS "${option_name} ${${option}}")
+            format_string(option_name ${option} 33 " ")
+            message(STATUS "   ${option_name} ${${option}}")
         endif()
     endforeach()
 
