@@ -192,7 +192,7 @@ static void test_setup_key_from_otp(struct test_result_t *ret)
         {"VERIFICATION_SERVICE_URL",PLAT_OTP_ID_VERIFICATION_SERVICE_URL},
         {"PROFILE_DEFINITION",      PLAT_OTP_ID_PROFILE_DEFINITION},
         {"BL1_2_IMAGE",             PLAT_OTP_ID_BL1_2_IMAGE},
-        {"BL1_2_IMAGE_HASH",        PLAT_OTP_ID_BL1_2_IMAGE_HASH},
+        {"BL1_2_IMAGE_HASH",        PLAT_OTP_ID_BL1_MAIN_IMAGE_HASH},
     };
 
     for (uint32_t i = 0; i < ARRAY_SIZE(test_info); i++) {

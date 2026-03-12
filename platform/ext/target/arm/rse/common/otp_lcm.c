@@ -35,9 +35,6 @@ struct __ALIGNED(4) rse_otp_area_info_t cm_area_info = {0};
 struct __ALIGNED(4) rse_otp_area_info_t cm_rotpk_area_info = {0};
 #endif
 struct __ALIGNED(4) rse_otp_area_info_t bl1_patch_area_info = {0};
-#ifdef RSE_OTP_HAS_BL1_MAIN_HASH
-struct __ALIGNED(4) rse_otp_area_info_t bl1_main_hash_area_info = {0};
-#endif
 #ifdef RSE_OTP_HAS_DM_AREA
 struct __ALIGNED(4) rse_otp_area_info_t dm_area_info = {0};
 struct __ALIGNED(4) rse_otp_area_info_t dm_rotpk_area_info = {0};
@@ -114,11 +111,7 @@ struct otp_mapping_t{
 
     [PLAT_OTP_ID_BL1_2_IMAGE] = USER_AREA_MAPPING(bl1_patch, patch_data),
     [PLAT_OTP_ID_BL1_2_IMAGE_LEN] = USER_AREA_MAPPING(bl1_patch, patch_size),
-#ifdef RSE_OTP_HAS_BL1_MAIN_HASH
-    [PLAT_OTP_ID_BL1_2_IMAGE_HASH] = USER_AREA_MAPPING(bl1_main_hash, bl1_main_hash),
-#else
-    [PLAT_OTP_ID_BL1_2_IMAGE_HASH] = USER_AREA_MAPPING(bl1_patch, patch_data),
-#endif
+    [PLAT_OTP_ID_BL1_MAIN_IMAGE_HASH] = USER_AREA_MAPPING(bl1_patch, bl1_main_hash),
 
     [PLAT_OTP_ID_REPROVISIONING_BITS] = USER_AREA_MAPPING(dynamic, cm_reprovisioning),
     [PLAT_OTP_ID_CM_ROTPK_REPROVISIONING] = USER_AREA_MAPPING(dynamic, cm_rotpk_revocation),
@@ -305,11 +298,6 @@ static enum tfm_plat_err_t load_area_info(enum lcm_lcs_t lcs)
         bl1_patch_area_info = P_RSE_OTP_HEADER->bl1_patch_area_info;
         has_invalid_pointers =
             !P_RSE_OTP_BL1_PATCH_IS_VALID ? true : has_invalid_pointers;
-#ifdef RSE_OTP_HAS_BL1_MAIN_HASH
-        bl1_main_hash_area_info = P_RSE_OTP_HEADER->bl1_main_hash_area_info;
-        has_invalid_pointers =
-            !P_RSE_OTP_BL1_MAIN_HASH_IS_VALID ? true : has_invalid_pointers;
-#endif
 #ifdef RSE_OTP_HAS_DM_AREA
         dm_area_info = P_RSE_OTP_HEADER->dm_area_info;
         has_invalid_pointers =
@@ -357,20 +345,6 @@ static enum tfm_plat_err_t load_area_info(enum lcm_lcs_t lcs)
         rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
         return TFM_PLAT_ERR_OTP_INIT_BL1_PATCH_ZERO_COUNT_ERR;
     }
-
-#ifdef RSE_OTP_HAS_BL1_MAIN_HASH
-    bl1_main_hash_area_info = P_RSE_OTP_HEADER->bl1_main_hash_area_info;
-
-    err = rse_count_zero_bits((uint8_t *)&bl1_main_hash_area_info, sizeof(bl1_main_hash_area_info), &zero_count);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
-    }
-    if (zero_count != P_RSE_OTP_HEADER->bl1_main_hash_area_info_zero_count) {
-        FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_BL1_PATCH_ZERO_COUNT_ERR);
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
-        return TFM_PLAT_ERR_OTP_INIT_BL1_PATCH_ZERO_COUNT_ERR;
-    }
-#endif /* RSE_OTP_HAS_BL1_MAIN_HASH */
 
 #ifdef RSE_OTP_HAS_SOC_AREA
     err = rse_count_zero_bits((uint8_t *)&soc_area_info, sizeof(soc_area_info), &zero_count);
@@ -709,19 +683,6 @@ static enum tfm_plat_err_t write_zero_counts(enum lcm_lcs_t new_lcs)
             return err;
         }
 
-#if defined(RSE_OTP_HAS_BL1_MAIN_HASH)
-        err = rse_zc_region_write_zero_count(ZC_OTP_HEADER_BL1_MAIN_HASH_AREA);
-        if (err != TFM_PLAT_ERR_SUCCESS) {
-            return err;
-        }
-
-        bl1_main_hash_area_info.raw_data = P_RSE_OTP_HEADER->bl1_main_hash_area_info.raw_data;
-        err = rse_zc_region_write_zero_count(ZC_OTP_BL1_MAIN_HASH_AREA);
-        if (err != TFM_PLAT_ERR_SUCCESS) {
-            return err;
-        }
-#endif /* RSE_OTP_HAS_BL1_MAIN_HASH */
-
 #if defined(RSE_OTP_HAS_SOC_AREA)
         err = rse_zc_region_write_zero_count(ZC_OTP_HEADER_SOC_AREA);
         if (err != TFM_PLAT_ERR_SUCCESS) {
@@ -899,25 +860,6 @@ enum tfm_plat_err_t tfm_plat_otp_mini_init(void)
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_BL1_PATCH_ZERO_COUNT_ERR);
         return err;
     }
-
-#ifdef RSE_OTP_HAS_BL1_MAIN_HASH
-    err = rse_count_zero_bits((uint8_t *)&bl1_main_hash_area_info, sizeof(bl1_main_hash_area_info), &zero_count);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
-    }
-    if (zero_count != P_RSE_OTP_HEADER->bl1_main_hash_area_info_zero_count) {
-        FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_BL1_PATCH_ZERO_COUNT_ERR);
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
-        return TFM_PLAT_ERR_OTP_INIT_BL1_PATCH_ZERO_COUNT_ERR;
-    }
-
-    err = rse_zc_region_check_zero_count(ZC_OTP_BL1_MAIN_HASH_AREA, false);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
-        FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_BL1_PATCH_ZERO_COUNT_ERR);
-        return err;
-    }
-#endif
 
     setup_nv_counter_info();
 

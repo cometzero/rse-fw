@@ -81,7 +81,7 @@ enum tfm_plat_err_t rse_get_boot_state(uint8_t *state, size_t state_buf_len,
         }
     }
 
-    if (mask & RSE_BOOT_STATE_INCLUDE_BL1_2_HASH) {
+    if (mask & RSE_BOOT_STATE_INCLUDE_BL1_MAIN_HASH) {
         status = psa_hash_update(&hash_op, computed_bl1_main_hash, 32);
         if (status != PSA_SUCCESS) {
             return (enum tfm_plat_err_t)status;

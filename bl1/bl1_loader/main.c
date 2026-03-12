@@ -45,6 +45,16 @@
 
 #define REG32(addr) (*(volatile uint32_t *)(addr))
 
+#if RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG == 256
+#define RSE_BL1_MAIN_HASH_PSA_ALG PSA_ALG_SHA_256
+#elif RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG == 384
+#define RSE_BL1_MAIN_HASH_PSA_ALG PSA_ALG_SHA_384
+#elif RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG == 512
+#define RSE_BL1_MAIN_HASH_PSA_ALG PSA_ALG_SHA_512
+#else
+#error Unsupported RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG
+#endif
+
 #define DMA350_CH_REG(channel_idx, reg) \
     REG32(DMA_350_BASE_S + 0x1000 + 0x100 * (channel_idx) + offsetof(DMACH_TypeDef, reg))
 
@@ -129,10 +139,9 @@ static void bl1_loader_panic(void)
 }
 
 static enum lcm_lcs_t bl1_loader_lcs = LCM_LCS_INVALID;
-static uint8_t bl1_main_hash[48];
-static size_t bl1_main_hash_size;
+static uint8_t bl1_main_hash[RSE_OTP_CONFIG_BL1_MAIN_HASH_SIZE];
 #ifdef RSE_OTP_HAS_BL1_MAIN_HASH
-static uint32_t hash_sram_area[RSE_OTP_BL1_MAIN_HASH_SIZE / sizeof(uint32_t)];
+static uint32_t hash_sram_area[RSE_OTP_CONFIG_BL1_MAIN_HASH_SIZE / sizeof(uint32_t)];
 #endif
 
 struct bl1_main_hash_desc_t {
@@ -143,13 +152,22 @@ struct bl1_main_hash_desc_t {
     enum tfm_plat_err_t mismatch_err;
 };
 
-static bool read_u32_from_buf(volatile const uint8_t *buf, size_t len, size_t offset, uint32_t *out)
+struct rse_bl1_patch_t {
+    uint32_t offset;
+    uint32_t size;
+    uint8_t data[];
+};
+
+static bool read_patch_header_from_buf(volatile const uint8_t *buf,
+                                       size_t len,
+                                       size_t offset,
+                                       struct rse_bl1_patch_t *patch)
 {
-    if (offset + sizeof(uint32_t) > len) {
+    if (offset + offsetof(struct rse_bl1_patch_t, data) > len) {
         return false;
     }
 
-    memcpy(out, (const uint8_t *)buf + offset, sizeof(uint32_t));
+    memcpy(patch, (const uint8_t *)buf + offset, offsetof(struct rse_bl1_patch_t, data));
     return true;
 }
 
@@ -158,7 +176,7 @@ static enum tfm_plat_err_t apply_bl1_patches(void)
     volatile const struct rse_otp_bl1_patch_area_t *patch_area = P_RSE_OTP_BL1_PATCH;
     volatile const uint8_t *data;
     size_t remaining, cursor;
-    uint32_t offset, size;
+    struct rse_bl1_patch_t patch;
 
     if (!P_RSE_OTP_BL1_PATCH_IS_VALID) {
         ERROR("BL1_loader: BL1 patch area info invalid\n");
@@ -182,37 +200,37 @@ static enum tfm_plat_err_t apply_bl1_patches(void)
 
     cursor = 0;
     while (cursor < remaining) {
-
-        if (!read_u32_from_buf(data, remaining, cursor, &offset) ||
-            !read_u32_from_buf(data, remaining, cursor + sizeof(uint32_t), &size)) {
+        if (!read_patch_header_from_buf(data, remaining, cursor, &patch)) {
             ERROR("BL1_loader: BL1 patch header truncated\n");
             FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_PATCH_HEADER_TRUNCATED);
             return TFM_PLAT_ERR_BL1_LOADER_PATCH_HEADER_TRUNCATED;
         }
-        cursor += sizeof(uint32_t) * 2;
+        cursor += offsetof(struct rse_bl1_patch_t, data);
 
-        if (size == 0) {
+        if (patch.size == 0) {
             ERROR("BL1_loader: BL1 patch size is zero\n");
             FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_PATCH_SIZE_ZERO);
             return TFM_PLAT_ERR_BL1_LOADER_PATCH_SIZE_ZERO;
         }
 
-        if (offset > BL1_MAIN_ROM_SIZE || size > BL1_MAIN_ROM_SIZE ||
-            (offset + size) > BL1_MAIN_ROM_SIZE) {
+        if (patch.offset > BL1_MAIN_ROM_SIZE || patch.size > BL1_MAIN_ROM_SIZE ||
+            (patch.offset + patch.size) > BL1_MAIN_ROM_SIZE) {
             ERROR("BL1_loader: BL1 patch out of range offset=0x%08x size=0x%08x\n",
-                  offset, size);
+                  patch.offset, patch.size);
             FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_PATCH_OUT_OF_RANGE);
             return TFM_PLAT_ERR_BL1_LOADER_PATCH_OUT_OF_RANGE;
         }
 
-        if (cursor + size > remaining) {
+        if (cursor + patch.size > remaining) {
             ERROR("BL1_loader: BL1 patch data truncated\n");
             FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_PATCH_DATA_TRUNCATED);
             return TFM_PLAT_ERR_BL1_LOADER_PATCH_DATA_TRUNCATED;
         }
 
-        memcpy((uint8_t *)BL1_MAIN_CODE_START + offset, (const uint8_t *)data + cursor, size);
-        cursor += size;
+        memcpy((uint8_t *)BL1_MAIN_CODE_START + patch.offset,
+               (const uint8_t *)data + cursor,
+               patch.size);
+        cursor += patch.size;
     }
 
     EXTRA_BL1_LOG_INFO("BL1_loader: BL1 patches applied\n");
@@ -234,20 +252,29 @@ static enum tfm_plat_err_t get_hash_non_cm(struct bl1_main_hash_desc_t *expected
 {
     enum lcm_error_t lcm_err;
     uint8_t *expected_hash_ptr = (uint8_t *)hash_sram_area;
+    const struct rse_otp_area_info_t expected_hash_area_info = rse_get_bl1_main_hash_area_info();
+    size_t expected_hash_size = expected_hash_area_info.size;
 
     EXTRA_BL1_LOG_INFO("BL1_loader: bl1_main_hash area valid=%d offset=0x%08x size=0x%08x\n",
-                       (int)P_RSE_OTP_BL1_MAIN_HASH_IS_VALID,
-                       (unsigned)P_RSE_OTP_HEADER->bl1_main_hash_area_info.offset,
-                       (unsigned)P_RSE_OTP_HEADER->bl1_main_hash_area_info.size);
+                       (int)rse_bl1_main_hash_area_is_valid(),
+                       (unsigned)expected_hash_area_info.offset,
+                       (unsigned)expected_hash_area_info.size);
 
-    if (!P_RSE_OTP_BL1_MAIN_HASH_IS_VALID) {
+    if (!rse_bl1_main_hash_area_is_valid()) {
         ERROR("BL1_loader: BL1 main hash area info invalid\n");
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_NON_CM_HASH_AREA_INFO_INVALID);
         return TFM_PLAT_ERR_BL1_LOADER_NON_CM_HASH_AREA_INFO_INVALID;
     }
 
-    lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_BL1_MAIN_HASH->bl1_main_hash),
-                           sizeof(hash_sram_area), expected_hash_ptr);
+    if (expected_hash_size > sizeof(hash_sram_area)) {
+        ERROR("BL1_loader: BL1 main hash area too large 0x%08lx\n",
+              (unsigned long)expected_hash_size);
+        FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_HASH_TOO_LARGE);
+        return TFM_PLAT_ERR_BL1_LOADER_HASH_TOO_LARGE;
+    }
+
+    lcm_err = lcm_otp_read(&LCM_DEV_S, expected_hash_area_info.offset,
+                           expected_hash_size, expected_hash_ptr);
     if (lcm_err != LCM_ERROR_NONE) {
         ERROR("BL1_loader: Failed to read BL1 main hash from OTP %d\n", lcm_err);
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_NON_CM_HASH_READ_FAILED);
@@ -255,7 +282,7 @@ static enum tfm_plat_err_t get_hash_non_cm(struct bl1_main_hash_desc_t *expected
     }
 
     expected_hash->ptr = expected_hash_ptr;
-    expected_hash->size = sizeof(hash_sram_area);
+    expected_hash->size = expected_hash_size;
     expected_hash->name = "non-CM";
     expected_hash->size_mismatch_err = TFM_PLAT_ERR_BL1_LOADER_NON_CM_HASH_SIZE_MISMATCH;
     expected_hash->mismatch_err = TFM_PLAT_ERR_BL1_LOADER_NON_CM_HASH_MISMATCH;
@@ -299,6 +326,8 @@ static enum tfm_plat_err_t verify_bl1_main(void)
 {
     enum tfm_plat_err_t plat_err;
     psa_status_t status;
+    size_t actual_hash_size;
+    uint32_t bl1_main_patch_version = 0;
     const enum lcm_lcs_t lcs = bl1_loader_lcs;
     struct bl1_main_hash_desc_t expected_hash;
 
@@ -310,23 +339,23 @@ static enum tfm_plat_err_t verify_bl1_main(void)
     __DSB();
     __ISB();
 
-    status = psa_hash_compute(PSA_ALG_SHA_384,
+    status = psa_hash_compute(RSE_BL1_MAIN_HASH_PSA_ALG,
                               (const uint8_t *)BL1_MAIN_CODE_START,
                               BL1_MAIN_ROM_SIZE,
                               bl1_main_hash,
                               sizeof(bl1_main_hash),
-                              &bl1_main_hash_size);
+                              &actual_hash_size);
     EXTRA_BL1_LOG_INFO("BL1_loader: hash status=%d out_size=0x%08lx\n",
-                       status, (unsigned long)bl1_main_hash_size);
+                       status, (unsigned long)actual_hash_size);
     if (status != PSA_SUCCESS) {
         ERROR("BL1_loader: BL1 main hash compute failed %d\n", status);
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_HASH_COMPUTE_FAILED);
         return TFM_PLAT_ERR_BL1_LOADER_HASH_COMPUTE_FAILED;
     }
 
-    if (bl1_main_hash_size != sizeof(bl1_main_hash)) {
+    if (actual_hash_size != sizeof(bl1_main_hash)) {
         ERROR("BL1_loader: BL1 main hash size mismatch %lu\n",
-              (unsigned long)bl1_main_hash_size);
+              (unsigned long)actual_hash_size);
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_HASH_SIZE_MISMATCH);
         return TFM_PLAT_ERR_BL1_LOADER_HASH_SIZE_MISMATCH;
     }
@@ -336,21 +365,31 @@ static enum tfm_plat_err_t verify_bl1_main(void)
         return plat_err;
     }
 
-    plat_err = compare_hash(bl1_main_hash, bl1_main_hash_size, &expected_hash);
+    plat_err = compare_hash(bl1_main_hash, sizeof(bl1_main_hash), &expected_hash);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
 
     EXTRA_BL1_LOG_INFO("BL1_loader: BL1 main hash verified\n");
 
-    if (bl1_main_hash_size <= sizeof(RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash)) {
+    if (lcs != LCM_LCS_CM) {
+        if (!P_RSE_OTP_BL1_PATCH_IS_VALID) {
+            ERROR("BL1_loader: BL1 patch area info invalid\n");
+            FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_PATCH_AREA_INFO_INVALID);
+            return TFM_PLAT_ERR_BL1_LOADER_PATCH_AREA_INFO_INVALID;
+        }
+
+        bl1_main_patch_version = P_RSE_OTP_BL1_PATCH->patch_version;
+    }
+
+    if (sizeof(bl1_main_hash) <= sizeof(RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash)) {
         memcpy(RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash,
-               bl1_main_hash, bl1_main_hash_size);
-        RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_size = bl1_main_hash_size;
+               bl1_main_hash, sizeof(bl1_main_hash));
         RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_valid = true;
+        RSE_PERSISTENT_DATA->bl1_data.bl1_main_patch_version = bl1_main_patch_version;
     } else {
-        RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_size = 0;
         RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_valid = false;
+        RSE_PERSISTENT_DATA->bl1_data.bl1_main_patch_version = 0;
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_HASH_TOO_LARGE);
         return TFM_PLAT_ERR_BL1_LOADER_HASH_TOO_LARGE;
     }
@@ -399,7 +438,6 @@ static enum tfm_plat_err_t bl1_loader_prepare_bl1_main(void)
         enum tfm_plat_err_t zc_err;
 
         bl1_patch_area_info = P_RSE_OTP_HEADER->bl1_patch_area_info;
-        bl1_main_hash_area_info = P_RSE_OTP_HEADER->bl1_main_hash_area_info;
         zc_err = rse_zc_region_check_zero_count(RSE_BL1_PATCH_ZC_REGION, false);
         if (zc_err != TFM_PLAT_ERR_SUCCESS) {
             ERROR("BL1_loader: BL1 patch area zero-count check failed 0x%08x\n", zc_err);
@@ -452,7 +490,7 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
 
     rse_setup_persistent_data();
     RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_valid = false;
-    RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_size = 0;
+    RSE_PERSISTENT_DATA->bl1_data.bl1_main_patch_version = 0;
 
     /* Apply debug enablement vector and invalidate HW keys if required. */
     plat_err = b1_1_platform_debug_init();

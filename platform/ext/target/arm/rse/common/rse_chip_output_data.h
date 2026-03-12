@@ -50,7 +50,7 @@ __PACKED_STRUCT rse_chip_output_data_fields_t {
     uint32_t soc_die_id;                              /*!< SoC die ID */
     uint8_t  rak_pub[RSE_COD_RAK_PUB_SIZE];           /*!< Public component of RAK key */
     uint32_t cm_prov_blob_version;                    /*!< CM provisioning blob version */
-    uint8_t  bl1_2_hash[RSE_OTP_BL1_2_HASH_SIZE];     /*!< Hash of BL1-2 */
+    uint8_t  bl1_main_hash[RSE_OTP_BL1_MAIN_HASH_SIZE]; /*!< Hash of BL1-Main */
     uint8_t  dma_ics_hash[RSE_COD_DMA_ICS_HASH_SIZE]; /*!< Hash of the DMA ICS in OTP */
 };
 

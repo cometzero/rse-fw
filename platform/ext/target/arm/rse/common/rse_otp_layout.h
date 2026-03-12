@@ -56,10 +56,6 @@ __PACKED_STRUCT rse_otp_header_area_t {
     uint32_t cm_area_info_zero_count;
     struct rse_otp_area_info_t bl1_patch_area_info;
     uint32_t bl1_patch_area_info_zero_count;
-#ifdef RSE_OTP_HAS_BL1_MAIN_HASH
-    struct rse_otp_area_info_t bl1_main_hash_area_info;
-    uint32_t bl1_main_hash_area_info_zero_count;
-#endif
     struct rse_otp_area_info_t dm_area_info;
     uint32_t dm_area_info_zero_count;
     struct rse_otp_area_info_t dynamic_area_info;
@@ -155,29 +151,10 @@ __PACKED_STRUCT rse_otp_cm_area_t {
 __PACKED_STRUCT rse_otp_bl1_patch_area_t {
     uint32_t zero_count;
     uint32_t patch_size;
+    uint32_t patch_version;
+    uint8_t bl1_main_hash[RSE_OTP_CONFIG_BL1_MAIN_HASH_SIZE];
     uint8_t patch_data[RSE_OTP_BL1_PATCH_MAX_SIZE];
 };
-
-__PACKED_STRUCT rse_otp_bl1_2_area_t {
-    uint32_t zero_count;
-    uint32_t bl1_2_size;
-    uint32_t version;
-    uint8_t bl1_2_hash[RSE_OTP_BL1_2_HASH_SIZE];
-
-#ifdef RSE_OTP_BL1_2_SUBPLATFORM_ITEMS
-    struct rse_otp_subplatform_bl1_2_area_t subplatform;
-#endif
-
-    /* Reuse legacy BL1_2 payload slot to carry BL1 patch data */
-    struct rse_otp_bl1_patch_area_t bl1_2;
-};
-
-#ifdef RSE_OTP_HAS_BL1_MAIN_HASH
-__PACKED_STRUCT rse_otp_bl1_main_hash_area_t {
-    uint32_t zero_count;
-    uint8_t bl1_main_hash[RSE_OTP_BL1_MAIN_HASH_SIZE];
-};
-#endif
 
 struct rse_otp_dm_rotpk_area_t {
     uint32_t zero_count;

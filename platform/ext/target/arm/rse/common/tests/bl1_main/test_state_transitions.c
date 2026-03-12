@@ -6,6 +6,8 @@
  */
 
 
+#include <stddef.h>
+
 #include "test_state_transitions.h"
 
 #include "cc3xx_drv.h"
@@ -16,6 +18,16 @@
 #include "tfm_plat_otp.h"
 #include "rse_otp_layout.h"
 #include "tfm_hal_platform.h"
+
+#if RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG == 256
+#define RSE_TEST_BL1_MAIN_HASH_PSA_ALG PSA_ALG_SHA_256
+#elif RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG == 384
+#define RSE_TEST_BL1_MAIN_HASH_PSA_ALG PSA_ALG_SHA_384
+#elif RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG == 512
+#define RSE_TEST_BL1_MAIN_HASH_PSA_ALG PSA_ALG_SHA_512
+#else
+#error Unsupported RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG
+#endif
 
 void rse_test_virgin_to_tci_or_pci(struct test_result_t *ret)
 {
@@ -79,22 +91,11 @@ static enum tfm_plat_err_t setup_otp_area_infos(void)
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }
-
-    offset += sizeof(struct rse_otp_bl1_patch_area_t);
-    struct rse_otp_area_info_t bl1_main_hash_area_info = {
-        .offset = offset,
-        .size = sizeof(struct rse_otp_bl1_main_hash_area_t),
-    };
-    lcm_err = lcm_otp_write(&LCM_DEV_S, offsetof(struct rse_otp_header_area_t, bl1_main_hash_area_info),
-                            sizeof(bl1_main_hash_area_info), (uint8_t *)&bl1_main_hash_area_info);
-    if (lcm_err != LCM_ERROR_NONE) {
-        return (enum tfm_plat_err_t)lcm_err;
-    }
 #else
-    struct rse_otp_area_info_t bl1_2_area_info = { .offset = offset,
-                                                   .size = sizeof(struct rse_otp_bl1_2_area_t) };
-    lcm_err = lcm_otp_write(&LCM_DEV_S, offsetof(struct rse_otp_header_area_t, bl1_2_area_info),
-                            sizeof(bl1_2_area_info), (uint8_t *)&bl1_2_area_info);
+    struct rse_otp_area_info_t bl1_patch_area_info = { .offset = offset,
+                                                       .size = sizeof(struct rse_otp_bl1_patch_area_t) };
+    lcm_err = lcm_otp_write(&LCM_DEV_S, offsetof(struct rse_otp_header_area_t, bl1_patch_area_info),
+                            sizeof(bl1_patch_area_info), (uint8_t *)&bl1_patch_area_info);
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }
@@ -110,11 +111,7 @@ static enum tfm_plat_err_t setup_otp_area_infos(void)
     }
 
 #ifndef OTP_CONFIG_DM_SETS_DM_AND_DYNAMIC_AREA_SIZE
-#ifdef RSE_BL1_LOADER
-    offset += sizeof(struct rse_otp_bl1_main_hash_area_t);
-#else
-    offset += sizeof(struct rse_otp_bl1_2_area_t);
-#endif
+    offset += sizeof(struct rse_otp_bl1_patch_area_t);
     struct rse_otp_area_info_t dm_area_info = { .offset = offset,
                                                 .size = sizeof(struct rse_otp_dm_area_t) };
     lcm_err = lcm_otp_write(&LCM_DEV_S, offsetof(struct rse_otp_header_area_t, dm_area_info),
@@ -137,32 +134,31 @@ static enum tfm_plat_err_t setup_otp_area_infos(void)
 }
 
 #ifdef RSE_BL1_LOADER
-static enum tfm_plat_err_t setup_bl1_main_hash_area(void)
+static enum tfm_plat_err_t setup_bl1_patch_area(void)
 {
-    struct rse_otp_bl1_main_hash_area_t bl1_main_hash_area = {0};
+    struct rse_otp_bl1_patch_area_t bl1_patch_area = {0};
     enum lcm_error_t lcm_err;
     psa_status_t status;
     size_t hash_size;
-    uint32_t bl1_main_hash_area_offset;
+    uint32_t bl1_patch_area_offset;
 
-    bl1_main_hash_area_offset = sizeof(struct rse_otp_header_area_t) +
-                                sizeof(struct rse_otp_cm_area_t) +
-                                sizeof(struct rse_otp_bl1_patch_area_t);
+    bl1_patch_area_offset = sizeof(struct rse_otp_header_area_t) +
+                            sizeof(struct rse_otp_cm_area_t);
 
-    status = psa_hash_compute(PSA_ALG_SHA_384,
+    status = psa_hash_compute(RSE_TEST_BL1_MAIN_HASH_PSA_ALG,
                               (const uint8_t *)BL1_MAIN_CODE_START,
                               BL1_MAIN_ROM_SIZE,
-                              bl1_main_hash_area.bl1_main_hash,
-                              sizeof(bl1_main_hash_area.bl1_main_hash),
+                              bl1_patch_area.bl1_main_hash,
+                              sizeof(bl1_patch_area.bl1_main_hash),
                               &hash_size);
-    if (status != PSA_SUCCESS || hash_size != sizeof(bl1_main_hash_area.bl1_main_hash)) {
+    if (status != PSA_SUCCESS || hash_size != sizeof(bl1_patch_area.bl1_main_hash)) {
         return (enum tfm_plat_err_t)status;
     }
 
     lcm_err = lcm_otp_write(&LCM_DEV_S,
-                            bl1_main_hash_area_offset,
-                            sizeof(bl1_main_hash_area),
-                            (uint8_t *)&bl1_main_hash_area);
+                            bl1_patch_area_offset,
+                            sizeof(bl1_patch_area),
+                            (uint8_t *)&bl1_patch_area);
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }
@@ -189,9 +185,9 @@ void rse_test_cm_to_dm(struct test_result_t *ret)
     }
 
 #ifdef RSE_BL1_LOADER
-    plat_err = setup_bl1_main_hash_area();
+    plat_err = setup_bl1_patch_area();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        TEST_FAIL("Setup BL1 main hash area failed");
+        TEST_FAIL("Setup BL1 patch area failed");
         return;
     }
 #endif

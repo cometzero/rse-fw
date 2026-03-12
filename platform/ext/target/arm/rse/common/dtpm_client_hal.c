@@ -149,7 +149,7 @@ static enum tfm_plat_err_t get_arm_otp_code(struct security_config *security_con
 
     security_config->pcr_index = 1;
 
-    err = tfm_plat_otp_read(PLAT_OTP_ID_BL1_2_IMAGE_HASH, sizeof(otp_read_buffer),
+    err = tfm_plat_otp_read(PLAT_OTP_ID_BL1_MAIN_IMAGE_HASH, sizeof(otp_read_buffer),
                             (uint8_t *)otp_read_buffer);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;

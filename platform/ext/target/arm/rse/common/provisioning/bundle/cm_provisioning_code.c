@@ -19,6 +19,7 @@
 #include "rse_provisioning_message_handler.h"
 #include "rse_soc_uid.h"
 #include "tfm_plat_nv_counters.h"
+#include <stddef.h>
 
 /* Non secret provisioning values are placed directly after the
  * blob code DATA section
@@ -226,24 +227,6 @@ enum tfm_plat_err_t do_cm_provision(void) {
         return (enum tfm_plat_err_t)lcm_err;
     }
 
-#ifdef RSE_OTP_HAS_BL1_MAIN_HASH
-    struct rse_otp_area_info_t bl1_main_hash_area_info = values->bl1_main_hash_area_info;
-    if (bl1_main_hash_area_info.size == 0) {
-        bl1_main_hash_area_info.offset =
-            bl1_patch_area_info.offset + bl1_patch_area_info.size;
-        bl1_main_hash_area_info.size = sizeof(struct rse_otp_bl1_main_hash_area_t);
-    }
-    INFO("Writing BL1 main hash area info (offset=0x%08x size=0x%08x)\n",
-         bl1_main_hash_area_info.offset, bl1_main_hash_area_info.size);
-    lcm_err = lcm_otp_write(&LCM_DEV_S,
-                            offsetof(struct rse_otp_header_area_t, bl1_main_hash_area_info),
-                            sizeof(bl1_main_hash_area_info),
-                            (uint8_t *)&bl1_main_hash_area_info);
-    if (lcm_err != LCM_ERROR_NONE) {
-        return (enum tfm_plat_err_t)lcm_err;
-    }
-#endif
-
     INFO("Writing SOC area info\n");
     struct rse_otp_area_info_t soc_area_info = {
         .offset = RSE_OTP_SIZE - sizeof(struct rse_otp_soc_area_t),
@@ -281,19 +264,10 @@ enum tfm_plat_err_t do_cm_provision(void) {
 
     INFO("Writing BL1 patch values\n");
     lcm_err = lcm_otp_write(&LCM_DEV_S, bl1_patch_area_info.offset,
-                            sizeof(values->bl1_patch.bl1_2), (uint8_t *)(&values->bl1_patch.bl1_2));
+                            sizeof(values->bl1_patch), (uint8_t *)(&values->bl1_patch));
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }
-
-#ifdef RSE_OTP_HAS_BL1_MAIN_HASH
-    INFO("Writing BL1 main hash values\n");
-    lcm_err = lcm_otp_write(&LCM_DEV_S, bl1_main_hash_area_info.offset,
-                            sizeof(values->bl1_main_hash), (uint8_t *)(&values->bl1_main_hash));
-    if (lcm_err != LCM_ERROR_NONE) {
-        return (enum tfm_plat_err_t)lcm_err;
-    }
-#endif
 
     /* Generate the HUK */
     (void)bl1_random_generate_fast((uint8_t *)generated_key_buf, sizeof(generated_key_buf));

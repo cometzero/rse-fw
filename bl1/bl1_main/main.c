@@ -126,25 +126,24 @@ static void collect_bl1_main_measurement(void)
         return;
     }
 
-    if (RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_size >
-        sizeof(RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash)) {
-        WARN("BL1 main: BL1 main hash size invalid\n");
-        RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_valid = false;
-        RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_size = 0;
-        return;
-    }
-
-    bl1_main_metadata.signer_id_size = RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_size;
+    bl1_main_metadata.signer_id_size = sizeof(RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash);
+    /* Use the OTP patch version as the BL1 main measurement revision */
+    bl1_main_metadata.sw_version = (struct boot_measurement_version){
+        TFM_BL1_MAIN_VERSION_MAJOR,
+        TFM_BL1_MAIN_VERSION_MINOR,
+        (uint16_t)(RSE_PERSISTENT_DATA->bl1_data.bl1_main_patch_version & 0xFFu),
+        0,
+    };
 
     if (boot_store_measurement(BOOT_MEASUREMENT_SLOT_BL1_2,
                                RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash,
-                               RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_size,
+                               sizeof(RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash),
                                &bl1_main_metadata, true)) {
         WARN("Failed to store boot measurement of BL1 main\n");
     }
 
     RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_valid = false;
-    RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_size = 0;
+    RSE_PERSISTENT_DATA->bl1_data.bl1_main_patch_version = 0;
 }
 
 static fih_ret add_signer_measurement(uint8_t *rotpk_hash, size_t rotpk_hash_size)

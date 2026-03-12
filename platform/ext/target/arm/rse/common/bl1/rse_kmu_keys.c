@@ -16,11 +16,7 @@
 #include "bl1_crypto.h"
 #include "psa/crypto.h"
 
-#ifdef RSE_BL1_LOADER
 #define RSE_BOOT_STATE_INCLUDE_BL1_HASH RSE_BOOT_STATE_INCLUDE_BL1_MAIN_HASH
-#else
-#define RSE_BOOT_STATE_INCLUDE_BL1_HASH RSE_BOOT_STATE_INCLUDE_BL1_2_HASH
-#endif /* RSE_BL1_LOADER */
 
 static const struct kmu_key_export_config_t aes_key0_export_config = {
     .export_address = CC3XX_BASE_S + 0x400, /* CC3XX AES_KEY_0 register */

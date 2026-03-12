@@ -747,7 +747,7 @@ enum tfm_plat_err_t tfm_plat_otp_read(enum tfm_otp_element_id_t id,
     case PLAT_OTP_ID_KEY_BL2_ENCRYPTION:
         return otp_read(otp->bl2_encryption_key,
                         sizeof(otp->bl2_encryption_key), out_len, out);
-    case PLAT_OTP_ID_BL1_2_IMAGE_HASH:
+    case PLAT_OTP_ID_BL1_MAIN_IMAGE_HASH:
         return otp_read(otp->bl1_2_image_hash,
                         sizeof(otp->bl1_2_image_hash), out_len, out);
     case PLAT_OTP_ID_BL1_2_IMAGE:
@@ -983,7 +983,7 @@ enum tfm_plat_err_t tfm_plat_otp_write(enum tfm_otp_element_id_t id,
         return otp_write(otp->bl2_encryption_key,
                          sizeof(otp->bl2_encryption_key), in_len, in,
                          (uint8_t*)&otp->bl2_encryption_key_zero_bits);
-    case PLAT_OTP_ID_BL1_2_IMAGE_HASH:
+    case PLAT_OTP_ID_BL1_MAIN_IMAGE_HASH:
         return otp_write(otp->bl1_2_image_hash,
                          sizeof(otp->bl1_2_image_hash), in_len, in,
                          (uint8_t*)&otp->bl1_2_image_hash_zero_bits);
@@ -1109,7 +1109,7 @@ enum tfm_plat_err_t tfm_plat_otp_get_size(enum tfm_otp_element_id_t id,
     case PLAT_OTP_ID_KEY_BL2_ENCRYPTION:
         *size = sizeof(otp->bl2_encryption_key);
         break;
-    case PLAT_OTP_ID_BL1_2_IMAGE_HASH:
+    case PLAT_OTP_ID_BL1_MAIN_IMAGE_HASH:
         *size = sizeof(otp->bl1_2_image_hash);
         break;
     case PLAT_OTP_ID_BL1_2_IMAGE:

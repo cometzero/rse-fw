@@ -21,9 +21,6 @@ extern struct rse_otp_area_info_t cm_area_info;
 extern struct rse_otp_area_info_t cm_rotpk_area_info;
 #endif
 extern struct rse_otp_area_info_t bl1_patch_area_info;
-#ifdef RSE_OTP_HAS_BL1_MAIN_HASH
-extern struct rse_otp_area_info_t bl1_main_hash_area_info;
-#endif
 #ifdef RSE_OTP_HAS_DM_AREA
 extern struct rse_otp_area_info_t dm_area_info;
 extern struct rse_otp_area_info_t dm_rotpk_area_info;
@@ -81,13 +78,39 @@ static inline volatile const void *__get_area_info_ptr(const struct rse_otp_area
 #define AREA_PTR_VALID(name) \
     (__area_ptr_is_valid(&name ## _area_info))
 
-#define P_RSE_OTP_CM_IS_VALID       AREA_PTR_VALID(cm)
-#define P_RSE_OTP_BL1_2_IS_VALID    AREA_PTR_VALID(bl1_2)
+#define RSE_OTP_BL1_MAIN_HASH_OFFSET_IN_PATCH \
+    offsetof(struct rse_otp_bl1_patch_area_t, bl1_main_hash)
+#define RSE_OTP_BL1_MAIN_HASH_SIZE_IN_PATCH \
+    sizeof(((struct rse_otp_bl1_patch_area_t *)(0))->bl1_main_hash)
+
+static inline struct rse_otp_area_info_t rse_get_bl1_main_hash_area_info(void)
+{
+    struct rse_otp_area_info_t area_info = {0};
+
+    if (!AREA_PTR_VALID(bl1_patch) ||
+        bl1_patch_area_info.size <
+            (RSE_OTP_BL1_MAIN_HASH_OFFSET_IN_PATCH + RSE_OTP_BL1_MAIN_HASH_SIZE_IN_PATCH)) {
+        return area_info;
+    }
+
+    area_info.offset = bl1_patch_area_info.offset + RSE_OTP_BL1_MAIN_HASH_OFFSET_IN_PATCH;
+    area_info.size = RSE_OTP_BL1_MAIN_HASH_SIZE_IN_PATCH;
+
+    return area_info;
+}
+
+static inline bool rse_bl1_main_hash_area_is_valid(void)
+{
+    struct rse_otp_area_info_t area_info = rse_get_bl1_main_hash_area_info();
+
+    return __area_ptr_is_valid(&area_info);
+}
+
+#define P_RSE_OTP_CM_IS_VALID        AREA_PTR_VALID(cm)
 #define P_RSE_OTP_BL1_PATCH_IS_VALID AREA_PTR_VALID(bl1_patch)
-#define P_RSE_OTP_BL1_MAIN_HASH_IS_VALID AREA_PTR_VALID(bl1_main_hash)
-#define P_RSE_OTP_DM_IS_VALID       AREA_PTR_VALID(dm)
-#define P_RSE_OTP_DYNAMIC_IS_VALID  AREA_PTR_VALID(dynamic)
-#define P_RSE_OTP_SOC_IS_VALID      AREA_PTR_VALID(soc)
+#define P_RSE_OTP_DM_IS_VALID        AREA_PTR_VALID(dm)
+#define P_RSE_OTP_DYNAMIC_IS_VALID   AREA_PTR_VALID(dynamic)
+#define P_RSE_OTP_SOC_IS_VALID       AREA_PTR_VALID(soc)
 
 #define P_RSE_OTP_CM_ROTPK_IS_VALID AREA_PTR_VALID(cm_rotpk)
 #define P_RSE_OTP_DM_ROTPK_IS_VALID AREA_PTR_VALID(dm_rotpk)
@@ -101,7 +124,7 @@ static inline volatile const void *__get_area_info_ptr(const struct rse_otp_area
  *
  * \param name The name of the OTP area to check. Valid values include:
  *        - \c CM
- *        - \c BL1_2
+ *        - \c BL1_PATCH
  *        - \c DM
  *        - \c DYNAMIC
  *        - \c SOC
@@ -118,9 +141,7 @@ static inline volatile const void *__get_area_info_ptr(const struct rse_otp_area
 #define P_RSE_OTP_HEADER   ((volatile struct rse_otp_header_area_t *)(OTP_BASE_S))
 
 #define P_RSE_OTP_CM                AREA_PTR(cm)
-#define P_RSE_OTP_BL1_2             AREA_PTR(bl1_2)
 #define P_RSE_OTP_BL1_PATCH         AREA_PTR(bl1_patch)
-#define P_RSE_OTP_BL1_MAIN_HASH     AREA_PTR(bl1_main_hash)
 #define P_RSE_OTP_DM                AREA_PTR(dm)
 #define P_RSE_OTP_DYNAMIC           AREA_PTR(dynamic)
 #define P_RSE_OTP_SOC               AREA_PTR(soc)

@@ -372,7 +372,8 @@ if (TFM_DUMMY_PROVISIONING)
 
     if (RSE_OTP_HAS_BL1_MAIN_HASH)
         list(APPEND CM_BUNDLE_SCRIPT_ARGS
-            --non_secret_cm:bl1_main_hash.bl1_main_hash=${CMAKE_BINARY_DIR}/bin/bl1_main_hash.bin
+            --non_secret_cm:bl1_patch.bl1_main_hash=${CMAKE_BINARY_DIR}/bin/bl1_main_hash.bin
+            --non_secret_cm:bl1_patch.patch_version=${TFM_BL1_MAIN_PATCH_VERSION}
         )
     endif()
 

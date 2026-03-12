@@ -40,4 +40,10 @@
 #error "RSE ID provisioning requires RSE_OTP_HAS_RSE_ID"
 #endif
 
+#if (RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG != 256) && \
+    (RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG != 384) && \
+    (RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG != 512)
+#error "RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG must be 256, 384 or 512"
+#endif
+
 #endif /* __RSE_OTP_CHECK_CONFIG_H__ */

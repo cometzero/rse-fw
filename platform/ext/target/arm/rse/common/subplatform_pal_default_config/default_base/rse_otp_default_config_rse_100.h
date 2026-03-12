@@ -15,6 +15,7 @@
 
 #define RSE_OTP_CONFIG_MAX_SIZE_OF_THREE(_a, _b, _c) \
     ((_a) > (_b) ? ((_a) > (_c) ? (_a) : (_c)) : ((_b) > (_c) ? (_b) : (_c)))
+#define RSE_OTP_CONFIG_HASH_SIZE_FROM_DIGEST_BITS(_bits) ((_bits) / 8)
 
 #define RSE_OTP_SIZE 16384
 
@@ -26,8 +27,6 @@
 #define RSE_OTP_HAS_DYNAMIC_AREA
 #define RSE_OTP_HAS_KRTL_USAGE_COUNTER
 #define RSE_OTP_HAS_LFT_COUNTER
-#ifdef RSE_BL1_LOADER
-#endif /* RSE_BL1_LOADER */
 /* TRNG/Entropy related parameters */
 #define RSE_OTP_HAS_CC_TRNG_CONFIG
 
@@ -75,20 +74,16 @@
 #define RSE_OTP_CM_RESERVED_SIZE 4
 #define RSE_OTP_COD_CMAC_SIZE 16
 
-/* The following options control the BL1_2 area, and can be changed without
+/* The following options control the BL1_Patch area, and can be changed without
  * altering the ROM.
  */
 #define RSE_OTP_BL1_PATCH_MAX_SIZE 0x100
-#ifdef RSE_BL1_LOADER
-#define RSE_OTP_BL1_2_MAX_SIZE 0
-#ifndef RSE_OTP_HAS_BL1_MAIN_HASH
-#define RSE_OTP_HAS_BL1_MAIN_HASH
+#ifndef RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG
+#define RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG 384
 #endif
-#define RSE_OTP_BL1_MAIN_HASH_SIZE 48
-#else
-#define RSE_OTP_BL1_2_MAX_SIZE 8192
-#endif /* RSE_BL1_LOADER */
-#define RSE_OTP_BL1_2_HASH_SIZE 48
+#define RSE_OTP_CONFIG_BL1_MAIN_HASH_SIZE \
+    RSE_OTP_CONFIG_HASH_SIZE_FROM_DIGEST_BITS(RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG)
+#define RSE_OTP_BL1_MAIN_HASH_SIZE RSE_OTP_CONFIG_BL1_MAIN_HASH_SIZE
 
 /* The following options control the DM area, and can be changed without
  * altering the ROM.

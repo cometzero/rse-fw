@@ -396,14 +396,6 @@ class Provisioning_config:
         if otp_config.header.bl1_patch_area_info.offset.get_value() != 0:
             self.__get_layout_field_and_set(True, "bl1_patch_area_info", otp_config.header.bl1_patch_area_info.to_bytes())
 
-        if hasattr(otp_config.header, "bl1_patch_area_info"):
-            if otp_config.header.bl1_patch_area_info.size.get_value() != 0:
-                self.__get_layout_field_and_set(True, "bl1_patch_area_info", otp_config.header.bl1_patch_area_info.to_bytes())
-
-        if hasattr(otp_config.header, "bl1_main_hash_area_info"):
-            if otp_config.header.bl1_main_hash_area_info.size.get_value() != 0:
-                self.__get_layout_field_and_set(True, "bl1_main_hash_area_info", otp_config.header.bl1_main_hash_area_info.to_bytes())
-
         if otp_config.header.dm_area_info.offset.get_value() != 0:
             if not dm_sets_dm_and_dynamic_area_size:
                 self.__get_layout_field_and_set(True, "dm_area_info", otp_config.header.dm_area_info.to_bytes())

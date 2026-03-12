@@ -44,6 +44,9 @@ set(BL1_MAIN_COMMON_COMPILE_DEFS
     $<$<BOOL:${TEST_BL1_MAIN}>:TEST_BL1_MAIN>
     $<$<BOOL:${RSE_BL1_FAULT_LOG}>:RSE_BL1_FAULT_LOG>
     $<$<BOOL:${TFM_BL1_MEMORY_MAPPED_FLASH}>:TFM_BL1_MEMORY_MAPPED_FLASH>
+    TFM_BL1_MAIN_VERSION_MAJOR=${TFM_BL1_MAIN_VERSION_MAJOR}
+    TFM_BL1_MAIN_VERSION_MINOR=${TFM_BL1_MAIN_VERSION_MINOR}
+    TFM_BL1_MAIN_PATCH_VERSION=${TFM_BL1_MAIN_PATCH_VERSION}
     $<$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>:RSE_BOOT_KEYS_BINDING>
     $<$<BOOL:${TFM_BL1_2_ENABLE_LMS}>:TFM_BL1_2_ENABLE_LMS>
     $<$<BOOL:${TFM_BL1_2_ENABLE_ECDSA}>:TFM_BL1_2_ENABLE_ECDSA>
@@ -112,9 +115,10 @@ add_custom_target(bl1_main_hash_bin
 add_custom_command(OUTPUT bl1_main_hash.bin
     OUTPUT ${bin_dir}/bl1_main_hash.bin
     DEPENDS ${bin_dir}/bl1_main.bin bl1_main_bin
+            ${RSE_SUBPLATFORM_PAL_CONFIG_DIR}/rse_otp_config.h
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_bl1_main_hash.py
                     --input_file ${bin_dir}/bl1_main.bin
-                    --hash_alg SHA384
+                    --otp_config_file ${RSE_SUBPLATFORM_PAL_CONFIG_DIR}/rse_otp_config.h
                     --hash_output_file bl1_main_hash.bin
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/bl1_main_hash.bin ${bin_dir}
 )

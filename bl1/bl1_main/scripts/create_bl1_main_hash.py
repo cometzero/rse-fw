@@ -8,7 +8,9 @@
 import argparse
 import hashlib
 import importlib.util
+import re
 from pathlib import Path
+from typing import List, Optional, Set
 
 
 def load_macro_parser():
@@ -34,6 +36,16 @@ def evaluate_macro(file_path: Path, macro_name: str) -> int:
     return int(value)
 
 
+def try_evaluate_macro(file_path: Path, macro_name: str) -> Optional[int]:
+    macro_parser = load_macro_parser()
+    regexp = rf"^\s*#define\s+{macro_name}\s+([A-Za-z0-9_xXa-fA-F()+\-*/ ]+?)(?:\s*/[/*].*)?$"
+    value = macro_parser.evaluate_macro(str(file_path), regexp, 0, 1, bracketless=True)
+    if value is None:
+        return None
+
+    return int(value)
+
+
 def calculate_rse_bl1_main_pad_size() -> int:
     script_dir = Path(__file__).resolve().parent
     repo_root = script_dir.parents[2]
@@ -47,6 +59,88 @@ def calculate_rse_bl1_main_pad_size() -> int:
     return rom_size - rom_dma_ics_size - rom_bl1_loader_code_size
 
 
+def iter_local_includes(file_path: Path):
+    include_re = re.compile(r'^\s*#include\s+"([^"]+)"')
+
+    with open(file_path, "r", encoding="utf-8") as config_file:
+        for line in config_file:
+            match = include_re.match(line)
+            if match is not None:
+                yield match.group(1)
+
+
+def resolve_include(source_file: Path, include_name: str, include_dirs: List[Path]) -> Optional[Path]:
+    candidate = (source_file.parent / include_name).resolve()
+    if candidate.is_file():
+        return candidate
+
+    for include_dir in include_dirs:
+        candidate = (include_dir / include_name).resolve()
+        if candidate.is_file():
+            return candidate
+
+    return None
+
+
+def find_macro_value(file_path: Path,
+                     macro_name: str,
+                     include_dirs: List[Path],
+                     visited: Optional[Set[Path]] = None) -> Optional[int]:
+    if visited is None:
+        visited = set()
+
+    file_path = file_path.resolve()
+    if file_path in visited or not file_path.is_file():
+        return None
+    visited.add(file_path)
+
+    value = try_evaluate_macro(file_path, macro_name)
+    if value is not None:
+        return value
+
+    for include_name in iter_local_includes(file_path):
+        include_path = resolve_include(file_path, include_name, include_dirs)
+        if include_path is None:
+            continue
+
+        value = find_macro_value(include_path, macro_name, include_dirs, visited)
+        if value is not None:
+            return value
+
+    return None
+
+
+def get_bl1_main_hash_alg(otp_config_file: Path) -> str:
+    script_dir = Path(__file__).resolve().parent
+    repo_root = script_dir.parents[2]
+    include_dirs = [
+        otp_config_file.parent,
+        repo_root / "platform" / "ext" / "target" / "arm" / "rse" / "common",
+    ]
+
+    digest_bits = find_macro_value(
+        otp_config_file,
+        "RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG",
+        include_dirs,
+    )
+    if digest_bits is None:
+        raise ValueError(
+            f"Unable to resolve RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG from {otp_config_file}"
+        )
+
+    hash_algs = {
+        256: "SHA256",
+        384: "SHA384",
+        512: "SHA512",
+    }
+    try:
+        return hash_algs[digest_bits]
+    except KeyError as exc:
+        raise ValueError(
+            f"Unsupported BL1 main hash algorithm width {digest_bits}"
+        ) from exc
+
+
 def hash_binary_blob(blob: bytes, hash_alg: str) -> bytes:
     h = getattr(hashlib, hash_alg.lower())()
     h.update(blob)
@@ -57,9 +151,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("--input_file", required=True)
     parser.add_argument("--hash_output_file", required=True)
-    parser.add_argument("--hash_alg", required=True)
+    parser.add_argument("--hash_alg")
+    parser.add_argument("--otp_config_file")
     parser.add_argument("--pad_to", type=lambda x: int(x, 0))
     args = parser.parse_args()
+
+    if args.hash_alg is None and args.otp_config_file is None:
+        raise ValueError("Either --hash_alg or --otp_config_file must be provided")
 
     with open(args.input_file, "rb") as in_file:
         image = in_file.read()
@@ -70,7 +168,11 @@ def main() -> None:
     if len(image) < pad_to:
         image = image + (b"\x00" * (pad_to - len(image)))
 
-    digest = hash_binary_blob(image, args.hash_alg)
+    hash_alg = args.hash_alg
+    if hash_alg is None:
+        hash_alg = get_bl1_main_hash_alg(Path(args.otp_config_file))
+
+    digest = hash_binary_blob(image, hash_alg)
 
     with open(args.hash_output_file, "wb") as out_file:
         out_file.write(digest)
