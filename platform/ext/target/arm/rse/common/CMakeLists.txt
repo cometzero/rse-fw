@@ -1210,7 +1210,7 @@ if (TFM_LOAD_NS_IMAGE)
     )
 
     install(DIRECTORY   subplatform_pal_default_config/default_base/
-            DESTINATION ${INSTALL_PLATFORM_NS_DIR}/config/default_base
+            DESTINATION ${INSTALL_PLATFORM_NS_DIR}/config/subplatform_pal_default_config/default_base
     )
 
     install(DIRECTORY   pal_utils/

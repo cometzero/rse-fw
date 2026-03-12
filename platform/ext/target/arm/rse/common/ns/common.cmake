@@ -68,6 +68,7 @@ target_include_directories(platform_region_defs
         partition
         config
         config/subplatform_pal_config
+        config/subplatform_pal_default_config/default_base
         bl1_2_config
 )
 
