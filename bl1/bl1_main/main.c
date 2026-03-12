@@ -27,7 +27,8 @@
 #include "rse_kmu_keys.h"
 #include "rse_boot_self_tests.h"
 #include "rse_postcodes.h"
-#include "bl1_random.h"
+#include "rse_bl1_main_helpers.h"
+#include "rse_bl1_random.h"
 #include "rse_persistent_data.h"
 #include "tfm_plat_shared_measurement_data.h"
 #include "cc3xx_drv.h"
@@ -67,8 +68,8 @@ static int32_t bl1_main_crypto_init(void)
     cc3xx_err_t cc_err;
     enum tfm_plat_err_t plat_err;
 
-    bl1_random_set_noise_source_config();
-    bl1_random_set_sp800_90b_continuous_health_tests_thresholds();
+    rse_bl1_random_set_noise_source_config();
+    rse_bl1_random_set_sp800_90b_continuous_health_tests_thresholds();
 
     cc_err = cc3xx_lowlevel_init();
     if (cc_err != CC3XX_ERR_SUCCESS) {
@@ -121,10 +122,6 @@ static void collect_bl1_main_measurement(void)
         .sw_type = "BL1_2",
         .sw_version = { 0 },
     };
-
-    if (!RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_valid) {
-        return;
-    }
 
     bl1_main_metadata.signer_id_size = sizeof(RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash);
     /* Use the OTP patch version as the BL1 main measurement revision */
@@ -806,9 +803,9 @@ int main(void)
     bool provisioning_required;
     uint32_t image_id = 0xFFFF;
 
-    fih_rc = fih_ret_encode_zero_equality(boot_platform_init());
+    fih_rc = fih_ret_encode_zero_equality(rse_bl1_main_platform_init());
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        boot_platform_error_state(fih_rc);
+        rse_bl1_main_error_state(fih_rc);
         FIH_PANIC;
     }
 
@@ -823,7 +820,7 @@ int main(void)
     rc = bl1_main_crypto_init();
     if (rc != 0) {
         ERROR("BL1 main: crypto init failed 0x%08x\r\n", rc);
-        boot_platform_error_state(rc);
+        rse_bl1_main_error_state(rc);
         FIH_PANIC;
     }
     INFO("Starting TF-M BL1 main\n");
@@ -836,7 +833,7 @@ int main(void)
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         ERROR("BL1 main: provisioning check failed 0x%08x\r\n", plat_err);
         ERROR("BL1 provision necessity check failed\n");
-        boot_platform_error_state(fih_rc);
+        rse_bl1_main_error_state(fih_rc);
         FIH_PANIC;
     }
     EXTRA_BL1_LOG_INFO("BL1 main: provisioning required=%u\n", provisioning_required ? 1u : 0u);
@@ -847,7 +844,7 @@ int main(void)
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
             ERROR("BL1 main: provisioning perform failed 0x%08x\r\n", plat_err);
             ERROR("BL1 provisioning failed\n");
-            boot_platform_error_state(fih_rc);
+            rse_bl1_main_error_state(fih_rc);
             FIH_PANIC;
         }
     }
@@ -855,10 +852,10 @@ int main(void)
     tfm_plat_provisioning_check_for_dummy_keys();
 
     EXTRA_BL1_LOG_INFO("BL1 main: post init start\n");
-    rc = boot_platform_post_init();
+    rc = rse_bl1_main_platform_post_init();
     if (rc != 0) {
         ERROR("BL1 main: post init failed 0x%08x\r\n", rc);
-        boot_platform_error_state(rc);
+        rse_bl1_main_error_state(rc);
         FIH_PANIC;
     }
     EXTRA_BL1_LOG_INFO("BL1 main: post init done\n");
@@ -869,9 +866,9 @@ int main(void)
         INFO("Attempting to boot image %d\n", image_id);
 
         fih_rc = fih_ret_encode_zero_equality(
-                    boot_platform_pre_load(image_id));
+                    rse_bl1_main_pre_load(image_id));
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-            boot_platform_error_state(fih_rc);
+            rse_bl1_main_error_state(fih_rc);
             FIH_PANIC;
         }
 
@@ -883,9 +880,9 @@ int main(void)
             INFO("Attempting to boot image %d\n", image_id);
 
             fih_rc = fih_ret_encode_zero_equality(
-                        boot_platform_pre_load(image_id));
+                        rse_bl1_main_pre_load(image_id));
             if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-                boot_platform_error_state(fih_rc);
+                rse_bl1_main_error_state(fih_rc);
                 FIH_PANIC;
             }
 
@@ -893,23 +890,24 @@ int main(void)
         }
 
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-            recovery_succeeded = fih_ret_encode_zero_equality(boot_initiate_recovery_mode(0));
+            recovery_succeeded = fih_ret_encode_zero_equality(
+                rse_bl1_main_initiate_recovery_mode(0));
             if (FIH_NOT_EQ(recovery_succeeded, FIH_SUCCESS)) {
-                boot_platform_error_state(recovery_succeeded);
+                rse_bl1_main_error_state(recovery_succeeded);
                 FIH_PANIC;
             }
         }
     } while (FIH_NOT_EQ(fih_rc, FIH_SUCCESS));
 
-    fih_rc = fih_ret_encode_zero_equality(boot_platform_post_load(0));
+    fih_rc = fih_ret_encode_zero_equality(rse_bl1_main_post_load(0));
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        boot_platform_error_state(fih_rc);
+        rse_bl1_main_error_state(fih_rc);
         FIH_PANIC;
     }
 
     INFO("Jumping to BL2\n");
-    boot_platform_start_next_image((struct boot_arm_vector_table *)BL2_CODE_START);
+    rse_bl1_main_start_next_image((struct boot_arm_vector_table *)BL2_CODE_START);
 
-    boot_platform_error_state(0);
+    rse_bl1_main_error_state(0);
     FIH_PANIC;
 }

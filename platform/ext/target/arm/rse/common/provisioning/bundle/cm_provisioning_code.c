@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: BSD-3-Clause
  *
  */
-#include "bl1_random.h"
+#include "rse_bl1_random.h"
 #include "bl1_crypto.h"
 #include "tfm_plat_otp.h"
 #include "rse_provisioning_values.h"
@@ -109,7 +109,7 @@ static enum tfm_plat_err_t provision_derived_key(enum kmu_hardware_keyslot_t inp
     err = TFM_PLAT_ERR_SUCCESS;
 
 out:
-    bl1_random_generate_fast((uint8_t *)key_buf, key_size);
+    rse_bl1_random_generate_fast((uint8_t *)key_buf, key_size);
 
     return err;
 }
@@ -270,7 +270,7 @@ enum tfm_plat_err_t do_cm_provision(void) {
     }
 
     /* Generate the HUK */
-    (void)bl1_random_generate_fast((uint8_t *)generated_key_buf, sizeof(generated_key_buf));
+    (void)rse_bl1_random_generate_fast((uint8_t *)generated_key_buf, sizeof(generated_key_buf));
 
     INFO("Provisioning HUK\n");
     err = tfm_plat_otp_write(PLAT_OTP_ID_HUK,
@@ -291,7 +291,7 @@ enum tfm_plat_err_t do_cm_provision(void) {
     }
 
     /* Clear the HUK as is not needed anymore */
-    (void)bl1_random_generate_fast((uint8_t *)generated_key_buf, sizeof(generated_key_buf));
+    (void)rse_bl1_random_generate_fast((uint8_t *)generated_key_buf, sizeof(generated_key_buf));
 
     INFO("Deriving RAK\r\n");
     /* Derive RAK from IAK seed */
@@ -324,7 +324,7 @@ enum tfm_plat_err_t do_cm_provision(void) {
     memcpy(cm_area_temp.cod.rak_pub, cod_fields.rak_pub, sizeof(cm_area_temp.cod.rak_pub));
 
     /* Clear the RAK private key as is not needed anymore */
-    (void)bl1_random_generate_fast((uint8_t *)rak, sizeof(rak));
+    (void)rse_bl1_random_generate_fast((uint8_t *)rak, sizeof(rak));
 
     /* Fetch OTP fields to fill the cod_data structure, don't read the CM area */
     err = rse_fetch_cod_data_fields_from_otp(&cod_fields, false);

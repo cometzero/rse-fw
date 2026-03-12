@@ -83,6 +83,8 @@ function(rse_setup_bl1_main_target target_name platform_lib map_file)
     target_include_directories(${target_name}
         PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/include
+            ${PLATFORM_DIR}/ext/target/arm/rse/common/bl1
+            ${PLATFORM_DIR}/ext/target/arm/rse/common/bl1/cc3xx
     )
 
     target_compile_definitions(${target_name}

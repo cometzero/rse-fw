@@ -5,7 +5,7 @@
  *
  */
 
-#include "bl1_random.h"
+#include "rse_bl1_random.h"
 #include "tfm_log.h"
 #include "cc3xx_entropy.h"
 #include "cc3xx_rng.h"
@@ -22,12 +22,12 @@
  */
 #define MINIMUM_ALLOWED_ROSC_SAMPLE_COUNT (17)
 
-int32_t bl1_random_generate_fast(uint8_t *output, size_t output_size)
+int32_t rse_bl1_random_generate_fast(uint8_t *output, size_t output_size)
 {
     return cc3xx_lowlevel_rng_get_random(output, output_size, CC3XX_RNG_LFSR);
 }
 
-int32_t bl1_random_generate_noise(uint8_t *output, size_t output_size)
+int32_t rse_bl1_random_generate_noise(uint8_t *output, size_t output_size)
 {
     uint32_t buf[CC3XX_TRNG_SAMPLE_SIZE / sizeof(uint32_t)];
     cc3xx_err_t err;
@@ -56,7 +56,7 @@ int32_t bl1_random_generate_noise(uint8_t *output, size_t output_size)
     return 0;
 }
 
-void bl1_random_set_noise_source_config(void)
+void rse_bl1_random_set_noise_source_config(void)
 {
     cc3xx_err_t cc_err = CC3XX_ERR_RNG_INVALID_TRNG_CONFIG;
     enum lcm_error_t lcm_err;
@@ -100,7 +100,7 @@ void bl1_random_set_noise_source_config(void)
     }
 }
 
-void bl1_random_set_sp800_90b_continuous_health_tests_thresholds(void)
+void rse_bl1_random_set_sp800_90b_continuous_health_tests_thresholds(void)
 {
 #ifndef RSE_OTP_HAS_SP800_90B_ENTROPY_PARAMS
     INFO("SP800-90B: high_threshold: %u, repetition_count: %u\r\n",

@@ -36,6 +36,7 @@
 #include "dpa_hardened_word_copy.h"
 #include "rse_clocks.h"
 #include "rse_sam_config.h"
+#include "rse_bl1_main_helpers.h"
 #if RSE_AMOUNT > 1
 #include "rse_handshake.h"
 #include "rse_otp_dev.h"
@@ -218,7 +219,7 @@ static void rse_caliptra_init(void)
 }
 
 /* bootloader platform-specific hw initialization */
-int32_t boot_platform_init(void)
+int32_t rse_bl1_main_platform_init(void)
 {
     int32_t result;
     enum tfm_plat_err_t plat_err;
@@ -292,7 +293,7 @@ int32_t boot_platform_init(void)
 #ifdef RSE_USE_HOST_FLASH
     plat_err = host_flash_atu_setup_image_input_slots(UUID_RSE_FIRMWARE_BL2, image_offsets);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        int32_t recovery_result = boot_initiate_recovery_mode(0);
+        int32_t recovery_result = rse_bl1_main_initiate_recovery_mode(0);
         if (recovery_result != TFM_PLAT_ERR_BL1_2_PROVISIONING_NOT_REQUIRED) {
             return recovery_result;
         }
@@ -312,7 +313,7 @@ int32_t boot_platform_init(void)
     return 0;
 }
 
-int32_t boot_platform_post_init(void)
+int32_t rse_bl1_main_platform_post_init(void)
 {
     int32_t rc;
     enum tfm_plat_err_t plat_err;
@@ -465,7 +466,7 @@ static void disable_rom_execution(void)
     __ISB();
 }
 
-void boot_platform_start_next_image(struct boot_arm_vector_table *vt)
+void rse_bl1_main_start_next_image(struct boot_arm_vector_table *vt)
 {
     /* Clang at O0, stores variables on the stack with SP relative addressing.
      * When manually set the SP then the place of reset vector is lost.
@@ -515,14 +516,19 @@ void boot_platform_start_next_image(struct boot_arm_vector_table *vt)
     boot_jump_to_next_image(vt_cpy->reset);
 }
 
-int boot_platform_pre_load(uint32_t image_id)
+void rse_bl1_main_error_state(uint32_t error)
+{
+    boot_platform_error_state(error);
+}
+
+int rse_bl1_main_pre_load(uint32_t image_id)
 {
     (void)fih_delay();
 
     return 0;
 }
 
-int boot_platform_post_load(uint32_t image_id)
+int rse_bl1_main_post_load(uint32_t image_id)
 {
     int rc;
 
@@ -534,7 +540,7 @@ int boot_platform_post_load(uint32_t image_id)
     return 0;
 }
 
-int boot_initiate_recovery_mode(uint32_t image_id)
+int rse_bl1_main_initiate_recovery_mode(uint32_t image_id)
 {
     /* Unconditionally perform provisioning. This function
      * will check if provisioning is actually allowed/required */

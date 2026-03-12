@@ -7,7 +7,7 @@
 
 #include "tfm_fih_platform.h"
 #ifdef RSE_ENABLE_FIH_SW_DELAY
-#include "bl1_random.h"
+#include "rse_bl1_random.h"
 #else
 #include "kmu_drv.h"
 #include "device_definition.h"
@@ -25,7 +25,7 @@ int fih_delay_platform(void)
     uint64_t random;
     volatile uint32_t counter = 0;
 
-    if (bl1_random_generate_fast((uint8_t *)&random, sizeof(random))) {
+    if (rse_bl1_random_generate_fast((uint8_t *)&random, sizeof(random))) {
         FIH_PANIC;
     }
 
