@@ -29,6 +29,7 @@
 #include "rse_postcodes.h"
 #include "rse_bl1_main_helpers.h"
 #include "rse_bl1_random.h"
+#include "rse_rom_config.h"
 #include "rse_persistent_data.h"
 #include "tfm_plat_shared_measurement_data.h"
 #include "cc3xx_drv.h"

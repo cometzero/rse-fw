@@ -10,6 +10,7 @@
 #include "boot_hal.h"
 #include "region_defs.h"
 #include "uart_stdout.h"
+#include "rse_bl1_main_helpers.h"
 
 #ifdef TEST_BL1_LOADER
 #include "bl1_loader_suites.h"
@@ -32,7 +33,7 @@ int main(void)
 #ifdef TEST_BL1_MAIN
     int32_t rc;
 
-    rc = boot_platform_init();
+    rc = rse_bl1_main_platform_init();
     if (rc != 0) {
         while (1) {
             __asm volatile("wfi");
