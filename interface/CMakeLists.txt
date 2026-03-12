@@ -24,6 +24,8 @@ target_include_directories(psa_interface
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<BUILD_INTERFACE:${CMAKE_BINARY_DIR}/generated/interface/include>
         $<BUILD_INTERFACE:$<$<BOOL:${TFM_MULTI_CORE_TOPOLOGY}>:${CMAKE_CURRENT_SOURCE_DIR}/include/multi_core>>
+        $<INSTALL_INTERFACE:${INSTALL_PLATFORM_NS_DIR}/config/subplatform_pal_config>
+        $<INSTALL_INTERFACE:${INSTALL_PLATFORM_NS_DIR}/config>
 )
 
 target_link_libraries(psa_interface
