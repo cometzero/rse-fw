@@ -51,13 +51,13 @@ load_single_image(const uuid_t *uuid, struct rse_boot_measurement_t *boot_measur
                                                     boot_measurement_size);
     if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
         ERROR_UNPRIV("[RBS] Backend load failed: %x\n", backend_err);
-        return RSE_BOOTLOADER_ERROR_POST_LOAD_HOOK_FAILED;
+        return RSE_BOOTLOADER_ERROR_IMAGE_LOAD_FAILED;
     }
 
     hal_err = rse_bootloader_hal_post_load(*uuid);
     if (hal_err != RSE_BOOTLOADER_HAL_ERROR_SUCCESS) {
         ERROR_UNPRIV("[RBS] Post-load failed: %x\n", hal_err);
-        return RSE_BOOTLOADER_ERROR_GET_FLASH_PARAMS_FAILED;
+        return RSE_BOOTLOADER_ERROR_POST_LOAD_HOOK_FAILED;
     }
 
     return RSE_BOOTLOADER_ERROR_SUCCESS;

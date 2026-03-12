@@ -60,9 +60,9 @@ rse_bootloader_load_image(uuid_t uuid, struct rse_boot_measurement_t *boot_measu
  * \param[in] boot_measurement_len Size of the boot measurement buffer.
  * \param[out] boot_measurement_size Actual size written into the measurement buffer.
  *
- * \return A \ref rse_bootloader_service_error_t status code.
+ * \return A \ref rse_bootloader_error_t status code.
  */
-enum rse_bootloader_service_error_t
+enum rse_bootloader_error_t
 rse_bootloader_load_image_from_buffer(const uint8_t *image, uint32_t image_len, uuid_t uuid,
                                       struct rse_boot_measurement_t *boot_measurement,
                                       uint32_t boot_measurement_len,
