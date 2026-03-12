@@ -23,6 +23,11 @@
 #include "rse_provisioning_plain_data_handler.h"
 #include "rse_provisioning_rotpk.h"
 #include "psa/crypto.h"
+#include "rse_provisioning_tci_key.h"
+#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
+#include "mldsa_crypto_psa.h"
+#include "fips202/fips202.h"
+#endif
 
 #include <string.h>
 
@@ -444,7 +449,7 @@ static fih_ret aes_validate_and_unpack_message(const struct rse_provisioning_aut
 }
 #endif /* RSE_PROVISIONING_ENABLE_AES_SIGNATURES */
 
-#ifdef RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES
+#if defined(RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES) || defined(RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES)
 static fih_ret aes_decrypt_and_unpack_message(const struct rse_provisioning_authentication_header_t *header,
                                               const uint8_t *code_and_data_and_secret_values,
                                               void *code_output, size_t code_output_size,
@@ -468,7 +473,9 @@ static fih_ret aes_decrypt_and_unpack_message(const struct rse_provisioning_auth
 
     FIH_RET(fih_ret_encode_zero_equality(err));
 }
+#endif /* RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES || RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES */
 
+#ifdef RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES
 static enum tfm_plat_err_t hash_message(const struct rse_provisioning_authentication_header_t *header,
                                         const void *code_and_data_and_secret_values,
                                         size_t code_and_data_and_secret_values_size,
@@ -558,6 +565,96 @@ static fih_ret ecdsa_validate_and_unpack_message(const struct rse_provisioning_a
 }
 #endif /* RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES */
 
+#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
+static enum tfm_plat_err_t mldsa_hash_blob(
+          const struct rse_provisioning_authentication_header_t *header,
+          const uint8_t *code_and_data_and_secret_values,
+          size_t code_and_data_and_secret_values_size,
+          const uint8_t *public_key,
+          uint8_t *hash, size_t hash_len, size_t *hash_size)
+{
+     const uint32_t authed_header_offset =
+          offsetof(struct rse_provisioning_authentication_header_t, metadata);
+      const size_t authed_header_size = sizeof(*header) - authed_header_offset;
+      static const uint8_t ctx[2] = {0, 0};
+      mld_shake256ctx state;
+
+      mld_shake256_init(&state);
+      mld_shake256_absorb(&state, public_key, MLDSA_PUBLIC_KEY_SIZE);
+      mld_shake256_finalize(&state);
+      mld_shake256_squeeze(hash, 64, &state);
+      mld_shake256_release(&state);
+
+      mld_shake256_init(&state);
+      mld_shake256_absorb(&state, hash, 64);
+      mld_shake256_absorb(&state, ctx, sizeof(ctx));
+      mld_shake256_absorb(&state,
+                          ((const uint8_t *)header) + authed_header_offset,
+                          authed_header_size);
+      mld_shake256_absorb(&state,
+                          code_and_data_and_secret_values,
+                          code_and_data_and_secret_values_size);
+      mld_shake256_finalize(&state);
+      mld_shake256_squeeze(hash, 64, &state);
+      mld_shake256_release(&state);
+
+      *hash_size = 64;
+      return TFM_PLAT_ERR_SUCCESS;
+}
+
+static fih_ret mldsa_validate_and_unpack_message(const struct rse_provisioning_authentication_header_t *header,
+                                                 const uint8_t *code_and_data_and_secret_values,
+                                                 void *code_output, size_t code_output_size,
+                                                 void *data_output, size_t data_output_size,
+                                                 void *values_output, size_t values_output_size,
+                                                 setup_aes_key_func_t setup_aes_key,
+                                                 get_rotpk_func_t get_rotpk)
+{
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    FIH_RET_TYPE(enum tfm_plat_err_t) err;
+    uint8_t blob_hash[64];
+    uint32_t *public_key;
+    size_t public_key_size;
+    size_t hash_size;
+    size_t code_and_data_secret_values_size = header->code_size +
+                                              header->data_size +
+                                              header->secret_values_size;
+
+
+    INFO("Validating blob with MLDSA\n");
+
+    err = get_rotpk(header, &public_key, &public_key_size);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        FIH_RET(fih_ret_encode_zero_equality(err));
+    }
+
+    err = mldsa_hash_blob(header,
+                    code_and_data_and_secret_values,
+                    code_and_data_secret_values_size,
+                    (uint8_t *) public_key,
+                    blob_hash, sizeof(blob_hash), &hash_size);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        FIH_RET(fih_ret_encode_zero_equality(err));
+    }
+
+    FIH_CALL(mldsa_crypto_verify, fih_rc, (uint8_t *) public_key, (uint8_t *) header->signature,
+            header->signature_size, blob_hash, hash_size, 1);
+
+    if (fih_rc != FIH_SUCCESS) {
+        FIH_RET(fih_rc);
+    }
+
+    /* FixMe: Check the usage of AES in the MLDSA signed blob */
+    FIH_CALL(aes_decrypt_and_unpack_message, fih_rc, header, code_and_data_and_secret_values,
+                                      code_output, code_output_size,
+                                      data_output, data_output_size,
+                                      values_output, values_output_size,
+                                      setup_aes_key);
+
+    FIH_RET(fih_rc);
+}
+#endif /* RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES */
+
 TEST_STATIC fih_ret
 validate_and_unpack_message(const struct rse_provisioning_authentication_header_t *header,
                             const uint8_t *code_and_data_and_secret_values, size_t msg_size,
@@ -596,6 +693,17 @@ validate_and_unpack_message(const struct rse_provisioning_authentication_header_
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_IN_ROM:
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_NOT_IN_ROM:
         FIH_CALL(ecdsa_validate_and_unpack_message, fih_rc, header,
+                 code_and_data_and_secret_values,
+                 code_output, code_output_size,
+                 data_output, data_output_size,
+                 values_output, values_output_size,
+                 setup_aes_key, get_rotpk);
+        FIH_RET(fih_rc);
+#endif
+#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
+    case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_IN_ROM:
+    case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_NOT_IN_ROM:
+        FIH_CALL(mldsa_validate_and_unpack_message, fih_rc, header,
                  code_and_data_and_secret_values,
                  code_output, code_output_size,
                  data_output, data_output_size,

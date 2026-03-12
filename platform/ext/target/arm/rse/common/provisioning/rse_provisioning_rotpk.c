@@ -16,6 +16,9 @@
 #include "rse_rotpk_policy.h"
 #include "rse_rotpk_mapping.h"
 #include "rse_asn1_encoding.h"
+#include "mldsa_crypto_psa.h"
+#include "tfm_log.h"
+#include <assert.h>
 
 #ifdef RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES
 
@@ -26,6 +29,7 @@ extern const uint8_t pci_rotpk_y[];
 extern const size_t pci_rotpk_x_len;
 extern const size_t pci_rotpk_y_len;
 #endif /* RSE_TP_MODE_IS_TEST */
+#endif /* RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES */
 
 #ifdef TEST_BL1_MAIN
 #define TEST_STATIC
@@ -33,6 +37,7 @@ extern const size_t pci_rotpk_y_len;
 #define TEST_STATIC static
 #endif /* TEST_BL1_MAIN */
 
+#if defined(RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES) || defined(RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES)
 static bool message_check_cm_rotpk_lcs(enum lcm_lcs_t lcs)
 {
     switch (lcs) {
@@ -78,7 +83,9 @@ static enum tfm_plat_err_t get_key_hash_from_otp(enum tfm_otp_element_id_t id, u
 
     return err;
 }
+#endif /* RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES || RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES */
 
+#ifdef RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES
 TEST_STATIC
 enum tfm_plat_err_t get_asn1_from_raw_ec(const uint8_t *x, size_t x_size, const uint8_t *y,
                                          size_t y_size, enum tfm_bl1_ecdsa_curve_t curve_id,
@@ -107,7 +114,38 @@ enum tfm_plat_err_t get_asn1_from_raw_ec(const uint8_t *x, size_t x_size, const 
 
     return rse_asn1_ecdsa_public_key_get(asn1_key, asn1_key_size, asn1_curve, &asn1_pk, len);
 }
+#endif /* RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES */
 
+#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
+static enum tfm_plat_err_t
+calc_key_hash_from_header(const struct rse_provisioning_authentication_header_t *header,
+                          uint8_t *key_hash, enum rse_rotpk_hash_alg alg)
+{
+    psa_status_t status;
+    size_t len = MLDSA_PUBLIC_KEY_SIZE;
+    psa_algorithm_t hash_alg;
+
+    switch (alg) {
+    case RSE_ROTPK_HASH_ALG_SHA256:
+        hash_alg = PSA_ALG_SHA_256;
+        break;
+    case RSE_ROTPK_HASH_ALG_SHA384:
+        hash_alg = PSA_ALG_SHA_384;
+        break;
+    default:
+        assert(0);
+        return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_HASH_ALG;
+    }
+
+    status = psa_hash_compute(hash_alg, header->public_key, MLDSA_PUBLIC_KEY_SIZE,
+                              key_hash, RSE_ROTPK_MAX_SIZE, &len);
+    if (status != PSA_SUCCESS) {
+        return (enum tfm_plat_err_t)status;
+    }
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+#elif defined(RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES)
 static enum tfm_plat_err_t
 calc_key_hash_from_header(const struct rse_provisioning_authentication_header_t *header,
                           uint8_t *key_hash, enum rse_rotpk_hash_alg alg, size_t point_size)
@@ -138,6 +176,7 @@ calc_key_hash_from_header(const struct rse_provisioning_authentication_header_t 
         hash_alg = PSA_ALG_SHA_384;
         break;
     default:
+        assert(0);
         return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_HASH_ALG;
     }
 
@@ -169,7 +208,48 @@ cc3xx_ec_curve_id_t bl1_curve_to_cc3xx_curve(enum tfm_bl1_ecdsa_curve_t bl1_curv
         return _CURVE_ID_MAX;
     };
 }
+#endif
 
+#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
+static enum tfm_plat_err_t
+get_check_hash_cm_dm_rotpk(const struct rse_provisioning_authentication_header_t *header,
+                           uint32_t **public_key, size_t *public_key_size, bool cm_rotpk)
+{
+    uint16_t rotpk_num;
+    enum tfm_otp_element_id_t id;
+    enum tfm_plat_err_t err;
+    uint8_t key_hash_from_otp[RSE_ROTPK_MAX_SIZE];
+    uint8_t key_hash_from_blob[RSE_ROTPK_MAX_SIZE];
+    enum rse_rotpk_hash_alg hash_alg;
+
+    rotpk_num = (header->metadata >> RSE_PROVISIONING_AUTH_MSG_DETAILS_CM_ROTPK_NUMBER_OFFSET) &
+                RSE_PROVISIONING_AUTH_MSG_DETAILS_CM_ROTPK_NUMBER_MASK;
+    id = (cm_rotpk ? PLAT_OTP_ID_CM_ROTPK : PLAT_OTP_ID_DM_ROTPK) + rotpk_num;
+
+    if (id >= (cm_rotpk ? PLAT_OTP_ID_CM_ROTPK_MAX : PLAT_OTP_ID_DM_ROTPK_MAX)) {
+        return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_CM_ROTPK;
+    }
+
+    err = get_key_hash_from_otp(id, key_hash_from_otp, &hash_alg);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    err = calc_key_hash_from_header(header, key_hash_from_blob, hash_alg);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    if (memcmp(key_hash_from_otp, key_hash_from_blob, RSE_ROTPK_SIZE_FROM_ALG(hash_alg))) {
+        return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_HASH_VALUE;
+    }
+
+    *public_key = (uint32_t *)header->public_key;
+    *public_key_size = MLDSA_PUBLIC_KEY_SIZE;
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+#elif defined(RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES)
 static enum tfm_plat_err_t
 get_check_hash_cm_dm_rotpk(const struct rse_provisioning_authentication_header_t *header,
                            uint32_t **public_key_x, size_t *public_key_x_size,
@@ -215,7 +295,38 @@ get_check_hash_cm_dm_rotpk(const struct rse_provisioning_authentication_header_t
 
     return TFM_PLAT_ERR_SUCCESS;
 }
+#endif
+#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
+static enum tfm_plat_err_t
+get_non_rom_rotpk(const struct rse_provisioning_authentication_header_t *header,
+                  uint32_t **public_key, size_t *public_key_size)
+{
+    enum lcm_lcs_t lcs;
+    enum lcm_error_t lcm_err;
 
+    lcm_err = lcm_get_lcs(&LCM_DEV_S, &lcs);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    switch (provisioning_rotpk_get_non_rom_rotpk_config(header)) {
+    case RSE_PROVISIONING_AUTH_MSG_DETAILS_NON_ROM_PK_TYPE_CM_ROTPK:
+        if (!message_check_cm_rotpk_lcs(lcs)) {
+            return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_CM_ROTPK_LCS;
+        }
+
+        return get_check_hash_cm_dm_rotpk(header, public_key, public_key_size, true);
+    case RSE_PROVISIONING_AUTH_MSG_DETAILS_NON_ROM_PK_TYPE_DM_ROTPK:
+        if (!message_check_dm_rotpk_lcs(lcs)) {
+            return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_DM_ROTPK_LCS;
+        }
+
+        return get_check_hash_cm_dm_rotpk(header, public_key, public_key_size, false);
+    default:
+        return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_NOT_IN_ROM_ROTPK_CONFIG;
+    }
+}
+#elif defined(RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES)
 static enum tfm_plat_err_t
 get_non_rom_rotpk(const struct rse_provisioning_authentication_header_t *header,
                   uint32_t **public_key_x, size_t *public_key_x_size, uint32_t **public_key_y,
@@ -248,7 +359,38 @@ get_non_rom_rotpk(const struct rse_provisioning_authentication_header_t *header,
         return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_NOT_IN_ROM_ROTPK_CONFIG;
     }
 }
+#endif
+#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
+static enum tfm_plat_err_t get_rom_rotpk(uint32_t **public_key,
+                                        size_t *public_key_size)
+{
 
+#ifdef RSE_TP_MODE_IS_TEST
+    *public_key = (uint32_t *)tci_mldsa_rotpk;
+    *public_key_size = tci_mldsa_rotpk_len;
+#else
+    enum lcm_error_t lcm_err;
+    enum lcm_tp_mode_t tp_mode;
+
+    lcm_err = lcm_get_tp_mode(&LCM_DEV_S, &tp_mode);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    switch (tp_mode) {
+    case LCM_TP_MODE_TCI:
+        *public_key = (uint32_t *)tci_mldsa_rotpk;
+        *public_key_size = tci_mldsa_rotpk_len;
+        break;
+    default:
+        *public_key = (uint32_t *)pci_mldsa_rotpk;
+        *public_key_size = pci_mldsa_rotpk_len;
+    }
+#endif
+    return TFM_PLAT_ERR_SUCCESS;
+
+}
+#elif defined(RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES)
 static enum tfm_plat_err_t get_rom_rotpk(uint32_t **public_key_x,
                                         size_t *public_key_x_size,
                                         uint32_t **public_key_y,
@@ -285,7 +427,21 @@ static enum tfm_plat_err_t get_rom_rotpk(uint32_t **public_key_x,
 
     return TFM_PLAT_ERR_SUCCESS;
 }
+#endif
 
+#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
+enum tfm_plat_err_t provisioning_rotpk_get(const struct rse_provisioning_authentication_header_t *header,
+                                           uint32_t **public_key,
+                                           size_t *public_key_size)
+{
+    if (provisioning_rotpk_is_non_rom(header)) {
+        return get_non_rom_rotpk(header, public_key, public_key_size);
+    }
+
+    return get_rom_rotpk(public_key, public_key_size);
+}
+
+#elif defined(RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES)
 enum tfm_plat_err_t provisioning_rotpk_get(const struct rse_provisioning_authentication_header_t *header,
                                            uint32_t **public_key_x,
                                            size_t *public_key_x_size,

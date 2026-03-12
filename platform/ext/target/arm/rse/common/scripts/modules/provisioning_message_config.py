@@ -278,10 +278,15 @@ def get_blob_pubkey(sign_alg : str = None,
     with open(sign_key, "rb") as f:
         key_data = f.read()
 
-    priv_key = load_pem_private_key(key_data, password=None)
-    pub_key = priv_key.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
-    # Drop 0x04
-    return pub_key[1:]
+    if sign_alg == "ECDSA":
+        priv_key = load_pem_private_key(key_data, password=None)
+        pub_key = priv_key.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
+        # Drop 0x04
+        return pub_key[1:]
+    elif sign_alg == "MLDSA":
+        return key_data
+    else:
+        raise ValueError(f"Unsupported blob signing algorithm for public key export: {sign_alg}")
 
 def get_data_to_encrypt_and_sign(provisioning_message_config : Provisioning_message_config,
                                  code : bytes,

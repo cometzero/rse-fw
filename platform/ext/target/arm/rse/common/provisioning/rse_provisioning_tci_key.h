@@ -17,4 +17,7 @@ extern const uint8_t tci_rotpk_y[];
 extern const size_t tci_rotpk_x_len;
 extern const size_t tci_rotpk_y_len;
 
+extern const uint8_t tci_mldsa_rotpk[];
+extern const size_t tci_mldsa_rotpk_len;
+
 #endif /* __RSE_PROVISIONING_TCI_KEY_H__ */

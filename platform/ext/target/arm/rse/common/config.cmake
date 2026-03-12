@@ -204,41 +204,53 @@ if (TEST_BL1_MAIN)
     # and only modifies the TP mode that the RSE enters before running the tests
     set(RSE_TESTS_TP_MODE                          TCI    CACHE STRING "Whether to use Test or Production mode when running RSE tests")
     set(RSE_PROVISIONING_ENABLE_AES_SIGNATURES     ON     CACHE BOOL "Allow AES signatures")
-    set(RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES   ON     CACHE BOOL "Allow ECDSA signatures")
+    if(RSE_MLDSA_PROVISIONING)
+        set(RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES   ON    CACHE BOOL "Allow MLDSA signatures")
+    else()
+        set(RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES   ON     CACHE BOOL "Allow ECDSA signatures")
+    endif()
     set(RSE_PROVISIONING_CURVE                     P384   CACHE STRING "Curve used to validate blobs")
     set(RSE_PROVISIONING_HASH_ALG                  SHA384 CACHE STRING "Hash algorithm used to validate blobs")
     set(RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_HASH_ALG ${RSE_PROVISIONING_HASH_ALG} CACHE STRING "Algorithm to use for DM provisioning ROTPK comparison")
 endif()
 
 set(RSE_SYMMETRIC_PROVISIONING                     OFF    CACHE BOOL "Whether provisioning should be symmetric or asymmetric")
+set(RSE_MLDSA_PROVISIONING                         OFF    CACHE BOOL "Use MLDSA in Blob verification")
+
 
 if (RSE_SYMMETRIC_PROVISIONING)
     # Sign and encrypt using AES
     set(RSE_PROVISIONING_SIGN_ALG                   AES_CCM    CACHE STRING "Algorithm used to validate blobs")
     set(RSE_PROVISIONING_ENABLE_AES_SIGNATURES      ON      CACHE BOOL "Allow AES signatures")
     set(RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES    OFF    CACHE BOOL "Allow ECDSA signatures")
-
+    set(RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES    OFF    CACHE BOOL "Allow MLDSA signatures")
     set(RSE_PROVISIONING_CM_SIGNATURE_CONFIG        KRTL_DERIVATIVE     CACHE STRING "Signature configuration to use to validate CM blob signature [KRTL_DERIVATE, ROTPK_IN_ROM]")
     set(RSE_PROVISIONING_DM_SIGNATURE_CONFIG        KRTL_DERIVATIVE     CACHE STRING "Signature configuration to use to validate DM blob signature [KRTL_DERIVATE, ROTPK_IN_ROM, ROTPK_NOT_IN_ROM]")
 else()
-    set(RSE_PROVISIONING_SIGN_ALG                   ECDSA      CACHE STRING "Algorithm used to validate blobs")
-    set(RSE_PROVISIONING_ENCRYPTION_ALG             AES_CTR    CACHE STRING "Algorithm used to encrypt blobs")
-    set(RSE_PROVISIONING_ENABLE_AES_SIGNATURES      OFF      CACHE BOOL "Allow AES signatures")
-    set(RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES    ON    CACHE BOOL "Allow ECDSA signatures")
+    if(RSE_MLDSA_PROVISIONING)
+        set(RSE_PROVISIONING_SIGN_ALG                   MLDSA      CACHE STRING "Algorithm used to validate blobs")
+        set(RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES    ON    CACHE BOOL "Allow MLDSA signatures")
+        set(RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES    OFF    CACHE BOOL "Allow ECDSA signatures")
+        set(RSE_CM_PROVISIONING_SIGNING_KEY         "${CMAKE_SOURCE_DIR}/bl1/bl1_main/bl1_dummy_mldsa_rotpk.pub" CACHE FILEPATH "Path to provisioning root key")
+        set(RSE_PROVISIONING_HASH_ALG                   SHA256    CACHE STRING "Hash algorithm used to validate blobs [SHA256, SHA384]")
+    else()
+        set(RSE_PROVISIONING_SIGN_ALG                   ECDSA      CACHE STRING "Algorithm used to validate blobs")
+        set(RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES    ON    CACHE BOOL "Allow ECDSA signatures")
+        set(RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES    OFF    CACHE BOOL "Allow MLDSA signatures")
+        set(RSE_PROVISIONING_CURVE                      P256       CACHE STRING "Curve used to validate blobs [P256, P384]")
+        # Use same number of bits for SHA and curve
+        string(REGEX MATCH "P([0-9]+)" _match "${RSE_PROVISIONING_CURVE}")
+        set(RSE_PROVISIONING_HASH_ALG                   SHA${CMAKE_MATCH_1}     CACHE STRING "Hash algorithm used to validate blobs [SHA256, SHA384]")
 
-    set(RSE_PROVISIONING_CURVE                      P256       CACHE STRING "Curve used to validate blobs [P256, P384]")
-    # Use same number of bits for SHA and curve
-    string(REGEX MATCH "P([0-9]+)" _match "${RSE_PROVISIONING_CURVE}")
-    set(RSE_PROVISIONING_HASH_ALG                   SHA${CMAKE_MATCH_1}     CACHE STRING "Hash algorithm used to validate blobs [SHA256, SHA384]")
-
-    # Specify the key to use for signing
-    if (RSE_TP_MODE STREQUAL TCI)
-        set(RSE_CM_PROVISIONING_SIGNING_KEY         "${CMAKE_SOURCE_DIR}/bl2/ext/mcuboot/root-EC-${RSE_PROVISIONING_CURVE}.pem" CACHE FILEPATH "Path to provisioning root key")
+        # Specify the key to use for signing
+        if (RSE_TP_MODE STREQUAL TCI)
+            set(RSE_CM_PROVISIONING_SIGNING_KEY         "${CMAKE_SOURCE_DIR}/bl2/ext/mcuboot/root-EC-${RSE_PROVISIONING_CURVE}.pem" CACHE FILEPATH "Path to provisioning root key")
+        endif()
     endif()
-
+    set(RSE_PROVISIONING_ENABLE_AES_SIGNATURES      OFF      CACHE BOOL "Allow AES signatures")
+    set(RSE_PROVISIONING_ENCRYPTION_ALG             AES_CTR    CACHE STRING "Algorithm used to encrypt blobs")
     set(RSE_PROVISIONING_CM_SIGNATURE_CONFIG        ROTPK_IN_ROM     CACHE STRING "Signature configuration to use to validate CM blob signature [KRTL_DERIVATE, ROTPK_IN_ROM]")
     set(RSE_PROVISIONING_DM_SIGNATURE_CONFIG        ROTPK_IN_ROM     CACHE STRING "Signature configuration to use to validate DM blob signature [KRTL_DERIVATE, ROTPK_IN_ROM, ROTPK_NOT_IN_ROM]")
-
     if (${RSE_PROVISIONING_DM_SIGNATURE_CONFIG} STREQUAL ROTPK_NOT_IN_ROM
         OR RSE_NON_ENDORSED_DM_PROVISIONING OR RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING)
         # For asymmetric provisioning with ROTPK_NOT_IN_ROM, specify the index of the CM ROTPK to use.

@@ -140,9 +140,13 @@ enum rse_provisioning_plain_data_type_t {
 
 __PACKED_STRUCT rse_provisioning_authentication_header_t {
     uint32_t signature_size;
+#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
+    uint8_t signature[4632];
+#else
     uint8_t signature[96]; /*!< In the case of ECDSA signature, this is held as a raw format
                             * (r,s)
                             */
+#endif
     uint32_t metadata;
     uint32_t purpose;
 
@@ -156,11 +160,14 @@ __PACKED_STRUCT rse_provisioning_authentication_header_t {
     uint32_t code_size;
     uint32_t data_size;
     uint32_t secret_values_size;
-
+#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
+    uint8_t public_key[2592];
+#else
     uint8_t public_key[96];  /*!< In the case of ECDSA key, this contains the raw key
                               * in uncompressed (x,y) format without the 0x04 prefix
                               * byte
                               */
+#endif
 };
 
 __PACKED_STRUCT rse_provisioning_message_blob_t {

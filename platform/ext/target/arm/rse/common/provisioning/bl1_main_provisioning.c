@@ -215,7 +215,7 @@ enum tfm_plat_err_t tfm_plat_provisioning_perform(void)
 
     struct default_blob_authenticated_data_handler_ctx_t ctx = {
         .setup_aes_key = rse_provisioning_setup_aes_key,
-#ifdef RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES
+#if defined(RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES) || defined(RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES)
         .get_rotpk = provisioning_rotpk_get,
 #endif
         .message_is_chainloaded = false,

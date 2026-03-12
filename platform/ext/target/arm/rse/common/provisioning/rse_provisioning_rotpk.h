@@ -19,12 +19,17 @@
 extern "C" {
 #endif
 
+#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
+enum tfm_plat_err_t provisioning_rotpk_get(const struct rse_provisioning_authentication_header_t *header,
+                                           uint32_t **public_key,
+                                           size_t *public_key_size);
+#else
 enum tfm_plat_err_t provisioning_rotpk_get(const struct rse_provisioning_authentication_header_t *header,
                                            uint32_t **public_key_x,
                                            size_t *public_key_x_size,
                                            uint32_t **public_key_y,
                                            size_t *public_key_y_size);
-
+#endif
 static inline bool
 provisioning_rotpk_is_non_rom(const struct rse_provisioning_authentication_header_t *header)
 {

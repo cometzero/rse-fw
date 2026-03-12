@@ -33,6 +33,39 @@ extern const size_t pci_rotpk_x_len;
 extern const size_t pci_rotpk_y_len;
 #endif /* RSE_TP_MODE_IS_TEST */
 
+#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
+static enum tfm_plat_err_t get_rotpk(const struct rse_provisioning_message_blob_t *blob,
+                                     uint32_t **public_key,
+                                     size_t *public_key_size)
+{
+
+#ifdef RSE_TP_MODE_IS_TEST
+    *public_key = (uint32_t *)tci_mldsa_rotpk;
+    *public_key_size = tci_mldsa_rotpk_len;
+#else
+    enum lcm_error_t lcm_err;
+    enum lcm_tp_mode_t tp_mode;
+
+    lcm_err = lcm_get_tp_mode(&LCM_DEV_S, &tp_mode);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    switch (tp_mode) {
+    case LCM_TP_MODE_TCI:
+        *public_key = (uint32_t *)tci_mldsa_rotpk;
+        *public_key_size = tci_mldsa_rotpk_len;
+        break;
+    case LCM_TP_MODE_PCI:
+    default:
+        *public_key = (uint32_t *)pci_mldsa_rotpk;
+        *public_key_size = pci_mldsa_rotpk_len;
+    }
+#endif
+    return TFM_PLAT_ERR_SUCCESS;
+
+}
+#else
 /* For now, use the same key as in the main provisioning flow, but
  * note that there is no reason why this has to be the case
  */
@@ -63,6 +96,7 @@ static enum tfm_plat_err_t get_rotpk(const struct rse_provisioning_message_blob_
         *public_key_x_size = tci_rotpk_x_len;
         *public_key_y_size = tci_rotpk_y_len;
         break;
+    case LCM_TP_MODE_PCI:
     default:
         *public_key_x = (uint32_t *)pci_rotpk_x;
         *public_key_y = (uint32_t *)pci_rotpk_y;
@@ -73,6 +107,7 @@ static enum tfm_plat_err_t get_rotpk(const struct rse_provisioning_message_blob_
 
     return TFM_PLAT_ERR_SUCCESS;
 }
+#endif
 
 static enum tfm_plat_err_t aes_setup_key(const struct rse_provisioning_message_blob_t *blob,
                                          uint32_t *key_id)
@@ -104,7 +139,7 @@ __attribute__((section("DO_PROVISION"))) enum tfm_plat_err_t do_provision(void) 
 
     struct default_blob_authenticated_data_handler_ctx_t ctx = {
         .setup_aes_key = aes_setup_key,
-#ifdef RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES
+#if defined(RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES) || defined(RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES)
         .get_rotpk = get_rotpk,
 #endif
         .message_is_chainloaded = true,

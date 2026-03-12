@@ -61,6 +61,8 @@ static enum tfm_bl1_key_type_t rse_type_to_bl1_type(enum rse_rotpk_type type)
         return TFM_BL1_KEY_TYPE_ECDSA;
     case RSE_ROTPK_TYPE_LMS:
         return TFM_BL1_KEY_TYPE_LMS;
+    case RSE_ROTPK_TYPE_MLDSA:
+        return TFM_BL1_KEY_TYPE_MLDSA;
     default:
         return (enum tfm_bl1_key_type_t)type;
     }
