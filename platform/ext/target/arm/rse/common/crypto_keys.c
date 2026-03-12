@@ -40,7 +40,7 @@ static enum tfm_plat_err_t tfm_plat_get_huk(const void *ctx,
     *key_len = 32;
     *key_bits = 256;
     *algorithm = PSA_ALG_HKDF(PSA_ALG_SHA_256);
-    *type = PSA_KEY_TYPE_DERIVE;
+    *type = PSA_KEY_TYPE_AES;
 
     kmu_err = kmu_get_key(&KMU_DEV_S, RSE_KMU_SLOT_VHUK, buf, 32);
     if (kmu_err != KMU_ERROR_NONE) {
