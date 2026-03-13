@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018-2022, Arm Limited. All rights reserved.
+ * Copyright (c) 2018-2026, Arm Limited. All rights reserved.
  * Copyright (c) 2024 Cypress Semiconductor Corporation (an Infineon company)
  * or an affiliate of Cypress Semiconductor Corporation. All rights reserved.
  *
@@ -46,7 +46,11 @@ struct ps_obj_header_t {
 };
 
 
+#ifdef ALIASED_ITS_PARTITION_IS_BEING_BUILT
+#define PS_MAX_OBJECT_DATA_SIZE  ITS_MAX_ASSET_SIZE
+#else
 #define PS_MAX_OBJECT_DATA_SIZE  PS_MAX_ASSET_SIZE
+#endif
 
 #ifdef PS_ENCRYPTION
 #define PS_OBJECT_BUF_SIZE (PS_MAX_OBJECT_DATA_SIZE + PS_TAG_LEN_BYTES)

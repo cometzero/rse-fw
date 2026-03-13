@@ -388,8 +388,14 @@ psa_status_t ps_object_create(psa_storage_uid_t uid, int32_t client_id,
     uint32_t num_blocks;
     bool object_exists = false;
 
-    /* Boundary check the incoming request */
-    if (size > PS_MAX_ASSET_SIZE) {
+    /* Boundary check the incoming request
+     * With ITS aliasing enabled, objects stored in the aliased ITS partition
+     * may originate from the aliased PS partition. In that case, the stored size
+     * includes PS_OBJECT_HEADER_SIZE, so the max-size check differs:
+     *   - Non-aliasing case: PS_MAX_ASSET_SIZE
+     *   - ITS aliasing case: PS_MAX_ASSET_SIZE + PS_OBJECT_HEADER_SIZE
+     */
+    if (size > PS_MAX_OBJECT_DATA_SIZE) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 

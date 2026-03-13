@@ -162,61 +162,6 @@
 #define ATTEST_TOKEN_PROFILE_PSA_IOT_1         1
 #endif
 
-/* ITS Partition Configs */
-
-/* Create flash FS if it doesn't exist for Internal Trusted Storage partition */
-#ifndef ITS_CREATE_FLASH_LAYOUT
-#define ITS_CREATE_FLASH_LAYOUT                1
-#endif
-
-/* Enable emulated RAM FS for platforms that don't have flash for Internal Trusted Storage partition */
-#ifndef ITS_RAM_FS
-#define ITS_RAM_FS                             0
-#endif
-
-/* Validate filesystem metadata every time it is read from flash */
-#ifndef ITS_VALIDATE_METADATA_FROM_FLASH
-#define ITS_VALIDATE_METADATA_FROM_FLASH       1
-#endif
-
-/* The maximum asset size to be stored in the Internal Trusted Storage */
-#ifndef ITS_MAX_ASSET_SIZE
-#define ITS_MAX_ASSET_SIZE                     512
-#endif
-
-/*
- * Size of the ITS internal data transfer buffer
- * (Default to the max asset size so that all requests can be handled in one iteration.)
- */
-#ifndef ITS_BUF_SIZE
-#define ITS_BUF_SIZE                           ITS_MAX_ASSET_SIZE
-#endif
-
-/* The maximum number of assets to be stored in the Internal Trusted Storage */
-#ifndef ITS_NUM_ASSETS
-#define ITS_NUM_ASSETS                         10
-#endif
-
-/* The stack size of the Internal Trusted Storage Secure Partition */
-#ifndef ITS_STACK_SIZE
-#define ITS_STACK_SIZE                         0x720
-#endif
-
-/* The size of the authentication tag used when authentication/encryption of ITS files is enabled */
-#ifndef TFM_ITS_AUTH_TAG_LENGTH
-#define TFM_ITS_AUTH_TAG_LENGTH                16
-#endif
-
-/* The size of the key used when authentication/encryption of ITS files is enabled */
-#ifndef TFM_ITS_KEY_LENGTH
-#define TFM_ITS_KEY_LENGTH                16
-#endif
-
-/* The size of the nonce used when ITS file encryption is enabled */
-#ifndef TFM_ITS_ENC_NONCE_LENGTH
-#define TFM_ITS_ENC_NONCE_LENGTH               12
-#endif
-
 /* PS Partition Configs */
 
 /* Create flash FS if it doesn't exist for Protected Storage partition */
@@ -252,6 +197,69 @@
 /* The stack size of the Protected Storage Secure Partition */
 #ifndef PS_STACK_SIZE
 #define PS_STACK_SIZE                          0x700
+#endif
+
+/* ITS Partition Configs */
+
+/* Create flash FS if it doesn't exist for Internal Trusted Storage partition */
+#ifndef ITS_CREATE_FLASH_LAYOUT
+#define ITS_CREATE_FLASH_LAYOUT                1
+#endif
+
+/* Enable emulated RAM FS for platforms that don't have flash for Internal Trusted Storage partition */
+#ifndef ITS_RAM_FS
+#define ITS_RAM_FS                             0
+#endif
+
+/* Validate filesystem metadata every time it is read from flash */
+#ifndef ITS_VALIDATE_METADATA_FROM_FLASH
+#define ITS_VALIDATE_METADATA_FROM_FLASH       1
+#endif
+
+/* The maximum asset size to be stored in the Internal Trusted Storage */
+#ifndef ITS_MAX_ASSET_SIZE
+#ifdef INTERNAL_FLASH_AVAILABLE
+#define ITS_MAX_ASSET_SIZE                     512
+#else
+/* The maximum asset size to be stored in Internal Trusted Storage (ITS) in case of ITS aliasing.
+ * This value has to be greater than or equal to PS_MAX_ASSET_SIZE + PS_OBJECT_HEADER_SIZE
+ * This magic 20 is the value of PS_OBJECT_HEADER_SIZE
+ */
+#define ITS_MAX_ASSET_SIZE       (PS_MAX_ASSET_SIZE + 20)
+#endif
+#endif
+
+/*
+ * Size of the ITS internal data transfer buffer
+ * (Default to the max asset size so that all requests can be handled in one iteration.)
+ */
+#ifndef ITS_BUF_SIZE
+#define ITS_BUF_SIZE                           ITS_MAX_ASSET_SIZE
+#endif
+
+/* The maximum number of assets to be stored in the Internal Trusted Storage */
+#ifndef ITS_NUM_ASSETS
+#define ITS_NUM_ASSETS                         10
+#endif
+
+/* The stack size of the Internal Trusted Storage Secure Partition */
+#ifndef ITS_STACK_SIZE
+#define ITS_STACK_SIZE                         0x720
+#endif
+
+/* The size of the authentication tag used when authentication/encryption of ITS files is enabled */
+#ifndef TFM_ITS_AUTH_TAG_LENGTH
+#define TFM_ITS_AUTH_TAG_LENGTH                16
+#endif
+
+/* The size of the key used when authentication/encryption of ITS files is enabled */
+#ifndef TFM_ITS_KEY_LENGTH
+#define TFM_ITS_KEY_LENGTH                16
+#endif
+
+/* The size of the nonce used when ITS file encryption is enabled */
+#ifndef TFM_ITS_ENC_NONCE_LENGTH
+#define TFM_ITS_ENC_NONCE_LENGTH               12
 #endif
 
 /* NS Agent Mailbox Partition Configs */

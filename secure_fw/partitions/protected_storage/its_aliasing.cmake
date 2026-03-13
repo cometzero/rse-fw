@@ -26,4 +26,11 @@ target_compile_definitions(tfm_app_rot_partition_ps
     PRIVATE
         TFM_PARTITION_INTERNAL_TRUSTED_STORAGE
         PS_ROLLBACK_PROTECTION=0
+        # When ITS aliasing is enabled, some files and functions are shared between the
+        # PS and ITS partitions. In this scenario, INTERNAL_FLASH_AVAILABLE cannot be
+        # used to reliably distinguish whether the PS or ITS partition is being built
+        # during compilation.
+        # Therefore, a new preprocessor symbol, ALIASED_PS_PARTITION_IS_BEING_BUILT,
+        # is introduced to indicate that the PS partition is currently being built.
+        ALIASED_PS_PARTITION_IS_BEING_BUILT
 )
