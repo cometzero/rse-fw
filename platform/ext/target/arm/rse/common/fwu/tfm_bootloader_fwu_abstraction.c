@@ -104,6 +104,10 @@ psa_status_t fwu_bootloader_staging_area_init(psa_fwu_component_t component,
     status = fwu_flash_erase(image_bank->flash, update_offset,
                              image_bank->partition_size);
 
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+
     /* Unused variables */
     (void)manifest;
     (void)manifest_size;
