@@ -108,6 +108,8 @@ target_sources(bl1_loader
         $<$<BOOL:${PLATFORM_PSA_ADAC_SECURE_DEBUG}>:${PLATFORM_DIR}/ext/target/arm/drivers/kmu/kmu_drv.c>
         ${PLATFORM_DIR}/ext/target/arm/drivers/lcm/lcm_drv.c
         ${PLATFORM_DIR}/ext/target/arm/drivers/sam/sam_drv.c
+        ${RSE_COMMON_DIR}/platform_fatal_error.c
+        ${PLATFORM_DIR}/ext/common/tfm_fatal_error.c
         ${PLATFORM_DIR}/ext/common/tfm_assert.c
         $<$<BOOL:${CONFIG_GNU_SYSCALL_STUB_ENABLED}>:${CMAKE_SOURCE_DIR}/platform/ext/common/syscalls_stub.c>
         ${CMAKE_SOURCE_DIR}/secure_fw/partitions/lib/runtime/crt_memcmp.c

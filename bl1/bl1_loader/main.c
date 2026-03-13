@@ -179,7 +179,6 @@ static enum tfm_plat_err_t apply_bl1_patches(void)
     struct rse_bl1_patch_t patch;
 
     if (!P_RSE_OTP_BL1_PATCH_IS_VALID) {
-        ERROR("BL1_loader: BL1 patch area info invalid\n");
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_PATCH_AREA_INFO_INVALID);
         return TFM_PLAT_ERR_BL1_LOADER_PATCH_AREA_INFO_INVALID;
     }
@@ -193,7 +192,6 @@ static enum tfm_plat_err_t apply_bl1_patches(void)
     }
 
     if (remaining > sizeof(patch_area->patch_data)) {
-        ERROR("BL1_loader: BL1 patch size too large 0x%08lx\n", (unsigned long)remaining);
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_PATCH_SIZE_TOO_LARGE);
         return TFM_PLAT_ERR_BL1_LOADER_PATCH_SIZE_TOO_LARGE;
     }
@@ -201,28 +199,23 @@ static enum tfm_plat_err_t apply_bl1_patches(void)
     cursor = 0;
     while (cursor < remaining) {
         if (!read_patch_header_from_buf(data, remaining, cursor, &patch)) {
-            ERROR("BL1_loader: BL1 patch header truncated\n");
             FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_PATCH_HEADER_TRUNCATED);
             return TFM_PLAT_ERR_BL1_LOADER_PATCH_HEADER_TRUNCATED;
         }
         cursor += offsetof(struct rse_bl1_patch_t, data);
 
         if (patch.size == 0) {
-            ERROR("BL1_loader: BL1 patch size is zero\n");
             FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_PATCH_SIZE_ZERO);
             return TFM_PLAT_ERR_BL1_LOADER_PATCH_SIZE_ZERO;
         }
 
         if (patch.offset > BL1_MAIN_ROM_SIZE || patch.size > BL1_MAIN_ROM_SIZE ||
             (patch.offset + patch.size) > BL1_MAIN_ROM_SIZE) {
-            ERROR("BL1_loader: BL1 patch out of range offset=0x%08x size=0x%08x\n",
-                  patch.offset, patch.size);
             FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_PATCH_OUT_OF_RANGE);
             return TFM_PLAT_ERR_BL1_LOADER_PATCH_OUT_OF_RANGE;
         }
 
         if (cursor + patch.size > remaining) {
-            ERROR("BL1_loader: BL1 patch data truncated\n");
             FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_PATCH_DATA_TRUNCATED);
             return TFM_PLAT_ERR_BL1_LOADER_PATCH_DATA_TRUNCATED;
         }
@@ -261,14 +254,11 @@ static enum tfm_plat_err_t get_hash_non_cm(struct bl1_main_hash_desc_t *expected
                        (unsigned)expected_hash_area_info.size);
 
     if (!rse_bl1_main_hash_area_is_valid()) {
-        ERROR("BL1_loader: BL1 main hash area info invalid\n");
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_NON_CM_HASH_AREA_INFO_INVALID);
         return TFM_PLAT_ERR_BL1_LOADER_NON_CM_HASH_AREA_INFO_INVALID;
     }
 
     if (expected_hash_size > sizeof(hash_sram_area)) {
-        ERROR("BL1_loader: BL1 main hash area too large 0x%08lx\n",
-              (unsigned long)expected_hash_size);
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_HASH_TOO_LARGE);
         return TFM_PLAT_ERR_BL1_LOADER_HASH_TOO_LARGE;
     }
@@ -276,7 +266,6 @@ static enum tfm_plat_err_t get_hash_non_cm(struct bl1_main_hash_desc_t *expected
     lcm_err = lcm_otp_read(&LCM_DEV_S, expected_hash_area_info.offset,
                            expected_hash_size, expected_hash_ptr);
     if (lcm_err != LCM_ERROR_NONE) {
-        ERROR("BL1_loader: Failed to read BL1 main hash from OTP %d\n", lcm_err);
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_NON_CM_HASH_READ_FAILED);
         return TFM_PLAT_ERR_BL1_LOADER_NON_CM_HASH_READ_FAILED;
     }
@@ -305,16 +294,11 @@ static enum tfm_plat_err_t compare_hash(const uint8_t *computed_hash,
                                         const struct bl1_main_hash_desc_t *expected_hash)
 {
     if (computed_hash_size != expected_hash->size) {
-        ERROR("BL1_loader: %s BL1 main hash size mismatch computed=0x%08lx expected=0x%08lx\n",
-              expected_hash->name,
-              (unsigned long)computed_hash_size,
-              (unsigned long)expected_hash->size);
         FATAL_ERR(expected_hash->size_mismatch_err);
         return expected_hash->size_mismatch_err;
     }
 
     if (memcmp(computed_hash, expected_hash->ptr, expected_hash->size) != 0) {
-        ERROR("BL1_loader: %s BL1 main hash mismatch\n", expected_hash->name);
         FATAL_ERR(expected_hash->mismatch_err);
         return expected_hash->mismatch_err;
     }
@@ -348,14 +332,11 @@ static enum tfm_plat_err_t verify_bl1_main(void)
     EXTRA_BL1_LOG_INFO("BL1_loader: hash status=%d out_size=0x%08lx\n",
                        status, (unsigned long)actual_hash_size);
     if (status != PSA_SUCCESS) {
-        ERROR("BL1_loader: BL1 main hash compute failed %d\n", status);
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_HASH_COMPUTE_FAILED);
         return TFM_PLAT_ERR_BL1_LOADER_HASH_COMPUTE_FAILED;
     }
 
     if (actual_hash_size != sizeof(bl1_main_hash)) {
-        ERROR("BL1_loader: BL1 main hash size mismatch %lu\n",
-              (unsigned long)actual_hash_size);
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_HASH_SIZE_MISMATCH);
         return TFM_PLAT_ERR_BL1_LOADER_HASH_SIZE_MISMATCH;
     }
@@ -374,7 +355,6 @@ static enum tfm_plat_err_t verify_bl1_main(void)
 
     if (lcs != LCM_LCS_CM) {
         if (!P_RSE_OTP_BL1_PATCH_IS_VALID) {
-            ERROR("BL1_loader: BL1 patch area info invalid\n");
             FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_PATCH_AREA_INFO_INVALID);
             return TFM_PLAT_ERR_BL1_LOADER_PATCH_AREA_INFO_INVALID;
         }
@@ -400,8 +380,6 @@ static enum tfm_plat_err_t verify_bl1_main(void)
 static enum tfm_plat_err_t copy_bl1_main_image(void)
 {
     if (BL1_MAIN_ROM_SIZE > BL1_MAIN_CODE_SIZE) {
-        ERROR("BL1_loader: BL1 main ROM size 0x%lx > reserved 0x%lx\n",
-              (unsigned long)BL1_MAIN_ROM_SIZE, (unsigned long)BL1_MAIN_CODE_SIZE);
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_IMAGE_TOO_LARGE);
         return TFM_PLAT_ERR_BL1_LOADER_IMAGE_TOO_LARGE;
     }
@@ -440,7 +418,6 @@ static enum tfm_plat_err_t bl1_loader_prepare_bl1_main(void)
         bl1_patch_area_info = P_RSE_OTP_HEADER->bl1_patch_area_info;
         zc_err = rse_zc_region_check_zero_count(RSE_BL1_PATCH_ZC_REGION, false);
         if (zc_err != TFM_PLAT_ERR_SUCCESS) {
-            ERROR("BL1_loader: BL1 patch area zero-count check failed 0x%08x\n", zc_err);
             FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_PATCH_ZERO_COUNT_CHECK_FAILED);
             return TFM_PLAT_ERR_BL1_LOADER_PATCH_ZERO_COUNT_CHECK_FAILED;
         }
@@ -476,14 +453,11 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
     /* Initialize LCM and verify permanent disable status. */
     lcm_err = lcm_init(&LCM_DEV_S);
     if (lcm_err != LCM_ERROR_NONE) {
-        ERROR("BL1_loader: LCM init failed %d\n", lcm_err);
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_LCM_INIT_FAILED);
         return TFM_PLAT_ERR_BL1_LOADER_LCM_INIT_FAILED;
     }
 
     if ((P_RSE_OTP_HEADER->device_status & RSE_OTP_DEVICE_STATUS_ERROR_MASK) != 0) {
-        ERROR("BL1_loader: device status invalid 0x%08x\n",
-              (unsigned)P_RSE_OTP_HEADER->device_status);
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_DEVICE_STATUS_INVALID);
         return TFM_PLAT_ERR_BL1_LOADER_DEVICE_STATUS_INVALID;
     }
@@ -495,7 +469,6 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
     /* Apply debug enablement vector and invalidate HW keys if required. */
     plat_err = b1_1_platform_debug_init();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        ERROR("BL1_loader: debug init failed 0x%08x\n", plat_err);
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_DEBUG_INIT_FAILED);
         return TFM_PLAT_ERR_BL1_LOADER_DEBUG_INIT_FAILED;
     }
@@ -510,8 +483,6 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
 
     lcm_err = lcm_get_tp_mode(&LCM_DEV_S, &tp_mode);
     if (lcm_err != LCM_ERROR_NONE || tp_mode == LCM_TP_MODE_INVALID) {
-        ERROR("BL1_loader: TP mode read failed err=%d tp_mode=0x%08x\n",
-              lcm_err, (unsigned)tp_mode);
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_TP_MODE_INVALID);
         return TFM_PLAT_ERR_BL1_LOADER_TP_MODE_INVALID;
     }
@@ -524,8 +495,6 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
 
     lcm_err = lcm_get_lcs(&LCM_DEV_S, &lcs);
     if (lcm_err != LCM_ERROR_NONE || lcs == LCM_LCS_INVALID) {
-        ERROR("BL1_loader: LCS read failed err=%d lcs=0x%08x\n",
-              lcm_err, (unsigned)lcs);
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_LCS_INVALID);
         return TFM_PLAT_ERR_BL1_LOADER_LCS_INVALID;
     }
@@ -533,7 +502,6 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
 
     lcm_err = lcm_get_sp_enabled(&LCM_DEV_S, &sp_enable);
     if (lcm_err != LCM_ERROR_NONE) {
-        ERROR("BL1_loader: SP enabled read failed %d\n", lcm_err);
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_SP_ENABLED_READ_FAILED);
         return TFM_PLAT_ERR_BL1_LOADER_SP_ENABLED_READ_FAILED;
     }
@@ -543,7 +511,6 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
                      RSE_SAM_INIT_SETUP_FULL;
     sam_err = rse_sam_init(sam_setup_mode);
     if (sam_err != 0) {
-        ERROR("BL1_loader: SAM init failed 0x%08x\n", sam_err);
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_SAM_INIT_FAILED);
         return TFM_PLAT_ERR_BL1_LOADER_SAM_INIT_FAILED;
     }

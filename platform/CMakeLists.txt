@@ -429,6 +429,7 @@ if(BL1 AND PLATFORM_DEFAULT_BL1)
                     ext/common/boot_hal_bl1_main.c
                     ext/target/arm/rse/common/bl1/boot_hal_bl1_main.c
                     ext/common/uart_stdout.c
+                    ext/common/tfm_fatal_error.c
                     ext/common/tfm_assert.c
                     $<$<BOOL:${PLATFORM_DEFAULT_NV_COUNTERS}>:ext/common/template/nv_counters.c>
                     $<$<OR:$<BOOL:${PLATFORM_DEFAULT_NV_COUNTERS}>,$<BOOL:${PLATFORM_DEFAULT_OTP}>>:ext/common/template/flash_otp_nv_counters_backend.c>
