@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2017-2020, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -9,6 +9,10 @@
 #define __PS_OBJECT_SYSTEM_H__
 
 #include <stdint.h>
+
+#ifdef ALIASED_ITS_PARTITION_IS_BEING_BUILT
+#include "alias_ps_partition_rename.h"
+#endif
 
 #include "psa/protected_storage.h"
 

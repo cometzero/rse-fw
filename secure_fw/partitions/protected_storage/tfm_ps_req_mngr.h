@@ -14,6 +14,10 @@
 #include "psa/protected_storage.h"
 #include "psa/service.h"
 
+#ifdef ALIASED_ITS_PARTITION_IS_BEING_BUILT
+#include "alias_ps_partition_rename.h"
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018-2020, Arm Limited. All rights reserved.
+ * Copyright (c) 2018-2026, Arm Limited. All rights reserved.
  * Copyright (c) 2024 Cypress Semiconductor Corporation (an Infineon company)
  * or an affiliate of Cypress Semiconductor Corporation. All rights reserved.
  *
@@ -11,6 +11,10 @@
 #define __PS_OBJECT_TABLE_H__
 
 #include <stdint.h>
+
+#ifdef ALIASED_ITS_PARTITION_IS_BEING_BUILT
+#include "alias_ps_partition_rename.h"
+#endif
 
 #include "psa/protected_storage.h"
 
