@@ -9,6 +9,10 @@
 
 #include "ps_crypto_interface.h"
 
+#ifndef INTERNAL_FLASH_AVAILABLE /* ITS aliasing */
+#include "thin_psa_crypto_rename.h"
+#endif
+
 #include <stdbool.h>
 #include <string.h>
 

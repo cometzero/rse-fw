@@ -17,6 +17,13 @@
  */
 #define MBEDTLS_ALLOW_PRIVATE_ACCESS
 
+/* INTERNAL_FLASH_AVAILABLE macro is not appropriate here because
+ * that macro is available in the bootloader stages as well
+ */
+#ifdef ALIASED_ITS_PARTITION_IS_BEING_BUILT
+#include "thin_psa_crypto_rename.h"
+#endif
+
 #include "psa/crypto.h"
 #include "psa_crypto_driver_wrappers.h"
 #include "psa_crypto_driver_wrappers_no_static.h"
@@ -42,6 +49,10 @@
 #define FATAL_ERR(x)
 #endif /* FATAL_ERR */
 
+/* In order to avoid the classic macro-token-pasting vs renamed API clash. */
+#define _INTERNAL_NAME(name) __internal_##name
+#define INTERNAL_NAME(name)  _INTERNAL_NAME(name)
+
 /**
  * \brief Rounds a value x up to a bound.
  */
@@ -66,7 +77,7 @@
  * @endcode
  */
 #define INTERNAL_PSA_API(fn, types) \
-    static FIH_RET_TYPE(psa_status_t) __internal_##fn types
+    static FIH_RET_TYPE(psa_status_t) INTERNAL_NAME(fn) types
 
 /**
  * @brief Declare an external PSA API function with FIH protection.
@@ -115,7 +126,7 @@
     psa_status_t fn types                                    \
     {                                                        \
         FIH_RET_TYPE(psa_status_t) status;                   \
-        FIH_CALL(__internal_##fn, status, __VA_ARGS__);      \
+        FIH_CALL(INTERNAL_NAME(fn), status, __VA_ARGS__);      \
         return (psa_status_t)(status);                       \
     }                                                        \
                                                              \
