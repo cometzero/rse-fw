@@ -308,3 +308,8 @@ else
             ${BUILD_DIR}/bin/tfm_s_signed.bin -Binary -offset 0x100000 \
             -o ${BUILD_DIR}/bin/flash.bin -Binary
 fi
+
+if test "$(parse_from_cmakecache "TFM_PARTITION_FIRMWARE_UPDATE")" == "ON" && test -e "${FW_UPDATE_PACKAGER}"
+then
+    source ${FW_UPDATE_PACKAGER}
+fi

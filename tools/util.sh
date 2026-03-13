@@ -36,6 +36,9 @@ wait_until_end()
     elif test "$(parse_from_cmakecache TEST_S)" == "ON"
     then
         ENDMARKER="*** End of Secure test suites ***"
+    elif test "$(parse_from_cmakecache TFM_PARTITION_FIRMWARE_UPDATE)" == "ON"
+    then
+        ENDMARKER="Tests Passed  : 1"
     else
         set_default ENDMARKER "Non-Secure system starting..."
     fi
