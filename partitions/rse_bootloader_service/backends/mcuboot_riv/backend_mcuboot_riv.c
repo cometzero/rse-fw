@@ -68,17 +68,75 @@ static __ALIGNED(4) uint8_t
 static struct rse_image_verification_boot_measurement_t
     image_verification_boot_measurement[RBS_MCUBOOT_RIV_BACKEND_NUMBER_VERIFICATION_CHAINS];
 
-static const struct mcuboot_riv_backend_hal_key_config_t *
-find_root_key_by_id(const struct mcuboot_riv_backend_hal_image_config_t *image_config,
-                    psa_key_id_t key_id)
+static size_t format_uint(uint8_t **str, const uint8_t *const end, uint32_t val)
 {
-    for (size_t i = 0; i < image_config->num_keys; i++) {
-        if (image_config->key_configs[i].key == key_id) {
-            return &image_config->key_configs[i];
+    uint8_t digits[10];
+    size_t num = 0;
+
+    do {
+        digits[num++] = '0' + val % 10;
+        val /= 10;
+    } while (val > 0);
+
+    for (size_t i = 0; i < num; i++) {
+        if (*str < end) {
+            *(*str)++ = digits[num - i - 1];
         }
     }
 
-    return NULL;
+    return num;
+}
+
+static size_t format_version_string(uint8_t *str, size_t size, uint8_t major, uint8_t minor,
+                                    uint16_t revision, uint32_t build)
+{
+    uint8_t *const start = str;
+    const uint8_t *const end = str + size;
+    size_t num = 0;
+
+    num += format_uint(&str, end, major);
+
+    if (str < end) {
+        *str++ = '.';
+    }
+    num++;
+
+    num += format_uint(&str, end, minor);
+
+    if (str < end) {
+        *str++ = '.';
+    }
+    num++;
+
+    num += format_uint(&str, end, revision);
+
+    if (str < end) {
+        *str++ = '+';
+    }
+    num++;
+
+    num += format_uint(&str, end, build);
+
+    if (str < end) {
+        *str = '\0';
+    } else if (size > 0) {
+        start[size - 1] = '\0';
+    }
+
+    return num;
+}
+
+static size_t
+find_root_key_idx_by_id(const struct mcuboot_riv_backend_hal_image_config_t *image_config,
+                        psa_key_id_t key_id)
+{
+    for (size_t i = 0; i < image_config->num_keys; i++) {
+        if (image_config->key_configs[i].key == key_id) {
+            return i;
+        }
+    }
+
+    return -1;
 }
 
 static size_t
@@ -95,6 +153,56 @@ get_num_must_sign_keys(const struct mcuboot_riv_backend_hal_image_config_t *imag
     return num_must_sign;
 }
 
+static enum rse_bootloader_backend_error_t iniatialise_boot_measurements(
+    struct rse_image_verification_boot_measurement_t *riv_boot_measurement,
+    size_t riv_boot_measurement_size, struct rse_boot_measurement_t *boot_measurement,
+    size_t boot_measurement_len, size_t measurement_index,
+    const struct mcuboot_riv_backend_hal_image_config_t *image_config, size_t key_index,
+    const uint8_t *version, size_t version_size)
+{
+    struct rse_boot_measurement_t *measurement;
+    struct rse_image_verification_boot_measurement_t *riv_measurement;
+    const struct mcuboot_riv_backend_hal_key_config_t *key_config;
+    size_t sw_type_size;
+
+    if ((boot_measurement == NULL) || (riv_boot_measurement == NULL) || (version == NULL)) {
+        return RSE_BOOTLOADER_BACKEND_ERROR_INVALID_ARG;
+    }
+
+    if (measurement_index >= (boot_measurement_len / sizeof(struct rse_boot_measurement_t))) {
+        return RSE_BOOTLOADER_BACKEND_ERROR_INSUFFICIENT_SPACE;
+    }
+
+    if (measurement_index >=
+        (riv_boot_measurement_size / sizeof(struct rse_image_verification_boot_measurement_t))) {
+        return RSE_BOOTLOADER_BACKEND_ERROR_INSUFFICIENT_SPACE;
+    }
+
+    if (key_index >= image_config->num_keys) {
+        return RSE_BOOTLOADER_BACKEND_ERROR_INSUFFICIENT_SPACE;
+    }
+
+    measurement = &boot_measurement[measurement_index];
+    riv_measurement = &riv_boot_measurement[measurement_index];
+    key_config = &image_config->key_configs[key_index];
+
+    if (version_size >= sizeof(measurement->metadata.version)) {
+        return RSE_BOOTLOADER_BACKEND_ERROR_INSUFFICIENT_SPACE;
+    }
+    memcpy(measurement->metadata.version, version, version_size);
+    measurement->metadata.version_size = version_size;
+
+    sw_type_size = strnlen((const char *)key_config->sw_type, sizeof(key_config->sw_type));
+    memcpy(measurement->metadata.sw_type, key_config->sw_type, sw_type_size);
+    measurement->metadata.sw_type_size = sw_type_size;
+
+    riv_measurement->measurement_slot = image_config->key_configs[key_index].boot_measurement_slot;
+    memcpy(&riv_measurement->measurement, measurement, sizeof(*boot_measurement));
+    riv_measurement->record_measurement = true;
+
+    return RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS;
+}
+
 static enum rse_bootloader_backend_error_t
 setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *verification_data,
                           size_t num_verification_data_chains,
@@ -102,9 +210,12 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
                           psa_algorithm_t image_sig_verify_alg, size_t image_sig_size,
                           enum nv_counter_format_t nv_counter_format,
                           struct rse_image_verification_boot_measurement_t *riv_boot_measurement,
-                          size_t riv_boot_measurement_num_elements)
+                          size_t riv_boot_measurement_size,
+                          struct rse_boot_measurement_t *boot_measurement,
+                          size_t boot_measurement_len, const uint8_t *version, size_t version_size)
 {
     int ret;
+    enum rse_bootloader_backend_error_t backend_err;
     struct rse_image_verification_chain_link_t *link;
     struct rse_image_verification_chain_t *chain;
     struct image_tlv_iter tlv_iter;
@@ -118,11 +229,6 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
 
     /* Require at least one chain for each key */
     if (num_verification_data_chains < image_config->num_keys) {
-        return RSE_BOOTLOADER_BACKEND_ERROR_INSUFFICIENT_SPACE;
-    }
-
-    /* Require RIV measurement for each key */
-    if (riv_boot_measurement_num_elements < image_config->num_keys) {
         return RSE_BOOTLOADER_BACKEND_ERROR_INSUFFICIENT_SPACE;
     }
 
@@ -177,7 +283,7 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
             found_cntr = true;
             break;
         case IMAGE_TLV_KEYID: {
-            const struct mcuboot_riv_backend_hal_key_config_t *found_root_key;
+            size_t root_key_idx;
 
             if (found_key_id) {
                 VERBOSE_UNPRIV("[RBS] Invalid additional Key ID\n");
@@ -191,15 +297,23 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
 
             memcpy(&chain->root_key_id, (const uint8_t *)((uint32_t)image + offset), length);
             /* Find key in array to determine signing policy */
-            found_root_key = find_root_key_by_id(image_config, chain->root_key_id);
-            if (found_root_key == NULL) {
+            root_key_idx = find_root_key_idx_by_id(image_config, chain->root_key_id);
+            if (root_key_idx == -1) {
                 VERBOSE_UNPRIV("[RBS] Found Key ID TLV but key unknown\n");
                 return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
             }
 
-            chain->signing_policy = found_root_key->signing_policy;
-            riv_boot_measurement[verification_data->chains_amount]
-                .measurement_slot = found_root_key->boot_measurement_slot;
+            chain->signing_policy = image_config->key_configs[root_key_idx].signing_policy;
+
+            backend_err = iniatialise_boot_measurements(
+                riv_boot_measurement, riv_boot_measurement_size, boot_measurement,
+                boot_measurement_len, verification_data->chains_amount, image_config, root_key_idx,
+                version, version_size);
+            if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
+                VERBOSE_UNPRIV("[RBS] Failed to initialise boot measuements: %x\n", backend_err);
+                return backend_err;
+            }
+
             found_key_id = true;
             break;
         }
@@ -255,9 +369,16 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
                                          .key;
                 chain->signing_policy = image_config->key_configs[verification_data->chains_amount]
                                             .signing_policy;
-                riv_boot_measurement[verification_data->chains_amount]
-                    .measurement_slot = image_config->key_configs[verification_data->chains_amount]
-                                            .boot_measurement_slot;
+
+                backend_err = iniatialise_boot_measurements(
+                    riv_boot_measurement, riv_boot_measurement_size, boot_measurement,
+                    boot_measurement_len, verification_data->chains_amount, image_config,
+                    verification_data->chains_amount, version, version_size);
+                if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
+                    VERBOSE_UNPRIV("[RBS] Failed to initialise boot measuements: %x\n",
+                                   backend_err);
+                    return backend_err;
+                }
             }
 
             if (chain->signing_policy == IMAGE_MUST_BE_SIGNED) {
@@ -312,55 +433,28 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
 }
 
 static enum rse_bootloader_backend_error_t
-setup_boot_measurement(struct rse_image_verification_boot_measurement_t *riv_measurement,
-                       size_t riv_measurement_num_elements, size_t num_verification_data_chains,
-                       struct rse_boot_measurement_t *boot_measurement, size_t boot_measurement_len,
-                       uint32_t *riv_measurement_len_arg)
-{
-    /* boot_mesurement can only be NULL if no chains */
-    if ((num_verification_data_chains > 0) && (boot_measurement == NULL)) {
-        return RSE_BOOTLOADER_BACKEND_ERROR_INVALID_ARG;
-    }
-
-    if (boot_measurement_len < (sizeof(*boot_measurement) * num_verification_data_chains)) {
-        return RSE_BOOTLOADER_BACKEND_ERROR_INVALID_ARG;
-    }
-
-    if (riv_measurement_num_elements < num_verification_data_chains) {
-        return RSE_BOOTLOADER_BACKEND_ERROR_INVALID_ARG;
-    }
-
-    for (size_t i = 0; i < num_verification_data_chains; i++) {
-        struct rse_image_verification_boot_measurement_t *riv_element = &riv_measurement[i];
-
-        memcpy(&riv_element->measurement, &boot_measurement[i], sizeof(*boot_measurement));
-        riv_element->record_measurement = true;
-    }
-
-    *riv_measurement_len_arg = num_verification_data_chains *
-                               sizeof(struct rse_image_verification_boot_measurement_t);
-
-    return RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS;
-}
-
-static enum rse_bootloader_backend_error_t
 extract_final_boot_measurement(struct rse_image_verification_boot_measurement_t *riv_measurement,
-                               size_t num_verification_data_chains, size_t riv_measurement_size,
+                               size_t riv_measurement_size,
                                struct rse_boot_measurement_t *boot_measurement,
                                size_t boot_measurement_len, uint32_t *boot_measurement_size)
 {
-    /* Ensure returned RIV measurement size is large enough to
-     * contain a boot measuremenet for each chain
+    const size_t
+        number_riv_measurement_elements = riv_measurement_size /
+                                          sizeof(struct rse_image_verification_boot_measurement_t);
+    /* Should be enough elements in boot_measurement for measurements
+     * returned from the RIV
      */
-    if (riv_measurement_size < (sizeof(*boot_measurement) * num_verification_data_chains)) {
-        return RSE_BOOTLOADER_BACKEND_ERROR_VERIFICATION_FAILED;
+    if ((boot_measurement_len / sizeof(struct rse_boot_measurement_t)) <
+        number_riv_measurement_elements) {
+        return RSE_BOOTLOADER_BACKEND_ERROR_INSUFFICIENT_SPACE;
     }
 
-    for (size_t i = 0; i < num_verification_data_chains; i++) {
+    for (size_t i = 0; i < number_riv_measurement_elements; i++) {
         memcpy(&boot_measurement[i], &riv_measurement[i].measurement, sizeof(*boot_measurement));
     }
 
-    *boot_measurement_size = num_verification_data_chains * sizeof(*boot_measurement);
+    *boot_measurement_size = number_riv_measurement_elements *
+                             sizeof(struct rse_boot_measurement_t);
 
     return RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS;
 }
@@ -441,9 +535,10 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
     enum rse_verification_service_err_t verification_err;
     struct image_header image_header;
     uint32_t image_verification_measurement_size;
-    uint32_t image_verification_measurement_len;
     size_t image_verify_size;
     size_t image_load_size;
+    uint8_t version[VERSION_MAX_SIZE];
+    size_t version_size;
     struct rse_image_verification_data_t *verification_data =
         (struct rse_image_verification_data_t *)image_verification_data_buf;
     const struct mcuboot_riv_backend_hal_image_config_t *image_config;
@@ -472,6 +567,17 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
         return RSE_BOOTLOADER_BACKEND_ERROR_UNKNOWN_UUID;
     }
 
+    /* Match the BL2 measured-boot path: metadata.version stores the formatted
+     * version string, not the raw image_version struct from the image header.
+     * Format it once per image load and reuse it for each verification chain.
+     */
+    version_size = format_version_string(
+        version, sizeof(version), image_header.ih_ver.iv_major, image_header.ih_ver.iv_minor,
+        image_header.ih_ver.iv_revision, image_header.ih_ver.iv_build_num);
+    if (version_size >= sizeof(version)) {
+        return RSE_BOOTLOADER_BACKEND_ERROR_INSUFFICIENT_SPACE;
+    }
+
     backend_err = verify_load_address(image_config, image_header.ih_load_addr, image_load_size);
     if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
         VERBOSE_UNPRIV("[RBS] Verifcation of load address failed\n");
@@ -491,18 +597,10 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
         RBS_MCUBOOT_RIV_BACKEND_NUMBER_VERIFICATION_CHAINS, image_config,
         RBS_MCUBOOT_RIV_BACKEND_ALGORITHM, RBS_MCUBOOT_RIV_BACKEND_SIGNATURE_SIZE,
         RBS_MCUBOOT_RIV_BACKEND_NV_COUNTER_FORMAT, image_verification_boot_measurement,
-        ARRAY_SIZE(image_verification_boot_measurement));
+        sizeof(image_verification_boot_measurement), boot_measurement, boot_measurement_len,
+        version, version_size);
     if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
         VERBOSE_UNPRIV("[RBS] Setup verification chain failed: %x\n", backend_err);
-        return backend_err;
-    }
-
-    backend_err = setup_boot_measurement(image_verification_boot_measurement,
-                                         ARRAY_SIZE(image_verification_boot_measurement),
-                                         verification_data->chains_amount, boot_measurement,
-                                         boot_measurement_len, &image_verification_measurement_len);
-    if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
-        VERBOSE_UNPRIV("[RBS] Setup boot measurement failed: %x\n", backend_err);
         return backend_err;
     }
 
@@ -514,17 +612,16 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
     verification_err = rse_verify_and_load_image(
         (const uint8_t *)image_header.ih_load_addr, image_verify_size, verification_data,
         verification_data_length, image_verification_boot_measurement,
-        image_verification_measurement_len, &image_verification_measurement_size,
-        (uint8_t *)image_header.ih_load_addr, flash_size);
+        verification_data->chains_amount * sizeof(struct rse_image_verification_boot_measurement_t),
+        &image_verification_measurement_size, (uint8_t *)image_header.ih_load_addr, flash_size);
     if (verification_err != RSE_VERIFICATION_SERVICE_SUCCESS) {
         VERBOSE_UNPRIV("[RBS] Verify and load image failed: %d\n", verification_err);
         return RSE_BOOTLOADER_BACKEND_ERROR_VERIFICATION_FAILED;
     }
 
     backend_err = extract_final_boot_measurement(
-        image_verification_boot_measurement, verification_data->chains_amount,
-        image_verification_measurement_size, boot_measurement, boot_measurement_len,
-        boot_measurement_size);
+        image_verification_boot_measurement, image_verification_measurement_size, boot_measurement,
+        boot_measurement_len, boot_measurement_size);
     if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
         VERBOSE_UNPRIV("[RBS] Extract final boot measurement failed: %x\n", backend_err);
         return backend_err;

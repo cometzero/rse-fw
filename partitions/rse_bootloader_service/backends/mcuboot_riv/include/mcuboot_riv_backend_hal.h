@@ -23,6 +23,12 @@ extern "C" {
 #endif
 
 /**
+ * \brief Maximum size in bytes of the \c sw_type identifier string stored in
+ *        the MCUBoot RIV backend key configuration.
+ */
+#define MCUBOOT_RIV_SW_TYPE_LEN (10)
+
+/**
  * \brief HAL error codes for the MCUBoot RIV backend.
  */
 enum mcuboot_riv_backend_hal_err_t {
@@ -43,6 +49,10 @@ struct mcuboot_riv_backend_hal_key_config_t {
     uint32_t                                 boot_measurement_slot; /*!< Boot measurement slot
                                                                          identifier associated
                                                                          with this key. */
+    uint8_t                                  sw_type[MCUBOOT_RIV_SW_TYPE_LEN];  /*!< Identifier string for
+                                                                                     slot, used to fill boot
+                                                                                     measurement sw_type
+                                                                                     field. */
 };
 
 /**

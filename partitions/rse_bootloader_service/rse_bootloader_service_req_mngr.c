@@ -124,12 +124,7 @@ static void initialise_boot_measurement(struct rse_boot_measurement_t *boot_meas
                                         size_t num_elements)
 {
     for (size_t i = 0; i < num_elements; i++) {
-        struct rse_boot_measurement_t *measurement = &boot_measurement[i];
-
-        measurement->metadata.measurement_algo = RSE_BOOTLOADER_SERVICE_MEASUREMENT_ALGO;
-        /* TODO: Populate SW type and version */
-        measurement->metadata.sw_type_size = 0;
-        measurement->metadata.version_size = 0;
+        boot_measurement[i].metadata.measurement_algo = RSE_BOOTLOADER_SERVICE_MEASUREMENT_ALGO;
     }
 }
 
