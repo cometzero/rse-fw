@@ -13,7 +13,7 @@
 #include "tfm_internal_trusted_storage.h"
 #include "tfm_its_req_mngr.h"
 #include "tfm_hal_its.h"
-#ifdef TFM_PARTITION_PROTECTED_STORAGE
+#if defined(TFM_PARTITION_PROTECTED_STORAGE) && defined(INTERNAL_FLASH_AVAILABLE)
 #include "tfm_hal_ps.h"
 #endif
 #include "flash/its_flash.h"
@@ -31,15 +31,16 @@
 #include "ps_object_defs.h"
 #endif
 
-#ifndef TFM_PARTITION_INTERNAL_TRUSTED_STORAGE
+#if !defined(INTERNAL_FLASH_AVAILABLE) || !defined(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE)
 extern uint8_t *p_psa_src_data;
 extern uint8_t *p_psa_dest_data;
-#endif /* !TFM_PARTITION_INTERNAL_TRUSTED_STORAGE */
+#endif /* !defined(INTERNAL_FLASH_AVAILABLE) || !defined(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE) */
 
 static uint8_t g_fid[ITS_FILE_ID_SIZE];
 static struct its_flash_fs_file_info_t g_file_info;
 
-#if (PSA_FRAMEWORK_HAS_MM_IOVEC != 1) && defined(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE)
+#if (PSA_FRAMEWORK_HAS_MM_IOVEC != 1) && \
+    defined(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE) && defined(INTERNAL_FLASH_AVAILABLE)
 /* Buffer to store asset data from the caller.
  * Note: size must be aligned to the max flash program unit to meet the
  * alignment requirement of the filesystem.
@@ -53,17 +54,27 @@ static uint8_t __ALIGNED(4) asset_data[ITS_UTILS_ALIGN(ITS_MAX_ASSET_SIZE,
 #endif
 #endif
 
-#ifdef TFM_PARTITION_INTERNAL_TRUSTED_STORAGE
+#if defined(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE)
 static struct its_flash_fs_ctx_t fs_ctx_its;
 static struct its_flash_fs_config_t fs_cfg_its = {
     .flash_dev = &ITS_FLASH_DEV,
     .program_unit = ITS_FLASH_ALIGNMENT,
+#if !defined(INTERNAL_FLASH_AVAILABLE)
+    .max_file_size = ITS_UTILS_ALIGN(PS_MAX_OBJECT_SIZE, ITS_FLASH_ALIGNMENT),
+    /* \brief Specifies the maximum number of objects in the system, which is the
+     *        number of defined assets, the object table and 2 temporary objects to
+     *        store the temporary object table and temporary updated object.
+     */
+    .max_num_files = PS_NUM_ASSETS + 3 + ITS_NUM_ASSETS + 3,
+#else
     .max_file_size = ITS_UTILS_ALIGN(ITS_MAX_ASSET_SIZE, ITS_FLASH_ALIGNMENT),
     .max_num_files = ITS_NUM_ASSETS + 1, /* Extra file for atomic replacement */
+
+#endif
 };
 #endif /* TFM_PARTITION_INTERNAL_TRUSTED_STORAGE */
 
-#ifdef TFM_PARTITION_PROTECTED_STORAGE
+#if defined(TFM_PARTITION_PROTECTED_STORAGE) && defined(INTERNAL_FLASH_AVAILABLE)
 static struct its_flash_fs_ctx_t fs_ctx_ps;
 static struct its_flash_fs_config_t fs_cfg_ps = {
     .flash_dev = &PS_FLASH_DEV,
@@ -75,8 +86,8 @@ static struct its_flash_fs_config_t fs_cfg_ps = {
 
 static struct its_flash_fs_ctx_t *get_fs_ctx(int32_t client_id)
 {
-#ifdef TFM_PARTITION_PROTECTED_STORAGE
-#ifndef TFM_PARTITION_INTERNAL_TRUSTED_STORAGE
+#if defined(TFM_PARTITION_PROTECTED_STORAGE) && defined(INTERNAL_FLASH_AVAILABLE)
+#if !defined(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE)
     (void)client_id;
     return &fs_ctx_ps;
 #else
@@ -195,7 +206,7 @@ static psa_status_t tfm_its_get_encrypted(int32_t client_id,
 }
 #endif /* ITS_ENCRYPTION */
 
-#ifdef TFM_PARTITION_INTERNAL_TRUSTED_STORAGE
+#if defined(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE)
 /**
  * \brief Initialise the static ITS filesystem configurations.
  *
@@ -231,7 +242,7 @@ static psa_status_t init_its_fs_cfg(void)
 }
 #endif /* TFM_PARTITION_INTERNAL_TRUSTED_STORAGE */
 
-#ifdef TFM_PARTITION_PROTECTED_STORAGE
+#if defined(TFM_PARTITION_PROTECTED_STORAGE) && defined(INTERNAL_FLASH_AVAILABLE)
 /**
  * \brief Initialise the static PS filesystem configurations.
  *
@@ -264,13 +275,13 @@ static psa_status_t init_ps_fs_cfg(void)
 
     return PSA_SUCCESS;
 }
-#endif /* TFM_PARTITION_PROTECTED_STORAGE */
+#endif /* TFM_PARTITION_PROTECTED_STORAGE && INTERNAL_FLASH_AVAILABLE */
 
 psa_status_t tfm_its_init(void)
 {
     psa_status_t status = PSA_SUCCESS;
 
-#ifdef TFM_PARTITION_INTERNAL_TRUSTED_STORAGE
+#if defined(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE)
     status = init_its_fs_cfg();
     if (status != PSA_SUCCESS) {
         return status;
@@ -312,7 +323,7 @@ psa_status_t tfm_its_init(void)
 #endif /* ITS_CREATE_FLASH_LAYOUT */
 #endif /* TFM_PARTITION_INTERNAL_TRUSTED_STORAGE */
 
-#ifdef TFM_PARTITION_PROTECTED_STORAGE
+#if defined(TFM_PARTITION_PROTECTED_STORAGE) && defined(INTERNAL_FLASH_AVAILABLE)
     /* Check status of ITS initialisation before continuing with PS */
     if (status != PSA_SUCCESS) {
         return status;
@@ -357,7 +368,7 @@ psa_status_t tfm_its_init(void)
         status = its_flash_fs_prepare(&fs_ctx_ps);
     }
 #endif /* PS_CREATE_FLASH_LAYOUT */
-#endif /* TFM_PARTITION_PROTECTED_STORAGE */
+#endif /* TFM_PARTITION_PROTECTED_STORAGE && INTERNAL_FLASH_AVAILABLE */
 
     return status;
 }
@@ -378,7 +389,7 @@ static psa_status_t get_file_info(psa_storage_uid_t uid, int32_t client_id)
                                       &g_file_info);
 }
 
-
+#ifdef INTERNAL_FLASH_AVAILABLE
 static psa_status_t tfm_its_write_data_to_fs(const int32_t client_id,
                                      const uint8_t *fid,
                                      struct its_flash_fs_file_info_t *finfo,
@@ -404,6 +415,7 @@ static psa_status_t tfm_its_write_data_to_fs(const int32_t client_id,
 
     return PSA_SUCCESS;
 }
+#endif /* INTERNAL_FLASH_AVAILABLE */
 
 psa_status_t tfm_its_set(int32_t client_id,
                          psa_storage_uid_t uid,
@@ -411,7 +423,8 @@ psa_status_t tfm_its_set(int32_t client_id,
                          psa_storage_create_flags_t create_flags)
 {
     psa_status_t status;
-#if (PSA_FRAMEWORK_HAS_MM_IOVEC != 1) && defined(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE)
+#if (PSA_FRAMEWORK_HAS_MM_IOVEC != 1) && \
+    defined(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE) && defined(INTERNAL_FLASH_AVAILABLE)
     size_t write_size;
     size_t offset;
 #endif
@@ -456,7 +469,7 @@ psa_status_t tfm_its_set(int32_t client_id,
                         ITS_FLASH_FS_FLAG_CREATE | ITS_FLASH_FS_FLAG_TRUNCATE;
 
 
-#ifndef TFM_PARTITION_INTERNAL_TRUSTED_STORAGE
+#if !defined(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE) || !defined(INTERNAL_FLASH_AVAILABLE)
     /* Write to the file in the file system
      * No encryption needed as this will be stored in the Protected Storage
      * Partition if ITS partition is not enabled.
@@ -508,11 +521,12 @@ static psa_status_t tfm_its_get_plain(int32_t client_id,
 {
     psa_status_t status;
 
-#if (PSA_FRAMEWORK_HAS_MM_IOVEC != 1) && defined(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE)
+#if (PSA_FRAMEWORK_HAS_MM_IOVEC != 1) && \
+    defined(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE) && defined(INTERNAL_FLASH_AVAILABLE)
     size_t read_size;
 #endif
 
-#ifndef TFM_PARTITION_INTERNAL_TRUSTED_STORAGE
+#if !defined(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE) || !defined(INTERNAL_FLASH_AVAILABLE)
     /* Read file data from the filesystem */
     status = its_flash_fs_file_read(get_fs_ctx(client_id), g_fid, data_size,
                                     data_offset, p_psa_dest_data);

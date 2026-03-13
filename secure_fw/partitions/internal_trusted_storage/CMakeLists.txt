@@ -1,5 +1,5 @@
 #-------------------------------------------------------------------------------
-# Copyright (c) 2020-2022, Arm Limited. All rights reserved.
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
@@ -28,20 +28,12 @@ target_include_directories(tfm_partitions
         ${CMAKE_BINARY_DIR}/generated/secure_fw/partitions/internal_trusted_storage
 )
 
-target_sources(tfm_psa_rot_partition_its
-    PRIVATE
-        tfm_its_req_mngr.c
-        tfm_internal_trusted_storage.c
-        its_utils.c
-        $<$<BOOL:${ITS_ENCRYPTION}>:its_crypto_interface.c>
-        flash/its_flash.c
-        flash/its_flash_nand.c
-        flash/its_flash_nor.c
-        flash/its_flash_ram.c
-        flash_fs/its_flash_fs.c
-        flash_fs/its_flash_fs_dblock.c
-        flash_fs/its_flash_fs_mblock.c
-)
+# Configure aliasing policy (ON = native ITS, OFF = ITS aliasing)
+if(INTERNAL_FLASH_AVAILABLE)
+    include("${CMAKE_CURRENT_LIST_DIR}/no_aliasing.cmake")
+else()
+    include("${CMAKE_CURRENT_LIST_DIR}/its_aliasing.cmake")
+endif()
 
 # The generated sources
 target_sources(tfm_psa_rot_partition_its

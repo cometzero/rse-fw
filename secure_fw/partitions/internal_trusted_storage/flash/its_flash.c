@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2022, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -32,7 +32,7 @@ struct its_flash_nand_dev_t its_flash_nand_dev = {
 };
 #endif
 
-#ifdef TFM_PARTITION_PROTECTED_STORAGE
+#if defined(TFM_PARTITION_PROTECTED_STORAGE) && defined(INTERNAL_FLASH_AVAILABLE)
 #if PS_RAM_FS
 #ifndef PS_RAM_FS_SIZE
 #error "PS_RAM_FS_SIZE must be defined by the target in flash_layout.h"
@@ -54,4 +54,4 @@ struct its_flash_nand_dev_t ps_flash_nand_dev = {
     .buf_size = sizeof(ps_write_buf_0),
 };
 #endif
-#endif /* TFM_PARTITION_PROTECTED_STORAGE */
+#endif /* TFM_PARTITION_PROTECTED_STORAGE && INTERNAL_FLASH_AVAILABLE */

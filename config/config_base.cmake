@@ -146,6 +146,8 @@ set(PS_CRYPTO_KEY_DERIVATION_ALG        PSA_ALG_HKDF CACHE STRING   "PSA key-der
 set(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE OFF      CACHE BOOL      "Enable Internal Trusted Storage partition")
 set(ITS_ENCRYPTION                   OFF         CACHE BOOL      "Enable authenticated encryption of ITS files using platform specific APIs")
 
+set(INTERNAL_FLASH_AVAILABLE            ON          CACHE BOOL      "Trusted internal flash exists for ITS. OFF: ITS aliasing enabled. In this case, the ITS partition handles encryption and replay protection. ON: native ITS (aliasing disabled).")
+
 set(TFM_PARTITION_CRYPTO                OFF         CACHE BOOL      "Enable Crypto partition")
 set(CRYPTO_TFM_BUILTIN_KEYS_DRIVER      ON          CACHE BOOL      "Whether to allow crypto service to store builtin keys. Without this, ALL builtin keys must be stored in a platform-specific location")
 

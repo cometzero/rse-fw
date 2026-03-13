@@ -14,7 +14,7 @@
 #include "config_tfm.h"
 #include "its_utils.h"
 #include "tfm_hal_its.h"
-#ifdef TFM_PARTITION_PROTECTED_STORAGE
+#if defined(TFM_PARTITION_PROTECTED_STORAGE) && defined(INTERNAL_FLASH_AVAILABLE)
 #include "tfm_hal_ps.h"
 #endif
 
@@ -48,7 +48,7 @@ extern struct its_flash_nand_dev_t its_flash_nand_dev;
 #endif
 
 /* Include the correct flash interface implementation for PS */
-#ifdef TFM_PARTITION_PROTECTED_STORAGE
+#if defined(TFM_PARTITION_PROTECTED_STORAGE) && defined(INTERNAL_FLASH_AVAILABLE)
 #if PS_RAM_FS
 /* RAM FS: use a buffer to emulate storage in RAM */
 #include "its_flash_ram.h"
@@ -76,9 +76,9 @@ extern struct its_flash_nand_dev_t ps_flash_nand_dev;
 #define PS_FLASH_ALIGNMENT TFM_HAL_PS_PROGRAM_UNIT
 #define PS_FLASH_OPS its_flash_fs_ops_nor
 #endif
-#else /* TFM_PARTITION_PROTECTED_STORAGE */
+#else /* TFM_PARTITION_PROTECTED_STORAGE && INTERNAL_FLASH_AVAILABLE */
 #define PS_FLASH_ALIGNMENT 1
-#endif /* TFM_PARTITION_PROTECTED_STORAGE */
+#endif /* TFM_PARTITION_PROTECTED_STORAGE && INTERNAL_FLASH_AVAILABLE */
 
 /**
  * \brief Provides a compile-time constant for the maximum program unit required

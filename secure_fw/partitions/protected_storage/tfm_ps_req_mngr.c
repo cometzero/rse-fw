@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2022, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -14,8 +14,9 @@
 #include "psa/protected_storage.h"
 
 #include "tfm_protected_storage.h"
-#include "psa/service.h"
+#ifndef ALIASED_ITS_PARTITION_IS_BEING_BUILT
 #include "psa_manifest/tfm_protected_storage.h"
+#endif
 #include "tfm_ps_defs.h"
 
 static const psa_msg_t *p_msg;
@@ -45,6 +46,12 @@ static psa_status_t tfm_ps_set_req(const psa_msg_t *msg)
         return PSA_ERROR_PROGRAMMER_ERROR;
     }
 
+/* In case of aliasing, tfm_protected_storage_service_sfn does not get called */
+/* therefore p_msg = msg; does not get assigned*/
+#ifdef ALIASED_ITS_PARTITION_IS_BEING_BUILT
+    p_msg = msg;
+#endif /* ALIASED_ITS_PARTITION_IS_BEING_BUILT */
+
     return tfm_ps_set(client_id, uid, msg->in_size[1], create_flags);
 }
 
@@ -70,6 +77,12 @@ static psa_status_t tfm_ps_get_req(const psa_msg_t *msg)
     if (num != sizeof(data_offset)) {
         return PSA_ERROR_PROGRAMMER_ERROR;
     }
+
+/* In case of aliasing, tfm_protected_storage_service_sfn does not get called */
+/* therefore p_msg = msg; does not get assigned*/
+#ifdef ALIASED_ITS_PARTITION_IS_BEING_BUILT
+    p_msg = msg;
+#endif /* ALIASED_ITS_PARTITION_IS_BEING_BUILT */
 
     return tfm_ps_get(msg->client_id, uid, data_offset,  msg->out_size[0],
                       &p_data_length);

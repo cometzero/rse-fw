@@ -71,3 +71,20 @@ target_sources(platform_s
     PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}/../cc3xx/opaque-keys/crypto_opaque_keys.c
 )
+
+if(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE AND NOT INTERNAL_FLASH_AVAILABLE)
+    target_include_directories(tfm_psa_rot_partition_its_psa_crypto_interface
+        INTERFACE
+            ${CC3XX_DRIVER_PATH}/psa_driver_api
+            ${CC3XX_DRIVER_PATH}/psa_driver_api/include
+            ${TF_PSA_CRYPTO_PATH}/core
+            ${TF_PSA_CRYPTO_PATH}/drivers/builtin/include
+            ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src
+    )
+
+    target_compile_definitions(tfm_psa_rot_partition_its_psa_crypto_interface
+        INTERFACE
+            # PSA Crypto accelerator configurations for ITS aliasing
+            TF_PSA_CRYPTO_ACCELERATOR_CONFIG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/tf_psa_crypto_accelerator_config_its_aliasing.h"
+)
+endif()

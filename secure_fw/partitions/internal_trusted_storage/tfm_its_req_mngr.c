@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2022, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -12,7 +12,12 @@
 #include "cmsis_compiler.h"
 #include "config_tfm.h"
 #include "psa/storage_common.h"
+
 #include "tfm_internal_trusted_storage.h"
+#ifndef INTERNAL_FLASH_AVAILABLE /* ITS aliasing */
+#include "tfm_ps_req_mngr.h"
+#include "tfm_protected_storage.h"
+#endif
 
 #include "psa/framework_feature.h"
 #include "psa/service.h"
@@ -25,6 +30,7 @@ static uint8_t *p_data;
 static psa_handle_t handle;
 #endif
 
+#ifdef INTERNAL_FLASH_AVAILABLE /* native ITS */
 static psa_status_t tfm_its_set_req(const psa_msg_t *msg)
 {
     psa_storage_uid_t uid;
@@ -146,14 +152,27 @@ static psa_status_t tfm_its_remove_req(const psa_msg_t *msg)
 
     return tfm_its_remove(msg->client_id, uid);
 }
+#endif /* INTERNAL_FLASH_AVAILABLE */
 
 psa_status_t tfm_its_entry(void)
 {
+#ifndef INTERNAL_FLASH_AVAILABLE /* ITS aliasing */
+    psa_status_t status;
+
+    status = tfm_its_init();
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+
+    return tfm_ps_init();
+#else /* native ITS */
     return tfm_its_init();
+#endif
 }
 
 psa_status_t tfm_internal_trusted_storage_service_sfn(const psa_msg_t *msg)
 {
+#ifdef INTERNAL_FLASH_AVAILABLE /* native ITS */
     switch (msg->type) {
     case TFM_ITS_SET:
         return tfm_its_set_req(msg);
@@ -166,6 +185,20 @@ psa_status_t tfm_internal_trusted_storage_service_sfn(const psa_msg_t *msg)
     default:
         return PSA_ERROR_NOT_SUPPORTED;
     }
+#else /* ITS aliasing */
+    switch (msg->type) {
+    case TFM_ITS_SET:
+        return tfm_ps_set_req(msg);
+    case TFM_ITS_GET:
+        return tfm_ps_get_req(msg);
+    case TFM_ITS_GET_INFO:
+        return tfm_ps_get_info_req(msg);
+    case TFM_ITS_REMOVE:
+        return tfm_ps_remove_req(msg);
+    default:
+        return PSA_ERROR_NOT_SUPPORTED;
+    }
+#endif
 }
 
 #if PSA_FRAMEWORK_HAS_MM_IOVEC == 1
@@ -185,4 +218,3 @@ void its_req_mngr_write(const uint8_t *buf, size_t num_bytes)
     psa_write(handle, 0, buf, num_bytes);
 }
 #endif
-
