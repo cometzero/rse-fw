@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018-2022, Arm Limited. All rights reserved.
+ * Copyright (c) 2018-2026, Arm Limited. All rights reserved.
  * Copyright (c) 2024 Cypress Semiconductor Corporation (an Infineon company)
  * or an affiliate of Cypress Semiconductor Corporation. All rights reserved.
  *
@@ -7,6 +7,9 @@
  *
  */
 
+#ifdef ALIASED_ITS_PARTITION_IS_BEING_BUILT
+#include "alias_its_api_rename.h"
+#endif /* ALIASED_ITS_PARTITION_IS_BEING_BUILT */
 #include "ps_object_table.h"
 
 #include <stddef.h>

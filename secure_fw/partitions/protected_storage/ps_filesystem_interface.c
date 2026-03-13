@@ -1,10 +1,13 @@
 /*
- * Copyright (c) 2023, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
  */
 
+#ifndef INTERNAL_FLASH_AVAILABLE /* ITS aliasing */
+#include "alias_its_api_rename.h"
+#endif /* INTERNAL_FLASH_AVAILABLE */
 #include "psa/client.h"
 #include "psa_manifest/sid.h"
 #include "tfm_its_defs.h"

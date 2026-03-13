@@ -7,6 +7,9 @@
  *
  */
 
+#ifdef ALIASED_ITS_PARTITION_IS_BEING_BUILT
+#include "alias_its_api_rename.h"
+#endif /* ALIASED_ITS_PARTITION_IS_BEING_BUILT */
 #include "ps_object_system.h"
 
 #include <stdbool.h>

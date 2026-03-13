@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018-2021, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  * Copyright (c) 2024 Cypress Semiconductor Corporation (an Infineon company)
  * or an affiliate of Cypress Semiconductor Corporation. All rights reserved.
  *
@@ -7,6 +7,9 @@
  *
  */
 
+#ifndef INTERNAL_FLASH_AVAILABLE /* ITS aliasing */
+#include "alias_its_api_rename.h"
+#endif /* INTERNAL_FLASH_AVAILABLE */
 #include "ps_encrypted_object.h"
 
 #include <stddef.h>
