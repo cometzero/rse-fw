@@ -1072,3 +1072,41 @@ psa_status_t ps_object_table_delete_old_table(void)
 
     return psa_its_remove(table_id);
 }
+
+#ifdef ALIASED_ITS_PARTITION_IS_BEING_BUILT
+psa_status_t ps_object_table_check_client_asset_limit(int32_t client_id, psa_storage_uid_t uid)
+{
+    uint32_t i;
+    struct ps_obj_table_t *p_table = &ps_obj_table_ctx.obj_table;
+    uint32_t ps_asset_number = 0;
+    uint32_t non_ps_asset_number = 0;
+    bool is_uid_existing = false;
+
+    for (i = 0; i < PS_OBJ_TABLE_ENTRIES; i++) {
+        if (p_table->obj_db[i].uid != TFM_PS_INVALID_UID) {
+            if (p_table->obj_db[i].client_id == TFM_SP_PS) {
+                ps_asset_number++;
+            } else {
+                non_ps_asset_number++;
+            }
+            if (p_table->obj_db[i].uid == uid && p_table->obj_db[i].client_id == client_id) {
+                is_uid_existing = true;
+            }
+        }
+    }
+
+    if (client_id == TFM_SP_PS) {
+        /* -1 because the temporary object is always free */
+        if (ps_asset_number >= (PS_CLIENT_ASSET_LIMIT - 1) && !is_uid_existing) {
+            return PSA_ERROR_INSUFFICIENT_STORAGE;
+        }
+    } else {
+        /* -1 because the temporary object is always free */
+        if (non_ps_asset_number >= (NON_PS_CLIENT_ASSET_LIMIT - 1) && !is_uid_existing) {
+            return PSA_ERROR_INSUFFICIENT_STORAGE;
+        }
+    }
+
+    return PSA_SUCCESS;
+}
+#endif /* ALIASED_ITS_PARTITION_IS_BEING_BUILT */

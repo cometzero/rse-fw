@@ -38,7 +38,13 @@ struct ps_obj_table_entry_t {
  * a new object when the code processes a change in a file.
  */
 
+#ifndef ALIASED_ITS_PARTITION_IS_BEING_BUILT /* Non-aliasing case + ITS aliasing case PS partition */
 #define PS_OBJ_TABLE_ENTRIES (PS_NUM_ASSETS + 1)
+#else /* ITS aliasing case ITS partition */
+#define PS_CLIENT_ASSET_LIMIT (PS_NUM_ASSETS + 3) /* 3 because PS temporary object, active + scratch PS partition object table */
+#define NON_PS_CLIENT_ASSET_LIMIT (ITS_NUM_ASSETS + 1) /* 1 because ITS temporary object */
+#define PS_OBJ_TABLE_ENTRIES (PS_CLIENT_ASSET_LIMIT + NON_PS_CLIENT_ASSET_LIMIT)
+#endif /* ALIASED_ITS_PARTITION_IS_BEING_BUILT */
 
 /*!
  * \struct ps_obj_table_t

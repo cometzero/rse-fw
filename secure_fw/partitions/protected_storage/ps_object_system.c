@@ -456,6 +456,14 @@ psa_status_t ps_object_create(psa_storage_uid_t uid, int32_t client_id,
         goto switch_keys_and_return;
     }
 
+#ifdef ALIASED_ITS_PARTITION_IS_BEING_BUILT
+    /* Check whether there is enough space for the client */
+    err = ps_object_table_check_client_asset_limit(client_id, uid);
+    if (err != PSA_SUCCESS) {
+        goto switch_keys_and_return;
+    }
+#endif /* ALIASED_ITS_PARTITION_IS_BEING_BUILT */
+
     /* Get new file ID */
     err = ps_object_table_get_free_fid(fid_am_reserved,
                                        &g_obj_tbl_info.fid);

@@ -155,6 +155,27 @@ psa_status_t ps_object_table_delete_object(psa_storage_uid_t uid,
  */
 psa_status_t ps_object_table_delete_old_table(void);
 
+#ifdef ALIASED_ITS_PARTITION_IS_BEING_BUILT
+/**
+ * \brief Checks whether a client can create a new object table entry.
+ *
+ * When ITS aliasing is enabled, the object table in the ITS partition enforces separate
+ * capacity limits for PS-owned entries (client_id == TFM_SP_PS) and non-PS entries.
+ * This function counts currently allocated entries and returns an error only
+ * if adding a new (uid, client_id) entry would exceed the relevant limit.
+ * If the (uid, client_id) entry already exists, it returns success.
+ *
+ * \param[in] client_id  Identifier of the object owner (client).
+ * \param[in] uid        UID of the object being created/updated.
+ *
+ * \retval PSA_SUCCESS                    The entry already exists, or there is
+ *                                        capacity to add a new entry.
+ * \retval PSA_ERROR_INSUFFICIENT_STORAGE Adding a new entry would exceed the
+ *                                        per-client asset limit.
+ */
+psa_status_t ps_object_table_check_client_asset_limit(int32_t client_id, psa_storage_uid_t uid);
+#endif /* ALIASED_ITS_PARTITION_IS_BEING_BUILT */
+
 #ifdef __cplusplus
 }
 #endif
