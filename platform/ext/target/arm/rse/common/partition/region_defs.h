@@ -126,6 +126,14 @@
 #define S_ADDRESS_TO_NS(addr) ((addr) - 0x10000000)
 #define NS_ADDRESS_TO_S(addr) ((addr) + 0x10000000)
 
+#ifdef BL2
+#define S_IMAGE_HEADER_SIZE  (BL2_HEADER_SIZE)
+#define S_IMAGE_TRAILER_SIZE (BL2_TRAILER_SIZE)
+#else  /* !BL2 */
+#define S_IMAGE_HEADER_SIZE  (TFM_BL1_2_HEADER_MAX_SIZE)
+#define S_IMAGE_TRAILER_SIZE (0)
+#endif /* BL2 */
+
 //==============================================================================
 
 #define IMAGE_BL1_1_CODE_SIZE (ROM_BL1_1_CODE_SIZE)
@@ -135,8 +143,7 @@
 #define IMAGE_BL2_CODE_SIZE \
             (FLASH_BL2_PARTITION_SIZE - TFM_BL1_2_HEADER_MAX_SIZE)
 
-#define IMAGE_S_CODE_SIZE \
-            (FLASH_S_PARTITION_SIZE - BL2_HEADER_SIZE - BL2_TRAILER_SIZE)
+#define IMAGE_S_CODE_SIZE (FLASH_S_PARTITION_SIZE - S_IMAGE_HEADER_SIZE - S_IMAGE_TRAILER_SIZE)
 
 #ifdef TFM_LOAD_NS_IMAGE
 #define IMAGE_NS_CODE_SIZE \
@@ -259,7 +266,7 @@
 #define S_CODE_START    (RSE_RUNTIME_S_XIP_BASE_S)
 #define S_CODE_SIZE     (FLASH_S_PARTITION_SIZE)
 #else
-#define S_CODE_START    (S_IMAGE_LOAD_ADDRESS + BL2_HEADER_SIZE)
+#define S_CODE_START    (S_IMAGE_LOAD_ADDRESS + S_IMAGE_HEADER_SIZE)
 #define S_CODE_SIZE     (IMAGE_S_CODE_SIZE)
 #endif /* RSE_XIP */
 #define S_CODE_LIMIT    (S_CODE_START + S_CODE_SIZE - 1)

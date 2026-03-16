@@ -273,62 +273,63 @@ if (PLATFORM_DEFAULT_IMAGE_SIGNING)
             platform_s
     )
 
-
-    add_custom_target(tfm_s_signed_bin
-        SOURCES tfm_s_signed.bin
-    )
-
-    set(wrapper_args
-        -v ${MCUBOOT_IMAGE_VERSION_S}
-        --layout $<TARGET_OBJECTS:signing_layout_s>
-        -k ${MCUBOOT_KEY_S}
-        --public-key-format $<IF:$<BOOL:${MCUBOOT_HW_KEY}>,full,hash>
-        --align ${MCUBOOT_ALIGN_VAL}
-        --pad
-        --pad-header
-        -H ${BL2_HEADER_SIZE}
-        -s ${MCUBOOT_SECURITY_COUNTER_S}
-        -L ${MCUBOOT_ENC_KEY_LEN}
-        -d \"\(1,${MCUBOOT_NS_IMAGE_MIN_VER}\)\"
-        $<$<STREQUAL:${MCUBOOT_UPGRADE_STRATEGY},OVERWRITE_ONLY>:--overwrite-only>
-        $<$<BOOL:${MCUBOOT_CONFIRM_IMAGE}>:--confirm>
-        $<$<BOOL:${MCUBOOT_ENC_IMAGES}>:-E${MCUBOOT_KEY_ENC}>
-        $<$<BOOL:${MCUBOOT_MEASURED_BOOT}>:--measured-boot-record>
-        $<TARGET_FILE_DIR:tfm_s>/tfm_s.bin
-        ${CMAKE_CURRENT_BINARY_DIR}/tfm_s_signed.bin
-    )
-
-    if(MCUBOOT_IMAGE_BINDING)
-        list(APPEND wrapper_args
-            --extra-tlv "${TLV_METADATA}"
-            --extra-tlv "${TLV_BINDING_TAG}"
-        )
-    endif()
-
-    if(MCUBOOT_BUILTIN_KEY)
-        set(wrapper_args ${wrapper_args} --psa-key-ids ${TFM_S_KEY_ID})
-        if(MCUBOOT_IMAGE_MULTI_SIG_SUPPORT AND PLATFORM_DEFAULT_ROTPK)
-            set(wrapper_args ${wrapper_args} --psa-key-ids ${TFM_NS_KEY_ID})
-        endif()
-    endif()
-
-    if(MCUBOOT_IMAGE_MULTI_SIG_SUPPORT)
-        set(wrapper_args ${wrapper_args} -k ${MCUBOOT_KEY_NS})
-    endif()
-
     get_target_property(bin_dir tfm_s RUNTIME_OUTPUT_DIRECTORY)
 
-    add_custom_command(OUTPUT tfm_s_signed.bin
-        OUTPUT ${bin_dir}/tfm_s_signed.bin
-        DEPENDS ${bin_dir}/tfm_s.bin tfm_s_bin signing_layout_s
-        DEPENDS $<IF:$<BOOL:${MCUBOOT_GENERATE_SIGNING_KEYPAIR}>,generated_private_key,>
-        DEPENDS $<$<BOOL:${MCUBOOT_ENC_IMAGES}>:${MCUBOOT_KEY_ENC_NS}>
-        WORKING_DIRECTORY ${MCUBOOT_PATH}/scripts
+    if (BL2)
+        set(wrapper_args
+            -v ${MCUBOOT_IMAGE_VERSION_S}
+            --layout $<TARGET_OBJECTS:signing_layout_s>
+            -k ${MCUBOOT_KEY_S}
+            --public-key-format $<IF:$<BOOL:${MCUBOOT_HW_KEY}>,full,hash>
+            --align ${MCUBOOT_ALIGN_VAL}
+            --pad
+            --pad-header
+            -H ${BL2_HEADER_SIZE}
+            -s ${MCUBOOT_SECURITY_COUNTER_S}
+            -L ${MCUBOOT_ENC_KEY_LEN}
+            -d \"\(1,${MCUBOOT_NS_IMAGE_MIN_VER}\)\"
+            $<$<STREQUAL:${MCUBOOT_UPGRADE_STRATEGY},OVERWRITE_ONLY>:--overwrite-only>
+            $<$<BOOL:${MCUBOOT_CONFIRM_IMAGE}>:--confirm>
+            $<$<BOOL:${MCUBOOT_ENC_IMAGES}>:-E${MCUBOOT_KEY_ENC}>
+            $<$<BOOL:${MCUBOOT_MEASURED_BOOT}>:--measured-boot-record>
+            $<TARGET_FILE_DIR:tfm_s>/tfm_s.bin
+            ${CMAKE_CURRENT_BINARY_DIR}/tfm_s_signed.bin
+        )
 
-        #Sign secure binary image with provided secret key
-        COMMAND  mcuboot_imagesign_wrapper ${wrapper_args}
-        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/tfm_s_signed.bin ${bin_dir}
-    )
+        if(MCUBOOT_IMAGE_BINDING)
+            list(APPEND wrapper_args
+                --extra-tlv "${TLV_METADATA}"
+                --extra-tlv "${TLV_BINDING_TAG}"
+            )
+        endif()
+
+        if(MCUBOOT_BUILTIN_KEY)
+            set(wrapper_args ${wrapper_args} --psa-key-ids ${TFM_S_KEY_ID})
+            if(MCUBOOT_IMAGE_MULTI_SIG_SUPPORT AND PLATFORM_DEFAULT_ROTPK)
+                set(wrapper_args ${wrapper_args} --psa-key-ids ${TFM_NS_KEY_ID})
+            endif()
+        endif()
+
+        if(MCUBOOT_IMAGE_MULTI_SIG_SUPPORT)
+            set(wrapper_args ${wrapper_args} -k ${MCUBOOT_KEY_NS})
+        endif()
+
+        add_custom_target(tfm_s_signed_bin
+            SOURCES tfm_s_signed.bin
+        )
+
+        add_custom_command(OUTPUT tfm_s_signed.bin
+            OUTPUT ${bin_dir}/tfm_s_signed.bin
+            DEPENDS ${bin_dir}/tfm_s.bin tfm_s_bin signing_layout_s
+            DEPENDS $<IF:$<BOOL:${MCUBOOT_GENERATE_SIGNING_KEYPAIR}>,generated_private_key,>
+            DEPENDS $<$<BOOL:${MCUBOOT_ENC_IMAGES}>:${MCUBOOT_KEY_ENC_NS}>
+            WORKING_DIRECTORY ${MCUBOOT_PATH}/scripts
+
+            #Sign secure binary image with provided secret key
+            COMMAND  mcuboot_imagesign_wrapper ${wrapper_args}
+            COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/tfm_s_signed.bin ${bin_dir}
+        )
+    endif()
 
     set(IMAGE_TYPE "NS_IMAGE")
     set(FLASH_AREA_NUM ${MCUBOOT_NS_IMAGE_FLASH_AREA_NUM})
@@ -354,17 +355,18 @@ if (PLATFORM_DEFAULT_IMAGE_SIGNING)
             platform_s
     )
 
-    add_custom_target(signed_images
-        ALL
-        DEPENDS tfm_s_signed_bin
-    )
+    if (BL2)
+        add_custom_target(signed_images
+            ALL
+            DEPENDS tfm_s_signed_bin
+        )
 
-    add_convert_to_offset_hex_target(tfm_s_signed
-        INPUT_FILE          ${bin_dir}/tfm_s_signed.bin
-        OFFSET_MACRO_NAME   S_CODE_START
-        INCLUDE_BL2_HEADER  TRUE
-        MIRROR_FILE         $<TARGET_PROPERTY:tfm_s,LINK_DEPENDS>
-        OUTPUT_FILE         ${bin_dir}/tfm_s_signed.hex
-    )
+        add_convert_to_offset_hex_target(tfm_s_signed
+            INPUT_FILE          ${bin_dir}/tfm_s_signed.bin
+            OFFSET_MACRO_NAME   S_CODE_START
+            INCLUDE_BL2_HEADER  TRUE
+            MIRROR_FILE         $<TARGET_PROPERTY:tfm_s,LINK_DEPENDS>
+            OUTPUT_FILE         ${bin_dir}/tfm_s_signed.hex
+        )
+    endif()
 endif()
-

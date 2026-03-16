@@ -43,10 +43,21 @@ if(RSE_BL1_LOADER)
     )
 endif()
 
-target_sources(platform_bl2
-    PRIVATE
-        ${CMAKE_CURRENT_LIST_DIR}/../cc3xx/opaque-keys/crypto_opaque_keys.c
-)
+if (BL2)
+    target_sources(platform_bl2
+        PRIVATE
+            ${CMAKE_CURRENT_LIST_DIR}/../cc3xx/opaque-keys/crypto_opaque_keys.c
+    )
+
+    target_include_directories(platform_bl2
+        PRIVATE
+            ${CMAKE_CURRENT_LIST_DIR}
+        INTERFACE
+            ${CMAKE_SOURCE_DIR}/interface/include
+            ${CMAKE_SOURCE_DIR}/interface/include/psa
+            ${MBEDCRYPTO_PATH}/library
+    )
+endif()
 
 if(TFM_BL1_2_IMAGE_BINDING)
     if(TARGET bl1_main)
@@ -56,15 +67,6 @@ if(TFM_BL1_2_IMAGE_BINDING)
         )
     endif()
 endif()
-
-target_include_directories(platform_bl2
-    PRIVATE
-        ${CMAKE_CURRENT_LIST_DIR}
-    INTERFACE
-        ${CMAKE_SOURCE_DIR}/interface/include
-        ${CMAKE_SOURCE_DIR}/interface/include/psa
-        ${MBEDCRYPTO_PATH}/library
-)
 
 target_sources(platform_s
     PRIVATE

@@ -106,27 +106,29 @@ target_add_scatter_file(tfm_s
         $<$<C_COMPILER_ID:Clang>:${CMAKE_BINARY_DIR}/generated/platform/ext/common/atfe/tfm_isolation_s.ld>
 )
 
-target_sources(bl2
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/device/source/startup_rse_bl.c
-        $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/boot_dma.c>
-)
+if (BL2)
+    target_sources(bl2
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/device/source/startup_rse_bl.c
+            $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/boot_dma.c>
+    )
 
-target_add_scatter_file(bl2
-        $<$<C_COMPILER_ID:ARMClang>:${PLATFORM_DIR}/ext/common/armclang/tfm_common_bl2.sct>
-        $<$<C_COMPILER_ID:GNU>:${PLATFORM_DIR}/ext/common/gcc/tfm_common_bl2.ld>
-        $<$<C_COMPILER_ID:Clang>:${PLATFORM_DIR}/ext/common/atfe/tfm_common_bl2.ld>
-)
+    target_add_scatter_file(bl2
+            $<$<C_COMPILER_ID:ARMClang>:${PLATFORM_DIR}/ext/common/armclang/tfm_common_bl2.sct>
+            $<$<C_COMPILER_ID:GNU>:${PLATFORM_DIR}/ext/common/gcc/tfm_common_bl2.ld>
+            $<$<C_COMPILER_ID:Clang>:${PLATFORM_DIR}/ext/common/atfe/tfm_common_bl2.ld>
+    )
 
-target_compile_options(bl2_scatter
-    PRIVATE
-        $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:${COMPILER_CMSE_FLAG}>
-)
+    target_compile_options(bl2_scatter
+        PRIVATE
+            $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:${COMPILER_CMSE_FLAG}>
+    )
 
-target_compile_definitions(bootutil
-    PRIVATE
-        MULTIPLE_EXECUTABLE_RAM_REGIONS
-)
+    target_compile_definitions(bootutil
+        PRIVATE
+            MULTIPLE_EXECUTABLE_RAM_REGIONS
+    )
+endif()
 
 if(TARGET bl1_main)
     target_sources(bl1_main
@@ -417,141 +419,143 @@ endif()
 
 #========================= Platform BL2 =======================================#
 
-target_sources(platform_bl2
-    PRIVATE
-        tfm_hal_platform_reset.c
-        device/source/device_definition.c
-        $<$<BOOL:${RSE_DEFAULT_CLOCK_CONFIG}>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/rse_clocks.c>
-        device/source/system_core_init.c
-        $<$<BOOL:${PLATFORM_HAS_NOC_S3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/noc_s3/apu/noc_s3_apu_drv.c>
-        $<$<BOOL:${PLATFORM_HAS_NOC_S3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/noc_s3/discovery/noc_s3_discovery_drv.c>
-        $<$<BOOL:${PLATFORM_HAS_NOC_S3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/noc_s3/psam/noc_s3_psam_drv.c>
-        $<$<BOOL:${PLATFORM_HAS_NOC_S3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/noc_s3/util/noc_s3_util.c>
-        $<$<BOOL:${PLATFORM_HAS_NOC_S3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/noc_s3/noc_s3_rse_drv.c>
-        $<$<BOOL:${PLATFORM_HAS_SMMU_V3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/smmu_v3/smmu_v3_drv.c>
-        $<$<OR:$<BOOL:${PLATFORM_HOST_HAS_MCP}>,$<BOOL:${PLATFORM_HOST_HAS_SCP}>>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/mscp_drv/mscp_drv.c>
-        $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:${PLATFORM_DIR}/ext/target/arm/drivers/dma/dma350/dma350_lib.c>
-        native_drivers/atu_rse_drv.c
-        native_drivers/atu_rse_lib.c
-        device/source/atu_config_bl2.c
-        $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:${PLATFORM_DIR}/ext/target/arm/drivers/dma/dma350/dma350_ch_drv.c>
-        $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:${PLATFORM_DIR}/ext/target/arm/drivers/dma/dma350/dma350_drv.c>
-        ${PLATFORM_DIR}/ext/target/arm/drivers/kmu/kmu_drv.c
-        native_drivers/sic_drv.c
-        $<$<EQUAL:${PLAT_MHU_VERSION},2>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/mhu_v2_x.c>
-        $<$<EQUAL:${PLAT_MHU_VERSION},2>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/mhu_wrapper_v2_x.c>
-        $<$<EQUAL:${PLAT_MHU_VERSION},3>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/mhu_v3_x.c>
-        $<$<EQUAL:${PLAT_MHU_VERSION},3>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/mhu_wrapper_v3_x.c>
-        $<$<BOOL:${RSE_DEBUG_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_cmsdk.c>
-        $<$<BOOL:${RSE_DEBUG_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/cmsdk/uart_cmsdk_drv.c>
-        ${PLATFORM_DIR}/ext/target/arm/drivers/lcm/lcm_drv.c
-        native_drivers/integrity_checker_drv.c
-        otp_lcm.c
-        nv_counters.c
-        ./bl2/rse_bl2_rotpk.c
-        $<$<BOOL:${PLATFORM_DEFAULT_BL2_ENC_KEY_SELECT}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_rotkw.c>
-        $<$<BOOL:${RSE_SUBPLATFORM_PAL_DEFAULT_ROTPK}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_rotpk_mapping.c>
-        $<$<BOOL:${RSE_SUBPLATFORM_PAL_DEFAULT_NV_COUNTERS}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_nv_counter_mapping.c>
-        $<$<BOOL:${RSE_XIP}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/sic_boot.c>
-        ${PLATFORM_DIR}/ext/target/arm/drivers/gpio/pl061/gpio_pl061_drv.c
-        ./platform_fatal_error.c
-        ./rse_security_state.c
-        ${PLATFORM_DIR}/ext/target/arm/drivers/sam/sam_drv.c
-        ./rse_sam_config.c
-        ./rse_attack_tracking_counter.c
-        $<$<BOOL:${RSE_BL2_ENABLE_IMAGE_STAGING}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/staged_boot.c>
-        $<$<BOOL:${RSE_BL2_ENABLE_IMAGE_STAGING}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_Flash_memcpy.c>
-        ${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_boot_measurements.c
-        ./rse_permanently_disable_device.c
-        ./rse_zero_count.c
-        ./rse_zero_count_regions.c
-        ./cc3xx/cc3xx_aes_external_key_loader.c
-        ./cc3xx/cc3xx_platform_helpers.c
-        ./dpa_hardened_word_copy.c
-        ./rse_persistent_data.c
-        ./platform_shared_measurement_data.c
-        ${PLATFORM_DIR}/ext/target/arm/drivers/watchdog/arm_watchdog_drv.c
-        $<$<NOT:$<BOOL:${RSE_SUBPLATFORM_BOOT_MEASUREMENTS}>>:${CMAKE_CURRENT_SOURCE_DIR}/boot_measurement/tfm_plat_boot_measurement.c>
-        $<$<BOOL:${MCUBOOT_IMAGE_BINDING}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_binding_util.c>
-        $<$<BOOL:${MCUBOOT_IMAGE_BINDING}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_binding_keys.c>
-        $<$<AND:$<BOOL:${MCUBOOT_IMAGE_BINDING}>,$<NOT:$<BOOL:${MCUBOOT_ENC_IMAGES}>>>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_binding_cmac.c>
-        $<$<AND:$<BOOL:${MCUBOOT_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_ENC_IMAGES}>>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_binding_ccm.c>
-        ./rse_postcodes.c
-        $<$<BOOL:${RSE_PROVISION_RSE_ID}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_get_rse_id.c>
-)
+if (BL2)
+    target_sources(platform_bl2
+        PRIVATE
+            tfm_hal_platform_reset.c
+            device/source/device_definition.c
+            $<$<BOOL:${RSE_DEFAULT_CLOCK_CONFIG}>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/rse_clocks.c>
+            device/source/system_core_init.c
+            $<$<BOOL:${PLATFORM_HAS_NOC_S3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/noc_s3/apu/noc_s3_apu_drv.c>
+            $<$<BOOL:${PLATFORM_HAS_NOC_S3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/noc_s3/discovery/noc_s3_discovery_drv.c>
+            $<$<BOOL:${PLATFORM_HAS_NOC_S3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/noc_s3/psam/noc_s3_psam_drv.c>
+            $<$<BOOL:${PLATFORM_HAS_NOC_S3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/noc_s3/util/noc_s3_util.c>
+            $<$<BOOL:${PLATFORM_HAS_NOC_S3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/noc_s3/noc_s3_rse_drv.c>
+            $<$<BOOL:${PLATFORM_HAS_SMMU_V3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/smmu_v3/smmu_v3_drv.c>
+            $<$<OR:$<BOOL:${PLATFORM_HOST_HAS_MCP}>,$<BOOL:${PLATFORM_HOST_HAS_SCP}>>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/mscp_drv/mscp_drv.c>
+            $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:${PLATFORM_DIR}/ext/target/arm/drivers/dma/dma350/dma350_lib.c>
+            native_drivers/atu_rse_drv.c
+            native_drivers/atu_rse_lib.c
+            device/source/atu_config_bl2.c
+            $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:${PLATFORM_DIR}/ext/target/arm/drivers/dma/dma350/dma350_ch_drv.c>
+            $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:${PLATFORM_DIR}/ext/target/arm/drivers/dma/dma350/dma350_drv.c>
+            ${PLATFORM_DIR}/ext/target/arm/drivers/kmu/kmu_drv.c
+            native_drivers/sic_drv.c
+            $<$<EQUAL:${PLAT_MHU_VERSION},2>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/mhu_v2_x.c>
+            $<$<EQUAL:${PLAT_MHU_VERSION},2>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/mhu_wrapper_v2_x.c>
+            $<$<EQUAL:${PLAT_MHU_VERSION},3>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/mhu_v3_x.c>
+            $<$<EQUAL:${PLAT_MHU_VERSION},3>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/mhu_wrapper_v3_x.c>
+            $<$<BOOL:${RSE_DEBUG_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_cmsdk.c>
+            $<$<BOOL:${RSE_DEBUG_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/cmsdk/uart_cmsdk_drv.c>
+            ${PLATFORM_DIR}/ext/target/arm/drivers/lcm/lcm_drv.c
+            native_drivers/integrity_checker_drv.c
+            otp_lcm.c
+            nv_counters.c
+            ./bl2/rse_bl2_rotpk.c
+            $<$<BOOL:${PLATFORM_DEFAULT_BL2_ENC_KEY_SELECT}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_rotkw.c>
+            $<$<BOOL:${RSE_SUBPLATFORM_PAL_DEFAULT_ROTPK}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_rotpk_mapping.c>
+            $<$<BOOL:${RSE_SUBPLATFORM_PAL_DEFAULT_NV_COUNTERS}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_nv_counter_mapping.c>
+            $<$<BOOL:${RSE_XIP}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/sic_boot.c>
+            ${PLATFORM_DIR}/ext/target/arm/drivers/gpio/pl061/gpio_pl061_drv.c
+            ./platform_fatal_error.c
+            ./rse_security_state.c
+            ${PLATFORM_DIR}/ext/target/arm/drivers/sam/sam_drv.c
+            ./rse_sam_config.c
+            ./rse_attack_tracking_counter.c
+            $<$<BOOL:${RSE_BL2_ENABLE_IMAGE_STAGING}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/staged_boot.c>
+            $<$<BOOL:${RSE_BL2_ENABLE_IMAGE_STAGING}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_Flash_memcpy.c>
+            ${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_boot_measurements.c
+            ./rse_permanently_disable_device.c
+            ./rse_zero_count.c
+            ./rse_zero_count_regions.c
+            ./cc3xx/cc3xx_aes_external_key_loader.c
+            ./cc3xx/cc3xx_platform_helpers.c
+            ./dpa_hardened_word_copy.c
+            ./rse_persistent_data.c
+            ./platform_shared_measurement_data.c
+            ${PLATFORM_DIR}/ext/target/arm/drivers/watchdog/arm_watchdog_drv.c
+            $<$<NOT:$<BOOL:${RSE_SUBPLATFORM_BOOT_MEASUREMENTS}>>:${CMAKE_CURRENT_SOURCE_DIR}/boot_measurement/tfm_plat_boot_measurement.c>
+            $<$<BOOL:${MCUBOOT_IMAGE_BINDING}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_binding_util.c>
+            $<$<BOOL:${MCUBOOT_IMAGE_BINDING}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_binding_keys.c>
+            $<$<AND:$<BOOL:${MCUBOOT_IMAGE_BINDING}>,$<NOT:$<BOOL:${MCUBOOT_ENC_IMAGES}>>>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_binding_cmac.c>
+            $<$<AND:$<BOOL:${MCUBOOT_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_ENC_IMAGES}>>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_binding_ccm.c>
+            ./rse_postcodes.c
+            $<$<BOOL:${RSE_PROVISION_RSE_ID}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_get_rse_id.c>
+    )
 
-target_include_directories(platform_bl2
-    PUBLIC
-        .
-        bl2
-        cmsis_drivers
-        cmsis_drivers/config
-        device
-        device/config
-        device/include
-        device/source/armclang
-        $<$<BOOL:${PLATFORM_HAS_NOC_S3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/noc_s3>
-        $<$<OR:$<BOOL:${PLATFORM_HOST_HAS_MCP}>,$<BOOL:${PLATFORM_HOST_HAS_SCP}>>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/mscp_drv>
-        $<$<BOOL:${PLATFORM_HAS_SMMU_V3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/smmu_v3>
-        native_drivers
-        partition
-        services/src
-        libraries
-        ${PLATFORM_DIR}/ext/target/arm/drivers/counter/armv8m
-        ${PLATFORM_DIR}/ext/target/arm/drivers/mpc_sie
-        ${PLATFORM_DIR}/ext/target/arm/drivers/ppc
-        ${PLATFORM_DIR}/ext/target/arm/drivers/sam
-        ${PLATFORM_DIR}/ext/target/arm/drivers/timer/armv8m
-        ${PLATFORM_DIR}/ext/target/arm/drivers/usart/cmsdk
-        ${PLATFORM_DIR}/ext/target/arm/drivers/usart/common
-        ${PLATFORM_DIR}/ext/target/arm/drivers/dma/dma350
-        ${PLATFORM_DIR}/ext/target/arm/drivers/kmu
-        ${PLATFORM_DIR}/ext/target/arm/drivers/lcm
-        ${PLATFORM_DIR}/ext/target/arm/drivers/gpio/pl061
-        ${PLATFORM_DIR}/ext/target/arm/drivers/dcsu/include
-        ${PLATFORM_DIR}/ext/target/arm/drivers/dcsu/default_config
-        ${PLATFORM_DIR}/ext/target/arm/drivers/watchdog
-        ${PLATFORM_DIR}/ext/target/arm/drivers/ppu
-        ./bringup_helpers
-        ./cc3xx
-        bl2/cc3xx
-        ${RSE_SUBPLATFORM_PAL_CONFIG_DIR}
-    PRIVATE
-        ${PLATFORM_DIR}/..
-)
+    target_include_directories(platform_bl2
+        PUBLIC
+            .
+            bl2
+            cmsis_drivers
+            cmsis_drivers/config
+            device
+            device/config
+            device/include
+            device/source/armclang
+            $<$<BOOL:${PLATFORM_HAS_NOC_S3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/noc_s3>
+            $<$<OR:$<BOOL:${PLATFORM_HOST_HAS_MCP}>,$<BOOL:${PLATFORM_HOST_HAS_SCP}>>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/mscp_drv>
+            $<$<BOOL:${PLATFORM_HAS_SMMU_V3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/smmu_v3>
+            native_drivers
+            partition
+            services/src
+            libraries
+            ${PLATFORM_DIR}/ext/target/arm/drivers/counter/armv8m
+            ${PLATFORM_DIR}/ext/target/arm/drivers/mpc_sie
+            ${PLATFORM_DIR}/ext/target/arm/drivers/ppc
+            ${PLATFORM_DIR}/ext/target/arm/drivers/sam
+            ${PLATFORM_DIR}/ext/target/arm/drivers/timer/armv8m
+            ${PLATFORM_DIR}/ext/target/arm/drivers/usart/cmsdk
+            ${PLATFORM_DIR}/ext/target/arm/drivers/usart/common
+            ${PLATFORM_DIR}/ext/target/arm/drivers/dma/dma350
+            ${PLATFORM_DIR}/ext/target/arm/drivers/kmu
+            ${PLATFORM_DIR}/ext/target/arm/drivers/lcm
+            ${PLATFORM_DIR}/ext/target/arm/drivers/gpio/pl061
+            ${PLATFORM_DIR}/ext/target/arm/drivers/dcsu/include
+            ${PLATFORM_DIR}/ext/target/arm/drivers/dcsu/default_config
+            ${PLATFORM_DIR}/ext/target/arm/drivers/watchdog
+            ${PLATFORM_DIR}/ext/target/arm/drivers/ppu
+            ./bringup_helpers
+            ./cc3xx
+            bl2/cc3xx
+            ${RSE_SUBPLATFORM_PAL_CONFIG_DIR}
+        PRIVATE
+            ${PLATFORM_DIR}/..
+    )
 
-target_compile_definitions(platform_bl2
-    PUBLIC
-        $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:PLATFORM_HAS_BOOT_DMA>
-        $<$<BOOL:${PLATFORM_BOOT_DMA_MIN_SIZE_REQ}>:BOOT_DMA_MIN_SIZE_REQ=${PLATFORM_BOOT_DMA_MIN_SIZE_REQ}>
-        CC3XX_CLOCK_DIVIDER_SELECT=${CC3XX_CLOCK_DIVIDER_SELECT}
-    PRIVATE
-        $<$<BOOL:${TFM_PARTITION_DELEGATED_ATTESTATION}>:RSE_BOOT_KEYS_CCA>
-        $<$<BOOL:${TFM_PARTITION_DPE}>:RSE_BOOT_KEYS_DPE>
-        $<$<OR:$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_IMAGE_BINDING}>>:RSE_BOOT_KEYS_BINDING>
-        # Needed for DMA-350 library
-        $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:CMSIS_device_header="rse.h">
-        $<$<BOOL:${PLATFORM_HAS_NOC_S3}>:PLATFORM_HAS_NOC_S3>
-        $<$<BOOL:${PLATFORM_HAS_SMMU_V3}>:PLATFORM_HAS_SMMU_V3>
-        $<$<BOOL:${PLATFORM_HOST_HAS_MCP}>:PLATFORM_HOST_HAS_MCP>
-        $<$<BOOL:${PLATFORM_HOST_HAS_SCP}>:PLATFORM_HOST_HAS_SCP>
-        $<$<BOOL:${RSE_USE_SDS_LIB}>:RSE_USE_SDS_LIB>
-        $<$<BOOL:${RSE_BL2_ENABLE_IMAGE_STAGING}>:RSE_BL2_ENABLE_IMAGE_STAGING>
-        $<$<BOOL:${MCUBOOT_IMAGE_MULTI_SIG_SUPPORT}>:MCUBOOT_IMAGE_MULTI_SIG_SUPPORT>
-        $<$<BOOL:${MCUBOOT_IMAGE_BINDING}>:MCUBOOT_IMAGE_BINDING>
-        $<$<BOOL:${MCUBOOT_ROTPK_SIGN_POLICY}>:MCUBOOT_ROTPK_SIGN_POLICY>
-        MAX_KEYS_PER_IMAGE=${MCUBOOT_ROTPK_MAX_KEYS_PER_IMAGE}
-)
+    target_compile_definitions(platform_bl2
+        PUBLIC
+            $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:PLATFORM_HAS_BOOT_DMA>
+            $<$<BOOL:${PLATFORM_BOOT_DMA_MIN_SIZE_REQ}>:BOOT_DMA_MIN_SIZE_REQ=${PLATFORM_BOOT_DMA_MIN_SIZE_REQ}>
+            CC3XX_CLOCK_DIVIDER_SELECT=${CC3XX_CLOCK_DIVIDER_SELECT}
+        PRIVATE
+            $<$<BOOL:${TFM_PARTITION_DELEGATED_ATTESTATION}>:RSE_BOOT_KEYS_CCA>
+            $<$<BOOL:${TFM_PARTITION_DPE}>:RSE_BOOT_KEYS_DPE>
+            $<$<OR:$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_IMAGE_BINDING}>>:RSE_BOOT_KEYS_BINDING>
+            # Needed for DMA-350 library
+            $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:CMSIS_device_header="rse.h">
+            $<$<BOOL:${PLATFORM_HAS_NOC_S3}>:PLATFORM_HAS_NOC_S3>
+            $<$<BOOL:${PLATFORM_HAS_SMMU_V3}>:PLATFORM_HAS_SMMU_V3>
+            $<$<BOOL:${PLATFORM_HOST_HAS_MCP}>:PLATFORM_HOST_HAS_MCP>
+            $<$<BOOL:${PLATFORM_HOST_HAS_SCP}>:PLATFORM_HOST_HAS_SCP>
+            $<$<BOOL:${RSE_USE_SDS_LIB}>:RSE_USE_SDS_LIB>
+            $<$<BOOL:${RSE_BL2_ENABLE_IMAGE_STAGING}>:RSE_BL2_ENABLE_IMAGE_STAGING>
+            $<$<BOOL:${MCUBOOT_IMAGE_MULTI_SIG_SUPPORT}>:MCUBOOT_IMAGE_MULTI_SIG_SUPPORT>
+            $<$<BOOL:${MCUBOOT_IMAGE_BINDING}>:MCUBOOT_IMAGE_BINDING>
+            $<$<BOOL:${MCUBOOT_ROTPK_SIGN_POLICY}>:MCUBOOT_ROTPK_SIGN_POLICY>
+            MAX_KEYS_PER_IMAGE=${MCUBOOT_ROTPK_MAX_KEYS_PER_IMAGE}
+    )
 
-target_compile_options(platform_bl2
-    PUBLIC
-        $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:${COMPILER_CMSE_FLAG}>
-)
+    target_compile_options(platform_bl2
+        PUBLIC
+            $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:${COMPILER_CMSE_FLAG}>
+    )
 
-target_sources(bl2
-    PRIVATE
-        sam_interrupts.c
-)
+    target_sources(bl2
+        PRIVATE
+            sam_interrupts.c
+    )
+endif()
 
 #========================= Platform BL1 =======================================#
 

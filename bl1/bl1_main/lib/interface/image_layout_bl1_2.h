@@ -26,6 +26,16 @@ extern "C" {
 #define __PACKED_UNION union __attribute__((packed))
 #endif /* __PACKED_UNION */
 
+#ifdef BL2
+#define BL1_MAIN_LOAD_CODE_START      (BL2_CODE_START)
+#define BL1_MAIN_LOAD_IMAGE_CODE_SIZE (IMAGE_BL2_CODE_SIZE)
+#define BL1_MAIN_LOAD_CODE_SIZE       (BL2_CODE_SIZE)
+#else
+#define BL1_MAIN_LOAD_CODE_START      (S_CODE_START)
+#define BL1_MAIN_LOAD_IMAGE_CODE_SIZE (IMAGE_S_CODE_SIZE)
+#define BL1_MAIN_LOAD_CODE_SIZE       (S_CODE_SIZE)
+#endif /* BL2 */
+
 __PACKED_STRUCT tfm_bl1_image_version_t {
     uint8_t  major;
     uint8_t  minor;
@@ -33,7 +43,7 @@ __PACKED_STRUCT tfm_bl1_image_version_t {
     uint32_t build_num;
 };
 
-__PACKED_STRUCT tfm_bl1_image_signature_t{
+__PACKED_STRUCT tfm_bl1_image_signature_t {
 #ifdef TFM_BL1_2_EMBED_ROTPK_IN_IMAGE
     uint8_t rotpk[TFM_BL1_2_ROTPK_MAX_SIZE];
     uint32_t rotpk_len;
@@ -45,7 +55,7 @@ __PACKED_STRUCT tfm_bl1_image_signature_t{
 __PACKED_STRUCT bl1_2_image_t {
     __PACKED_UNION {
         __PACKED_STRUCT {
-            __PACKED_STRUCT  {
+            __PACKED_STRUCT {
 #ifdef TFM_BL1_2_IMAGE_ENCRYPTION
                 uint8_t ctr_iv[16];
 #endif
@@ -62,14 +72,13 @@ __PACKED_STRUCT bl1_2_image_t {
 #ifdef TFM_BL1_2_IMAGE_ENCRYPTION
                     uint32_t decrypt_magic;
 #endif
-                    uint8_t data[IMAGE_BL2_CODE_SIZE];
+                    uint8_t data[BL1_MAIN_LOAD_IMAGE_CODE_SIZE];
                 } encrypted_data;
             } protected_values;
         };
-        uint8_t raw[IMAGE_BL2_CODE_SIZE + TFM_BL1_2_HEADER_MAX_SIZE];
+        uint8_t raw[BL1_MAIN_LOAD_IMAGE_CODE_SIZE + TFM_BL1_2_HEADER_MAX_SIZE];
     };
 };
-
 
 #ifdef __cplusplus
 }

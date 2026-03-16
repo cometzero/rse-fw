@@ -52,6 +52,11 @@
 #define CASSERT(expr) \
     typedef char _CONCAT(static_assertion_, __LINE__)[(expr) ? 1 : -1]
 
+#if defined(RSE_USE_HOST_FLASH) && defined(BL2)
+#define HOST_FLASH_IMAGE_LOAD_UUID (UUID_RSE_FIRMWARE_BL2)
+#elif defined(RSE_USE_HOST_FLASH)
+#define HOST_FLASH_IMAGE_LOAD_UUID (UUID_RSE_FIRMWARE_S)
+#endif /* defined(RSE_USE_HOST_FLASH) && defined(BL2) */
 
 #if (LOG_LEVEL > LOG_LEVEL_NONE) || defined(TEST_BL1_1) || defined(TEST_BL1_2)
 #define LOGGING_ENABLED
@@ -413,7 +418,7 @@ int rse_bl1_main_pre_load(uint32_t image_id)
         return plat_err;
     }
 
-    plat_err = host_flash_atu_setup_image_input_slots(UUID_RSE_FIRMWARE_BL2, image_offsets);
+    plat_err = host_flash_atu_setup_image_input_slots(HOST_FLASH_IMAGE_LOAD_UUID, image_offsets);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }

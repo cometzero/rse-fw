@@ -46,10 +46,9 @@ if(BL1 AND PLATFORM_DEFAULT_BL1)
     include(${CMAKE_SOURCE_DIR}/bl1/config/bl1_config_default.cmake)
 endif()
 
-# Load MCUboot specific default.cmake
-if(NOT DEFINED BL2 OR BL2)
-    include(${CMAKE_SOURCE_DIR}/bl2/ext/mcuboot/mcuboot_default_config.cmake)
-endif()
+# RSE currently relies on MCUBoot config, even if BL2 not present.
+# Include it unconditionally
+include(${CMAKE_SOURCE_DIR}/bl2/ext/mcuboot/mcuboot_default_config.cmake)
 
 # Include FWU partition configs.
 include(config/tfm_fwu_config.cmake)

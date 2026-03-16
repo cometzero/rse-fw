@@ -202,27 +202,36 @@ foreach(manufacturer "cm" "dm")
     endif()
 endforeach()
 
-get_target_property(bin_dir bl2 RUNTIME_OUTPUT_DIRECTORY)
+if (BL2)
+    set(BL1_2_SIGNING_TARGET_NAME bl2)
+else()
+    set(BL1_2_SIGNING_TARGET_NAME tfm_s)
+endif()
 
-add_custom_target(bl2_signed_bin
+set(BL1_2_INPUT_BIN ${BL1_2_SIGNING_TARGET_NAME}.bin)
+set(BL1_2_OUTPUT_SIGNED_BIN ${BL1_2_SIGNING_TARGET_NAME}_signed.bin)
+
+get_target_property(bin_dir ${BL1_2_SIGNING_TARGET_NAME} RUNTIME_OUTPUT_DIRECTORY)
+
+add_custom_target(${BL1_2_SIGNING_TARGET_NAME}_signed_bin
     ALL
-    SOURCES bl2_signed.bin
-    SOURCES ${bin_dir}/bl2_signed.bin
+    SOURCES ${BL1_2_OUTPUT_SIGNED_BIN}
+    SOURCES ${bin_dir}/${BL1_2_OUTPUT_SIGNED_BIN}
 )
 
-add_custom_command(OUTPUT bl2_signed.bin
-    OUTPUT ${bin_dir}/bl2_signed.bin
+add_custom_command(OUTPUT ${BL1_2_OUTPUT_SIGNED_BIN}
+    OUTPUT ${bin_dir}/${BL1_2_OUTPUT_SIGNED_BIN}
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_bl1_main_load_img.py
     DEPENDS bl1_main_load_image_config
     DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/config/bl1_main_load_image_config.pickle
     DEPENDS $<$<BOOL:${TFM_GENERATE_BL1_2_CM_SIGNING_KEY}>:bl1_generated_cm_signing_key>
     DEPENDS $<$<AND:$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>,$<BOOL:${TFM_GENERATE_BL1_2_DM_SIGNING_KEY}>>:bl1_generated_dm_signing_key>
-    DEPENDS ${bin_dir}/bl2.bin bl2_bin
+    DEPENDS ${bin_dir}/${BL1_2_INPUT_BIN} ${BL1_2_SIGNING_TARGET_NAME}_bin
     COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${CMAKE_SOURCE_DIR}/tools/modules
             ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_bl1_main_load_img.py
                     --bl1_main_load_image_config ${CMAKE_CURRENT_BINARY_DIR}/config/bl1_main_load_image_config.pickle
-                    --bl1_main_load_image_bin ${bin_dir}/bl2.bin
-                    --image_output_file bl2_signed.bin
+                    --bl1_main_load_image_bin ${bin_dir}/${BL1_2_INPUT_BIN}
+                    --image_output_file ${BL1_2_OUTPUT_SIGNED_BIN}
                     --signer_0:sign_alg ${TFM_BL1_2_CM_SIGNING_ALG}
                     --signer_0:sign_key ${TFM_BL1_2_CM_SIGNING_KEY_PATH}
                     --signer_0:sign_hash_alg ${TFM_BL1_2_MEASUREMENT_HASH_ALG}
@@ -234,13 +243,15 @@ add_custom_command(OUTPUT bl2_signed.bin
                     $<$<BOOL:${TFM_BL1_2_IMAGE_ENCRYPTION}>:--encrypt_key=${TFM_BL2_ENCRYPTION_KEY_PATH}>
                     $<$<BOOL:${TFM_BL1_2_IMAGE_ENCRYPTION}>:--encrypt_alg=AES_CTR>
                     $<$<BOOL:${TFM_BL1_2_IMAGE_ENCRYPTION}>:--kdf_alg=$<IF:$<BOOL:${TFM_BL1_SOFTWARE_CRYPTO}>,hkdf,sp800-108_cmac>>
-    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/bl2_signed.bin ${bin_dir}
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/${BL1_2_OUTPUT_SIGNED_BIN} ${bin_dir}
 )
 
-add_convert_to_offset_hex_target(bl2_signed
-        INPUT_FILE          ${bin_dir}/bl2_signed.bin
-        OFFSET_MACRO_NAME   BL2_IMAGE_LOAD_ADDRESS
-        INCLUDE_BL2_HEADER  FALSE
-        MIRROR_FILE         $<TARGET_PROPERTY:bl2,LINK_DEPENDS>
-        OUTPUT_FILE         ${bin_dir}/bl2_signed.hex
-)
+if (BL2)
+    add_convert_to_offset_hex_target(bl2_signed
+            INPUT_FILE          ${bin_dir}/bl2_signed.bin
+            OFFSET_MACRO_NAME   BL2_IMAGE_LOAD_ADDRESS
+            INCLUDE_BL2_HEADER  FALSE
+            MIRROR_FILE         $<TARGET_PROPERTY:bl2,LINK_DEPENDS>
+            OUTPUT_FILE         ${bin_dir}/bl2_signed.hex
+    )
+endif()

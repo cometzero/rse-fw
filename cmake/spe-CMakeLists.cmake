@@ -177,7 +177,9 @@ target_link_libraries(tfm_api_ns
         $<$<NOT:$<BOOL:${PLATFORM_CUSTOM_NS_FILES}>>:platform_ns>
 )
 
-if(BL2 AND PLATFORM_DEFAULT_IMAGE_SIGNING)
+# Generate signed TFM_NS image even if BL2 not present.
+# It will be loaded by the RBS
+if(PLATFORM_DEFAULT_IMAGE_SIGNING)
 
     find_package(Python3)
 

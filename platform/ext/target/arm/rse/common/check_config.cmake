@@ -14,9 +14,14 @@ tfm_invalid_config(${CMAKE_C_COMPILER_ID} STREQUAL ARMClang AND ${CMAKE_C_COMPIL
 # Only GCC is supported for using ROM library from SRAM
 tfm_invalid_config(RSE_SUPPORT_ROM_LIB_RELOCATION AND NOT ${CMAKE_C_COMPILER_ID} STREQUAL "GNU")
 
-# RSE requires BL1 and BL2
+# RSE requires BL1
 tfm_invalid_config(NOT BL1)
-tfm_invalid_config(NOT BL2)
+
+# RSE requires BL2 if RSE_XIP enabled
+tfm_invalid_config(RSE_XIP AND NOT BL2)
+
+# RSE requires one of either RBS or BL2
+tfm_invalid_config(NOT BL2 AND NOT TFM_PARTITION_RSE_BOOTLOADER_SERVICE)
 
 # RSE requires crypto accelerator
 tfm_invalid_config(NOT CRYPTO_HW_ACCELERATOR)

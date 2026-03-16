@@ -148,12 +148,12 @@ def create_bl1_main_load_image(bl1_main_load_image_config : BL1_main_load_image_
         image.protected_values.encrypted_data.set_value_from_bytes(encrypted_data)
 
     image_size = image.get_size()
-    image_max_size = int(config.IMAGE_BL2_CODE_SIZE, 0) + int(config.TFM_BL1_2_HEADER_MAX_SIZE, 0)
+    image_max_size = int(config.BL1_MAIN_LOAD_IMAGE_CODE_SIZE, 0) + int(config.TFM_BL1_2_HEADER_MAX_SIZE, 0)
     header_size = image_size - image.protected_values.encrypted_data.data.get_size()
     header_max_size = int(config.TFM_BL1_2_HEADER_MAX_SIZE, 0)
 
     assert header_size <= header_max_size, "Header size {} is larger than HEADER_MAX_SIZE {}".format(header_size, header_max_size)
-    assert image_size <= image_max_size, "Image size {} is larger than FLASH_BL2_PARTITION_SIZE {}".format(image_size, image_max_size)
+    assert image_size <= image_max_size, "Image size {} is larger than BL1_MAIN_LOAD_IMAGE_CODE_SIZE + TFM_BL1_2_HEADER_MAX_SIZE {}".format(image_size, image_max_size)
 
     logger.debug(image)
 

@@ -590,7 +590,7 @@ fih_ret copy_image(uint32_t image_id, bl1_main_image_t *image)
     image_to_copy = (bl1_main_image_t *)(FLASH_BL1_BASE_ADDRESS +
                         bl1_image_get_flash_offset(image_id));
 
-    memcpy(image, image_to_copy, BL2_CODE_SIZE + BL2_HEADER_SIZE);
+    memcpy(image, image_to_copy, BL1_MAIN_LOAD_CODE_SIZE);
 #else
     bl1_image_copy_to_sram(image_id, (uint8_t *)image);
 #endif /* TFM_BL1_MEMORY_MAPPED_FLASH */
@@ -628,9 +628,9 @@ static fih_ret bl1_main_validate_image(uint32_t image_id)
 static fih_ret bl1_main_validate_image(uint32_t image_id)
 {
     FIH_DECLARE(fih_rc, FIH_FAILURE);
-    bl1_main_image_t *image =
-        (bl1_main_image_t *)(BL2_CODE_START -
-                                 offsetof(bl1_main_image_t, protected_values.encrypted_data.data));
+    bl1_main_image_t *image = (bl1_main_image_t *)(BL1_MAIN_LOAD_CODE_START -
+                                                   offsetof(bl1_main_image_t,
+                                                            protected_values.encrypted_data.data));
 
     FIH_CALL(copy_and_decrypt_image, fih_rc, image_id, image);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
@@ -653,9 +653,9 @@ static fih_ret bl1_main_validate_image(uint32_t image_id)
 static fih_ret bl1_main_validate_image(uint32_t image_id)
 {
     FIH_DECLARE(fih_rc, FIH_FAILURE);
-    bl1_main_image_t *image =
-        (bl1_main_image_t *)(BL2_CODE_START -
-                                 offsetof(bl1_main_image_t, protected_values.encrypted_data.data));
+    bl1_main_image_t *image = (bl1_main_image_t *)(BL1_MAIN_LOAD_CODE_START -
+                                                   offsetof(bl1_main_image_t,
+                                                            protected_values.encrypted_data.data));
 
     FIH_CALL(copy_image, fih_rc, image_id, image);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
@@ -737,9 +737,10 @@ static fih_ret copy_image_header(uint32_t image_id, struct bl1_main_image_t *ima
 static fih_ret bl1_main_validate_image(uint32_t image_id)
 {
     FIH_DECLARE(fih_rc, FIH_FAILURE);
-    struct bl1_main_image_t *image =
-        (struct bl1_main_image_t *)(BL2_CODE_START -
-                                 offsetof(struct bl1_main_image_t, protected_values.encrypted_data.data));
+    struct bl1_main_image_t
+        *image = (struct bl1_main_image_t *)(BL1_MAIN_LOAD_CODE_START -
+                                             offsetof(struct bl1_main_image_t,
+                                                      protected_values.encrypted_data.data));
 
     FIH_CALL(copy_image_header, fih_rc, image_id, image);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
@@ -908,7 +909,7 @@ int main(void)
     }
 
     INFO("Jumping to BL2\n");
-    rse_bl1_main_start_next_image((struct boot_arm_vector_table *)BL2_CODE_START);
+    rse_bl1_main_start_next_image((struct boot_arm_vector_table *)BL1_MAIN_LOAD_CODE_START);
 
     rse_bl1_main_error_state(0);
     FIH_PANIC;

@@ -17,10 +17,12 @@ target_sources(platform_s
         ./rse_provisioning_plain_data_handler.c
 )
 
-target_sources(platform_bl2
-    PRIVATE
-        ./bl2_stub_provisioning.c
-)
+if (BL2)
+    target_sources(platform_bl2
+        PRIVATE
+            ./bl2_stub_provisioning.c
+    )
+endif()
 
 foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
     target_sources(${bl1_main_target}

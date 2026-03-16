@@ -12,6 +12,25 @@ calc_alignment16() {
     echo "$(( ((USER_VALUE + (ALIGNMENT_FACTOR-1)) & ~(ALIGNMENT_FACTOR-1)) ))"
 }
 
+update_fip_entry() {
+# $1 ... FIP entry option, e.g. --rse-s
+# $2 ... Input image file
+# $3 ... FIP file
+
+    fiptool update --align 8192 "$1" "$2" "$3"
+}
+
+update_fip_entry_if_present() {
+# $1 ... FIP entry option, e.g. --rse-bl2
+# $2 ... Input image file
+# $3 ... FIP file
+
+    if test -e "$2"
+    then
+        update_fip_entry "$1" "$2" "$3"
+    fi
+}
+
 do_generate_gpt() {
 # $1 ... Input FIP file
 # $2 ... Output GPT image file
@@ -275,39 +294,35 @@ set_default SIC $(parse_from_cmakecache RSE_XIP)
 
 if ! test -z "${FIP}"
 then
-    cp ${FIP} ${BUILD_DIR}/bin/fip.bin
+    fip_bin=${BUILD_DIR}/bin/fip.bin
+    bl2_bin=${BUILD_DIR}/bin/bl2_signed.bin
+    tfm_s_sic_tables_bin=${BUILD_DIR}/bin/tfm_s_sic_tables_signed.bin
+    tfm_ns_sic_tables_bin=${NS_BUILD_DIR}/bin/tfm_ns_sic_tables_signed.bin
+
+    cp ${FIP} ${fip_bin}
     if test "$SIC" == "encrypted"
     then
-        fiptool update --align 8192 --rse-bl2 ${BUILD_DIR}/bin/bl2_signed.bin ${BUILD_DIR}/bin/fip.bin
-        fiptool update --align 8192 --rse-s ${BUILD_DIR}/bin/tfm_s_encrypted.bin ${BUILD_DIR}/bin/fip.bin
-        fiptool update --align 8192 --rse-sic-tables-s ${BUILD_DIR}/bin/tfm_s_sic_tables_signed.bin ${BUILD_DIR}/bin/fip.bin
-        if test -e ${NS_BUILD_DIR}/bin/tfm_ns_encrypted.bin
-        then
-            fiptool update --align 8192 --rse-ns ${NS_BUILD_DIR}/bin/tfm_ns_encrypted.bin ${BUILD_DIR}/bin/fip.bin
-            fiptool update --align 8192 --rse-sic-tables-ns ${NS_BUILD_DIR}/bin/tfm_ns_sic_tables_signed.bin ${BUILD_DIR}/bin/fip.bin
-        fi
+        update_fip_entry_if_present --rse-bl2 ${bl2_bin} ${fip_bin}
+        update_fip_entry --rse-s ${BUILD_DIR}/bin/tfm_s_encrypted.bin ${fip_bin}
+        update_fip_entry --rse-sic-tables-s ${tfm_s_sic_tables_bin} ${fip_bin}
+        update_fip_entry_if_present --rse-ns ${NS_BUILD_DIR}/bin/tfm_ns_encrypted.bin ${fip_bin}
+        update_fip_entry_if_present --rse-sic-tables-ns ${tfm_ns_sic_tables_bin} ${fip_bin}
     elif test "$SIC" != "OFF"
     then
-        fiptool update --align 8192 --rse-bl2 ${BUILD_DIR}/bin/bl2_signed.bin ${BUILD_DIR}/bin/fip.bin
-        fiptool update --align 8192 --rse-s ${BUILD_DIR}/bin/tfm_s.bin ${BUILD_DIR}/bin/fip.bin
-        fiptool update --align 8192 --rse-sic-tables-s ${BUILD_DIR}/bin/tfm_s_sic_tables_signed.bin ${BUILD_DIR}/bin/fip.bin
-        if test -e ${NS_BUILD_DIR}/bin/tfm_ns.bin
-        then
-            fiptool update --align 8192 --rse-ns ${NS_BUILD_DIR}/bin/tfm_ns.bin ${BUILD_DIR}/bin/fip.bin
-            fiptool update --align 8192 --rse-sic-tables-ns ${NS_BUILD_DIR}/bin/tfm_ns_sic_tables_signed.bin ${BUILD_DIR}/bin/fip.bin
-        fi
+        update_fip_entry_if_present --rse-bl2 ${bl2_bin} ${fip_bin}
+        update_fip_entry --rse-s ${BUILD_DIR}/bin/tfm_s.bin ${fip_bin}
+        update_fip_entry --rse-sic-tables-s ${tfm_s_sic_tables_bin} ${fip_bin}
+        update_fip_entry_if_present --rse-ns ${NS_BUILD_DIR}/bin/tfm_ns.bin ${fip_bin}
+        update_fip_entry_if_present --rse-sic-tables-ns ${tfm_ns_sic_tables_bin} ${fip_bin}
     else
-        fiptool update --align 8192 --rse-bl2 ${BUILD_DIR}/bin/bl2_signed.bin ${BUILD_DIR}/bin/fip.bin
-        fiptool update --align 8192 --rse-s ${BUILD_DIR}/bin/tfm_s_signed.bin ${BUILD_DIR}/bin/fip.bin
-        if test -e ${NS_BUILD_DIR}/bin/tfm_ns_signed.bin
-        then
-            fiptool update --align 8192 --rse-ns ${NS_BUILD_DIR}/bin/tfm_ns_signed.bin ${BUILD_DIR}/bin/fip.bin
-        fi
+        update_fip_entry_if_present --rse-bl2 ${bl2_bin} ${fip_bin}
+        update_fip_entry --rse-s ${BUILD_DIR}/bin/tfm_s_signed.bin ${fip_bin}
+        update_fip_entry_if_present --rse-ns ${NS_BUILD_DIR}/bin/tfm_ns_signed.bin ${fip_bin}
     fi
 
     if [ "$(parse_from_cmakecache RSE_GPT_SUPPORT)" = "ON" ]
     then
-        do_generate_gpt ${BUILD_DIR}/bin/fip.bin ${BUILD_DIR}/bin/fip_gpt.bin
+        do_generate_gpt ${fip_bin} ${BUILD_DIR}/bin/fip_gpt.bin
     fi
 else
     srec_cat \
