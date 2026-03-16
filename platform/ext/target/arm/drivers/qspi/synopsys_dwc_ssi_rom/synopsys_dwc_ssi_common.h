@@ -7,7 +7,6 @@
 
 #ifndef SYNOPSYS_DWC_SSI_COMMON_H
 #define SYNOPSYS_DWC_SSI_COMMON_H
-
 #include <stdint.h>
 #include <stdbool.h>
 #include "rse_expansion_base_address.h"
@@ -63,110 +62,152 @@ typedef struct dwc_ssi_registers {
     uint32_t volatile xip_write_ctrl;
 } dwc_ssi_registers_t;
 
-//QspiPad Reg Bit Positions
-#define QSPI_FLASH_RXEN_BIT_POS     0
-#define QSPI_FLASH_TXEN_BIT_POS     1
-#define QSPI_FLASH_DRV_BIT_POS      8
-#define QSPI_FLASH_PUEN_BIT_POS     16
-#define QSPI_FLASH_PDEN_BIT_POS     20
-#define QSPI_FLASH_SMTN_BIT_POS     24
-
-#define QSPI_FLASH_RXEN_SHIFT       0x1 << QSPI_FLASH_RXEN_BIT_POS
-#define QSPI_FLASH_TXEN_SHIFT       0x1 << QSPI_FLASH_TXEN_BIT_POS
-#define QSPI_FLASH_DRV_SHIFT        0x7 << QSPI_FLASH_DRV_BIT_POS
-#define QSPI_FLASH_PUEN_SHIFT       0x1 << QSPI_FLASH_PUEN_BIT_POS
-#define QSPI_FLASH_PDEN_SHIFT       0x1 << QSPI_FLASH_PDEN_BIT_POS
-#define QSPI_FLASH_SMTN_SHIFT       0x1 << QSPI_FLASH_SMTN_BIT_POS
-
-#define QSPI_FLASH_DEFAULT_PAD_CONFIG   0x700
 //CTRL0 Reg Bit Positions
-#define CTRLR0_SSI_IS_MST_BIT_POS           31
-#define CTRLR0_CLK_LOOP_EN_BIT_POS          26
-#define CTRLR0_SPI_S_EN_BIT_POS             25
-#define CTRLR0_SPI_HYPERBUS_EN_BIT_POS      24
-#define CTRLR0_SPI_FRF_BIT_POS              22
-#define CTRLR0_CFS_BIT_POS                  16
-#define CTRLR0_SSTE_BIT_POS                 14
-#define CTRLR0_SRL_BIT_POS                  13
-#define CTRLR0_SLV_OE_BIT_POS               12
-#define CTRLR0_TMOD_BIT_POS                 10
-#define CTRLR0_SCPOL_BIT_POS                9
-#define CTRLR0_SCPH_BIT_POS                 8
-#define CTRLR0_FRF_BIT_POS                  6
-#define CTRLR0_DFS_BIT_POS                  0
+#define CTRLR0_SSI_IS_MST_BIT_POS           (31)
+#define CTRLR0_CLK_LOOP_EN_BIT_POS          (26)
+#define CTRLR0_SPI_S_EN_BIT_POS             (25)
+#define CTRLR0_SPI_HYPERBUS_EN_BIT_POS      (24)
+#define CTRLR0_SPI_FRF_BIT_POS              (22)
+#define CTRLR0_CFS_BIT_POS                  (16)
+#define CTRLR0_SSTE_BIT_POS                 (14)
+#define CTRLR0_SRL_BIT_POS                  (13)
+#define CTRLR0_SLV_OE_BIT_POS               (12)
+#define CTRLR0_TMOD_BIT_POS                 (10)
+#define CTRLR0_SCPOL_BIT_POS                (9)
+#define CTRLR0_SCPH_BIT_POS                 (8)
+#define CTRLR0_FRF_BIT_POS                  (6)
+#define CTRLR0_DFS_BIT_POS                  (0)
 
 //SPI_CTRL0 Reg Bit Positions
-#define SPI_CTRLR0_RXDS_VL_EN_BIT_POS       23
-#define SPI_CTRLR0_WAIT_CYCLES_BIT_POS      11
-#define SPI_CTRLR0_INST_L_BIT_POS           8
-#define SPI_CTRLR0_ADDR_L_BIT_POS           2
-#define SPI_CTRLR0_TRANS_TYPE_BIT_POS       0
+#define SPI_CTRLR0_RXDS_VL_EN_BIT_POS       (23)
+#define SPI_CTRLR0_WAIT_CYCLES_BIT_POS      (11)
+#define SPI_CTRLR0_INST_L_BIT_POS           (8)
+#define SPI_CTRLR0_ADDR_L_BIT_POS           (2)
+#define SPI_CTRLR0_TRANS_TYPE_BIT_POS       (0)
 
 //XIP_CTRL Reg Bit Positions
-#define XIP_CTRL_CONT_XFER_EN_BIT_POS       23
-#define XIP_CTRL_INST_EN_BIT_POS            22
-#define XIP_CTRL_WAIT_CYCLES_BIT_POS        13
-#define XIP_CTRL_INST_L_BIT_POS             9
-#define XIP_CTRL_ADDR_L_BIT_POS             4
-#define XIP_CTRL_TRANS_TYPE_BIT_POS         2
-#define XIP_CTRL_FRF_BIT_POS                0
-#define XIP_CTRL_DFS_HC_BIT_POS             18
+#define XIP_CTRL_CONT_XFER_EN_BIT_POS       (23)
+#define XIP_CTRL_INST_EN_BIT_POS            (22)
+#define XIP_CTRL_WAIT_CYCLES_BIT_POS        (13)
+#define XIP_CTRL_INST_L_BIT_POS             (9)
+#define XIP_CTRL_ADDR_L_BIT_POS             (4)
+#define XIP_CTRL_TRANS_TYPE_BIT_POS         (2)
+#define XIP_CTRL_FRF_BIT_POS                (0)
+#define XIP_CTRL_DFS_HC_BIT_POS             (18)
 
 //SR Reg Bit Positions
-#define DWC_SSI_SR_BUSY_BIT_POS         0x0
-#define DWC_SSI_SR_TFE_BIT_POS          0x2
+#define DWC_SSI_SR_BUSY_BIT_POS         (0x0)
+#define DWC_SSI_SR_TFE_BIT_POS          (0x2)
+#define DWC_SSI_SR_RFNE_BIT_POS         (0x3)
+
+/* SR Reg MASK*/
+#define SR_RFNE (0x08)
+#define SR_TFE  (0x04)
+#define SR_BUSY (0x01)
 
 //TXFTLR Reg Bit Positions
-#define TXFTLR_TXFTHR_BIT_POS           16
+#define TXFTLR_TXFTHR_BIT_POS           (16)
 
-#define SCKDV_MAX                   0x2
-#define REGISTER_ENABLE             0x1
-#define REGISTER_DISABLE            0x0
+#define BAUDR_MIN                   (8)
+#define RX_SAMPLE_DELAY_MAX         (32)
+#define REGISTER_ENABLE             (0x1)
+#define CS0_ENABLE             (0x1)
+#define CS1_ENABLE             (0x2)
+#define REGISTER_DISABLE            (0x0)
 
 // Flash Meta Header
-#define FLASH_HEADER_CHECK_SIZE       4
-#define FLASH_HEADER_CHECK_ADDR      508
+#define FLASH_HEADER_CHECK_SIZE       (4)
+#define FLASH_HEADER_CHECK_ADDR      (508)
 
 
-#define FLASH_GPT_MBR_SIGNATURE 0xAA550000
-#define FLASH_GPT_HEADER0       0x20494645
-#define FLASH_GPT_HEADER1       0x54524150
-#define FLASH_GPT_VERSION       0x00010000
+#define FLASH_GPT_MBR_SIGNATURE (0xAA550000)
+#define FLASH_GPT_HEADER0       (0x20494645)
+#define FLASH_GPT_HEADER1       (0x54524150)
+#define FLASH_GPT_VERSION       (0x00010000)
 
-static inline void configure_gpio_pad_off(void)
-{
-    volatile boot_qspi_pad_registers_t *qspi_pad = (boot_qspi_pad_registers_t *)LSIO_QSPI0_PAD_RING_CFG_BASE_S;
-    qspi_pad->qspi_flash_clk = QSPI_FLASH_DEFAULT_PAD_CONFIG;
-    qspi_pad->qspi_flash_cs0 = QSPI_FLASH_DEFAULT_PAD_CONFIG;
-    qspi_pad->qspi_flash_cs1 = QSPI_FLASH_DEFAULT_PAD_CONFIG;
-    qspi_pad->qspi_flash_data0 = QSPI_FLASH_DEFAULT_PAD_CONFIG;
-    qspi_pad->qspi_flash_data1 = QSPI_FLASH_DEFAULT_PAD_CONFIG;
-    qspi_pad->qspi_flash_data2 = QSPI_FLASH_DEFAULT_PAD_CONFIG;
-    qspi_pad->qspi_flash_data3 = QSPI_FLASH_DEFAULT_PAD_CONFIG;
-}
+#define DWC_SSI_TIMEOUT         UINT16_MAX
 
-static inline void configure_gpio_pad_on(void)
-{
-    volatile boot_qspi_pad_registers_t *qspi_pad = (boot_qspi_pad_registers_t *)LSIO_QSPI0_PAD_RING_CFG_BASE_S;
-    if(qspi_pad->qspi_flash_clk != QSPI_FLASH_CLK_PAD_CONFIG)
-        qspi_pad->qspi_flash_clk = QSPI_FLASH_CLK_PAD_CONFIG;
+// SFDP Command Macros
+#define SFDP_HEADER_LEN             (16)
+#define SFDP_BFPT_PAR_LEN           (16)
+#define SFDP_SIGNATURE_LEN          (4)
+#define SFDP_BFPT_CMD_POS           (11)
 
-    if(qspi_pad->qspi_flash_cs0 != QSPI_FLASH_CS_PAD_CONFIG)
-        qspi_pad->qspi_flash_cs0 = QSPI_FLASH_CS_PAD_CONFIG;
+#define SFDP_BFPT_DCYCLE_POS        (10)
+#define SFDP_BFPT_DCYCLE_MASK       (0x1f)
 
-    if(qspi_pad->qspi_flash_cs1 != QSPI_FLASH_CS_PAD_CONFIG)
-        qspi_pad->qspi_flash_cs1 = QSPI_FLASH_CS_PAD_CONFIG;
+#define SFDP_BFPT_QOFR_POS          (2)
+#define SFDP_BFPT_QOFR_MASK         (0x40)
 
-    if(qspi_pad->qspi_flash_data0 != QSPI_FLASH_DATA_PAD_CONFIG)
-        qspi_pad->qspi_flash_data0 = QSPI_FLASH_DATA_PAD_CONFIG;
+#define SFDP_BFPT_MODE_BITS_POS     (5)
+#define SFDP_BFPT_MODE_BITS_MASK    (0xe0)
 
-    if(qspi_pad->qspi_flash_data1 != QSPI_FLASH_DATA_PAD_CONFIG)
-        qspi_pad->qspi_flash_data1 = QSPI_FLASH_DATA_PAD_CONFIG;
+#define SFDP_CONFIG_PARAM_CTRL0 ((1 << CTRLR0_SSI_IS_MST_BIT_POS) | (0 << CTRLR0_CLK_LOOP_EN_BIT_POS) | \
+                (0 << CTRLR0_SPI_S_EN_BIT_POS) | (0 << CTRLR0_SPI_HYPERBUS_EN_BIT_POS) | \
+                (0 << CTRLR0_SPI_FRF_BIT_POS) | \
+                (0 << CTRLR0_SSTE_BIT_POS) | (0 << CTRLR0_SRL_BIT_POS) | (0 << CTRLR0_SLV_OE_BIT_POS) | \
+                (2 << CTRLR0_TMOD_BIT_POS) | (0 << CTRLR0_SCPOL_BIT_POS) | (0 << CTRLR0_SCPH_BIT_POS) | \
+                (0 << CTRLR0_FRF_BIT_POS) | (0x7 << CTRLR0_DFS_BIT_POS))
 
-    if(qspi_pad->qspi_flash_data2 != QSPI_FLASH_DATA_PAD_CONFIG)
-        qspi_pad->qspi_flash_data2 = QSPI_FLASH_DATA_PAD_CONFIG;
+#define SFDP_CONFIG_PARAM_SPI_CTRL0 ((0x0 << SPI_CTRLR0_RXDS_VL_EN_BIT_POS) | (8 << SPI_CTRLR0_WAIT_CYCLES_BIT_POS) | \
+                (2 << SPI_CTRLR0_INST_L_BIT_POS) | (6 << SPI_CTRLR0_ADDR_L_BIT_POS) | \
+                (0 << SPI_CTRLR0_TRANS_TYPE_BIT_POS))
 
-    if(qspi_pad->qspi_flash_data3 != QSPI_FLASH_DATA_PAD_CONFIG)
-        qspi_pad->qspi_flash_data3 = QSPI_FLASH_DATA_PAD_CONFIG;
-}
+// Single Spi Cmd Macro
+#define DWC_SINGLE_TX_CONFIG_CTRL0_PARAMS  ( (1 << CTRLR0_SSI_IS_MST_BIT_POS) | (0 << CTRLR0_CLK_LOOP_EN_BIT_POS) | \
+                (0 << CTRLR0_SPI_S_EN_BIT_POS) | (0 << CTRLR0_SPI_HYPERBUS_EN_BIT_POS) | \
+                (0 << CTRLR0_SPI_FRF_BIT_POS) | \
+                (0 << CTRLR0_SSTE_BIT_POS) | (0 << CTRLR0_SRL_BIT_POS) | (0 << CTRLR0_SLV_OE_BIT_POS) | \
+                (1 << CTRLR0_TMOD_BIT_POS) | (0 << CTRLR0_SCPOL_BIT_POS) | (0 << CTRLR0_SCPH_BIT_POS) | \
+                (0 << CTRLR0_FRF_BIT_POS) | (0x7 << CTRLR0_DFS_BIT_POS) )
+
+#define DWC_SINGLE_RX_CONFIG_CTRL0_PARAMS  ( (1 << CTRLR0_SSI_IS_MST_BIT_POS) | (0 << CTRLR0_CLK_LOOP_EN_BIT_POS) | \
+                (0 << CTRLR0_SPI_S_EN_BIT_POS) | (0 << CTRLR0_SPI_HYPERBUS_EN_BIT_POS) | \
+                (0 << CTRLR0_SPI_FRF_BIT_POS) | \
+                (0 << CTRLR0_SSTE_BIT_POS) | (0 << CTRLR0_SRL_BIT_POS) | (0 << CTRLR0_SLV_OE_BIT_POS) | \
+                (2 << CTRLR0_TMOD_BIT_POS) | (0 << CTRLR0_SCPOL_BIT_POS) | (0 << CTRLR0_SCPH_BIT_POS) | \
+                (0 << CTRLR0_FRF_BIT_POS) | (0x7 << CTRLR0_DFS_BIT_POS) )
+
+#define DWC_QUAD_RX_CONFIG_CTRL0_PARAMS  ( (1 << CTRLR0_SSI_IS_MST_BIT_POS) | (0 << CTRLR0_CLK_LOOP_EN_BIT_POS) | \
+                (0 << CTRLR0_SPI_S_EN_BIT_POS) | (0 << CTRLR0_SPI_HYPERBUS_EN_BIT_POS) | \
+                (2 << CTRLR0_SPI_FRF_BIT_POS) | \
+                (0 << CTRLR0_SSTE_BIT_POS) | (0 << CTRLR0_SRL_BIT_POS) | (0 << CTRLR0_SLV_OE_BIT_POS) | \
+                (2 << CTRLR0_TMOD_BIT_POS) | (0 << CTRLR0_SCPOL_BIT_POS) | (0 << CTRLR0_SCPH_BIT_POS) | \
+                (0 << CTRLR0_FRF_BIT_POS) | (0x7 << CTRLR0_DFS_BIT_POS) )
+
+#define DWC_SINGLE_TX_CONFIG_SPI_CTRL0_PARAMS ( (0x0 << SPI_CTRLR0_RXDS_VL_EN_BIT_POS) | (0 << SPI_CTRLR0_WAIT_CYCLES_BIT_POS) | \
+                (2 << SPI_CTRLR0_INST_L_BIT_POS) | (0 << SPI_CTRLR0_ADDR_L_BIT_POS) | \
+                (0 << SPI_CTRLR0_TRANS_TYPE_BIT_POS) )
+
+#define DWC_SINGLE_CONFIG_SPI_CTRL0_PARAMS ( (0x0 << SPI_CTRLR0_RXDS_VL_EN_BIT_POS) | (0 << SPI_CTRLR0_WAIT_CYCLES_BIT_POS) | \
+                (2 << SPI_CTRLR0_INST_L_BIT_POS) | (6 << SPI_CTRLR0_ADDR_L_BIT_POS) | \
+                (0 << SPI_CTRLR0_TRANS_TYPE_BIT_POS) )
+#define SFDP_CMD                0x5A
+#define SFDP_SIGNATURE "SFDP"
+#define  SFDP_ADDR 0x00
+
+#define DWC_SSI_CS0 1
+#define DWC_SSI_CS1 2
+
+#define QSPI0_XIP_MEMMAP_ADDR_OFFSET (0x08000000)
+
+enum xip_modes {
+    DWC_XIP_SINGLE_MODE,
+    DWC_XIP_QUAD_MODE,
+};
+
+bool wait_for_tfe_and_busy(const char *fn_name);
+bool wait_for_rxflr(const char *fn_name);
+
+bool wait_for_tfe_and_busy(const char *fn_name);
+bool wait_for_rxflr(const char *fn_name);
+void disable_dwc_ssi(void);
+void configure_ssi_for_transfer(uint32_t ctrlr0, uint32_t ctrlr1, uint32_t spi_ctrlr0, uint8_t txfthr);
+
+// Function Prototypes for RX Sample Delay Caliberation
+bool read_sfdp_with_rxd(uint32_t rx_sample_delay_in, uint32_t baudr_in);
+bool calibrate_rx_sample_delay(uint32_t *rx_sample_delay_out,uint32_t* baudr_out);
+bool setup_rx_sample_delay_and_baudr(uint32_t *rx_sample_delay_out, uint32_t *baudr_out);
+bool calibrate_rx_sample_delay(uint32_t *rx_sample_delay_out,uint32_t* baudr_out);
+
 #endif //SYNOPSYS_DWC_SSI_COMMON_H
