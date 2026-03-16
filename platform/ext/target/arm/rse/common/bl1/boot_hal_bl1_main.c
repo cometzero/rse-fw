@@ -88,34 +88,6 @@ enum {
     ROM_REGION_CFG_NR             /*!< Always configured last as it's required to disable ROM exec */
 };
 
-#ifdef RSE_USE_ROM_LIB_FROM_SRAM
-/* Instruction Patch Table */
-static const struct {
-    uint32_t addr;
-    uint16_t instruction;
-} instr_patches[] = {
-    /* Add patches to a specific instruction in the ROM
-     * here in the form:
-     * { addr (in ROM) of instruction, replacement instruction code}
-     */
-};
-
-/* GOT Patch Table */
-static const struct {
-    uint32_t got_addr;
-    uint32_t replacement;
-} got_patches[] = {
-    /* Add patches to the GOT here in the form:
-     * {Address of GOT (must be within GOT),
-     *        replacement address (points to code in BL1_2)}
-     */
-};
-
-extern uint32_t __got_start__;
-extern uint32_t __got_end__;
-extern uint32_t __bl1_1_text_size;
-#endif /* RSE_USE_ROM_LIB_FROM_SRAM */
-
 REGION_DECLARE(Image$$, ARM_LIB_STACK, $$ZI$$Base);
 
 #ifdef RSE_USE_HOST_FLASH
@@ -162,57 +134,6 @@ static int32_t init_mpu_region_for_atu(void)
 
 #endif /* !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART)) */
 
-#ifdef RSE_USE_ROM_LIB_FROM_SRAM
-static void copy_rom_library_into_sram(void)
-{
-    uint32_t got_entry;
-    const size_t code_size = (size_t)&__bl1_1_text_size;
-
-    if (code_size > (VM0_SIZE)) {
-        FIH_PANIC;
-    }
-
-    /* Copy the ROM into VM0 */
-    memcpy((uint8_t *)VM0_BASE_S, (uint8_t *)ROM_BASE_S, code_size);
-
-    /* Patch the GOT so that any address which pointed into ROM
-     * now points into VM0.
-     */
-    for (uint32_t *addr = &__got_start__; addr < &__got_end__; addr++) {
-        got_entry = *addr;
-
-        if (got_entry >= ROM_BASE_S && got_entry < ROM_BASE_S + ROM_SIZE) {
-            got_entry -= ROM_BASE_S;
-            got_entry += VM0_BASE_S;
-        }
-
-        *addr = got_entry;
-    }
-}
-
-static void do_rom_patching(void)
-{
-    int idx;
-
-    /* Patch addresses in GOT with the address of the patched functions */
-    for (idx = 0; idx < ARRAY_SIZE(got_patches); idx++) {
-        *(volatile uint32_t *)(got_patches[idx].got_addr) = got_patches[idx].replacement;
-    }
-
-    /* Instruction based patching --> patch faulty instructions directly instead
-     * of replacing whole function with a patched function
-     */
-    for (idx = 0; idx < ARRAY_SIZE(instr_patches); idx++) {
-        /* The addr in the instr patch table will contain the ROM address
-         * of the faulty patch. Convert that address to the SRAM version as
-         * bl1_1_shared_lib is now shifted to SRAM where it will be patched
-         */
-        *(volatile uint16_t *)(instr_patches[idx].addr - ROM_BASE_S + VM0_BASE_S) =
-            instr_patches[idx].instruction;
-    }
-}
-#endif /* RSE_USE_ROM_LIB_FROM_SRAM */
-
 static void rse_caliptra_init(void)
 {
     /* TODO: implement Caliptra init when integration details are available. */
@@ -225,12 +146,6 @@ int32_t rse_bl1_main_platform_init(void)
     enum tfm_plat_err_t plat_err;
 
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL12_EXECUTION_START);
-
-#ifdef RSE_USE_ROM_LIB_FROM_SRAM
-    copy_rom_library_into_sram();
-    /* Patch faulty instruction and functions */
-    do_rom_patching();
-#endif /* RSE_USE_ROM_LIB_FROM_SRAM */
 
     /* Initialize stack limit register */
     uint32_t msp_stack_bottom =

@@ -122,7 +122,6 @@ if (RSE_BL1_LOADER)
     set(RSE_SUPPORT_ROM_LIB_RELOCATION  OFF        CACHE BOOL   "Whether shared ROM code supports being copied to SRAM and then executed")
 endif()
 
-set(RSE_USE_ROM_LIB_FROM_SRAM           OFF        CACHE BOOL "Whether shared ROM code will be used XIP from ROM or copied to SRAM and then executed")
 set(RSE_USE_OTP_EMULATION_IN_SRAM       OFF        CACHE BOOL "Whether to use the OTP emulation in the SRAM instead of the OTP itself")
 set(TFM_BL1_MEMORY_MAPPED_FLASH         ON         CACHE BOOL "Whether BL1 can directly access flash content")
 set(TFM_BL1_FIH_ENABLE                  ON         CACHE BOOL "Whether BL1 enables FIH config items from bl1_fih_config.h")
@@ -131,18 +130,6 @@ set(TFM_BL1_1_MEASUREMENT_HASH_ALG ${MEASURED_BOOT_HASH_ALG} CACHE STRING "Algor
 set(TFM_BL1_2_MEASUREMENT_HASH_ALG ${MEASURED_BOOT_HASH_ALG} CACHE STRING "Algorithm to use for measurement")
 set(TFM_BL1_2_EMBED_ROTPK_IN_IMAGE      ON         CACHE STRING    "Whether to embed ROTPK in image and then verify against stored hash")
 set(TFM_BL1_2_ENABLE_ROTPK_POLICIES     ON         CACHE STRING    "Whether to allow individual key signing policies for BL1_2 image")
-
-if (RSE_USE_ROM_LIB_FROM_SRAM)
-set(CODE_SHARING_OUTPUT_FILE_SUFFIX     "_shared_symbols.axf" CACHE STRING "Suffix to use for code-sharing output files")
-set(CODE_SHARING_INPUT_FILE_SUFFIX      "_shared_symbols_in_sram.axf" CACHE STRING "Suffix to use for code-sharing input files")
-set(RSE_ROM_LIB_RELOCATION_OFFSET   +0x20000000           CACHE STRING "Relocation offset to be used to change section address w.r.t. ROM base address")
-
-set(RSE_PROV_BLOB_DEBUG_SHARED_SYMBOLS ON CACHE BOOL "Use a minimal BL1 main shared-symbols list for provisioning blob debug")
-set(RSE_PROV_BLOB_SHARED_SYMBOLS_PATH ${CMAKE_CURRENT_LIST_DIR}/provisioning/bundle/bl1_main_prov_blob_shared_symbols.txt
-    CACHE FILEPATH "Path to list of BL1 main symbols that the provisioning blob may reference")
-set(RSE_BL1_EXTRA_DEBUG_LOGS OFF CACHE BOOL "Enable verbose BL1/provisioning debug logs")
-add_compile_definitions($<$<BOOL:${RSE_BL1_EXTRA_DEBUG_LOGS}>:RSE_BL1_EXTRA_DEBUG_LOGS>)
-endif()
 
 set(RSE_DMA_ICS_CONFIG_PATH             ${CMAKE_CURRENT_LIST_DIR}/bl1/scripts/dma_config.yaml CACHE FILEPATH "Path to DMA ICS config")
 set(RSE_ENABLE_ROM_SELF_TESTS           OFF        CACHE BOOL "Whether the ROM will run the self tests early during boot")

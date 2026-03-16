@@ -124,6 +124,8 @@ static void collect_bl1_main_measurement(void)
         .sw_version = { 0 },
     };
 
+    /* Fixme: Signer ID size should be left zero, hence no need for below assignemnt
+       however this breaks the rdv3r1 ci job 'rse_rdv3r1_encrypted_images_debug' where runtim service measured boot/dpe fails to initalise */
     bl1_main_metadata.signer_id_size = sizeof(RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash);
     /* Use the OTP patch version as the BL1 main measurement revision */
     bl1_main_metadata.sw_version = (struct boot_measurement_version){
