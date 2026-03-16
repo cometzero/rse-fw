@@ -315,22 +315,12 @@ static enum tfm_plat_err_t verify_bl1_main(void)
     const enum lcm_lcs_t lcs = bl1_loader_lcs;
     struct bl1_main_hash_desc_t expected_hash;
 
-    EXTRA_BL1_LOG_INFO("BL1_loader: verify_bl1_main lcs=0x%08x msp=0x%08x rom_size=0x%08lx\n",
-                       (unsigned)lcs, __get_MSP(), (unsigned long)BL1_MAIN_ROM_SIZE);
-
-    /* Ensure hardware hashing sees the freshly copied/patched BL1 main bytes. */
-    SCB_CleanDCache_by_Addr((void *)BL1_MAIN_CODE_START, BL1_MAIN_ROM_SIZE);
-    __DSB();
-    __ISB();
-
     status = psa_hash_compute(RSE_BL1_MAIN_HASH_PSA_ALG,
                               (const uint8_t *)BL1_MAIN_CODE_START,
                               BL1_MAIN_ROM_SIZE,
                               bl1_main_hash,
                               sizeof(bl1_main_hash),
                               &actual_hash_size);
-    EXTRA_BL1_LOG_INFO("BL1_loader: hash status=%d out_size=0x%08lx\n",
-                       status, (unsigned long)actual_hash_size);
     if (status != PSA_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_HASH_COMPUTE_FAILED);
         return TFM_PLAT_ERR_BL1_LOADER_HASH_COMPUTE_FAILED;
@@ -362,17 +352,9 @@ static enum tfm_plat_err_t verify_bl1_main(void)
         bl1_main_patch_version = P_RSE_OTP_BL1_PATCH->patch_version;
     }
 
-    if (sizeof(bl1_main_hash) <= sizeof(RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash)) {
-        memcpy(RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash,
-               bl1_main_hash, sizeof(bl1_main_hash));
-        RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_valid = true;
-        RSE_PERSISTENT_DATA->bl1_data.bl1_main_patch_version = bl1_main_patch_version;
-    } else {
-        RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_valid = false;
-        RSE_PERSISTENT_DATA->bl1_data.bl1_main_patch_version = 0;
-        FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_HASH_TOO_LARGE);
-        return TFM_PLAT_ERR_BL1_LOADER_HASH_TOO_LARGE;
-    }
+    memcpy(RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash,
+           bl1_main_hash, sizeof(bl1_main_hash));
+    RSE_PERSISTENT_DATA->bl1_data.bl1_main_patch_version = bl1_main_patch_version;
 
     return TFM_PLAT_ERR_SUCCESS;
 }
@@ -383,15 +365,6 @@ static enum tfm_plat_err_t copy_bl1_main_image(void)
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_IMAGE_TOO_LARGE);
         return TFM_PLAT_ERR_BL1_LOADER_IMAGE_TOO_LARGE;
     }
-
-    EXTRA_BL1_LOG_INFO("BL1_loader: Copy BL1 main 0x%08lx -> 0x%08lx (0x%lx)\n",
-                        (unsigned long)BL1_MAIN_ROM_ADDR, (unsigned long)BL1_MAIN_CODE_START,
-                        (unsigned long)BL1_MAIN_ROM_SIZE);
-
-    /* Ensure hardware hashing sees the fresh BL1 main bytes */
-    SCB_CleanDCache_by_Addr((void *)BL1_MAIN_CODE_START, BL1_MAIN_ROM_SIZE);
-    __DSB();
-    __ISB();
 
     memcpy((void *)BL1_MAIN_CODE_START, (const void *)BL1_MAIN_ROM_ADDR, BL1_MAIN_ROM_SIZE);
 
@@ -448,8 +421,6 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
     enum tfm_plat_err_t plat_err;
     uint32_t sam_err;
 
-    wait_for_vm_erase_to_finish_and_enable_cache();
-
     /* Initialize LCM and verify permanent disable status. */
     lcm_err = lcm_init(&LCM_DEV_S);
     if (lcm_err != LCM_ERROR_NONE) {
@@ -462,8 +433,23 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
         return TFM_PLAT_ERR_BL1_LOADER_DEVICE_STATUS_INVALID;
     }
 
+    /* Enable system reset requests for CPU0 during early boot. */
+    struct rse_sysctrl_t *rse_sysctrl = (void *)RSE_SYSCTRL_BASE_S;
+    rse_sysctrl->reset_mask |= (1U << 8U);
+
+    /* Raise a bus error on security violations instead of RAZ/WI. */
+    struct rse_sacfg_t *sacfg = (struct rse_sacfg_t *)RSE_SACFG_BASE_S;
+    sacfg->secrespcfg |= CMSDK_SECRESPCFG_BUS_ERR_MASK;
+
+    wait_for_vm_erase_to_finish_and_enable_cache();
+
+#ifdef RSE_ENABLE_BRINGUP_HELPERS
+    if (!rse_is_in_secure_state()) {
+        rse_run_bringup_helpers_if_requested();
+    }
+#endif /* RSE_ENABLE_BRINGUP_HELPERS */
+
     rse_setup_persistent_data();
-    RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_valid = false;
     RSE_PERSISTENT_DATA->bl1_data.bl1_main_patch_version = 0;
 
     /* Apply debug enablement vector and invalidate HW keys if required. */
@@ -473,28 +459,20 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
         return TFM_PLAT_ERR_BL1_LOADER_DEBUG_INIT_FAILED;
     }
 
-    /* Enable system reset requests for CPU0 during early boot. */
-    struct rse_sysctrl_t *rse_sysctrl = (void *)RSE_SYSCTRL_BASE_S;
-    rse_sysctrl->reset_mask |= (1U << 8U);
-
-    /* Raise a bus error on security violations instead of RAZ/WI. */
-    struct rse_sacfg_t *sacfg = (struct rse_sacfg_t *)RSE_SACFG_BASE_S;
-    sacfg->secrespcfg |= CMSDK_SECRESPCFG_BUS_ERR_MASK;
-
     lcm_err = lcm_get_tp_mode(&LCM_DEV_S, &tp_mode);
-    if (lcm_err != LCM_ERROR_NONE || tp_mode == LCM_TP_MODE_INVALID) {
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+    if (tp_mode == LCM_TP_MODE_INVALID) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_TP_MODE_INVALID);
         return TFM_PLAT_ERR_BL1_LOADER_TP_MODE_INVALID;
     }
 
-#ifdef RSE_ENABLE_BRINGUP_HELPERS
-    if (!rse_is_in_secure_state()) {
-        rse_run_bringup_helpers_if_requested();
-    }
-#endif /* RSE_ENABLE_BRINGUP_HELPERS */
-
     lcm_err = lcm_get_lcs(&LCM_DEV_S, &lcs);
-    if (lcm_err != LCM_ERROR_NONE || lcs == LCM_LCS_INVALID) {
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+    if (lcs == LCM_LCS_INVALID) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_LCS_INVALID);
         return TFM_PLAT_ERR_BL1_LOADER_LCS_INVALID;
     }
@@ -502,8 +480,7 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
 
     lcm_err = lcm_get_sp_enabled(&LCM_DEV_S, &sp_enable);
     if (lcm_err != LCM_ERROR_NONE) {
-        FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_SP_ENABLED_READ_FAILED);
-        return TFM_PLAT_ERR_BL1_LOADER_SP_ENABLED_READ_FAILED;
+        return (enum tfm_plat_err_t)lcm_err;
     }
 
     sam_setup_mode = ((lcs == LCM_LCS_SE) || (sp_enable == LCM_TRUE)) ?
