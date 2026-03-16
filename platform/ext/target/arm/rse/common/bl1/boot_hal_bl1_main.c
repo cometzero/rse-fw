@@ -37,11 +37,6 @@
 #include "rse_clocks.h"
 #include "rse_sam_config.h"
 #include "rse_bl1_main_helpers.h"
-#if RSE_AMOUNT > 1
-#include "rse_handshake.h"
-#include "rse_otp_dev.h"
-#include "rse_otp_layout.h"
-#endif
 #include "bl1_2_debug.h"
 #include "sku_se_dev.h"
 #include "tfm_utils.h"
@@ -205,17 +200,6 @@ int32_t rse_bl1_main_platform_init(void)
 
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL12_FLASH_INIT_COMPLETE);
 
-#ifdef RSE_USE_HOST_FLASH
-    plat_err = host_flash_atu_setup_image_input_slots(UUID_RSE_FIRMWARE_BL2, image_offsets);
-    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        int32_t recovery_result = rse_bl1_main_initiate_recovery_mode(0);
-        if (recovery_result != TFM_PLAT_ERR_BL1_2_PROVISIONING_NOT_REQUIRED) {
-            return recovery_result;
-        }
-        return plat_err;
-    }
-#endif
-
 #ifdef RSE_HAS_LSIO_ATU
     const enum atu_error_t atu_lsio_init_err = atu_rse_drv_init(&ATU_LIB_LSIO_S, &ATU_DEV_LSIO_S,
                                                                 ATU_DOMAIN_ROOT, lsio_atu_regions,
@@ -235,21 +219,6 @@ int32_t rse_bl1_main_platform_post_init(void)
 
     uint32_t vhuk_seed[8 * RSE_AMOUNT];
     size_t vhuk_seed_len;
-    bool provisioning_required;
-
-    /* Perform provisioning if necessary, this function only returns true if we want to perform provisioning
-     * irrespective of whether the flash is attached or not */
-    plat_err = tfm_plat_provisioning_is_required(&provisioning_required);
-    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        return plat_err;
-    }
-
-    if (provisioning_required) {
-        plat_err = tfm_plat_provisioning_perform();
-        if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-            return plat_err;
-        }
-    }
 
     plat_err = rse_apply_sku_se_dev_overrides();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
@@ -265,16 +234,6 @@ int32_t rse_bl1_main_platform_post_init(void)
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
-
-#if RSE_AMOUNT > 1
-    /* Check the RSE config virtual key agreement policy */
-    if (rse_otp_policy_check(P_RSE_OTP_CM->cm_policies, CM_POLICIES_VHUK_AGREEMENT_REQUIRED)) {
-        rc = rse_handshake(vhuk_seed);
-        if (rc != 0) {
-            return rc;
-        }
-    }
-#endif /* RSE_AMOUNT > 1 */
 
     plat_err = rse_setup_vhuk((uint8_t *)vhuk_seed, vhuk_seed_len);
     if (plat_err) {
@@ -327,6 +286,11 @@ int32_t rse_bl1_main_platform_post_init(void)
 #endif /* RSE_SUBPLATFORM_BOOT_HAL_HOOKS */
 
     return 0;
+}
+
+bool rse_bl1_main_is_flash_ready(void)
+{
+    return true;
 }
 
 /* Directly program the MPU registers without calling the driver
@@ -439,6 +403,21 @@ void rse_bl1_main_error_state(uint32_t error)
 int rse_bl1_main_pre_load(uint32_t image_id)
 {
     (void)fih_delay();
+    (void)image_id;
+
+#ifdef RSE_USE_HOST_FLASH
+    enum tfm_plat_err_t plat_err;
+
+    plat_err = host_flash_atu_free_input_image_regions();
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
+
+    plat_err = host_flash_atu_setup_image_input_slots(UUID_RSE_FIRMWARE_BL2, image_offsets);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
+#endif
 
     return 0;
 }

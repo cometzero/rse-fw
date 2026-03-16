@@ -27,9 +27,6 @@
 
 #define RSE_PERSISTENT_DATA ((struct rse_persistent_data *)PERSISTENT_DATA_BASE)
 
-/* BL1 loader stored BL1 main hash (non-CM LCS only) */
-#define RSE_BL1_MAIN_HASH_MAX_SIZE RSE_OTP_CONFIG_BL1_MAIN_HASH_SIZE
-
 /**
  * @brief RSE Persistent Data Flags Layout (retained until POR).
  *
@@ -99,8 +96,7 @@ struct rse_persistent_data {
         uint32_t *provisioning_blob_buf;
         size_t provisioning_blob_buf_size;
         /* BL1 loader stored BL1 main hash (non-CM LCS only) */
-        uint8_t bl1_main_hash[RSE_BL1_MAIN_HASH_MAX_SIZE];
-        bool bl1_main_hash_valid;
+        uint8_t bl1_main_hash[RSE_OTP_CONFIG_BL1_MAIN_HASH_SIZE];
         uint32_t bl1_main_patch_version;
         /* Used to keep track of the provisioning message which is staged */
         uint8_t provisioning_staging_status;

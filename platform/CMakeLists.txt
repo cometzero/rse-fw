@@ -426,7 +426,6 @@ if(BL1 AND PLATFORM_DEFAULT_BL1)
 
             target_sources(${bl1_main_target}
                 PRIVATE
-                    ext/common/boot_hal_bl1_main.c
                     ext/target/arm/rse/common/bl1/boot_hal_bl1_main.c
                     ext/common/uart_stdout.c
                     ext/common/tfm_fatal_error.c

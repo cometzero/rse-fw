@@ -142,7 +142,6 @@ static void collect_bl1_main_measurement(void)
         WARN("Failed to store boot measurement of BL1 main\n");
     }
 
-    RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash_valid = false;
     RSE_PERSISTENT_DATA->bl1_data.bl1_main_patch_version = 0;
 }
 

@@ -8,6 +8,7 @@
 #ifndef __RSE_BL1_MAIN_HELPERS_H__
 #define __RSE_BL1_MAIN_HELPERS_H__
 
+#include <stdbool.h>
 #include <stdint.h>
 #include "boot_hal.h"
 
@@ -17,6 +18,7 @@ extern "C" {
 
 int32_t rse_bl1_main_platform_init(void);
 int32_t rse_bl1_main_platform_post_init(void);
+bool rse_bl1_main_is_flash_ready(void);
 int rse_bl1_main_pre_load(uint32_t image_id);
 int rse_bl1_main_post_load(uint32_t image_id);
 int rse_bl1_main_initiate_recovery_mode(uint32_t image_id);
