@@ -135,20 +135,20 @@ endif()
 
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/config)
 
-add_custom_target(bl2_image_config
+add_custom_target(bl1_main_load_image_config
     ALL
-    SOURCES ${CMAKE_CURRENT_BINARY_DIR}/config/bl2_image_config.pickle
+    SOURCES ${CMAKE_CURRENT_BINARY_DIR}/config/bl1_main_load_image_config.pickle
 )
 
-add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/config/bl2_image_config.pickle
-    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/modules/bl2_image_config.py
+add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/config/bl1_main_load_image_config.pickle
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/modules/bl1_main_load_image_config.py
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lib/interface/image_layout_bl1_2.h
     DEPENDS ${BL1_2_CONFIG_DIR}/bl1_2_config.h
     COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${CMAKE_SOURCE_DIR}/tools/modules
-            ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/modules/bl2_image_config.py
-        --bl2_image_layout_h_file=${CMAKE_CURRENT_SOURCE_DIR}/lib/interface/image_layout_bl1_2.h
+            ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/modules/bl1_main_load_image_config.py
+        --bl1_main_load_image_layout_h_file=${CMAKE_CURRENT_SOURCE_DIR}/lib/interface/image_layout_bl1_2.h
         --compile_commands_file=${CMAKE_BINARY_DIR}/compile_commands.json
-        --bl2_image_config_output_file=${CMAKE_CURRENT_BINARY_DIR}/config/bl2_image_config.pickle
+        --bl1_main_load_image_config_output_file=${CMAKE_CURRENT_BINARY_DIR}/config/bl1_main_load_image_config.pickle
 )
 
 foreach(manufacturer "cm" "dm")
@@ -212,16 +212,16 @@ add_custom_target(bl2_signed_bin
 
 add_custom_command(OUTPUT bl2_signed.bin
     OUTPUT ${bin_dir}/bl2_signed.bin
-    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_bl2_img.py
-    DEPENDS bl2_image_config
-    DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/config/bl2_image_config.pickle
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_bl1_main_load_img.py
+    DEPENDS bl1_main_load_image_config
+    DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/config/bl1_main_load_image_config.pickle
     DEPENDS $<$<BOOL:${TFM_GENERATE_BL1_2_CM_SIGNING_KEY}>:bl1_generated_cm_signing_key>
     DEPENDS $<$<AND:$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>,$<BOOL:${TFM_GENERATE_BL1_2_DM_SIGNING_KEY}>>:bl1_generated_dm_signing_key>
     DEPENDS ${bin_dir}/bl2.bin bl2_bin
     COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${CMAKE_SOURCE_DIR}/tools/modules
-            ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_bl2_img.py
-                    --bl2_image_config ${CMAKE_CURRENT_BINARY_DIR}/config/bl2_image_config.pickle
-                    --bl2_bin ${bin_dir}/bl2.bin
+            ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_bl1_main_load_img.py
+                    --bl1_main_load_image_config ${CMAKE_CURRENT_BINARY_DIR}/config/bl1_main_load_image_config.pickle
+                    --bl1_main_load_image_bin ${bin_dir}/bl2.bin
                     --image_output_file bl2_signed.bin
                     --signer_0:sign_alg ${TFM_BL1_2_CM_SIGNING_ALG}
                     --signer_0:sign_key ${TFM_BL1_2_CM_SIGNING_KEY_PATH}

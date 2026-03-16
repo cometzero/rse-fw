@@ -20,16 +20,16 @@ def add_arguments(parser : argparse.ArgumentParser,
                   prefix : str = "",
                   required : bool = True,
                   ) -> None:
-    return arg_utils.pre_parse_args(parser, "bl2_image_config",
-                                    help="Path to bl2_image config file",
-                                    type=BL2_image_config.from_config_file)
+    return arg_utils.pre_parse_args(parser, "bl1_main_load_image_config",
+                                    help="Path to bl1_main load image config file",
+                                    type=BL1_main_load_image_config.from_config_file)
 
 def parse_args(args : argparse.Namespace,
                prefix : str = "",
                ) -> dict:
-    return arg_utils.parse_args_automatically(args, ["bl2_image_config"], prefix)
+    return arg_utils.parse_args_automatically(args, ["bl1_main_load_image_config"], prefix)
 
-class BL2_image_config:
+class BL1_main_load_image_config:
     def __init__(self, image, defines):
         self.image = image
         self.defines = defines
@@ -46,7 +46,7 @@ class BL2_image_config:
 
         config = C_macro.from_h_file(h_file_path, includes, defines)
 
-        return BL2_image_config(image, config)
+        return BL1_main_load_image_config(image, config)
 
     @staticmethod
     def from_config_file(file_path):
@@ -58,26 +58,26 @@ class BL2_image_config:
             pickle.dump(self, f)
 
 script_description = """
-This script takes an instance of image_layout_bl1_2.h and a set of definitions
+This script takes an instance of image_layout_bl1_main.h and a set of definitions
 (extracted from compile_commands.json), and creates a config file which
-corresponds to the BL2 image defined by those two, which can then be used as a
-template to create a binary image of BL2.
+corresponds to the BL1_main load image defined by those two, which can then be used as a
+template to create a binary image of whichever component BL1_main loads.
 """
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(allow_abbrev=False,
                                      formatter_class=argparse.ArgumentDefaultsHelpFormatter,
                                      description=script_description)
-    parser.add_argument("--bl2_image_layout_h_file", help="path to image_layout_bl1_2.h", required=True)
+    parser.add_argument("--bl1_main_load_image_layout_h_file", help="path to image_layout_bl1_main.h", required=True)
     parser.add_argument("--compile_commands_file", help="path to compile_commands.json", required=True)
-    parser.add_argument("--bl2_image_config_output_file", help="file to output bl2 image config to", required=True)
+    parser.add_argument("--bl1_main_load_image_config_output_file", help="file to output bl1_main load image config to", required=True)
     args = parser.parse_args()
 
     compiler = c_include.get_compiler(args.compile_commands_file, "bl1_main/main.c")
     includes = c_include.get_includes(args.compile_commands_file, "bl1_main/main.c")
     defines = c_include.get_defines(args.compile_commands_file, "bl1_main/main.c")
 
-    bl2_image_config = BL2_image_config.from_h_file(args.bl2_image_layout_h_file,
-                                                    compiler,
-                                                    includes, defines)
+    bl1_main_load_image_config = BL1_main_load_image_config.from_h_file(args.bl1_main_load_image_layout_h_file,
+                                                                        compiler,
+                                                                        includes, defines)
 
-    bl2_image_config.to_config_file(args.bl2_image_config_output_file)
+    bl1_main_load_image_config.to_config_file(args.bl1_main_load_image_config_output_file)
