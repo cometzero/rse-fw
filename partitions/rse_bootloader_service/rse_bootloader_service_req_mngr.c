@@ -123,6 +123,8 @@ psa_status_t tfm_rse_bootloader_service_sfn(const psa_msg_t *msg)
 static void initialise_boot_measurement(struct rse_boot_measurement_t *boot_measurement,
                                         size_t num_elements)
 {
+    memset(boot_measurement, 0, num_elements * sizeof(struct rse_boot_measurement_t));
+
     for (size_t i = 0; i < num_elements; i++) {
         boot_measurement[i].metadata.measurement_algo = RSE_BOOTLOADER_SERVICE_MEASUREMENT_ALGO;
     }

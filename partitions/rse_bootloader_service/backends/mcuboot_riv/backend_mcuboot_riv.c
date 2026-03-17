@@ -548,6 +548,9 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
         return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_TOO_SMALL;
     }
 
+    memset(image_verification_data_buf, 0, sizeof(image_verification_data_buf));
+    memset(image_verification_boot_measurement, 0 , sizeof(image_verification_boot_measurement));
+
     /* Load image header to determine load address */
     flash_bytes_read = FLASH_DEV_NAME.ReadData(flash_offset, &image_header, sizeof(image_header));
     if (flash_bytes_read != sizeof(image_header)) {
