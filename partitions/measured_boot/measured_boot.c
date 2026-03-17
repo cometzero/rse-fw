@@ -379,15 +379,19 @@ void initialise_all_measurements(void)
  */
 static size_t format_uint(uint8_t **str, const uint8_t *const end, uint32_t val)
 {
+    uint8_t digits[10];
     size_t num = 0;
 
     do {
-        if (*str < end) {
-            *(*str)++ = '0' + val % 10;
-        }
+        digits[num++] = '0' + val % 10;
         val /= 10;
-        num++;
     } while (val > 0);
+
+    for (size_t i = 0; i < num; i++) {
+        if (*str < end) {
+            *(*str)++ = digits[num - i - 1];
+        }
+    }
 
     return num;
 }
@@ -409,6 +413,7 @@ static size_t format_version_string(uint8_t *str, size_t size,
                                     uint8_t major, uint8_t minor,
                                     uint16_t revision, uint32_t build)
 {
+    uint8_t *const start = str;
     const uint8_t *const end = str + size;
     size_t num = 0;
 
@@ -438,7 +443,7 @@ static size_t format_version_string(uint8_t *str, size_t size,
     if (str < end) {
         *str = '\0';
     } else if (size > 0) {
-        str[size - 1] = '\0';
+        start[size - 1] = '\0';
     }
 
     return num;
