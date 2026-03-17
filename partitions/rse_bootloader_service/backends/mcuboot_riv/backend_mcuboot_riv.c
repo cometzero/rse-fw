@@ -5,6 +5,7 @@
  *
  */
 
+#include <stdint.h>
 #include <string.h>
 
 #include "tfm_log_unpriv.h"
@@ -67,6 +68,17 @@ static __ALIGNED(4) uint8_t
 /* Require a RIV measurment for each chain */
 static struct rse_image_verification_boot_measurement_t
     image_verification_boot_measurement[RBS_MCUBOOT_RIV_BACKEND_NUMBER_VERIFICATION_CHAINS];
+
+static inline bool size_t_safe_add(size_t a, size_t b, size_t *sum)
+{
+    if (a > SIZE_MAX - b) {
+        return false;
+    }
+
+    *sum = a + b;
+
+    return true;
+}
 
 static size_t format_uint(uint8_t **str, const uint8_t *const end, uint32_t val)
 {
@@ -346,10 +358,6 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
                 return RSE_BOOTLOADER_BACKEND_ERROR_SIG_SIZE_INAVLID;
             }
 
-            parse_signature_from_rfc5480_encoding((const uint8_t *)((uint32_t)image + offset),
-                                                  length, chain->first_signature, image_sig_size);
-            chain->first_signature_size = image_sig_size;
-
             /* By the time we get to this TLV, we should have found the public key,
              * and optionally the PSA key ID and NV counter
              */
@@ -357,6 +365,15 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
                 VERBOSE_UNPRIV("[RBS] Found signature without public key\n");
                 return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
             }
+
+            if (!parse_signature_from_rfc5480_encoding(
+                    (const uint8_t *)((uint32_t)image + offset), length,
+                    chain->first_signature, image_sig_size)) {
+                VERBOSE_UNPRIV("[RBS] Signature TLV is invalid\n");
+                return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
+            }
+
+            chain->first_signature_size = image_sig_size;
 
             /* If we do not find the key ID in the image, use the key argument instead */
             if (!found_key_id) {
@@ -460,14 +477,24 @@ extract_final_boot_measurement(struct rse_image_verification_boot_measurement_t 
 }
 
 static enum rse_bootloader_backend_error_t
-read_image_size(uint32_t flash_offset, struct image_header *header, size_t *size)
+read_image_size(uint32_t flash_offset, size_t flash_size, const struct image_header *header,
+                size_t *size)
 {
     int32_t flash_bytes_read;
     struct image_tlv_info tlv_info;
-    uint32_t tlv_offset;
+    size_t tlv_offset;
+    size_t image_size;
     size_t protected_tlv_size;
 
-    tlv_offset = header->ih_hdr_size + header->ih_img_size;
+    if (!size_t_safe_add(header->ih_hdr_size, header->ih_img_size, &tlv_offset)) {
+        VERBOSE_UNPRIV("[RBS] Image TLV offset overflowed\n");
+        return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
+    }
+
+    if ((tlv_offset > flash_size) || ((flash_size - tlv_offset) < sizeof(tlv_info))) {
+        VERBOSE_UNPRIV("[RBS] Image TLV offset is out of bounds\n");
+        return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
+    }
 
     flash_bytes_read =
         FLASH_DEV_NAME.ReadData(flash_offset + tlv_offset, &tlv_info, sizeof(tlv_info));
@@ -478,8 +505,19 @@ read_image_size(uint32_t flash_offset, struct image_header *header, size_t *size
 
     protected_tlv_size = header->ih_protect_tlv_size;
     if (tlv_info.it_magic == IMAGE_TLV_PROT_INFO_MAGIC) {
+        if (tlv_info.it_tlv_tot < sizeof(tlv_info)) {
+            VERBOSE_UNPRIV("[RBS] Protected TLV size invalid\n");
+            return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
+        }
+
         if (protected_tlv_size != tlv_info.it_tlv_tot) {
             VERBOSE_UNPRIV("[RBS] Protected TLV size invalid\n");
+            return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
+        }
+
+        if ((protected_tlv_size > (flash_size - tlv_offset)) ||
+            ((flash_size - tlv_offset - protected_tlv_size) < sizeof(tlv_info))) {
+            VERBOSE_UNPRIV("[RBS] Protected TLV area is out of bounds\n");
             return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
         }
 
@@ -493,12 +531,37 @@ read_image_size(uint32_t flash_offset, struct image_header *header, size_t *size
         return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
     }
 
-    if (tlv_info.it_magic != IMAGE_TLV_INFO_MAGIC) {
+    if ((tlv_info.it_magic != IMAGE_TLV_INFO_MAGIC) ||
+        (tlv_info.it_tlv_tot < sizeof(tlv_info))) {
         return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
     }
 
-    *size = tlv_offset + protected_tlv_size + tlv_info.it_tlv_tot;
+    if (!size_t_safe_add(tlv_offset, protected_tlv_size, &image_size) ||
+        !size_t_safe_add(image_size, tlv_info.it_tlv_tot, &image_size) ||
+        (image_size > flash_size)) {
+        VERBOSE_UNPRIV("[RBS] Image size is out of bounds\n");
+        return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
+    }
+
+    *size = image_size;
     return RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS;
+}
+
+static enum rse_bootloader_backend_error_t
+validate_image_header_and_get_image_size(uint32_t flash_offset, size_t flash_size,
+                                         const struct image_header *header, size_t *image_size)
+{
+    if ((header->ih_magic != IMAGE_MAGIC) && (header->ih_magic != IMAGE_MAGIC_V1)) {
+        VERBOSE_UNPRIV("[RBS] Image header magic invalid\n");
+        return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
+    }
+
+    if ((header->ih_hdr_size < sizeof(*header)) || (header->ih_hdr_size > flash_size)) {
+        VERBOSE_UNPRIV("[RBS] Image header size invalid\n");
+        return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
+    }
+
+    return read_image_size(flash_offset, flash_size, header, image_size);
 }
 
 static enum rse_bootloader_backend_error_t
@@ -558,9 +621,10 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
         return RSE_BOOTLOADER_BACKEND_ERROR_FLASH_LOAD_FAILED;
     }
 
-    backend_err = read_image_size(flash_offset, &image_header, &image_load_size);
+    backend_err = validate_image_header_and_get_image_size(flash_offset, flash_size,
+                                                           &image_header, &image_load_size);
     if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
-        VERBOSE_UNPRIV("[RBS] Failed to get image load size\n");
+        VERBOSE_UNPRIV("[RBS] Image header validation failed\n");
         return backend_err;
     }
 

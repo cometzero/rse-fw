@@ -29,6 +29,17 @@
 #define LOAD_IMAGE_DATA(hdr, start, output, size) \
     (memcpy((output), (void *)(0 + (hdr)->ih_load_addr + (start)), (size)), 0)
 
+static inline bool u32_safe_add(uint32_t a, uint32_t b, uint32_t *sum)
+{
+    if (a > UINT32_MAX - b) {
+        return false;
+    }
+
+    *sum = a + b;
+
+    return true;
+}
+
 /*
  * Initialize a TLV iterator.
  *
@@ -44,6 +55,9 @@ int mcuboot_riv_backend_tlv_iter_begin(struct image_tlv_iter *it, const struct i
                                        uint16_t type, bool prot)
 {
     uint32_t off_;
+    uint32_t tlv_off;
+    uint32_t tlv_end;
+    uint32_t prot_end;
     struct image_tlv_info info;
 
     VERBOSE_UNPRIV("mcuboot_riv_backend_tlv_iter_begin: type %d, prot == %d\n", type, (int)prot);
@@ -52,35 +66,51 @@ int mcuboot_riv_backend_tlv_iter_begin(struct image_tlv_iter *it, const struct i
         return -1;
     }
 
-    off_ = BOOT_TLV_OFF(hdr);
+    if (!u32_safe_add(hdr->ih_hdr_size, hdr->ih_img_size, &off_)) {
+        return -1;
+    }
 
     if (LOAD_IMAGE_DATA(hdr, off_, &info, sizeof(info))) {
         return -1;
     }
 
     if (info.it_magic == IMAGE_TLV_PROT_INFO_MAGIC) {
+        if (info.it_tlv_tot < sizeof(info)) {
+            return -1;
+        }
+
         if (hdr->ih_protect_tlv_size != info.it_tlv_tot) {
             return -1;
         }
 
-        if (LOAD_IMAGE_DATA(hdr, off_ + info.it_tlv_tot, &info, sizeof(info))) {
+        if (!u32_safe_add(off_, info.it_tlv_tot, &tlv_off)) {
+            return -1;
+        }
+
+        if (LOAD_IMAGE_DATA(hdr, tlv_off, &info, sizeof(info))) {
             return -1;
         }
     } else if (hdr->ih_protect_tlv_size != 0) {
         return -1;
     }
 
-    if (info.it_magic != IMAGE_TLV_INFO_MAGIC) {
+    if ((info.it_magic != IMAGE_TLV_INFO_MAGIC) || (info.it_tlv_tot < sizeof(info))) {
+        return -1;
+    }
+
+    if (!u32_safe_add(off_, hdr->ih_protect_tlv_size, &prot_end) ||
+        !u32_safe_add(prot_end, info.it_tlv_tot, &tlv_end) ||
+        !u32_safe_add(off_, sizeof(info), &tlv_off)) {
         return -1;
     }
 
     it->hdr = hdr;
     it->type = type;
     it->prot = prot;
-    it->prot_end = off_ + it->hdr->ih_protect_tlv_size;
-    it->tlv_end = off_ + it->hdr->ih_protect_tlv_size + info.it_tlv_tot;
+    it->prot_end = prot_end;
+    it->tlv_end = tlv_end;
     // position on first TLV
-    it->tlv_off = off_ + sizeof(info);
+    it->tlv_off = tlv_off;
     return 0;
 }
 
@@ -100,6 +130,8 @@ int mcuboot_riv_backend_tlv_iter_next(struct image_tlv_iter *it, uint32_t *off, 
                                       uint16_t *type)
 {
     struct image_tlv tlv;
+    uint32_t tlv_data_off;
+    uint32_t next_tlv_off;
     int rc;
 
     if (it == NULL || it->hdr == NULL) {
@@ -112,7 +144,25 @@ int mcuboot_riv_backend_tlv_iter_next(struct image_tlv_iter *it, uint32_t *off, 
 
     while (it->tlv_off < it->tlv_end) {
         if (it->hdr->ih_protect_tlv_size > 0 && it->tlv_off == it->prot_end) {
-            it->tlv_off += sizeof(struct image_tlv_info);
+            if (!u32_safe_add(it->tlv_off, sizeof(struct image_tlv_info), &it->tlv_off) ||
+                (it->tlv_off > it->tlv_end)) {
+                return -1;
+            }
+        }
+
+        /* No more TLVs in the protected area */
+        if (it->prot && it->tlv_off >= it->prot_end) {
+            VERBOSE_UNPRIV("mcuboot_riv_backend_tlv_iter_next: protected TLV %d not found\n",
+                           it->type);
+            return 1;
+        }
+
+        if (it->tlv_off == it->tlv_end) {
+            return 1;
+        }
+
+        if ((it->tlv_end - it->tlv_off) < sizeof(tlv)) {
+            return -1;
         }
 
         rc = LOAD_IMAGE_DATA(it->hdr, it->tlv_off, &tlv, sizeof tlv);
@@ -123,27 +173,26 @@ int mcuboot_riv_backend_tlv_iter_next(struct image_tlv_iter *it, uint32_t *off, 
             return -1;
         }
 
-        /* No more TLVs in the protected area */
-        if (it->prot && it->tlv_off >= it->prot_end) {
-            VERBOSE_UNPRIV("mcuboot_riv_backend_tlv_iter_next: protected TLV %d not found\n",
-                           it->type);
-            return 1;
+        if (!u32_safe_add(it->tlv_off, sizeof(tlv), &tlv_data_off) ||
+            !u32_safe_add(tlv_data_off, tlv.it_len, &next_tlv_off) ||
+            (next_tlv_off > it->tlv_end)) {
+            return -1;
         }
 
         if (it->type == IMAGE_TLV_ANY || tlv.it_type == it->type) {
             if (type != NULL) {
                 *type = tlv.it_type;
             }
-            *off = it->tlv_off + sizeof(tlv);
+            *off = tlv_data_off;
             *len = tlv.it_len;
-            it->tlv_off += sizeof(tlv) + tlv.it_len;
+            it->tlv_off = next_tlv_off;
             VERBOSE_UNPRIV("mcuboot_riv_backend_tlv_iter_next: TLV %d found at %" PRIu32
                            " (size %d)\n",
                            tlv.it_type, *off, *len);
             return 0;
         }
 
-        it->tlv_off += sizeof(tlv) + tlv.it_len;
+        it->tlv_off = next_tlv_off;
     }
 
     VERBOSE_UNPRIV("mcuboot_riv_backend_tlv_iter_next: TLV %d not found\n", it->type);

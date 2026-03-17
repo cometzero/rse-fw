@@ -50,32 +50,74 @@ static inline bool parse_signature_from_rfc5480_encoding(const uint8_t *sig,
                                                   size_t r_s_pair_len)
 {
     const uint8_t *start = NULL;
-    size_t len_to_copy = 0;
+    size_t integer_len = 0;
+    size_t integer_offset = 0;
+    size_t component_size;
 
+    if ((sig == NULL) || (r_s_pair == NULL) || ((r_s_pair_len % 2) != 0) || (sig_len < 4)) {
+        return false;
+    }
+
+    if ((sig[0] != 0x30) || ((sig[1] & 0x80) != 0) || ((size_t)sig[1] != (sig_len - 2))) {
+        return false;
+    }
+
+    component_size = r_s_pair_len / 2;
     memset(r_s_pair, 0, r_s_pair_len);
 
-    start = &sig[4];
-    len_to_copy = sig[3];
-    if ( (sig[5] & 0x80) && (sig[4] == 0x00) ) {
-        len_to_copy--; /* Discard the initial 0x00 */
+    if (sig[2] != 0x02) {
+        return false;
+    }
+
+    integer_len = sig[3];
+    integer_offset = 4;
+    if ((integer_len == 0) || (integer_offset > sig_len) || (integer_len > (sig_len - integer_offset))) {
+        return false;
+    }
+
+    start = &sig[integer_offset];
+    if ((integer_len > 1) && (start[0] == 0x00)) {
+        integer_len--;
         start++;
     }
 
-    memcpy(&r_s_pair[r_s_pair_len/2 - len_to_copy], start, len_to_copy);
+    if (integer_len > component_size) {
+        return false;
+    }
 
-    if (4 + sig[3] == sig_len) {
+    memcpy(&r_s_pair[component_size - integer_len], start, integer_len);
+
+    integer_offset += sig[3];
+    if (integer_offset == sig_len) {
         /* This encoding has only one integer, just set the other to zero */
         return true;
     }
 
-    start = &sig[3 + sig[3] + 3];
-    len_to_copy = sig[3 + sig[3] + 2];
-    if ( (sig[3 + sig[3] + 4] & 0x80) && (sig[3 + sig[3] + 3] == 0x00) ) {
-        len_to_copy--;
+    if ((sig_len - integer_offset) < 2) {
+        return false;
+    }
+
+    if (sig[integer_offset] != 0x02) {
+        return false;
+    }
+
+    integer_len = sig[integer_offset + 1];
+    integer_offset += 2;
+    if ((integer_len == 0) || (integer_offset > sig_len) || (integer_len > (sig_len - integer_offset))) {
+        return false;
+    }
+
+    start = &sig[integer_offset];
+    if ((integer_len > 1) && (start[0] == 0x00)) {
+        integer_len--;
         start++;
     }
 
-    memcpy(&r_s_pair[r_s_pair_len - len_to_copy], start, len_to_copy);
+    if ((integer_len > component_size) || ((integer_offset + sig[integer_offset - 1]) != sig_len)) {
+        return false;
+    }
+
+    memcpy(&r_s_pair[r_s_pair_len - integer_len], start, integer_len);
 
     return true;
 }
