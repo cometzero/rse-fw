@@ -13,6 +13,7 @@ if (NOT PLATFORM_DIR)
     set(PLATFORM_DIR ${CMAKE_SOURCE_DIR}/platform)
 endif()
 set(RSE_COMMON_DIR ${PLATFORM_DIR}/ext/target/arm/rse/common)
+set(BL1_CC3XX_DRIVER_PATH ${PLATFORM_DIR}/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx)
 
 set_target_properties(bl1_loader
     PROPERTIES
@@ -80,8 +81,8 @@ target_include_directories(bl1_loader
         ${PLATFORM_DIR}/ext/target/arm/drivers/dma/dma350
         ${PLATFORM_DIR}/ext/target/arm/drivers/kmu
         ${PLATFORM_DIR}/ext/target/arm/drivers/lcm
-        ${PLATFORM_DIR}/ext/target/arm/drivers/cc3xx/low_level_driver/include
-        ${PLATFORM_DIR}/ext/target/arm/drivers/cc3xx/common
+        ${BL1_CC3XX_DRIVER_PATH}/low_level_driver/include
+        ${BL1_CC3XX_DRIVER_PATH}/common
         ${PLATFORM_DIR}/ext/target/arm/drivers/gpio/pl061
         ${PLATFORM_DIR}/ext/target/arm/drivers/watchdog
         ${CMAKE_SOURCE_DIR}/interface/include

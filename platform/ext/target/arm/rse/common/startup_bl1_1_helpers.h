@@ -9,11 +9,9 @@
 #define __STARTUP_BL1_1_HELPERS__
 
 #include <stdint.h>
-#include "cc3xx_rng.h"
 #include "cc3xx_error.h"
 #include "cc3xx_dev.h"
 #include "cc3xx_config.h"
-#include "cc3xx_noise_source.h"
 #include "fih.h"
 #include "platform_base_address.h"
 #include "dma350_regdef.h"
