@@ -589,7 +589,8 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
         FLASH_DEV_NAME.ReadData(flash_offset, (void *)image_header.ih_load_addr, image_load_size);
     if (flash_bytes_read != image_load_size) {
         VERBOSE_UNPRIV("[RBS] Loading image from flash failed\n");
-        return RSE_BOOTLOADER_BACKEND_ERROR_FLASH_LOAD_FAILED;
+        backend_err = RSE_BOOTLOADER_BACKEND_ERROR_FLASH_LOAD_FAILED;
+        goto cleanup_erase_image;
     }
 
     backend_err = setup_verification_chains(
@@ -601,7 +602,7 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
         version, version_size);
     if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
         VERBOSE_UNPRIV("[RBS] Setup verification chain failed: %x\n", backend_err);
-        return backend_err;
+        goto cleanup_erase_image;
     }
 
     image_verify_size =
@@ -616,7 +617,8 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
         &image_verification_measurement_size, (uint8_t *)image_header.ih_load_addr, flash_size);
     if (verification_err != RSE_VERIFICATION_SERVICE_SUCCESS) {
         VERBOSE_UNPRIV("[RBS] Verify and load image failed: %d\n", verification_err);
-        return RSE_BOOTLOADER_BACKEND_ERROR_VERIFICATION_FAILED;
+        backend_err = RSE_BOOTLOADER_BACKEND_ERROR_VERIFICATION_FAILED;
+        goto cleanup_erase_image;
     }
 
     backend_err = extract_final_boot_measurement(
@@ -624,10 +626,14 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
         boot_measurement_len, boot_measurement_size);
     if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
         VERBOSE_UNPRIV("[RBS] Extract final boot measurement failed: %x\n", backend_err);
-        return backend_err;
+        goto cleanup_erase_image;
     }
 
     return RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS;
+
+cleanup_erase_image:
+    memset((void *)image_header.ih_load_addr, 0, image_load_size);
+    return backend_err;
 }
 
 enum rse_bootloader_backend_error_t
