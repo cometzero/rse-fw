@@ -260,7 +260,7 @@ if(BL2 AND PLATFORM_DEFAULT_IMAGE_SIGNING)
     # Specify the MCUBOOT_KEY_S path for NS build
     set(MCUBOOT_INSTALL_KEY_S
         ${INSTALL_IMAGE_SIGNING_DIR}/keys/image_s_signing_private_key.pem)
-    install(FILES $<TARGET_FILE_DIR:bl2>/image_s_signing_public_key.pem
+    install(FILES $<TARGET_FILE_DIR:tfm_s>/image_s_signing_public_key.pem
             DESTINATION ${INSTALL_IMAGE_SIGNING_DIR}/keys)
 
     if(MCUBOOT_IMAGE_NUMBER GREATER 1 OR MCUBOOT_IMAGE_MULTI_SIG_SUPPORT)
@@ -272,7 +272,7 @@ if(BL2 AND PLATFORM_DEFAULT_IMAGE_SIGNING)
         # Specify the MCUBOOT_KEY_NS path for NS build
         set(MCUBOOT_INSTALL_KEY_NS
             ${INSTALL_IMAGE_SIGNING_DIR}/keys/image_ns_signing_private_key.pem)
-        install(FILES $<TARGET_FILE_DIR:bl2>/image_ns_signing_public_key.pem
+        install(FILES $<TARGET_FILE_DIR:tfm_s>/image_ns_signing_public_key.pem
                 DESTINATION ${INSTALL_IMAGE_SIGNING_DIR}/keys)
     endif()
 endif()

@@ -174,3 +174,197 @@ if (TFM_CODE_SHARING)
     )
 
 endif()
+
+############################### IMAGE SIGNING ##################################
+
+if (PLATFORM_DEFAULT_IMAGE_SIGNING)
+    find_package(Python3)
+    if(MCUBOOT_GENERATE_SIGNING_KEYPAIR)
+        string(REGEX MATCH "[0-9]*$" SIG_LEN ${MCUBOOT_SIGNATURE_TYPE})
+        string(REGEX MATCH "^[A-Z]*" SIG_TYPE ${MCUBOOT_SIGNATURE_TYPE})
+        add_custom_target(generated_private_key
+            SOURCES
+                generated_private_key_s.pem
+                generated_private_key_ns.pem
+        )
+
+        # The imgtool.py has different name styles for the keys
+        # so we have to use that.
+        if(${SIG_TYPE} STREQUAL RSA)
+            set(MCUBOOT_KEY_TYPE_NAME rsa-${SIG_LEN})
+        elseif(${SIG_TYPE} STREQUAL EC)
+            set(MCUBOOT_KEY_TYPE_NAME ecdsa-p${SIG_LEN})
+        endif()
+
+        add_custom_command(OUTPUT generated_private_key_s.pem
+            COMMAND ${Python3_EXECUTABLE} ${MCUBOOT_PATH}/scripts/imgtool.py
+                keygen
+                -k generated_private_key_s.pem
+                -t ${MCUBOOT_KEY_TYPE_NAME}
+            COMMAND ${CMAKE_COMMAND} -E copy generated_private_key_s.pem $<TARGET_FILE_DIR:tfm_s>
+        )
+        add_custom_command(OUTPUT generated_private_key_ns.pem
+            COMMAND ${Python3_EXECUTABLE} ${MCUBOOT_PATH}/scripts/imgtool.py
+                keygen
+                -k generated_private_key_ns.pem
+                -t ${MCUBOOT_KEY_TYPE_NAME}
+            COMMAND ${CMAKE_COMMAND} -E copy generated_private_key_ns.pem $<TARGET_FILE_DIR:tfm_s>
+        )
+        set(MCUBOOT_KEY_S $<TARGET_FILE_DIR:tfm_s>/generated_private_key_s.pem CACHE FILEPATH "" FORCE)
+        set(MCUBOOT_KEY_NS $<TARGET_FILE_DIR:tfm_s>/generated_private_key_ns.pem CACHE FILEPATH "" FORCE)
+    endif()
+
+    add_custom_target(public_key ALL
+        SOURCES
+            image_s_signing_public_key.pem
+            image_ns_signing_public_key.pem
+    )
+    add_custom_command(OUTPUT image_s_signing_public_key.pem
+        # If MCUBOOT_GENERATE_SIGNING_KEYPAIR=ON then the command should depend on that
+        # to make sure that the key is generated and copied to the MCUBOOT_KEY_S path.
+        DEPENDS $<IF:$<BOOL:${MCUBOOT_GENERATE_SIGNING_KEYPAIR}>,generated_private_key,>
+        COMMAND ${Python3_EXECUTABLE} ${MCUBOOT_PATH}/scripts/imgtool.py
+            getpub
+            -k ${MCUBOOT_KEY_S}
+            -e pem
+            -o image_s_signing_public_key.pem
+        COMMAND ${CMAKE_COMMAND} -E copy image_s_signing_public_key.pem $<TARGET_FILE_DIR:tfm_s>
+    )
+    add_custom_command(OUTPUT image_ns_signing_public_key.pem
+        # If MCUBOOT_GENERATE_SIGNING_KEYPAIR=ON then the command should depend on that
+        # to make sure that the key is generated and copied to the MCUBOOT_KEY_NS path.
+        DEPENDS $<IF:$<BOOL:${MCUBOOT_GENERATE_SIGNING_KEYPAIR}>,generated_private_key,>
+        COMMAND ${Python3_EXECUTABLE} ${MCUBOOT_PATH}/scripts/imgtool.py
+            getpub
+            -k ${MCUBOOT_KEY_NS}
+            -e pem
+            -o image_ns_signing_public_key.pem
+        COMMAND ${CMAKE_COMMAND} -E copy image_ns_signing_public_key.pem $<TARGET_FILE_DIR:tfm_s>
+    )
+
+    set(IMAGE_TYPE "S_IMAGE")
+    set(FLASH_AREA_NUM ${MCUBOOT_S_IMAGE_FLASH_AREA_NUM})
+    if (MCUBOOT_IMAGE_NUMBER GREATER 1)
+        configure_file(signing_layout.c.in signing_layout_s.c @ONLY)
+        add_library(signing_layout_s OBJECT ${CMAKE_CURRENT_BINARY_DIR}/signing_layout_s.c)
+    else()
+        # Imgtool script requires the s_ns sufix. Since only one sigining layout is
+        # used in this mode the signing_layout_s target's source file is renamed.
+        configure_file(signing_layout.c.in signing_layout_s_ns.c @ONLY)
+        add_library(signing_layout_s OBJECT ${CMAKE_CURRENT_BINARY_DIR}/signing_layout_s_ns.c)
+    endif()
+
+    target_compile_options(signing_layout_s
+        PRIVATE
+            $<$<C_COMPILER_ID:GNU>:-E\;-xc>
+            $<$<C_COMPILER_ID:ARMClang>:-E\;-xc>
+            $<$<C_COMPILER_ID:IAR>:--preprocess=ns\;$<TARGET_OBJECTS:signing_layout_s>>
+            $<$<C_COMPILER_ID:Clang>:-E\;-xc>
+    )
+    target_compile_definitions(signing_layout_s
+        PRIVATE
+            $<$<BOOL:${BL2}>:BL2>
+            $<$<BOOL:${MCUBOOT_IMAGE_NUMBER}>:MCUBOOT_IMAGE_NUMBER=${MCUBOOT_IMAGE_NUMBER}>
+            $<$<STREQUAL:${MCUBOOT_UPGRADE_STRATEGY},DIRECT_XIP>:IMAGE_ROM_FIXED>
+    )
+    target_link_libraries(signing_layout_s
+        PRIVATE
+            # Needed for region_defs.h
+            platform_s
+    )
+
+
+    add_custom_target(tfm_s_signed_bin
+        SOURCES tfm_s_signed.bin
+    )
+
+    set(wrapper_args
+        -v ${MCUBOOT_IMAGE_VERSION_S}
+        --layout $<TARGET_OBJECTS:signing_layout_s>
+        -k ${MCUBOOT_KEY_S}
+        --public-key-format $<IF:$<BOOL:${MCUBOOT_HW_KEY}>,full,hash>
+        --align ${MCUBOOT_ALIGN_VAL}
+        --pad
+        --pad-header
+        -H ${BL2_HEADER_SIZE}
+        -s ${MCUBOOT_SECURITY_COUNTER_S}
+        -L ${MCUBOOT_ENC_KEY_LEN}
+        -d \"\(1,${MCUBOOT_NS_IMAGE_MIN_VER}\)\"
+        $<$<STREQUAL:${MCUBOOT_UPGRADE_STRATEGY},OVERWRITE_ONLY>:--overwrite-only>
+        $<$<BOOL:${MCUBOOT_CONFIRM_IMAGE}>:--confirm>
+        $<$<BOOL:${MCUBOOT_ENC_IMAGES}>:-E${MCUBOOT_KEY_ENC}>
+        $<$<BOOL:${MCUBOOT_MEASURED_BOOT}>:--measured-boot-record>
+        $<TARGET_FILE_DIR:tfm_s>/tfm_s.bin
+        ${CMAKE_CURRENT_BINARY_DIR}/tfm_s_signed.bin
+    )
+
+    if(MCUBOOT_IMAGE_BINDING)
+        list(APPEND wrapper_args
+            --extra-tlv "${TLV_METADATA}"
+            --extra-tlv "${TLV_BINDING_TAG}"
+        )
+    endif()
+
+    if(MCUBOOT_BUILTIN_KEY)
+        set(wrapper_args ${wrapper_args} --psa-key-ids ${TFM_S_KEY_ID})
+        if(MCUBOOT_IMAGE_MULTI_SIG_SUPPORT AND PLATFORM_DEFAULT_ROTPK)
+            set(wrapper_args ${wrapper_args} --psa-key-ids ${TFM_NS_KEY_ID})
+        endif()
+    endif()
+
+    if(MCUBOOT_IMAGE_MULTI_SIG_SUPPORT)
+        set(wrapper_args ${wrapper_args} -k ${MCUBOOT_KEY_NS})
+    endif()
+
+    get_target_property(bin_dir tfm_s RUNTIME_OUTPUT_DIRECTORY)
+
+    add_custom_command(OUTPUT tfm_s_signed.bin
+        OUTPUT ${bin_dir}/tfm_s_signed.bin
+        DEPENDS ${bin_dir}/tfm_s.bin tfm_s_bin signing_layout_s
+        DEPENDS $<IF:$<BOOL:${MCUBOOT_GENERATE_SIGNING_KEYPAIR}>,generated_private_key,>
+        DEPENDS $<$<BOOL:${MCUBOOT_ENC_IMAGES}>:${MCUBOOT_KEY_ENC_NS}>
+        WORKING_DIRECTORY ${MCUBOOT_PATH}/scripts
+
+        #Sign secure binary image with provided secret key
+        COMMAND  mcuboot_imagesign_wrapper ${wrapper_args}
+        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/tfm_s_signed.bin ${bin_dir}
+    )
+
+    set(IMAGE_TYPE "NS_IMAGE")
+    set(FLASH_AREA_NUM ${MCUBOOT_NS_IMAGE_FLASH_AREA_NUM})
+    configure_file(signing_layout.c.in signing_layout_ns.c @ONLY)
+
+    add_library(signing_layout_ns OBJECT ${CMAKE_CURRENT_BINARY_DIR}/signing_layout_ns.c)
+    target_compile_options(signing_layout_ns
+        PRIVATE
+            $<$<C_COMPILER_ID:GNU>:-E\;-xc>
+            $<$<C_COMPILER_ID:ARMClang>:-E\;-xc>
+            $<$<C_COMPILER_ID:IAR>:--preprocess=ns\;$<TARGET_OBJECTS:signing_layout_ns>>
+            $<$<C_COMPILER_ID:Clang>:-E\;-xc>
+    )
+    target_compile_definitions(signing_layout_ns
+        PRIVATE
+            $<$<BOOL:${BL2}>:BL2>
+            $<$<BOOL:${MCUBOOT_IMAGE_NUMBER}>:MCUBOOT_IMAGE_NUMBER=${MCUBOOT_IMAGE_NUMBER}>
+            $<$<STREQUAL:${MCUBOOT_UPGRADE_STRATEGY},DIRECT_XIP>:IMAGE_ROM_FIXED>
+    )
+    target_link_libraries(signing_layout_ns
+        PRIVATE
+            # Needed for region_defs.h
+            platform_s
+    )
+
+    add_custom_target(signed_images
+        ALL
+        DEPENDS tfm_s_signed_bin
+    )
+
+    add_convert_to_offset_hex_target(tfm_s_signed
+        INPUT_FILE          ${bin_dir}/tfm_s_signed.bin
+        OFFSET_MACRO_NAME   S_CODE_START
+        INCLUDE_BL2_HEADER  TRUE
+        MIRROR_FILE         $<TARGET_PROPERTY:tfm_s,LINK_DEPENDS>
+        OUTPUT_FILE         ${bin_dir}/tfm_s_signed.hex
+    )
+endif()
+
