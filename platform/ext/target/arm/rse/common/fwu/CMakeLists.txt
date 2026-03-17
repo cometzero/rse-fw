@@ -23,7 +23,7 @@ target_include_directories(tfm_bootloader_fwu_abstraction
         ${CMAKE_SOURCE_DIR}/secure_fw/partitions/lib/runtime/include
         ${MCUBOOT_PATH}/boot/bootutil/include
         ${CMAKE_BINARY_DIR}/bl2/ext/mcuboot
-        ${CMAKE_SOURCE_DIR}/bl1/bl1_2/lib/interface
+        ${CMAKE_SOURCE_DIR}/bl1/bl1_main/lib/interface
 )
 
 target_sources(tfm_bootloader_fwu_abstraction
