@@ -334,7 +334,7 @@ endif()
 
 ######################## TEST ##################################################
 
-if (TEST_BL1_2 OR TEST_BL1_MAIN OR TEST_BL1_LOADER)
+if (TEST_BL1_MAIN OR TEST_BL1_LOADER)
     set(RSE_BL1_TEST_BINARY                 ON         CACHE BOOL "Create and run a separate BL1 test binary")
     set(RSE_TEST_BINARY_IN_SRAM             ON         CACHE BOOL "Whether the RSE BL1 test binary is stored in SRAM")
 endif()
@@ -355,10 +355,6 @@ if (TEST_BL1_MAIN AND RSE_BL1_TEST_BINARY)
          ${CMAKE_CURRENT_LIST_DIR}/tests/rse_test_executable/bl1_main_tests_shared_symbols.txt)
 endif()
 set(BL1_MAIN_SHARED_SYMBOLS_PATH ${TEMP_BL1_MAIN_SHARED_SYMBOLS_PATH} CACHE FILEPATH "Path to list of BL1 main symbols that may be referenced externally")
-
-if (TEST_BL1_2 AND RSE_BL1_TEST_BINARY)
-    set(BL1_2_SHARED_SYMBOLS_PATH ${CMAKE_CURRENT_LIST_DIR}/tests/rse_test_executable/bl1_2_tests_shared_symbols.txt CACHE FILEPATH "Path to list of symbols that BL1_2 that can be referenced from tests")
-endif()
 
 if (TEST_BL1_MAIN)
     set(EXTRA_BL1_MAIN_TEST_SUITE_PATH "${CMAKE_CURRENT_LIST_DIR}/tests/bl1_main" CACHE STRING "path to extra BL1 main testsuite")

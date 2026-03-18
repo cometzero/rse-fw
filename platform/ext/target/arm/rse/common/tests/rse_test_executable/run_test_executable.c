@@ -30,11 +30,6 @@ static void run_test_executable(void)
     ((void (*)(void))vt_cpy->reset)();
 }
 
-void run_bl1_2_testsuite(void)
-{
-    run_test_executable();
-}
-
 void run_bl1_main_testsuite(void)
 {
     run_test_executable();
@@ -47,7 +42,5 @@ void run_bl1_loader_testsuite(void)
 
 void run_bl1_1_testsuite(void)
 {
-#ifndef TEST_BL1_2
     run_test_executable();
-#endif
 }

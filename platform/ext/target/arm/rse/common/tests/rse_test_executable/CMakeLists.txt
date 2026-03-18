@@ -81,7 +81,6 @@ target_include_directories(rse_bl1_tests
 target_link_libraries(rse_bl1_tests
     PRIVATE
         $<$<BOOL:${TEST_BL1_LOADER}>:bl1_loader_tests>
-        $<$<BOOL:${TEST_BL1_2}>:bl1_2_tests>
         $<$<TARGET_EXISTS:platform_bl1_main_interface>:platform_bl1_main_interface>
         $<$<TARGET_EXISTS:bl1_main_shared_lib_interface>:bl1_main_shared_lib_interface>
         tfm_log
@@ -110,7 +109,6 @@ target_compile_definitions(rse_bl1_tests
     PRIVATE
         $<$<BOOL:${TEST_BL1_LOADER}>:TEST_BL1_LOADER>
         $<$<BOOL:${TEST_BL1_MAIN}>:TEST_BL1_MAIN>
-        $<$<BOOL:${TEST_BL1_2}>:TEST_BL1_2>
 )
 
 # The provisioning code should link the ROM lib from ROM, not from SRAM. This
@@ -118,12 +116,6 @@ target_compile_definitions(rse_bl1_tests
 set(CODE_SHARING_INPUT_FILE_SUFFIX ${CODE_SHARING_OUTPUT_FILE_SUFFIX})
 
 if (TEST_BL1_MAIN)
-    target_link_shared_code(rse_bl1_tests
-        bl1_main
-    )
-endif()
-
-if (TEST_BL1_2)
     target_link_shared_code(rse_bl1_tests
         bl1_main
     )

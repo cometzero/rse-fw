@@ -20,10 +20,6 @@
 #include "bl1_main_regression_suites.h"
 #endif /* TEST_BL1_MAIN */
 
-#ifdef TEST_BL1_2
-#include "bl1_2_suites.h"
-#endif /* TEST_BL1_2 */
-
 int main(void)
 {
 #ifdef TEST_BL1_MAIN
@@ -45,9 +41,6 @@ int main(void)
 #ifdef TEST_BL1_MAIN
     run_bl1_main_testsuite();
 #endif /* TEST_BL1_MAIN */
-#ifdef TEST_BL1_2
-    run_bl1_2_testsuite();
-#endif /* TEST_BL1_2 */
 
     while(1){
         __asm volatile("wfi");

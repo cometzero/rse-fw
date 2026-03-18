@@ -153,9 +153,9 @@ __WEAK int32_t boot_platform_init(void)
 #endif /* defined(__ARM_ARCH_8M_MAIN__) || defined(__ARM_ARCH_8M_BASE__) \
        || defined(__ARM_ARCH_8_1M_MAIN__) */
 
-#if (LOG_LEVEL > LOG_LEVEL_NONE) || defined(TEST_BL1_2)
+#if (LOG_LEVEL > LOG_LEVEL_NONE)
     stdio_init();
-#endif /* (LOG_LEVEL > LOG_LEVEL_NONE) || defined(TEST_BL1_2) */
+#endif /* (LOG_LEVEL > LOG_LEVEL_NONE) */
 
 #ifndef TFM_BL1_MEMORY_MAPPED_FLASH
     if (FLASH_DEV_NAME_BL1.Initialize(NULL) != ARM_DRIVER_OK) {
@@ -186,9 +186,9 @@ __WEAK void boot_platform_start_next_image(struct boot_arm_vector_table *vt)
     }
 #endif /* !TFM_BL1_MEMORY_MAPPED_FLASH */
 
-#if (LOG_LEVEL > LOG_LEVEL_NONE) || defined(TEST_BL1_2)
+#if (LOG_LEVEL > LOG_LEVEL_NONE)
     stdio_uninit();
-#endif /* (LOG_LEVEL > LOG_LEVEL_NONE) || defined(TEST_BL1_2) */
+#endif /* (LOG_LEVEL > LOG_LEVEL_NONE) */
 
     vt_cpy = vt;
 #if defined(__ARM_ARCH_8M_MAIN__) || defined(__ARM_ARCH_8M_BASE__) \

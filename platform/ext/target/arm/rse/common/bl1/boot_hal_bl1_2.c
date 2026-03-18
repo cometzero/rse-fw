@@ -57,9 +57,9 @@
     typedef char _CONCAT(static_assertion_, __LINE__)[(expr) ? 1 : -1]
 
 
-#if (LOG_LEVEL > LOG_LEVEL_NONE) || defined(TEST_BL1_2)
+#if (LOG_LEVEL > LOG_LEVEL_NONE)
 #define LOGGING_ENABLED
-#endif /* (LOG_LEVEL > LOG_LEVEL_NONE) || defined(TEST_BL1_2) */
+#endif /* (LOG_LEVEL > LOG_LEVEL_NONE) */
 
 #if !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART))
 #include "atu_config.h"
