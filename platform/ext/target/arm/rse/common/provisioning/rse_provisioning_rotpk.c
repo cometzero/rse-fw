@@ -27,11 +27,11 @@ extern const size_t pci_rotpk_x_len;
 extern const size_t pci_rotpk_y_len;
 #endif /* RSE_TP_MODE_IS_TEST */
 
-#if defined(TEST_BL1_1) || defined(TEST_BL1_MAIN)
+#ifdef TEST_BL1_MAIN
 #define TEST_STATIC
 #else
 #define TEST_STATIC static
-#endif
+#endif /* TEST_BL1_MAIN */
 
 static bool message_check_cm_rotpk_lcs(enum lcm_lcs_t lcs)
 {

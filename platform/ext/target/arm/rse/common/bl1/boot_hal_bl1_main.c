@@ -58,9 +58,9 @@
 #define HOST_FLASH_IMAGE_LOAD_UUID (UUID_RSE_FIRMWARE_S)
 #endif /* defined(RSE_USE_HOST_FLASH) && defined(BL2) */
 
-#if (LOG_LEVEL > LOG_LEVEL_NONE) || defined(TEST_BL1_1) || defined(TEST_BL1_2)
+#if (LOG_LEVEL > LOG_LEVEL_NONE) || defined(TEST_BL1_MAIN) || defined(TEST_BL1_2)
 #define LOGGING_ENABLED
-#endif /* (LOG_LEVEL > LOG_LEVEL_NONE) || defined(TEST_BL1_1) || defined(TEST_BL1_2) */
+#endif /* (LOG_LEVEL > LOG_LEVEL_NONE) || defined(TEST_BL1_MAIN) || defined(TEST_BL1_2) */
 
 #if !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART))
 #include "atu_config.h"

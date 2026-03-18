@@ -196,7 +196,7 @@ set(RSE_DM_BLOB_VERSION                        0          CACHE STRING "Version 
 set(RSE_OTP_CM_POLICIES_FEATURE_CONTROL_BITS   0          CACHE STRING "Feature control bitfield of cm_policies")
 
 # Specific BL1 provisioning tests configuration
-if (TEST_BL1_1 OR TEST_BL1_MAIN)
+if (TEST_BL1_MAIN)
     # This is distinct from RSE_TP_MODE in that RSE_TP_MODE sets the default TP mode for the ROM binary. This leaves the ROM binary the same
     # and only modifies the TP mode that the RSE enters before running the tests
     set(RSE_TESTS_TP_MODE                          TCI    CACHE STRING "Whether to use Test or Production mode when running RSE tests")
@@ -334,7 +334,7 @@ endif()
 
 ######################## TEST ##################################################
 
-if (TEST_BL1_1 OR TEST_BL1_2 OR TEST_BL1_MAIN OR TEST_BL1_LOADER)
+if (TEST_BL1_2 OR TEST_BL1_MAIN OR TEST_BL1_LOADER)
     set(RSE_BL1_TEST_BINARY                 ON         CACHE BOOL "Create and run a separate BL1 test binary")
     set(RSE_TEST_BINARY_IN_SRAM             ON         CACHE BOOL "Whether the RSE BL1 test binary is stored in SRAM")
 endif()

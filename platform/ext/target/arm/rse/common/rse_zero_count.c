@@ -12,10 +12,10 @@
 #include "rse_otp_dev.h"
 
 #define TEST_STATIC static
-#if defined(TEST_BL1_1) || defined(TEST_BL1_MAIN)
+#ifdef TEST_BL1_MAIN
 #undef TEST_STATIC
 #define TEST_STATIC
-#endif
+#endif /* TEST_BL1_MAIN */
 
 static uint32_t calc_value_zero_count(uint32_t val, size_t size)
 {

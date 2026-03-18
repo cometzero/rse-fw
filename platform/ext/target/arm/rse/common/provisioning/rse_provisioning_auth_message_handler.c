@@ -26,13 +26,13 @@
 
 #include <string.h>
 
-#if defined(TEST_BL1_1) || defined(TEST_BL1_MAIN)
+#ifdef TEST_BL1_MAIN
 #define TEST_STATIC
 #define TEST_STATIC_INLINE
 #else
 #define TEST_STATIC static
 #define TEST_STATIC_INLINE static inline
-#endif
+#endif /* TEST_BL1_MAIN */
 
 #define AES_IV_LEN 16
 #define AES_TAG_MAX_LEN 16

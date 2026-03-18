@@ -33,9 +33,6 @@ wait_until_end()
     elif test "$(parse_from_cmakecache TEST_BL1_LOADER)" == "ON"
     then
         ENDMARKER="*** End of BL1_LOADER test suites ***"
-    elif test "$(parse_from_cmakecache TEST_BL1_1)" == "ON"
-    then
-        ENDMARKER="*** End of BL1_1 test suites ***"
     elif test "$(parse_from_cmakecache TEST_NS)" == "ON"
     then
         ENDMARKER="*** End of Non-secure test suites ***"
