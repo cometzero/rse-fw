@@ -160,17 +160,30 @@ static fih_ret add_signer_measurement(uint8_t *rotpk_hash, size_t rotpk_hash_siz
     FIH_RET(FIH_SUCCESS);
 }
 
-static fih_ret submit_boot_measurement(const bl1_main_image_t *image,
-                                       uint8_t *measurement_hash, size_t measurement_hash_size)
+static fih_ret submit_boot_measurement(const struct bl1_2_image_t *image)
 {
     FIH_DECLARE(fih_rc, FIH_FAILURE);
-
+    static uint8_t measurement_hash[TFM_BL1_2_MEASUREMENT_HASH_MAX_SIZE];
+    static size_t measurement_hash_size;
+    psa_status_t status;
     struct boot_measurement_version image_version = {
         image->protected_values.version.major,
         image->protected_values.version.minor,
         image->protected_values.version.revision,
         image->protected_values.version.build_num,
     };
+
+    /* Calculate the image hash for measured boot */
+    status = psa_hash_compute((psa_algorithm_t)TFM_BL1_2_MEASUREMENT_HASH_ALG,
+                               (uint8_t *)&image->protected_values,
+                               sizeof(image->protected_values),
+                               measurement_hash, sizeof(measurement_hash),
+                               &measurement_hash_size);
+    if (status != PSA_SUCCESS) {
+        ERROR("Boot measurement failed\n");
+        FIH_RET(fih_ret_encode_zero_equality(status));
+    }
+
     bl2_metadata.sw_version = image_version;
 
     /* Save the boot measurement of the BL2 image. */
@@ -178,7 +191,11 @@ static fih_ret submit_boot_measurement(const bl1_main_image_t *image,
                                                                  measurement_hash,
                                                                  measurement_hash_size,
                                                                  &bl2_metadata, true));
-    FIH_RET(fih_rc);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        WARN("Failed to store boot measurement of BL2\n");
+    }
+
+    FIH_RET(FIH_SUCCESS);
 }
 #endif /* TFM_MEASURED_BOOT_API */
 
@@ -233,14 +250,7 @@ static fih_ret validate_image_signature(bl1_main_image_t *img,
         FIH_RET(fih_rc);
     }
 
-#ifdef TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE
-    assert(rotpk_size <= TFM_BL1_MAIN_ROTPK_HASH_MAX_SIZE);
-
-    if (sig->rotpk_len > sizeof(sig->rotpk)) {
-        ERROR("Image ROTPK hash size mismatch\n");
-        FIH_RET(FIH_FAILURE);
-    }
-
+#if defined(TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE) || defined(TFM_MEASURED_BOOT_API)
 #if defined(TFM_BL1_ENABLE_SHA256) && defined(TFM_BL1_ENABLE_SHA384)
     FIH_CALL(bl1_otp_get_key_hash_alg, fih_rc, key_id, &key_hash_alg);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
@@ -254,6 +264,15 @@ static fih_ret validate_image_signature(bl1_main_image_t *img,
 #else
     #error No TFM_BL1_MAIN ROTPK hash algorithms enabled
 #endif /* defined(TFM_BL1_ENABLE_SHA256) && defined(TFM_BL1_ENABLE_SHA384) */
+#endif /* defined(TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE) || defined(TFM_MEASURED_BOOT_API) */
+
+#ifdef TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE
+    assert(rotpk_size <= TFM_BL1_2_ROTPK_HASH_MAX_SIZE);
+
+    if (sig->rotpk_len > sizeof(sig->rotpk)) {
+        ERROR("Image ROTPK hash size mismatch\n");
+        FIH_RET(FIH_FAILURE);
+    }
 
     status = psa_hash_compute((psa_algorithm_t)key_hash_alg,
                                sig->rotpk, sig->rotpk_len,
@@ -347,8 +366,8 @@ static fih_ret validate_image_signature(bl1_main_image_t *img,
 static fih_ret is_image_signature_valid(bl1_main_image_t *img)
 {
     FIH_DECLARE(fih_rc, FIH_FAILURE);
-    static uint8_t measurement_hash[TFM_BL1_MAIN_MEASUREMENT_HASH_MAX_SIZE];
-    static size_t measurement_hash_size;
+    static uint8_t hash[TFM_BL1_2_MEASUREMENT_HASH_MAX_SIZE];
+    static size_t hash_size;
     uint32_t idx;
 #ifdef TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES
     enum tfm_bl1_key_policy_t policy;
@@ -359,8 +378,8 @@ static fih_ret is_image_signature_valid(bl1_main_image_t *img)
     status = psa_hash_compute((psa_algorithm_t)TFM_BL1_MAIN_MEASUREMENT_HASH_ALG,
                                (uint8_t *)&img->protected_values,
                                sizeof(img->protected_values),
-                               measurement_hash, sizeof(measurement_hash),
-                               &measurement_hash_size);
+                               hash, sizeof(hash),
+                               &hash_size);
     if (status != PSA_SUCCESS) {
         ERROR("Boot measurement failed\n");
         FIH_RET(fih_ret_encode_zero_equality(status));
@@ -377,7 +396,7 @@ static fih_ret is_image_signature_valid(bl1_main_image_t *img)
         FIH_CALL(validate_image_signature, fih_rc, img,
                                                    &img->header.sigs[idx],
                                                    TFM_BL1_KEY_ROTPK_0 + idx,
-                                                   measurement_hash, measurement_hash_size);
+                                                   hash, hash_size);
 
 #ifdef TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES
         if (FIH_EQ(policy, TFM_BL1_KEY_MIGHT_SIGN)) {
@@ -388,11 +407,6 @@ static fih_ret is_image_signature_valid(bl1_main_image_t *img)
             FIH_RET(fih_rc);
         }
     }
-
-#ifdef TFM_MEASURED_BOOT_API
-    FIH_CALL(submit_boot_measurement, fih_rc, img, measurement_hash,
-                                              measurement_hash_size);
-#endif
 
     FIH_RET(FIH_SUCCESS);
 }
@@ -419,11 +433,40 @@ fih_ret bl1_main_validate_image_at_addr(bl1_main_image_t *image)
     FIH_RET(FIH_SUCCESS);
 }
 
+fih_ret copy_image(uint32_t image_id, struct bl1_2_image_t *image)
+{
+#ifdef TFM_BL1_MEMORY_MAPPED_FLASH
+    struct bl1_2_image_t *image_to_copy;
+    /* If we have memory-mapped flash, we can do the decrypt directly from the
+     * flash and output to the SRAM. This is significantly faster if the AES
+     * invocation calls through to a crypto accelerator with a DMA, and slightly
+     * faster otherwise.
+     */
+    image_to_copy = (struct bl1_2_image_t *)(FLASH_BL1_BASE_ADDRESS +
+                       bl1_image_get_flash_offset(image_id));
+
+    /*
+     * struct bl1_2_image_t contains extra bytes at the end as the raw[] field is
+     * calculated for max header size. Copy according the real size.
+     */
+    memcpy(image, image_to_copy,
+           offsetof(struct bl1_2_image_t, protected_values.encrypted_data.data) +
+           sizeof(image->protected_values.encrypted_data.data));
+#else
+    /* If the flash isn't memory-mapped, defer to the flash driver to copy the
+     * entire block in to SRAM. We'll then do the decrypt in-place.
+     */
+    bl1_image_copy_to_sram(image_id, (uint8_t *)image);
+#endif /* TFM_BL1_MEMORY_MAPPED_FLASH */
+
+    FIH_RET(FIH_SUCCESS);
+}
+
 #ifdef TFM_BL1_MAIN_IMAGE_ENCRYPTION
 #ifndef TEST_BL1_MAIN
 static
 #endif
-fih_ret copy_and_decrypt_image(uint32_t image_id, bl1_main_image_t *image)
+fih_ret decrypt_image(uint32_t image_id, bl1_main_image_t *image)
 {
     bl1_main_image_t *image_to_decrypt;
     uint32_t key_buf[32 / sizeof(uint32_t)];
@@ -442,27 +485,9 @@ fih_ret copy_and_decrypt_image(uint32_t image_id, bl1_main_image_t *image)
         sizeof(image->protected_values.encrypted_data) - aligned_encryption_size;
 
 #ifdef TFM_BL1_MEMORY_MAPPED_FLASH
-    /* If we have memory-mapped flash, we can do the decrypt directly from the
-     * flash and output to the SRAM. This is significantly faster if the AES
-     * invocation calls through to a crypto accelerator with a DMA, and slightly
-     * faster otherwise.
-     */
     image_to_decrypt = (bl1_main_image_t *)(FLASH_BL1_BASE_ADDRESS +
                        bl1_image_get_flash_offset(image_id));
-
-    /* Copy everything that isn't encrypted, to prevent TOCTOU attacks and
-     * simplify logic.
-     */
-    memcpy(image, image_to_decrypt, sizeof(bl1_main_image_t) -
-           sizeof(image->protected_values.encrypted_data));
 #else
-    /* If the flash isn't memory-mapped, defer to the flash driver to copy the
-     * entire block in to SRAM. We'll then do the decrypt in-place.
-     */
-    FIH_CALL(bl1_image_copy_to_sram, fih_rc, image_id, (uint8_t *)image);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        FIH_RET(fih_rc);
-    }
     image_to_decrypt = image;
 #endif /* TFM_BL1_MEMORY_MAPPED_FLASH */
 
@@ -579,23 +604,6 @@ fih_ret copy_and_decrypt_image(uint32_t image_id, bl1_main_image_t *image)
 }
 #endif /* TFM_BL1_MAIN_IMAGE_ENCRYPTION */
 
-#if defined(TFM_BL1_MAIN_IMAGE_BINDING) || !defined(TFM_BL1_MAIN_IMAGE_ENCRYPTION)
-fih_ret copy_image(uint32_t image_id, bl1_main_image_t *image)
-{
-#ifdef TFM_BL1_MEMORY_MAPPED_FLASH
-    bl1_main_image_t *image_to_copy;
-    image_to_copy = (bl1_main_image_t *)(FLASH_BL1_BASE_ADDRESS +
-                        bl1_image_get_flash_offset(image_id));
-
-    memcpy(image, image_to_copy, BL1_MAIN_LOAD_CODE_SIZE);
-#else
-    bl1_image_copy_to_sram(image_id, (uint8_t *)image);
-#endif /* TFM_BL1_MEMORY_MAPPED_FLASH */
-
-    FIH_RET(FIH_SUCCESS);
-}
-#endif /* defined (TFM_BL1_MAIN_IMAGE_BINDING) || !defined (TFM_BL1_MAIN_IMAGE_ENCRYPTION)  */
-
 #if !defined(TFM_BL1_MAIN_IMAGE_BINDING) && !defined(TFM_BL1_MAIN_IMAGE_ENCRYPTION)
 /* Binding - OFF,  Encryption - OFF */
 static fih_ret bl1_main_validate_image(uint32_t image_id)
@@ -607,7 +615,7 @@ static fih_ret bl1_main_validate_image(uint32_t image_id)
 
     FIH_CALL(copy_image, fih_rc, image_id, image);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        ERROR("BL2 image failed to decrypt\n");
+        ERROR("BL2 image failed to copy\n");
         FIH_RET(fih_rc);
     }
 
@@ -617,6 +625,15 @@ static fih_ret bl1_main_validate_image(uint32_t image_id)
         FIH_RET(fih_rc);
     }
     INFO("BL2 image validated successfully\n");
+
+#ifdef TFM_MEASURED_BOOT_API
+    FIH_CALL(submit_boot_measurement, fih_rc, image);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        ERROR("BL2 boot measurement submission failure\n");
+        FIH_RET(fih_rc);
+    }
+    INFO("BL2 boot measurement submitted successfully\n");
+#endif /* TFM_MEASURED_BOOT_API */
 
     FIH_RET(FIH_SUCCESS);
 }
@@ -629,9 +646,9 @@ static fih_ret bl1_main_validate_image(uint32_t image_id)
                                                    offsetof(bl1_main_image_t,
                                                             protected_values.encrypted_data.data));
 
-    FIH_CALL(copy_and_decrypt_image, fih_rc, image_id, image);
+    FIH_CALL(copy_image, fih_rc, image_id, image);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        ERROR("BL2 image failed to decrypt\n");
+        ERROR("BL2 image failed to copy\n");
         FIH_RET(fih_rc);
     }
 
@@ -641,6 +658,22 @@ static fih_ret bl1_main_validate_image(uint32_t image_id)
         FIH_RET(fih_rc);
     }
     INFO("BL2 image validated successfully\n");
+
+    FIH_CALL(decrypt_image, fih_rc, image_id, image);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        ERROR("BL2 image failed to decrypt\n");
+        FIH_RET(fih_rc);
+    }
+    INFO("BL2 image decrypted successfully\n");
+
+#ifdef TFM_MEASURED_BOOT_API
+    FIH_CALL(submit_boot_measurement, fih_rc, image);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        ERROR("BL2 boot measurement submission failure\n");
+        FIH_RET(fih_rc);
+    }
+    INFO("BL2 boot measurement submitted successfully\n");
+#endif /* TFM_MEASURED_BOOT_API */
 
     FIH_RET(FIH_SUCCESS);
 }
@@ -656,7 +689,7 @@ static fih_ret bl1_main_validate_image(uint32_t image_id)
 
     FIH_CALL(copy_image, fih_rc, image_id, image);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        ERROR("BL2 image failed to decrypt\n");
+        ERROR("BL2 image failed to copy\n");
         FIH_RET(fih_rc);
     }
     INFO("BL2 image copied successfully\n");
@@ -682,6 +715,15 @@ static fih_ret bl1_main_validate_image(uint32_t image_id)
                 ERROR("BL2 image failed to validate\n");
                 FIH_RET(fih_rc);
             }
+
+#ifdef TFM_MEASURED_BOOT_API
+            FIH_CALL(submit_boot_measurement, fih_rc, image);
+            if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+                ERROR("BL2 boot measurement submission failure\n");
+                FIH_RET(fih_rc);
+            }
+            INFO("BL2 boot measurement submitted successfully\n");
+#endif /* TFM_MEASURED_BOOT_API */
         }
     } else {
         /* First boot */
@@ -699,6 +741,15 @@ static fih_ret bl1_main_validate_image(uint32_t image_id)
             FIH_RET(fih_rc);
         }
         INFO("BL2 image binding completed successfully\n");
+
+#ifdef TFM_MEASURED_BOOT_API
+        FIH_CALL(submit_boot_measurement, fih_rc, image);
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            ERROR("BL2 boot measurement submission failure\n");
+            FIH_RET(fih_rc);
+        }
+        INFO("BL2 boot measurement submitted successfully\n");
+#endif /* TFM_MEASURED_BOOT_API */
     }
 
     FIH_RET(FIH_SUCCESS);
@@ -769,9 +820,9 @@ static fih_ret bl1_main_validate_image(uint32_t image_id)
         }
     } else {
         /* First boot */
-        FIH_CALL(copy_and_decrypt_image, fih_rc, image_id, image);
+        FIH_CALL(copy_image, fih_rc, image_id, image);
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-            ERROR("BL2 image failed to decrypt\n");
+            ERROR("BL2 image failed to copy\n");
             FIH_RET(fih_rc);
         }
 
@@ -780,7 +831,14 @@ static fih_ret bl1_main_validate_image(uint32_t image_id)
             ERROR("BL2 image failed to validate\n");
             FIH_RET(fih_rc);
         }
-        INFO("BL2 image signature verified; Bind the image\n");
+        INFO("BL2 image signature verified\n");
+
+        FIH_CALL(decrypt_image, fih_rc, image_id, image);
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            ERROR("BL2 image failed to decrypt\n");
+            FIH_RET(fih_rc);
+        }
+        INFO("BL2 image decrypted successfully\n");
 
         FIH_CALL(bl1_main_do_image_binding, fih_rc, image, image_id);
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
@@ -788,6 +846,15 @@ static fih_ret bl1_main_validate_image(uint32_t image_id)
             FIH_RET(fih_rc);
         }
         INFO("BL2 image binding completed successfully\n");
+
+#ifdef TFM_MEASURED_BOOT_API
+        FIH_CALL(submit_boot_measurement, fih_rc, image);
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            ERROR("BL2 boot measurement submission failure\n");
+            FIH_RET(fih_rc);
+        }
+        INFO("BL2 boot measurement submitted successfully\n");
+#endif /* TFM_MEASURED_BOOT_API */
     }
 
     FIH_RET(FIH_SUCCESS);

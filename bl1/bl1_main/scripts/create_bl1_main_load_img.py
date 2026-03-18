@@ -53,7 +53,7 @@ def parse_args(args : argparse.Namespace,
 
     return out
 
-def get_data_to_be_signed(bl1_main_load_image_config : BL1_main_load_image_config,
+def get_data_to_be_protected(bl1_main_load_image_config : BL1_main_load_image_config,
                           bl1_main_load_image_bin : bytes,
                           image_version : [int] = [0, 0, 0, 0],
                           image_security_counter : int = 0,
@@ -93,15 +93,33 @@ def create_bl1_main_load_image(bl1_main_load_image_config : BL1_main_load_image_
     image = bl1_main_load_image_config.image
     config = bl1_main_load_image_config.defines
 
-    data_to_be_signed = get_data_to_be_signed(bl1_main_load_image_config=bl1_main_load_image_config,
-                                              bl1_main_load_image_bin=bl1_main_load_image_bin,
-                                              image_version=image_version,
-                                              image_security_counter=image_security_counter)
+    data_to_be_protected = get_data_to_be_protected(bl1_main_load_image_config=bl1_main_load_image_config,
+                                                    bl1_main_load_image_bin=bl1_main_load_image_bin,
+                                                    image_version=image_version,
+                                                    image_security_counter=image_security_counter)
     with open("script.bin", "wb") as f:
-        f.write(data_to_be_signed)
+        f.write(data_to_be_protected)
 
-    image.protected_values.set_value_from_bytes(data_to_be_signed)
+    image.protected_values.set_value_from_bytes(data_to_be_protected)
 
+    # Encrypting the data
+    if hasattr(config, "TFM_BL1_2_IMAGE_ENCRYPTION"):
+        if (not encrypted_data):
+            if (encrypt_args["kdf_args"]):
+                encrypt_args["kdf_args"].update({
+                    "context" : image.protected_values.security_counter.to_bytes(),
+                    "label" : "BL2_DECRYPTION_KEY",
+                })
+            iv, encrypted_data = encrypt_data.encrypt_data(get_data_to_encrypt(bl1_main_load_image_config),
+                                                           **encrypt_args)
+
+        image.header.ctr_iv.set_value_from_bytes(iv)
+        image.protected_values.encrypted_data.set_value_from_bytes(encrypted_data)
+
+        image.header.ctr_iv.set_value_from_bytes(iv)
+        image.protected_values.encrypted_data.set_value_from_bytes(encrypted_data)
+
+    # Signing the data
     for i in range(int(config.TFM_BL1_2_SIGNER_AMOUNT)):
         if not kwargs["signer_{}_args".format(i)]:
             continue
@@ -133,19 +151,6 @@ def create_bl1_main_load_image(bl1_main_load_image_config : BL1_main_load_image_
             # if not hasattr(pub_key:
             image.header.sigs[i].rotpk.set_value_from_bytes(pub_key)
             image.header.sigs[i].rotpk_len.set_value(len(pub_key))
-
-    if hasattr(config, "TFM_BL1_2_IMAGE_ENCRYPTION"):
-        if (not encrypted_data):
-            if (encrypt_args["kdf_args"]):
-                encrypt_args["kdf_args"].update({
-                    "context" : image.protected_values.security_counter.to_bytes(),
-                    "label" : "BL2_DECRYPTION_KEY",
-                })
-            iv, encrypted_data = encrypt_data.encrypt_data(get_data_to_encrypt(bl1_main_load_image_config),
-                                                           **encrypt_args)
-
-        image.header.ctr_iv.set_value_from_bytes(iv)
-        image.protected_values.encrypted_data.set_value_from_bytes(encrypted_data)
 
     image_size = image.get_size()
     image_max_size = int(config.BL1_MAIN_LOAD_IMAGE_CODE_SIZE, 0) + int(config.TFM_BL1_2_HEADER_MAX_SIZE, 0)
