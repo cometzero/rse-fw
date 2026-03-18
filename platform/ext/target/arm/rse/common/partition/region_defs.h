@@ -187,18 +187,12 @@
                                             RUNTIME_PROVISIONING_MESSAGE_MAX_SIZE)
 
 #define PROVISIONING_BUNDLE_CODE_START   (ITCM_BASE_S)
-#ifdef RSE_BL1_LOADER
 #define PROVISIONING_BUNDLE_CODE_SIZE    (ITCM_SIZE)
-#else
-/* FIXME use entire ITCM once code-sharing is removed */
-#define PROVISIONING_BUNDLE_CODE_SIZE    (ITCM_SIZE / 2)
-#endif
 
 #define PROVISIONING_BUNDLE_VALUES_START (DTCM_BASE_S)
 
 #define PROVISIONING_BUNDLE_DATA_START   (VM1_BASE_S)
 
-#ifdef RSE_BL1_LOADER
 #define BL1_LOADER_CODE_START  (ROM_BASE_S)
 #define BL1_LOADER_CODE_SIZE   (ROM_BL1_LOADER_CODE_SIZE)
 #define BL1_LOADER_CODE_LIMIT  (BL1_LOADER_CODE_START + BL1_LOADER_CODE_SIZE - 1)
@@ -208,9 +202,6 @@
 
 /* TODO: To be removed later when all bl1_1 / bl1_2 code references are removed */
 #define BL1_1_CODE_START  (BL1_LOADER_CODE_START + BL1_LOADER_CODE_SIZE)
-#else
-#define BL1_1_CODE_START  (ROM_BASE_S)
-#endif
 #define BL1_1_CODE_SIZE   (IMAGE_BL1_1_CODE_SIZE)
 #define BL1_1_CODE_LIMIT  (BL1_1_CODE_START + BL1_1_CODE_SIZE - 1)
 
@@ -317,11 +308,7 @@
 /* Blob chainloading requires us to limit the size of the blob
  * to allow for loading two blobs simultaneously.
  * BL1-loader flow uses the whole provisioning bundle code window. */
-#ifdef RSE_BL1_LOADER
 #define MAIN_BUNDLE_CODE_SIZE (PROVISIONING_BUNDLE_CODE_SIZE)
-#else
-#define MAIN_BUNDLE_CODE_SIZE (PROVISIONING_BUNDLE_CODE_SIZE / 2)
-#endif
 
 //==============================================================================
 
@@ -337,14 +324,8 @@
 #error "PROVISIONING_BUNDLE_DATA_SIZE + RSE_OTP_EMULATION_SRAM_SIZE + PERSISTENT_DATA_SIZE + RSE_PROVISIONING_MESSAGE_MAX_SIZE > VM1_SIZE"
 #endif
 
-#ifdef RSE_BL1_LOADER
 #if BL2_IMAGE_START < BL1_2_CODE_START + BL1_MAIN_RESERVED_SIZE
 #error "BL2_IMAGE_START overlaps BL1_2_CODE, increase S_DATA_SIZE or NS_DATA_SIZE"
-#endif
-#else
-#if BL2_IMAGE_START < BL1_2_CODE_START + BL1_2_DATA_SIZE
-#error "BL2_IMAGE_START overlaps BL1_2_CODE, increase S_DATA_SIZE or NS_DATA_SIZE"
-#endif
 #endif
 
 #if S_DATA_SIZE <= 0

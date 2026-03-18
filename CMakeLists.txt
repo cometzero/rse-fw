@@ -77,10 +77,8 @@ add_subdirectory(secure_fw)
 add_subdirectory(interface)
 
 if(BL1 AND PLATFORM_DEFAULT_BL1)
-    if(RSE_BL1_LOADER)
-        add_subdirectory(bl1/bl1_loader)
-        add_subdirectory(bl1/bl1_main)
-    endif()
+    add_subdirectory(bl1/bl1_loader)
+    add_subdirectory(bl1/bl1_main)
 endif()
 
 add_subdirectory(platform)

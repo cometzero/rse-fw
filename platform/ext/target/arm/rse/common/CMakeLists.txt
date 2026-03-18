@@ -40,7 +40,6 @@ target_compile_definitions(platform_region_defs
         $<$<BOOL:${TFM_LOAD_NS_IMAGE}>:TFM_LOAD_NS_IMAGE>
         $<$<BOOL:${RSE_BIT_PROGRAMMABLE_OTP}>:RSE_BIT_PROGRAMMABLE_OTP>
         $<$<BOOL:${RSE_USE_OTP_EMULATION_IN_SRAM}>:RSE_USE_OTP_EMULATION_IN_SRAM>
-        $<$<BOOL:${RSE_BL1_LOADER}>:RSE_BL1_LOADER>
         $<$<BOOL:${RSE_SUBPLATFORM_PAL_PERSISTENT_DATA}>:RSE_SUBPLATFORM_PAL_PERSISTENT_DATA>
         RSE_AMOUNT=${RSE_AMOUNT}
         SFCP_NUMBER_NODES=${SFCP_NUMBER_NODES}
@@ -685,32 +684,28 @@ if (RSE_PROV_BLOB_DEBUG_SHARED_SYMBOLS)
     set(PROV_BLOB_STRIP_SYMBOL_LIST ${PROV_BLOB_KEEP_SYMBOL_LIST})
     list(TRANSFORM PROV_BLOB_STRIP_SYMBOL_LIST PREPEND --keep-symbol=)
 
-    if (RSE_BL1_LOADER)
-        set(PROV_BLOB_UNDEFINED_LIST ${PROV_BLOB_KEEP_SYMBOL_LIST})
-        list(TRANSFORM PROV_BLOB_UNDEFINED_LIST PREPEND "-Wl,--undefined=")
-        target_link_options(bl1_main PRIVATE ${PROV_BLOB_UNDEFINED_LIST})
-        target_link_options(bl1_main_unpatchable PRIVATE ${PROV_BLOB_UNDEFINED_LIST})
+    set(PROV_BLOB_UNDEFINED_LIST ${PROV_BLOB_KEEP_SYMBOL_LIST})
+    list(TRANSFORM PROV_BLOB_UNDEFINED_LIST PREPEND "-Wl,--undefined=")
+    target_link_options(bl1_main PRIVATE ${PROV_BLOB_UNDEFINED_LIST})
+    target_link_options(bl1_main_unpatchable PRIVATE ${PROV_BLOB_UNDEFINED_LIST})
 
-        add_custom_target(bl1_main_prov_blob_shared_symbols
-            COMMAND ${CMAKE_OBJCOPY}
-                $<TARGET_FILE:bl1_main>
-                --wildcard ${PROV_BLOB_STRIP_SYMBOL_LIST}
-                --strip-all
-                ${CMAKE_BINARY_DIR}/bin/bl1_main_prov_blob_shared_symbols.axf
-        )
-
-        add_dependencies(bl1_main_prov_blob_shared_symbols bl1_main)
-    endif()
-endif()
-
-if (RSE_BL1_LOADER)
-    target_sources(bl1_main_shared_lib
-        PRIVATE
-            ${CMAKE_CURRENT_SOURCE_DIR}/bl1/cc3xx/cc3xx_rom_crypto.c
-            $<$<NOT:$<BOOL:${RSE_OTP_TRNG}>>:${CMAKE_CURRENT_SOURCE_DIR}/bl1/cc3xx/cc3xx_rom_random.c>
-            $<$<BOOL:${RSE_OTP_TRNG}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_trng.c>
+    add_custom_target(bl1_main_prov_blob_shared_symbols
+        COMMAND ${CMAKE_OBJCOPY}
+            $<TARGET_FILE:bl1_main>
+            --wildcard ${PROV_BLOB_STRIP_SYMBOL_LIST}
+            --strip-all
+            ${CMAKE_BINARY_DIR}/bin/bl1_main_prov_blob_shared_symbols.axf
     )
+
+    add_dependencies(bl1_main_prov_blob_shared_symbols bl1_main)
 endif()
+
+target_sources(bl1_main_shared_lib
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/bl1/cc3xx/cc3xx_rom_crypto.c
+        $<$<NOT:$<BOOL:${RSE_OTP_TRNG}>>:${CMAKE_CURRENT_SOURCE_DIR}/bl1/cc3xx/cc3xx_rom_random.c>
+        $<$<BOOL:${RSE_OTP_TRNG}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_trng.c>
+)
 
 #========================= Platform BL1 main =================================#
 

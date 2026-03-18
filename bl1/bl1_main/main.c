@@ -56,10 +56,8 @@ __asm("  .global __ARM_use_no_argv\n");
 #endif
 
 uint8_t computed_bl1_main_hash[32];
-#ifdef RSE_BL1_LOADER
 /* Backward-compat symbol for code still referencing BL1_2 hash */
 extern uint8_t computed_bl1_2_hash[32] __attribute__((alias("computed_bl1_main_hash")));
-#endif
 
 static int32_t bl1_main_crypto_init(void)
 {

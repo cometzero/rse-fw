@@ -96,7 +96,6 @@ enum tfm_plat_err_t tfm_plat_provisioning_is_required(bool *provisioning_require
         return err;
     }
 
-#ifdef RSE_BL1_LOADER
     /* In CM/DM LCS, provisioning must run and will block until a blob is staged. */
     *provisioning_required = (lcs == LCM_LCS_CM);
 #ifndef RSE_BOOT_IN_DM_LCS
@@ -105,7 +104,6 @@ enum tfm_plat_err_t tfm_plat_provisioning_is_required(bool *provisioning_require
     if (*provisioning_required) {
         return TFM_PLAT_ERR_SUCCESS;
     }
-#endif /* RSE_BL1_LOADER */
 
     /*
      * Only return true from this function when we have a blob ready from the runtime
@@ -151,11 +149,10 @@ enum tfm_plat_err_t tfm_plat_provisioning_perform(void)
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }
-#ifdef RSE_BL1_LOADER
+
     if (lcs == LCM_LCS_CM || lcs == LCM_LCS_DM) {
         config.blob_handler = &default_blob_handler;
     }
-#endif /* RSE_BL1_LOADER */
 
     /*
     * If a blob is present in the SRAM persistent data because it has been
@@ -175,7 +172,6 @@ enum tfm_plat_err_t tfm_plat_provisioning_perform(void)
 
         provisioning_message = message;
         provisioning_message_size = size;
-#ifdef RSE_BL1_LOADER
     } else if (lcs == LCM_LCS_CM) {
         err = rse_provisioning_get_message(provisioning_message, provisioning_message_size,
                                            PROVISIONING_STAGING_STATUS_BL1_2_MESSAGE);
@@ -188,7 +184,6 @@ enum tfm_plat_err_t tfm_plat_provisioning_perform(void)
         if (err != TFM_PLAT_ERR_SUCCESS) {
             return err;
         }
-#endif /* RSE_BL1_LOADER */
     } else if (provisioning_required_without_flash(lcs)) {
         err = rse_provisioning_get_message(provisioning_message, provisioning_message_size,
                                            PROVISIONING_STAGING_STATUS_BL1_2_MESSAGE);

@@ -113,12 +113,9 @@ set(PSA_INITIAL_ATTEST_MAX_TOKEN_SIZE   0x800      CACHE STRING    "The maximum 
 
 ######################### BL1 ##################################################
 
-set(RSE_BL1_LOADER                      ON        CACHE BOOL   "Enable a new BL1 loader stage")
-if (RSE_BL1_LOADER)
-    set(RSE_OTP_HAS_BL1_MAIN_HASH       ON         CACHE BOOL   "OTP layout has BL1 main hash area")
-    set(RSE_XIP                         OFF        CACHE BOOL   "Whether to run runtime firmware XIP via the SIC")
-    set(RSE_SUPPORT_ROM_LIB_RELOCATION  OFF        CACHE BOOL   "Whether shared ROM code supports being copied to SRAM and then executed")
-endif()
+set(RSE_OTP_HAS_BL1_MAIN_HASH       ON         CACHE BOOL   "OTP layout has BL1 main hash area")
+set(RSE_XIP                         OFF        CACHE BOOL   "Whether to run runtime firmware XIP via the SIC")
+set(RSE_SUPPORT_ROM_LIB_RELOCATION  OFF        CACHE BOOL   "Whether shared ROM code supports being copied to SRAM and then executed")
 
 set(RSE_USE_OTP_EMULATION_IN_SRAM       OFF        CACHE BOOL "Whether to use the OTP emulation in the SRAM instead of the OTP itself")
 set(TFM_BL1_MEMORY_MAPPED_FLASH         ON         CACHE BOOL "Whether BL1 can directly access flash content")

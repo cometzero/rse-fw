@@ -81,7 +81,6 @@ static enum tfm_plat_err_t setup_otp_area_infos(void)
     }
 
     offset += sizeof(struct rse_otp_cm_area_t);
-#ifdef RSE_BL1_LOADER
     struct rse_otp_area_info_t bl1_patch_area_info = {
         .offset = offset,
         .size = sizeof(struct rse_otp_bl1_patch_area_t),
@@ -91,15 +90,6 @@ static enum tfm_plat_err_t setup_otp_area_infos(void)
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }
-#else
-    struct rse_otp_area_info_t bl1_patch_area_info = { .offset = offset,
-                                                       .size = sizeof(struct rse_otp_bl1_patch_area_t) };
-    lcm_err = lcm_otp_write(&LCM_DEV_S, offsetof(struct rse_otp_header_area_t, bl1_patch_area_info),
-                            sizeof(bl1_patch_area_info), (uint8_t *)&bl1_patch_area_info);
-    if (lcm_err != LCM_ERROR_NONE) {
-        return (enum tfm_plat_err_t)lcm_err;
-    }
-#endif
 
     struct rse_otp_area_info_t soc_area_info = { .offset = RSE_OTP_SIZE -
                                                            sizeof(struct rse_otp_soc_area_t),
@@ -133,7 +123,6 @@ static enum tfm_plat_err_t setup_otp_area_infos(void)
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-#ifdef RSE_BL1_LOADER
 static enum tfm_plat_err_t setup_bl1_patch_area(void)
 {
     struct rse_otp_bl1_patch_area_t bl1_patch_area = {0};
@@ -165,7 +154,6 @@ static enum tfm_plat_err_t setup_bl1_patch_area(void)
 
     return TFM_PLAT_ERR_SUCCESS;
 }
-#endif
 
 void rse_test_cm_to_dm(struct test_result_t *ret)
 {
@@ -184,13 +172,11 @@ void rse_test_cm_to_dm(struct test_result_t *ret)
         return;
     }
 
-#ifdef RSE_BL1_LOADER
     plat_err = setup_bl1_patch_area();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         TEST_FAIL("Setup BL1 patch area failed");
         return;
     }
-#endif
 
     new_lcs = PLAT_OTP_LCS_PSA_ROT_PROVISIONING;
     plat_err = tfm_plat_otp_write(PLAT_OTP_ID_LCS, sizeof(new_lcs),

@@ -47,9 +47,9 @@ tfm_invalid_config((RSE_NON_ENDORSED_DM_PROVISIONING OR RSE_ENDORSEMENT_CERTIFIC
 # In case of XIP the copy regions are read only and cannot be reused as stack
 tfm_invalid_config(CONFIG_TFM_REUSE_COPY_AREA_FOR_SP_STACKS AND RSE_XIP)
 
-# XIP is not supported with a BL1 loader as the loader needs to copy BL1 main to RAM to run it,
+# XIP is not supported with a new boot flow as the loader needs to copy BL1 main to RAM to run it,
 # and VM area is not large enough to fit BL1 main with XIP enabled
-tfm_invalid_config(RSE_BL1_LOADER AND RSE_XIP)
+tfm_invalid_config(RSE_XIP)
 
 # Image binding requires RAM loading
 tfm_invalid_config(MCUBOOT_IMAGE_BINDING AND NOT CONFIG_BOOT_RAM_LOAD)
