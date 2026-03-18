@@ -1,0 +1,87 @@
+#!/usr/bin/python3
+
+#-------------------------------------------------------------------------------
+# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+#-------------------------------------------------------------------------------
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from tfm_tools import c_struct
+from tfm_tools.c_macro import C_macro
+
+PERSISTENT_DATA_INITIALIZED_BIT = 31
+
+
+@dataclass(eq=False)
+class PersistentDataState:
+    base_address: int
+    data: object
+    sram_target: str
+    sram_offset: int
+    flag_register_address: int | None = None
+
+    def __eq__(self, other):
+        if not isinstance(other, PersistentDataState):
+            return NotImplemented
+
+        return (
+            self.base_address == other.base_address
+            and self.sram_target == other.sram_target
+            and self.sram_offset == other.sram_offset
+            and self.flag_register_address == other.flag_register_address
+            and self.to_bytes() == other.to_bytes()
+        )
+
+    def to_bytes(self) -> bytes:
+        return self.data.to_bytes()
+
+    def get_flag_register_init_value(self) -> int | None:
+        if self.flag_register_address is None:
+            return None
+
+        if self.to_bytes() == bytes(len(self.to_bytes())):
+            return None
+
+        return 1 << PERSISTENT_DATA_INITIALIZED_BIT
+
+    def get_reset_syndrome_init_value(self) -> int | None:
+        if self.flag_register_address is not None:
+            return None
+
+        if self.to_bytes() == bytes(len(self.to_bytes())):
+            return None
+
+        return 1 << PERSISTENT_DATA_INITIALIZED_BIT
+
+
+def create_persistent_data_state(
+    layout_h_file: str,
+    config_tfm_target_h_file: str,
+    compiler: str,
+    includes: list[str],
+    defines: list[str],
+    region_defines_config,
+) -> PersistentDataState:
+    persistent_data = c_struct.C_struct.from_h_file(
+        layout_h_file,
+        "test_rse_persistent_data",
+        compiler,
+        includes,
+        defines,
+    )
+
+    config = C_macro.from_h_file(config_tfm_target_h_file, includes, defines)
+    flag_register_address = None
+    if hasattr(config, "RSE_PERSISTENT_DATA_FLAG_REG_ADDR"):
+        flag_register_address = int(config.RSE_PERSISTENT_DATA_FLAG_REG_ADDR, 0)
+
+    return PersistentDataState(
+        base_address=int(region_defines_config.PERSISTENT_DATA_BASE, 0),
+        data=persistent_data,
+        sram_target="sram1",
+        sram_offset=int(region_defines_config.PERSISTENT_DATA_BASE, 0) - int(region_defines_config.VM1_BASE_S, 0),
+        flag_register_address=flag_register_address,
+    )

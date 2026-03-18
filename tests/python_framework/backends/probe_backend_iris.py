@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+
+#-------------------------------------------------------------------------------
+# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+#-------------------------------------------------------------------------------
+
+import logging
+import socket
+import sys
+import time
+from datetime import timedelta
+from enum import IntEnum,Enum
+
+import iris.debug
+logger = logging.getLogger(__name__)
+
+LCM_BASE_S = 0x500A0000
+OTP_BASE_S = LCM_BASE_S + 0x1000
+OTP_SIZE = 63 * 1024
+OTP_LIMIT_S = OTP_BASE_S + OTP_SIZE - 1
+
+RSE_SYSCTRL_BASE_S = 0x58021000
+SYSCTRL_RESET_MASK_OFFSET = 0x104
+SYSCTRL_SWRESET_OFFSET = 0x108
+SYSCTRL_SWRESET_SWRESETREQ_MASK = 1 << 5
+SYSCTRL_SWRESET_SWSYN_MASK = 0xFF << 24
+ENABLE_CPU0_SYSTEM_RESET_REQUEST = 1 << 8
+
+IGNORED_REGISTER_WRITEBACK_WARNINGS = {
+    ("dcsu", "DIAG_TX_COMMAND"),
+}
+
+
+def _get_unused_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+class Backend:
+    name = "iris"
+    setup_time = timedelta(minutes=1)
+    IRIS_PORT_TIMEOUT_SECONDS = 10
+    IRIS_PORT_POLL_INTERVAL_SECONDS = 0.1
+
+    def get_env(self, start_paused : bool, args = None) -> dict[str, str]:
+        env = {"IRIS": "1"}
+        if start_paused:
+            env["IRIS_START_PAUSED"] = "1"
+        if args is not None:
+            env["IRIS_PORT"] = str(args.iris_port)
+        return env
+
+    def add_args_to_parser(self, parser):
+        parser.add_argument("--iris_port", dest="iris_port", help="port to connect to IRIS on", type=int,
+                            default=_get_unused_port())
+        parser.add_argument("--iris_host", dest="iris_host", help="host to connect to IRIS on", default= "localhost")
+        parser.add_argument("--iris_rse_component_string", dest="iris_rse_component_string", help="component string of RSE to target if multiple exist in the system")
+
+    def setup_from_args(self, args):
+        while(True):
+            try:
+                self.model: iris.debug.Model = iris.debug.NetworkModel(args.iris_host, args.iris_port)
+                logger.info("Connected to IRIS at %s:%s", args.iris_host, args.iris_port)
+                break
+            except iris.error.IrisError:
+                pass
+        rse_targets = [m.instance_name[:-4] for m in self.model.get_target_info() if m.instance_name[-7:] == "rse.cpu"]
+
+        assert (len(rse_targets) > 0), "Model does not contain an RSE"
+
+        if (len(rse_targets)) > 1 and args.iris_rse_component_string:
+            rse_targets = [d for d in rse_targets if args.iris_rse_component_string in d]
+
+        if len(rse_targets) > 1:
+            rse_target = sorted(rse_targets)
+            logger.warn("Multiple RSE targets detected, using {} (override using --iris_rse_component_string=<{}>".format(rse_targets[0], rse_targets))
+
+        self.rse_target_name = rse_targets[0]
+        self.rse_target = self.model.get_target(self.rse_target_name + ".cpu")
+        self._program_memory_space = self._get_program_memory_space(self.rse_target)
+        self._cached_is_running = False
+
+    @staticmethod
+    def _get_program_memory_space(target: iris.debug.Target) -> str | None:
+        for candidate in ("Memory", "Current", "N", "SP", "NP"):
+            if candidate in target.memory_spaces_by_name:
+                return candidate
+        return None
+
+    def disconnect(self):
+        if not hasattr(self, "model"):
+            return
+
+        self.model.release(True)
+
+    def _get_component_target(self, component: str) -> iris.debug.Target:
+        component_target_override = {
+            "dcsu": self.rse_target_name.replace(".rse", ".dcsu"),
+            "" : self.rse_target_name,
+        }
+        if component in component_target_override:
+            target_name = component_target_override[component]
+        else:
+            target_name = "{}.{}".format(self.rse_target_name, component)
+
+        return self.model.get_target(target_name)
+
+    def _prefix_register(self, component: str, register: str) -> str:
+        component_reg_prefix = {
+            "atu": "RegisterOffset::"
+        }
+        return (component_reg_prefix[component] if component in component_reg_prefix else "") + register
+
+    def read_register(self, component: str, register: str) -> int:
+        component_target = self._get_component_target(component)
+        value = component_target.read_register(self._prefix_register(component, register))
+        logger.debug("Read {} from register {}".format(hex(value), register))
+        return value
+
+    def write_register(self, component: str, register: str, value: int):
+        component_target = self._get_component_target(component)
+        logger.debug("Writing {} to register {}".format(hex(value), register))
+        was_running = self.is_executing()
+        self.halt_execution()
+        component_target.write_register(self._prefix_register(component, register), value)
+        new_value = self.read_register(component, register)
+        if (new_value != value) and (component, register) not in IGNORED_REGISTER_WRITEBACK_WARNINGS:
+            logger.warning("Value of {} is {}, not {} as expected (write ignored?)".format(register, hex(new_value), hex(value)))
+        self.rse_target.set_execution_state(was_running)
+
+    def _aligned_iterator(self, b: bytes, addr: int, allowed_alignments=(4, 2, 1)):
+        i = 0
+        n = len(b)
+
+        allowed_alignments = sorted(allowed_alignments, reverse=True)
+
+        while i < n:
+            remaining = n - i
+            current_addr = addr + i
+
+            # pick largest valid size for current position
+            for size in allowed_alignments:
+                if size <= remaining and current_addr % size == 0:
+                    break
+            else:
+                raise RuntimeError("No valid alignment found")
+
+            yield b[i:i + size], current_addr, size, 1
+
+            i += size
+
+    def _memory_target_and_address(self, address: int) -> tuple[iris.debug.Target, int]:
+        if OTP_BASE_S <= address <= OTP_LIMIT_S:
+            return self._get_component_target("lcm_nvm"), address - OTP_BASE_S
+
+        return self.rse_target, address
+
+
+    def read_memory(self, address: int, size: int) -> bytes:
+        value = b""
+        for _, a, s, c in self._aligned_iterator(bytes(size), address):
+            memory_target, target_address = self._memory_target_and_address(a)
+            value += memory_target.read_memory(target_address, size=s, count=c);
+        logger.debug("Read {} bytes from {} : {}".format(size, address, value.hex()))
+        return value
+
+    def write_memory(self, address: int, value: bytes):
+        logger.debug("Writing {} bytes to {} : {}".format(len(value), address, value.hex()))
+        for b, a, s, c in self._aligned_iterator(value, address):
+            memory_target, target_address = self._memory_target_and_address(a)
+            was_running = self.is_executing()
+            self.halt_execution()
+            memory_target.write_memory(target_address, bytearray(b), size=s, count=c);
+            new_b = memory_target.read_memory(target_address, size=s, count=c)
+            if new_b != b:
+                logger.warn("Value of {} is {}, not {} as expected (write ignored?)".format(a, new_b.hex(), b.hex()))
+            self.rse_target.set_execution_state(was_running)
+
+    def trigger_interrupt(self, interrupt: IntEnum):
+        ispr_name = "NVIC_ISPR{}".format(interrupt.value // 32)
+        reg = self.rse_target.read_register(ispr_name)
+        print(reg)
+        reg |= 1 << (interrupt.value % 32)
+        print(hex(reg))
+        self.rse_target.write_register(ispr_name, reg)
+        print(hex(self.rse_target.read_register(ispr_name)))
+
+    def trigger_reset(self, reset_type: Enum) -> None:
+        was_running = self.rse_target.get_execution_state()
+        self.model.stop()
+
+        if reset_type.value == "cold":
+            # Mirror tfm_hal_system_reset(): write SWRESETREQ and optional
+            # syndrome bits directly to the sysctrl SWRESET register. This
+            # register self-clears when reset fires, so readback is not useful.
+            swreset_value = SYSCTRL_SWRESET_SWRESETREQ_MASK
+            self.rse_target.write_memory(
+                RSE_SYSCTRL_BASE_S + SYSCTRL_SWRESET_OFFSET,
+                bytearray(swreset_value.to_bytes(4, "little")),
+                size=4,
+                count=1,
+            )
+            if was_running:
+                self.model.run(False)
+            return
+
+        if reset_type.value == "por":
+            # Fixme some of the FVP registers don't reset
+            raise NotImplementedError("IRIS POR reset is not implemented")
+            self.model.reset()
+            if was_running:
+                self.model.run(False)
+            return
+
+        if reset_type.value == "warm":
+            self.write_register("cpu", "AIRCR_S", 0x05FA0004)
+            if was_running:
+                self.model.run(False)
+            return
+
+        raise ValueError(f"Unknown reset type: {reset_type}")
+
+    def breakpoint(self, pc_addr: int):
+        with self._iris_lock:
+            logger.debug(
+                "Setting program breakpoint at %s in memory space %s",
+                hex(pc_addr),
+                self._program_memory_space,
+            )
+            if hasattr(self.rse_target, "add_bpt_prog"):
+                return self.rse_target.add_bpt_prog(pc_addr, memory_space=self._program_memory_space)
+            return self.rse_target.add_bpt_program(pc_addr)
+
+    def register_watchpoint(self, component: str, register: str, on_read : bool = True, on_write : bool = True):
+        return self._get_component_target(component).add_bpt_reg(self._prefix_register(component, register),
+                                                                 on_read=on_read, on_write=on_write)
+
+    def memory_watchpoint(self, address: int, size: int, on_read : bool = True, on_write : bool = True):
+        return self.rse_target.add_bpt_mem(address, on_read=on_read, on_write=on_write)
+
+    def remove_breakpoint(self, break_point):
+        with self._iris_lock:
+            if hasattr(break_point, "number") and hasattr(self.rse_target, "remove_bpt"):
+                self.rse_target.remove_bpt(break_point.number)
+
+    def halt_execution(self):
+        self.rse_target.set_execution_state(False)
+
+    def is_executing(self) -> bool:
+        return self.rse_target.is_running
+
+    def continue_execution(self, block_until_breakpoint : bool):
+<<<<<<< HEAD
+        return self.model.run(block_until_breakpoint)
+=======
+        with self._iris_lock:
+            self.model.run(False)
+            self._cached_is_running = True
+
+        if not block_until_breakpoint:
+            return None
+
+        while True:
+            time.sleep(0.01)
+            with self._iris_lock:
+                if self._is_executing_unlocked():
+                    continue
+
+                return list(self.rse_target.get_hit_breakpoints())
+
+    def finish_current_function(self):
+        with self._iris_lock:
+            link_register = None
+            for register_name in ("LR", "lr", "R14", "r14"):
+                try:
+                    link_register = self._read_register_unlocked("cpu", register_name)
+                    break
+                except Exception:
+                    continue
+
+            if link_register is None:
+                raise ValueError("Could not read LR to determine function return address")
+
+            return_addr = link_register & ~1
+            if hasattr(self.rse_target, "add_bpt_prog"):
+                break_point = self.rse_target.add_bpt_prog(
+                    return_addr,
+                    memory_space=self._program_memory_space,
+                )
+            else:
+                break_point = self.rse_target.add_bpt_program(return_addr)
+
+        try:
+            self.continue_execution(True)
+        finally:
+            try:
+                self.remove_breakpoint(break_point)
+            except Exception:
+                logger.debug("Failed to remove finish_current_function breakpoint", exc_info=True)
+
+        return return_addr

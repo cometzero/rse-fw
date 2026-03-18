@@ -79,10 +79,22 @@ rse_create_routing_tables_source_file = "rse_scripts.create_routing_tables_sourc
 rse_create_otp_config = "rse_scripts.create_otp_config:main"
 
 [tool.setuptools]
-packages = ["tfm_tools", "bl2", "bl1", "rse", "rse_scripts"]
+packages = [
+    "tfm_tools",
+    "bl2",
+    "bl1",
+    "rse",
+    "rse_scripts",
+    "test_framework",
+    "test_framework.helpers",
+    "test_framework.backends",
+]
 
 [tool.setuptools.package-dir]
 tfm_tools = "tools/modules"
+test_framework = "tests/python_framework"
+"test_framework.helpers" = "tests/python_framework/helpers"
+"test_framework.backends" = "tests/python_framework/backends"
 bl2 = "bl2/ext/mcuboot/scripts"
 bl1 = "bl1/bl1_main/scripts"
 rse = "platform/ext/target/arm/rse/common/scripts/modules"

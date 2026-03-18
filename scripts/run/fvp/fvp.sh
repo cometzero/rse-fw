@@ -16,6 +16,26 @@ set_default PRIMARY_RSE_PREFIX $(echo "$RSE_PREFIXES" | grep -v "rseil$" | head 
 # Expand any parameters passed in
 eval "FVP_ARGS=\"$FVP_ARGS\""
 
+set_default RUN_DIR "${BUILD_DIR}/run"
+
+# Keep backward compatibility with existing callers while using the new name
+# internally for the source OTP image.
+if test -n "${OTP_FILE:-}" && test -z "${OTP_INPUT_FILE:-}"; then
+    OTP_INPUT_FILE="${OTP_FILE}"
+fi
+
+if test -n "${OTP_INPUT_DIR:-}" && test -z "${OTP_OUTPUT_DIR:-}"; then
+    OTP_OUTPUT_DIR="${OTP_INPUT_DIR}"
+fi
+set_default OTP_OUTPUT_DIR "${RUN_DIR}/otp_state"
+set_default LOG_DIR "${OTP_OUTPUT_DIR}"
+set_default UART_LOG_DIR "${RUN_DIR}/uart"
+
+mkdir -p "${LOG_DIR}"
+mkdir -p "${OTP_OUTPUT_DIR}"
+mkdir -p "${UART_LOG_DIR}"
+find "${UART_LOG_DIR}" -mindepth 1 -delete
+
 # ---- Helpers ---------------------------------------------------------------
 
 # True if parameter exists in --list-params output as "<name>=..."
@@ -150,10 +170,20 @@ configure_rse_diagnostics() {
 
 # ---- RSE configuration -----------------------------------------------------
 
+prepare_rse_otp_image() {
+    local rse_prefix="$1"
+    local otp_output_file="${OTP_OUTPUT_DIR}/${rse_prefix}"
+
+    rm -rf "${otp_output_file}"
+    cp "${OTP_INPUT_FILE}" "${otp_output_file}"
+    printf '%s\n' "${otp_output_file}"
+}
+
 configure_one_rse() {
     local rse_prefix="$1"
     local rse_id=$(echo $rse_prefix | sed -n 's/.*\([0-9]\+\)[^.]*$/\1/p')
     local prov_bundles=""
+    local otp_output_file=""
 
     local combined_bundle=$(find ${BUILD_DIR}/bin -name "combined_provisioning_*${rse_id}*message.bin" | sort | head -n 1)
     if ! test -e "${combined_bundle}"
@@ -186,12 +216,15 @@ configure_one_rse() {
     fvp_add_param_if_exists "${rse_prefix}.VMADDRWIDTH" "${VMADDRWIDTH}"
 
     # OTP/NVM
-    if test -n "${OTP_FILE:-}"; then
-        fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.raw_image"       "${OTP_FILE}"
-        fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.update_raw_image" "1"
+    if test -n "${OTP_INPUT_FILE:-}"; then
+        otp_output_file="$(prepare_rse_otp_image "${rse_prefix}")"
+        fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.raw_image"       "${otp_output_file}"
         fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.read_from_file"   "1"
         fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.use_image_file"   "1"
-        echo "Using NVM image at $(realpath "${OTP_FILE}")"
+        # FIXME these occasionally cause OTP writes to be ignored
+        fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.update_raw_image" "1"
+        echo "Using inital NVM image from $(realpath "${OTP_INPUT_FILE}")"
+        echo "Output NVM image at $(realpath "${otp_output_file}")"
     else
         fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.use_image_file" "0"
     fi
@@ -262,8 +295,7 @@ do
     fvp_add_param_if_exists "${uart}.out_file" "${UART_LOG_DIR}/${uart}_output.txt"
     fvp_add_param_if_exists "${uart}.unbuffered_output" "1"
     touch ${UART_LOG_DIR}/${uart}_output.txt
-    stdbuf -o L tail -f ${UART_LOG_DIR}/${uart}_output.txt \
-        | stdbuf -o 0 awk "{print \"[${uart}]: \" \$0 }" &
+    stdbuf -o L tail -f ${UART_LOG_DIR}/${uart}_output.txt | stdbuf -o 0 awk "{print \"[${uart}]: \" \$0 }" | tee -a ${UART_LOG_DIR}/uart.txt &
     PGRPS+=("$!")
 done
 
@@ -418,6 +450,8 @@ fi
 trap - EXIT
 
 cleanup
+
+cat ${UART_LOG_DIR}/uart.txt >> ${LOG_PATH}
 
 printf "\e[0m"
 echo "====================== Finished output ======================"

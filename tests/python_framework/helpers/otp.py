@@ -1,0 +1,781 @@
+#!/usr/bin/python3
+
+#-------------------------------------------------------------------------------
+# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+#-------------------------------------------------------------------------------
+
+from __future__ import annotations
+
+import copy
+import logging
+import secrets
+from math import log2
+
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+from rse.otp_config import OTP_config
+
+from ..execution import BeforeState
+from ..lcs import LCS, LCSState, TP_MODE
+from . import keys as key_helpers
+from . import provisioning as provisioning_helpers
+from .provisioning import ProvisioningMessage
+
+logger = logging.getLogger("TF-M.{}".format(__name__))
+
+
+TP_MODE_CONFIG_FROM_LCM_SPEC = {
+    # Life Cycle Manager Architecture Specification, Table 3-16 / step 5.2.1:
+    # TP mode is encoded in OTP at offset 0x00E0 using these raw values.
+    TP_MODE.LCM_TP_MODE_VIRGIN: 0x00000000,
+    TP_MODE.LCM_TP_MODE_TCI: 0x0000FFFF,
+    TP_MODE.LCM_TP_MODE_PCI: 0xFFFF0000,
+}
+
+RMA_FLAG_SET_VALUE = 0xFFFFFFFF
+SOC_FAMILY_ID_DUMMY = bytes.fromhex("deadbeef")
+IEEE_ECID_DUMMY = bytes.fromhex("feedc0defeedc0defeedc0defeedc0de")
+
+_reference_start_states: dict[LCSState, BeforeState] = {}
+
+
+def lcm_tp_mode_register_value(tp_mode: TP_MODE) -> int:
+    return TP_MODE_CONFIG_FROM_LCM_SPEC[tp_mode]
+
+
+def _count_zero_bits(data: bytes) -> int:
+    return sum(8 - byte.bit_count() for byte in data)
+
+
+def _set_zero_count(field, data: bytes):
+    field.set_value(_count_zero_bits(data))
+
+
+def _shannon_entropy(data: bytes) -> float:
+    if not data:
+        return 0.0
+
+    counts = {}
+    for byte in data:
+        counts[byte] = counts.get(byte, 0) + 1
+
+    entropy = 0.0
+    for count in counts.values():
+        probability = count / len(data)
+        entropy -= probability * log2(probability)
+
+    return entropy
+
+
+def _has_high_entropy(data: bytes) -> bool:
+    if not data or data == bytes(len(data)) or data == bytes([0xFF]) * len(data):
+        return False
+
+    if len(set(data)) < min(4, len(data)):
+        return False
+
+    return _shannon_entropy(data) >= 3.0
+
+
+def _soc_id_area(otp_state: OTP_config):
+    if hasattr(otp_state.defines, "RSE_OTP_HAS_SOC_AREA"):
+        return otp_state.soc.soc_id_area
+    if hasattr(otp_state.header, "soc_id_area"):
+        return otp_state.header.soc_id_area
+    return otp_state.soc.soc_id_area
+
+
+def _ensure_soc_area_serialized(otp_state: OTP_config):
+    if not hasattr(otp_state.defines, "RSE_OTP_HAS_SOC_AREA"):
+        return
+
+    if (
+        otp_state.header.soc_area_info.offset.get_value() != 0
+        and otp_state.header.soc_area_info.size.get_value() != 0
+    ):
+        return
+
+    soc_area_info = copy.deepcopy(otp_state.header.soc_area_info)
+    soc_area_info.offset.set_value(int(otp_state.RSE_OTP_SIZE) - otp_state.soc.get_size())
+    soc_area_info.size.set_value(otp_state.soc.get_size())
+    otp_state.header.soc_area_info.set_value_from_bytes(soc_area_info.to_bytes())
+    _set_zero_count(otp_state.header.soc_area_info_zero_count, otp_state.header.soc_area_info.to_bytes())
+
+
+def _populate_soc_id_area(otp_state: OTP_config):
+    _ensure_soc_area_serialized(otp_state)
+    soc_id_area = _soc_id_area(otp_state)
+    unique_id = secrets.token_bytes(len(soc_id_area.unique_id.to_bytes()))
+    family_id = SOC_FAMILY_ID_DUMMY[:len(soc_id_area.family_id.to_bytes())]
+    ieee_ecid = IEEE_ECID_DUMMY[:len(soc_id_area.ieee_ecid.to_bytes())]
+
+    soc_id_area.unique_id.set_value_from_bytes(unique_id)
+    soc_id_area.family_id.set_value_from_bytes(family_id)
+    soc_id_area.ieee_ecid.set_value_from_bytes(ieee_ecid)
+    _set_zero_count(soc_id_area.zero_count_unique_id, unique_id)
+    _set_zero_count(soc_id_area.zero_count_id, family_id + ieee_ecid)
+
+
+def populate_soc_id(
+    otp_state: OTP_config,
+    unique_id: bytes | None = None,
+    family_id: bytes | None = None,
+    ieee_ecid: bytes | None = None,
+):
+    _ensure_soc_area_serialized(otp_state)
+    soc_id_area = _soc_id_area(otp_state)
+
+    if unique_id is None:
+        unique_id = secrets.token_bytes(len(soc_id_area.unique_id.to_bytes()))
+    if family_id is None:
+        family_id = SOC_FAMILY_ID_DUMMY[:len(soc_id_area.family_id.to_bytes())]
+    if ieee_ecid is None:
+        ieee_ecid = IEEE_ECID_DUMMY[:len(soc_id_area.ieee_ecid.to_bytes())]
+
+    soc_id_area.unique_id.set_value_from_bytes(unique_id)
+    soc_id_area.family_id.set_value_from_bytes(family_id)
+    soc_id_area.ieee_ecid.set_value_from_bytes(ieee_ecid)
+    _set_zero_count(soc_id_area.zero_count_unique_id, unique_id)
+    _set_zero_count(soc_id_area.zero_count_id, family_id + ieee_ecid)
+
+
+def populate_soc_uid(otp_state: OTP_config, unique_id: bytes | None = None):
+    _ensure_soc_area_serialized(otp_state)
+    soc_id_area = _soc_id_area(otp_state)
+    if unique_id is None:
+        unique_id = secrets.token_bytes(len(soc_id_area.unique_id.to_bytes()))
+
+    soc_id_area.unique_id.set_value_from_bytes(unique_id)
+    _set_zero_count(soc_id_area.zero_count_unique_id, unique_id)
+
+
+def _zero_bytes_field(field):
+    field.set_value_from_bytes(bytes(len(field.to_bytes())))
+
+
+def _cm_zero_count_data(otp_state: OTP_config) -> bytes:
+    cm_bytes = otp_state.cm.to_bytes()
+    rotpk_bytes_len = otp_state.cm.rotpk_areas.get_size() if hasattr(otp_state.cm, "rotpk_areas") else 0
+    end = len(cm_bytes) - rotpk_bytes_len if rotpk_bytes_len else len(cm_bytes)
+    return cm_bytes[4:end]
+
+
+def _dm_zero_count_data(otp_state: OTP_config) -> bytes:
+    dm_bytes = otp_state.dm.to_bytes()
+    rotpk_bytes_len = otp_state.dm.rotpk_areas.get_size() if hasattr(otp_state.dm, "rotpk_areas") else 0
+    end = len(dm_bytes) - rotpk_bytes_len if rotpk_bytes_len else len(dm_bytes)
+    return dm_bytes[4:end]
+
+
+def _aes_ctr_crypt(data: bytes, key: bytes, iv: bytes) -> bytes:
+    if not data:
+        return data
+
+    cipher = Cipher(algorithms.AES(key), modes.CTR(iv))
+    return cipher.encryptor().update(data)
+
+
+def _field_offset_in_struct(struct_obj, field_name: str) -> int:
+    offset = 0
+
+    for field in struct_obj._fields:
+        if field.name == field_name:
+            return offset
+
+        if not field.name and hasattr(field, "_fields"):
+            try:
+                return offset + _field_offset_in_struct(field, field_name)
+            except KeyError:
+                pass
+
+        offset += field.get_size()
+
+    raise KeyError(f"Field {field_name} was not found in {getattr(struct_obj, 'name', type(struct_obj).__name__)}")
+
+
+def _secret_keys_iv(area_offset: int, area_struct) -> bytes:
+    iv0 = area_offset + _field_offset_in_struct(area_struct, "secret_keys")
+    return iv0.to_bytes(4, "little") + bytes(12)
+
+
+def _encrypt_secret_keys(plaintext: bytes, key: bytes, area_offset: int, area_struct) -> bytes:
+    return _aes_ctr_crypt(plaintext, key, _secret_keys_iv(area_offset, area_struct))
+
+
+def _decrypt_secret_keys(ciphertext: bytes, key: bytes, area_offset: int, area_struct) -> bytes:
+    return _aes_ctr_crypt(ciphertext, key, _secret_keys_iv(area_offset, area_struct))
+
+
+def _iter_named_fields(node, prefix: str):
+    if hasattr(node, "_fields"):
+        for field in node._fields:
+            next_prefix = prefix
+            if field.name:
+                next_prefix = f"{prefix}.{field.name}" if prefix else field.name
+            yield from _iter_named_fields(field, next_prefix)
+        return
+
+    if hasattr(node, "_members") and not hasattr(node, "dict"):
+        yield prefix, node
+        return
+
+    yield prefix, node
+
+
+def _iter_otp_fields(otp_state: OTP_config):
+    for region_name in otp_state.region_names:
+        yield from _iter_named_fields(getattr(otp_state, region_name), region_name)
+
+
+def _is_region_active(otp_state: OTP_config, region_name: str) -> bool:
+    if region_name == "header":
+        return True
+
+    area_info = getattr(otp_state.header, f"{region_name}_area_info", None)
+    if area_info is None:
+        return True
+
+    return area_info.offset.get_value() != 0 and area_info.size.get_value() != 0
+
+
+def _format_field_value(field) -> str:
+    if hasattr(field, "_members") and not hasattr(field, "dict"):
+        return field.to_bytes().hex()
+
+    if hasattr(field, "get_value"):
+        return f"0x{field.get_value():0{field.get_size() * 2}x}"
+
+    return field.to_bytes().hex()
+
+
+def _source_lcs_for_validation(lcs: LCS) -> tuple[LCS, ...]:
+    if lcs == LCS.LCM_LCS_RMA:
+        return (LCS.LCM_LCS_CM, LCS.LCM_LCS_DM, LCS.LCM_LCS_SE)
+    return (lcs,)
+
+
+def _source_reference_states_for_validation(lcs: LCS, tp_mode: TP_MODE) -> list[tuple[LCS, OTP_config]]:
+    candidates: list[tuple[LCS, OTP_config]] = []
+
+    for source_lcs in _source_lcs_for_validation(lcs):
+        reference_state = _reference_start_states.get(LCSState(source_lcs, tp_mode))
+        if reference_state is None:
+            continue
+
+        candidate_otp = reference_state.otp_state
+        if lcs == LCS.LCM_LCS_RMA:
+            candidate_otp = generate_rma_state(candidate_otp)
+
+        candidates.append((source_lcs, candidate_otp))
+
+    return candidates
+
+
+def _device_specific_field_paths_for_lcs(otp_state: OTP_config, lcs: LCS) -> set[str]:
+    paths = set()
+
+    if lcs in (LCS.LCM_LCS_DM, LCS.LCM_LCS_SE):
+        paths.update(
+            {
+                "header.lcm_hardware_area.huk",
+                "header.lcm_hardware_area.kp_cm",
+                "header.lcm_hardware_area.kce_cm",
+                "cm.secret_keys",
+                "cm.zero_count",
+                "cm.cod.cod_cmac",
+                "cm.cod.rak_pub",
+            }
+        )
+
+        soc_id_area = _soc_id_area(otp_state)
+        if hasattr(otp_state.header, "soc_id_area"):
+            soc_prefix = "header.soc_id_area"
+        else:
+            soc_prefix = f"{soc_id_area.name}"
+            if not soc_prefix.startswith("soc."):
+                soc_prefix = f"soc.{soc_prefix}"
+
+        paths.add(f"{soc_prefix}.unique_id")
+        paths.add(f"{soc_prefix}.zero_count_unique_id")
+
+    if lcs == LCS.LCM_LCS_SE:
+        paths.update(
+            {
+                "header.lcm_hardware_area.kp_dm",
+                "header.lcm_hardware_area.kce_dm",
+                "dm.secret_keys",
+                "dm.zero_count",
+            }
+        )
+
+    return paths
+
+
+def _tp_mode_name_for_state(otp_state: OTP_config) -> str:
+    tp_mode_value = otp_state.header.lcm_hardware_area.tp_mode_config.get_value()
+    for tp_mode, raw_value in TP_MODE_CONFIG_FROM_LCM_SPEC.items():
+        if raw_value == tp_mode_value:
+            return tp_mode.name
+
+    raise ValueError(f"Unsupported TP mode register value: 0x{tp_mode_value:08x}")
+
+
+def _otp_dma_ics_hash(otp_state: OTP_config) -> bytes:
+    digest = hashes.Hash(hashes.SHA384())
+    digest.update(otp_state.header.dma_ics.to_bytes())
+    return digest.finalize()
+
+
+def _cod_fields_bytes(otp_state: OTP_config, rak_pub: bytes) -> bytes:
+    soc_id_area = _soc_id_area(otp_state)
+    return b"".join(
+        (
+            soc_id_area.unique_id.to_bytes(),
+            soc_id_area.family_id.to_bytes(),
+            soc_id_area.ieee_ecid.to_bytes(),
+            bytes(4),  # Firmware currently leaves cod_fields.soc_die_id as zero.
+            rak_pub,
+            otp_state.cm.provisioning_blob_version.get_value().to_bytes(4, "little"),
+            otp_state.bl1_patch.bl1_main_hash.to_bytes(),
+            _otp_dma_ics_hash(otp_state),
+        )
+    )
+
+
+def _expected_cod_rak_pub(otp_state: OTP_config) -> bytes:
+    return key_helpers.derive_rak_public_key(otp_state.header.lcm_hardware_area.huk.to_bytes())
+
+
+def _expected_cod_cmac(otp_state: OTP_config, tp_mode_name: str) -> bytes:
+    from .. import framework
+
+    soc_family_id = _soc_id_area(otp_state).family_id.to_bytes()
+    export_key = key_helpers.derive_export_key(
+        framework.get_args().provisioning_cmake_cache,
+        tp_mode_name,
+        soc_family_id,
+    )
+    rak_pub = _expected_cod_rak_pub(otp_state)
+    return key_helpers.aes_cmac(export_key, _cod_fields_bytes(otp_state, rak_pub))
+
+
+def _populate_cm_cod(otp_state: OTP_config):
+    if not hasattr(otp_state.cm, "cod"):
+        return
+
+    tp_mode_name = _tp_mode_name_for_state(otp_state)
+    rak_pub = _expected_cod_rak_pub(otp_state)
+    otp_state.cm.cod.rak_pub.set_value_from_bytes(rak_pub)
+    otp_state.cm.cod.cod_cmac.set_value_from_bytes(_expected_cod_cmac(otp_state, tp_mode_name))
+
+
+def _validate_device_specific_fields_for_lcs(otp_state: OTP_config, lcs: LCS) -> list[str]:
+    errors = []
+
+    if lcs in (LCS.LCM_LCS_DM, LCS.LCM_LCS_SE):
+        if not _has_high_entropy(otp_state.header.lcm_hardware_area.huk.to_bytes()):
+            errors.append("header.lcm_hardware_area.huk: expected high-entropy device-specific data")
+        if not _has_high_entropy(otp_state.header.lcm_hardware_area.kp_cm.to_bytes()):
+            errors.append("header.lcm_hardware_area.kp_cm: expected high-entropy device-specific data")
+        if not _has_high_entropy(otp_state.header.lcm_hardware_area.kce_cm.to_bytes()):
+            errors.append("header.lcm_hardware_area.kce_cm: expected high-entropy device-specific data")
+
+        soc_id_area = _soc_id_area(otp_state)
+        unique_id = soc_id_area.unique_id.to_bytes()
+        if hasattr(otp_state.header, "soc_id_area"):
+            soc_prefix = "header.soc_id_area"
+        else:
+            soc_prefix = "soc.soc_id_area"
+
+        if not _has_high_entropy(unique_id):
+            errors.append(f"{soc_prefix}.unique_id: expected high-entropy device-specific data")
+        if soc_id_area.zero_count_unique_id.get_value() != _count_zero_bits(unique_id):
+            errors.append(
+                f"{soc_prefix}.zero_count_unique_id: expected 0x{_count_zero_bits(unique_id):08x}, "
+                f"got 0x{soc_id_area.zero_count_unique_id.get_value():08x}"
+            )
+        expected_id_zero_count = _count_zero_bits(
+            soc_id_area.family_id.to_bytes() + soc_id_area.ieee_ecid.to_bytes()
+        )
+        if soc_id_area.zero_count_id.get_value() != expected_id_zero_count:
+            errors.append(
+                f"{soc_prefix}.zero_count_id: expected 0x{expected_id_zero_count:08x}, "
+                f"got 0x{soc_id_area.zero_count_id.get_value():08x}"
+            )
+
+        expected_cm_zero_count = _count_zero_bits(_cm_zero_count_data(otp_state))
+        if otp_state.cm.zero_count.get_value() != expected_cm_zero_count:
+            errors.append(
+                f"cm.zero_count: expected 0x{expected_cm_zero_count:08x}, "
+                f"got 0x{otp_state.cm.zero_count.get_value():08x}"
+            )
+
+        if hasattr(otp_state.cm, "cod"):
+            expected_rak_pub = _expected_cod_rak_pub(otp_state)
+            actual_rak_pub = otp_state.cm.cod.rak_pub.to_bytes()
+            if actual_rak_pub != expected_rak_pub:
+                errors.append(
+                    f"cm.cod.rak_pub: expected {expected_rak_pub.hex()}, "
+                    f"got {actual_rak_pub.hex()}"
+                )
+
+            expected_cod_cmac = _expected_cod_cmac(otp_state, _tp_mode_name_for_state(otp_state))
+            actual_cod_cmac = otp_state.cm.cod.cod_cmac.to_bytes()
+            if actual_cod_cmac != expected_cod_cmac:
+                errors.append(
+                    f"cm.cod.cod_cmac: expected {expected_cod_cmac.hex()}, "
+                    f"got {actual_cod_cmac.hex()}"
+                )
+
+    if lcs == LCS.LCM_LCS_SE:
+        if not _has_high_entropy(otp_state.header.lcm_hardware_area.kp_dm.to_bytes()):
+            errors.append("header.lcm_hardware_area.kp_dm: expected high-entropy device-specific data")
+        if not _has_high_entropy(otp_state.header.lcm_hardware_area.kce_dm.to_bytes()):
+            errors.append("header.lcm_hardware_area.kce_dm: expected high-entropy device-specific data")
+        expected_dm_zero_count = _count_zero_bits(_dm_zero_count_data(otp_state))
+        if otp_state.dm.zero_count.get_value() != expected_dm_zero_count:
+            errors.append(
+                f"dm.zero_count: expected 0x{expected_dm_zero_count:08x}, "
+                f"got 0x{otp_state.dm.zero_count.get_value():08x}"
+            )
+
+    return errors
+
+
+def _validate_decrypted_secret_keys_against_reference(
+    otp_state: OTP_config,
+    reference_state: OTP_config,
+    source_lcs: LCS,
+) -> list[str]:
+    errors = []
+
+    if source_lcs in (LCS.LCM_LCS_DM, LCS.LCM_LCS_SE) and hasattr(otp_state.cm, "secret_keys"):
+        actual_plaintext = _decrypt_secret_keys(
+            otp_state.cm.secret_keys.to_bytes(),
+            otp_state.header.lcm_hardware_area.kce_cm.to_bytes(),
+            otp_state.header.cm_area_info.offset.get_value(),
+            otp_state.cm,
+        )
+        expected_plaintext = _decrypt_secret_keys(
+            reference_state.cm.secret_keys.to_bytes(),
+            reference_state.header.lcm_hardware_area.kce_cm.to_bytes(),
+            reference_state.header.cm_area_info.offset.get_value(),
+            reference_state.cm,
+        )
+        if actual_plaintext != expected_plaintext:
+            errors.append(
+                "cm.secret_keys (decrypted): expected "
+                f"{expected_plaintext.hex()}, got {actual_plaintext.hex()}"
+            )
+
+    if source_lcs == LCS.LCM_LCS_SE and hasattr(otp_state.dm, "secret_keys"):
+        actual_plaintext = _decrypt_secret_keys(
+            otp_state.dm.secret_keys.to_bytes(),
+            otp_state.header.lcm_hardware_area.kce_dm.to_bytes(),
+            otp_state.header.dm_area_info.offset.get_value(),
+            otp_state.dm,
+        )
+        expected_plaintext = _decrypt_secret_keys(
+            reference_state.dm.secret_keys.to_bytes(),
+            reference_state.header.lcm_hardware_area.kce_dm.to_bytes(),
+            reference_state.header.dm_area_info.offset.get_value(),
+            reference_state.dm,
+        )
+        if actual_plaintext != expected_plaintext:
+            errors.append(
+                "dm.secret_keys (decrypted): expected "
+                f"{expected_plaintext.hex()}, got {actual_plaintext.hex()}"
+            )
+
+    return errors
+
+
+def _otp_state_validation_errors_against_reference(
+    otp_state: OTP_config,
+    reference_state: OTP_config,
+    source_lcs: LCS,
+) -> list[str]:
+    actual_fields = dict(_iter_otp_fields(otp_state))
+    expected_fields = dict(_iter_otp_fields(reference_state))
+    ignored_paths = _device_specific_field_paths_for_lcs(otp_state, source_lcs)
+    errors = []
+
+    for path, actual_field in actual_fields.items():
+        region_name = path.split(".", 1)[0]
+        if not _is_region_active(otp_state, region_name) and not _is_region_active(reference_state, region_name):
+            continue
+
+        if any(path == ignored_path or path.startswith(f"{ignored_path}.") for ignored_path in ignored_paths):
+            continue
+
+        expected_field = expected_fields.get(path)
+        if expected_field is None:
+            errors.append(f"{path}: missing from reference state")
+            continue
+
+        if actual_field.to_bytes() != expected_field.to_bytes():
+            errors.append(
+                f"{path}: expected {_format_field_value(expected_field)}, "
+                f"got {_format_field_value(actual_field)}"
+            )
+
+    errors.extend(_validate_decrypted_secret_keys_against_reference(otp_state, reference_state, source_lcs))
+    errors.extend(_validate_device_specific_fields_for_lcs(otp_state, source_lcs))
+    return errors
+
+
+def set_tp_mode(otp_state: OTP_config, tp_mode: TP_MODE) -> OTP_config:
+    new_state = copy.deepcopy(otp_state)
+    new_state.header.lcm_hardware_area.tp_mode_config.set_value(
+        TP_MODE_CONFIG_FROM_LCM_SPEC[tp_mode]
+    )
+    soc_area_info = copy.deepcopy(new_state.header.soc_area_info)
+    soc_area_info.offset.set_value(int(new_state.RSE_OTP_SIZE) - new_state.soc.get_size())
+    soc_area_info.size.set_value(new_state.soc.get_size())
+    new_state.header.soc_area_info.set_value_from_bytes(soc_area_info.to_bytes())
+    _set_zero_count(new_state.header.soc_area_info_zero_count, new_state.header.soc_area_info.to_bytes())
+
+    return new_state
+
+
+def _update_cm_transition_zero_counts(otp_state: OTP_config):
+    _set_zero_count(otp_state.header.cm_area_info_zero_count, otp_state.header.cm_area_info.to_bytes())
+    _set_zero_count(otp_state.cm.zero_count, _cm_zero_count_data(otp_state))
+    _set_zero_count(otp_state.cm.rotpk_areas[0].zero_count, otp_state.cm.rotpk_areas[0].to_bytes()[4:])
+    _set_zero_count(otp_state.header.bl1_patch_area_info_zero_count, otp_state.header.bl1_patch_area_info.to_bytes())
+    _set_zero_count(otp_state.bl1_patch.zero_count, otp_state.bl1_patch.to_bytes()[4:])
+
+    if not hasattr(otp_state.defines, "DM_SETS_DM_AND_DYNAMIC_AREA_SIZE"):
+        _set_zero_count(otp_state.header.dm_area_info_zero_count, otp_state.header.dm_area_info.to_bytes())
+        _set_zero_count(otp_state.header.dynamic_area_info_zero_count, otp_state.header.dynamic_area_info.to_bytes())
+
+    cm_config_2 = otp_state.header.lcm_hardware_area.cm_config_2.get_value()
+    cm_config_2 &= 0x00FFFF00
+    cm_config_2 |= _count_zero_bits(otp_state.header.lcm_hardware_area.rotpk.to_bytes()) & 0xFF
+    cm_config_2 |= 0x800
+    otp_state.header.lcm_hardware_area.cm_config_2.set_value(cm_config_2)
+
+
+def _update_dm_transition_zero_counts(otp_state: OTP_config):
+    if hasattr(otp_state.defines, "DM_SETS_DM_AND_DYNAMIC_AREA_SIZE"):
+        _set_zero_count(otp_state.header.dm_area_info_zero_count, otp_state.header.dm_area_info.to_bytes())
+        _set_zero_count(otp_state.header.dynamic_area_info_zero_count, otp_state.header.dynamic_area_info.to_bytes())
+
+    _set_zero_count(otp_state.dm.zero_count, _dm_zero_count_data(otp_state))
+    _set_zero_count(otp_state.dm.rotpk_areas[0].zero_count, otp_state.dm.rotpk_areas[0].to_bytes()[4:])
+
+
+def apply_provisioning_message(otp_state: OTP_config, provisioning_message: ProvisioningMessage) -> OTP_config:
+    new_state = copy.deepcopy(otp_state)
+    non_secret_values = provisioning_message.non_secret_values
+    secret_values = provisioning_message.secret_values
+
+    if provisioning_message.kind == "cm":
+        new_state.header.lcm_hardware_area.huk.set_value_from_bytes(secrets.token_bytes(32))
+        new_state.header.lcm_hardware_area.kp_cm.set_value_from_bytes(secrets.token_bytes(32))
+        new_state.header.lcm_hardware_area.kce_cm.set_value_from_bytes(secrets.token_bytes(32))
+        _populate_soc_id_area(new_state)
+
+        new_state.header.lcm_hardware_area.guk.set_value_from_bytes(secret_values.guk.to_bytes())
+        new_state.header.dma_ics.set_value_from_bytes(non_secret_values.otp_dma_ics.to_bytes())
+        new_state.header.cm_area_info.set_value_from_bytes(non_secret_values.cm_area_info.to_bytes())
+
+        bl1_patch_area_info = copy.deepcopy(non_secret_values.bl1_patch_area_info)
+        if bl1_patch_area_info.size.get_value() == 0:
+            bl1_patch_area_info.offset.set_value(new_state.header.get_size() + new_state.cm.get_size())
+            bl1_patch_area_info.size.set_value(new_state.bl1_patch.get_size())
+        new_state.header.bl1_patch_area_info.set_value_from_bytes(bl1_patch_area_info.to_bytes())
+
+        new_state.header.soc_area_info.offset.set_value(int(new_state.RSE_OTP_SIZE) - new_state.soc.get_size())
+        new_state.header.soc_area_info.size.set_value(new_state.soc.get_size())
+
+        if hasattr(non_secret_values, "dm_area_info"):
+            new_state.header.dm_area_info.set_value_from_bytes(non_secret_values.dm_area_info.to_bytes())
+        if hasattr(non_secret_values, "dynamic_area_info"):
+            new_state.header.dynamic_area_info.set_value_from_bytes(non_secret_values.dynamic_area_info.to_bytes())
+
+        new_state.bl1_patch.set_value_from_bytes(non_secret_values.bl1_patch.to_bytes())
+        new_state.cm.set_value_from_bytes(non_secret_values.cm.to_bytes())
+        if hasattr(secret_values, "secret_keys"):
+            encrypted_secret_keys = _encrypt_secret_keys(
+                secret_values.secret_keys.to_bytes(),
+                new_state.header.lcm_hardware_area.kce_cm.to_bytes(),
+                new_state.header.cm_area_info.offset.get_value(),
+                new_state.cm,
+            )
+            new_state.cm.secret_keys.set_value_from_bytes(encrypted_secret_keys)
+        _populate_cm_cod(new_state)
+        _update_cm_transition_zero_counts(new_state)
+        return new_state
+
+    if provisioning_message.kind == "dm":
+        new_state.header.lcm_hardware_area.kp_dm.set_value_from_bytes(secrets.token_bytes(32))
+        new_state.header.lcm_hardware_area.kce_dm.set_value_from_bytes(secrets.token_bytes(32))
+
+        if hasattr(non_secret_values, "dm_area_info"):
+            new_state.header.dm_area_info.set_value_from_bytes(non_secret_values.dm_area_info.to_bytes())
+        if hasattr(non_secret_values, "dynamic_area_info"):
+            new_state.header.dynamic_area_info.set_value_from_bytes(non_secret_values.dynamic_area_info.to_bytes())
+
+        new_state.dm.set_value_from_bytes(non_secret_values.dm.to_bytes())
+        if hasattr(secret_values, "secret_keys"):
+            encrypted_secret_keys = _encrypt_secret_keys(
+                secret_values.secret_keys.to_bytes(),
+                new_state.header.lcm_hardware_area.kce_dm.to_bytes(),
+                new_state.header.dm_area_info.offset.get_value(),
+                new_state.dm,
+            )
+            new_state.dm.secret_keys.set_value_from_bytes(encrypted_secret_keys)
+        _update_dm_transition_zero_counts(new_state)
+        return new_state
+
+    raise ValueError(f"Unsupported provisioning message kind: {provisioning_message.kind}")
+
+
+def generate_rma_state(otp_state: OTP_config) -> OTP_config:
+    new_state = copy.deepcopy(otp_state)
+    new_state.header.lcm_hardware_area.cm_rma_flag.set_value(RMA_FLAG_SET_VALUE)
+    new_state.header.lcm_hardware_area.dm_rma_flag.set_value(RMA_FLAG_SET_VALUE)
+    return new_state
+
+
+def build_start_states(
+    args,
+    default_otp_state: OTP_config,
+    otp_config: OTP_config,
+    persistent_data_state,
+    provisioning_message_config,
+    provisioning_config,
+    region_defines_config,
+) -> dict[LCSState, BeforeState]:
+    global _reference_start_states
+
+    cm_message = provisioning_helpers.extract_provisioning_message(
+        args.cm_provisioning_blob,
+        provisioning_message_config,
+        provisioning_config,
+        args.cm_provisioning_key,
+    )
+    dm_message = provisioning_helpers.extract_provisioning_message(
+        args.dm_provisioning_blob,
+        provisioning_message_config,
+        provisioning_config,
+        args.dm_provisioning_key,
+    )
+
+    cm_virgin = default_otp_state
+    cm_tci = set_tp_mode(cm_virgin, TP_MODE.LCM_TP_MODE_TCI)
+    cm_pci = set_tp_mode(cm_virgin, TP_MODE.LCM_TP_MODE_PCI)
+    dm_tci = apply_provisioning_message(cm_tci, cm_message)
+    dm_pci = apply_provisioning_message(cm_pci, cm_message)
+    se_tci = apply_provisioning_message(dm_tci, dm_message)
+    se_pci = apply_provisioning_message(dm_pci, dm_message)
+    rma_tci = generate_rma_state(se_tci)
+    rma_pci = generate_rma_state(se_pci)
+
+    def _before_state(otp_state: OTP_config, lcs: LCS, tp_mode: TP_MODE) -> BeforeState:
+        return BeforeState(
+            otp_state=otp_state,
+            flash_state=args.flash_image,
+            config=copy.deepcopy(region_defines_config),
+            lcs=lcs,
+            tp_mode=tp_mode,
+            otp_config=copy.deepcopy(otp_config),
+            persistent_data_state=copy.deepcopy(persistent_data_state),
+        )
+
+    _reference_start_states = {
+        LCSState(LCS.LCM_LCS_CM, TP_MODE.LCM_TP_MODE_VIRGIN): _before_state(
+            cm_virgin,
+            LCS.LCM_LCS_CM,
+            TP_MODE.LCM_TP_MODE_VIRGIN,
+        ),
+        LCSState(LCS.LCM_LCS_CM, TP_MODE.LCM_TP_MODE_TCI): _before_state(
+            cm_tci,
+            LCS.LCM_LCS_CM,
+            TP_MODE.LCM_TP_MODE_TCI,
+        ),
+        LCSState(LCS.LCM_LCS_CM, TP_MODE.LCM_TP_MODE_PCI): _before_state(
+            cm_pci,
+            LCS.LCM_LCS_CM,
+            TP_MODE.LCM_TP_MODE_PCI,
+        ),
+        LCSState(LCS.LCM_LCS_DM, TP_MODE.LCM_TP_MODE_TCI): _before_state(
+            dm_tci,
+            LCS.LCM_LCS_DM,
+            TP_MODE.LCM_TP_MODE_TCI,
+        ),
+        LCSState(LCS.LCM_LCS_DM, TP_MODE.LCM_TP_MODE_PCI): _before_state(
+            dm_pci,
+            LCS.LCM_LCS_DM,
+            TP_MODE.LCM_TP_MODE_PCI,
+        ),
+        LCSState(LCS.LCM_LCS_SE, TP_MODE.LCM_TP_MODE_TCI): _before_state(
+            se_tci,
+            LCS.LCM_LCS_SE,
+            TP_MODE.LCM_TP_MODE_TCI,
+        ),
+        LCSState(LCS.LCM_LCS_SE, TP_MODE.LCM_TP_MODE_PCI): _before_state(
+            se_pci,
+            LCS.LCM_LCS_SE,
+            TP_MODE.LCM_TP_MODE_PCI,
+        ),
+        LCSState(LCS.LCM_LCS_RMA, TP_MODE.LCM_TP_MODE_TCI): _before_state(
+            rma_tci,
+            LCS.LCM_LCS_RMA,
+            TP_MODE.LCM_TP_MODE_TCI,
+        ),
+        LCSState(LCS.LCM_LCS_RMA, TP_MODE.LCM_TP_MODE_PCI): _before_state(
+            rma_pci,
+            LCS.LCM_LCS_RMA,
+            TP_MODE.LCM_TP_MODE_PCI,
+        ),
+    }
+
+    return copy.deepcopy(_reference_start_states)
+
+
+def get_otp_state_validation_errors(otp_state: OTP_config, lcs: LCS, tp_mode: TP_MODE) -> list[str]:
+    candidate_states = _source_reference_states_for_validation(lcs, tp_mode)
+    if not candidate_states:
+        raise RuntimeError("Reference start states have not been built for OTP validation")
+
+    best_errors = None
+    for source_lcs, reference_state in candidate_states:
+        errors = _otp_state_validation_errors_against_reference(otp_state, reference_state, source_lcs)
+        if not errors:
+            return []
+        if best_errors is None or len(errors) < len(best_errors):
+            best_errors = errors
+
+    return best_errors or []
+
+
+def describe_otp_state_validation_errors(otp_state: OTP_config, lcs: LCS, tp_mode: TP_MODE) -> str:
+    errors = get_otp_state_validation_errors(otp_state, lcs, tp_mode)
+    if not errors:
+        return ""
+    return "\n" + "\n".join(errors)
+
+
+def is_otp_valid_for_state(otp_state: OTP_config, lcs: LCS, tp_mode: TP_MODE) -> bool:
+    return not get_otp_state_validation_errors(otp_state, lcs, tp_mode)
+
+
+script_description = """
+"""
+def main():
+    import argparse
+
+    parser = argparse.ArgumentParser(allow_abbrev=False,
+                                     formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+                                     description=script_description)
+    parser.add_argument("--log_level", help="log level", required=False, default="ERROR", choices=logging._levelToName.values())
+
+    args = parser.parse_args()
+    logging.getLogger("TF-M").setLevel(args.log_level)
+    logger.addHandler(logging.StreamHandler())
+
+if __name__ == "__main__":
+    exit(main())

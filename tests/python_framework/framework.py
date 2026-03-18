@@ -1,0 +1,907 @@
+#!/usr/bin/python3
+
+#-------------------------------------------------------------------------------
+# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+#-------------------------------------------------------------------------------
+
+import logging
+import os
+import signal
+import inspect
+import re
+
+from dataclasses import dataclass, field
+from typing import Callable
+from rse.otp_config import OTP_config
+from rse.provisioning_config import Provisioning_config
+from rse.provisioning_message_config import Provisioning_message_config
+import test_framework.probe as probe_module
+import test_framework.execution as execution
+from enum import Enum,IntEnum
+from tfm_tools import c_include
+from tfm_tools.c_macro import C_macro
+from tfm_tools.arg_utils import arg_type_bool, arg_type_bytes, arg_type_elf_section, arg_type_input_filepath
+from datetime import timedelta, datetime
+import test_framework.execution as execution_helpers
+from test_framework.helpers import ansi_colors, error_codes as error_code_helpers, otp as otp_helpers, persistent_data as persistent_data_helpers, provisioning as provisioning_helpers
+from test_framework.lcs import LCSState, LCS, TP_MODE, invalid_lcs_states
+
+def _first_existing_path(*candidates: str) -> str:
+    for candidate in candidates:
+        if os.path.exists(candidate):
+            return candidate
+    return candidates[0]
+
+class Result(Enum):
+    TEST_PASSED = "Passed"
+    TEST_FAILED = "Failed"
+    TEST_SKIPPED = "Skipped"
+
+BeforeState = execution.BeforeState
+AfterState = execution.AfterState
+
+@dataclass
+class TestResult:
+    result : Result
+    message : str
+
+class TestAssertionError(AssertionError):
+    def __init__(self, result: TestResult):
+        super().__init__(result.message)
+        self.result = result
+
+class TestTimeoutError(TimeoutError):
+    pass
+
+LCSStatePredicate = Callable[[LCSState], bool]
+TestSetupFunction = Callable[[BeforeState], BeforeState | tuple[BeforeState, object]]
+CompanionFunction = Callable[[object], TestResult]
+ValidateFinalStateFunction = Callable[..., TestResult]
+
+
+def _default_is_lcs_state_valid(_: LCSState) -> bool:
+    return True
+
+
+def _default_setup_test(state: BeforeState) -> BeforeState:
+    return state
+
+
+@dataclass
+class Test:
+    id: str | None = None
+    name: str = ""
+    desc: str | None = None
+    is_lcs_state_valid: LCSStatePredicate = _default_is_lcs_state_valid
+    setup_test: TestSetupFunction = _default_setup_test
+    companion_function: CompanionFunction | None = None
+    validate_final_state: ValidateFinalStateFunction | None = None
+    reset_on_success: bool = False
+    reset_on_failure: bool = False
+    timeout: timedelta = field(default_factory=lambda: timedelta(seconds=5))
+
+@dataclass
+class TestSuite:
+    name: str
+    tests: list[Test] = field(default_factory=list)
+    setup_function: Callable[[], TestResult | None] | None = None
+    teardown_function: Callable[[], TestResult | None] | None = None
+    setup_timeout: timedelta = field(default_factory=lambda: timedelta(seconds=5))
+    teardown_timeout: timedelta = field(default_factory=lambda: timedelta(seconds=5))
+
+
+default_test_suite = TestSuite(name="Default")
+testsuites: list[TestSuite] = [default_test_suite]
+
+def add_tests_to_suite(*tests: Test):
+    default_test_suite.tests.extend(tests)
+
+
+def add_test_suite(test_suite: TestSuite):
+    testsuites.append(test_suite)
+
+
+def _suite_id_component(name: str) -> str:
+    return re.sub(r"[^A-Z0-9]+", "_", name.upper()).strip("_")
+
+
+def _assign_test_ids():
+    for test_suite in testsuites:
+        suite_component = _suite_id_component(test_suite.name)
+        for index, test in enumerate(test_suite.tests, start=1):
+            if test.id is None:
+                test.id = f"RSE_TEST_{suite_component}_{index:04d}"
+
+
+def _validate_test_ids():
+    seen_ids = {}
+    for test_suite in testsuites:
+        for test in test_suite.tests:
+            if test.id is None:
+                raise ValueError(f"Test '{_get_test_name(test)}' in suite '{test_suite.name}' has no test ID")
+
+            previous_suite = seen_ids.get(test.id)
+            if previous_suite is not None:
+                raise ValueError(
+                    f"Duplicate test ID '{test.id}' in suites '{previous_suite}' and '{test_suite.name}'"
+                )
+            seen_ids[test.id] = test_suite.name
+
+def get_probe():
+    return probe_module.get_probe()
+
+
+def get_args():
+    return parsed_args
+
+start_states : dict[LCSState, BeforeState] = {
+}
+parsed_args = None
+
+script_description = """
+"""
+
+_test_timeout_tick_interval = timedelta(seconds=2)
+
+def has_companion_function(test: Test) -> bool:
+    return test.companion_function is not None
+
+def _arm_test_timeout(timeout: timedelta):
+    previous_handler = signal.getsignal(signal.SIGALRM)
+    previous_timer = signal.setitimer(signal.ITIMER_REAL, 0)
+    timeout_remaining = timeout
+    last_timeout_tick = datetime.now()
+    probe = get_probe()
+    was_executing_on_last_timeout_tick = None if probe is None else probe.is_executing()
+
+    def _handle_timeout(signum, frame):
+        nonlocal timeout_remaining
+        nonlocal last_timeout_tick
+        nonlocal was_executing_on_last_timeout_tick
+
+        now = datetime.now()
+        elapsed = now - last_timeout_tick
+        probe = get_probe()
+        is_executing = True if probe is None else probe.is_executing()
+
+        if was_executing_on_last_timeout_tick and is_executing:
+            timeout_remaining -= elapsed
+
+        last_timeout_tick = now
+        was_executing_on_last_timeout_tick = is_executing
+
+        if timeout_remaining <= timedelta():
+            raise TestTimeoutError()
+
+    signal.signal(signal.SIGALRM, _handle_timeout)
+    signal.setitimer(
+        signal.ITIMER_REAL,
+        _test_timeout_tick_interval.total_seconds(),
+        _test_timeout_tick_interval.total_seconds(),
+    )
+    return previous_handler, previous_timer
+
+def _disarm_test_timeout(previous_handler, previous_timer):
+    signal.setitimer(signal.ITIMER_REAL, 0)
+    signal.signal(signal.SIGALRM, previous_handler)
+    if previous_timer != (0.0, 0.0):
+        signal.setitimer(signal.ITIMER_REAL, previous_timer[0], previous_timer[1])
+
+def _timeout_test_result(test: Test) -> TestResult:
+    return TestResult(Result.TEST_FAILED, f"Timed out after {test.timeout}")
+
+
+def _combine_test_results(companion_result: TestResult, validate_result: TestResult) -> TestResult:
+    if companion_result.result == Result.TEST_FAILED or validate_result.result == Result.TEST_FAILED:
+        messages = []
+        if companion_result.message:
+            messages.append(f"Companion phase: {companion_result.message}")
+        if validate_result.message:
+            messages.append(f"Final-state validation: {validate_result.message}")
+        return TestResult(Result.TEST_FAILED, "; ".join(messages))
+
+    if companion_result.result == Result.TEST_SKIPPED or validate_result.result == Result.TEST_SKIPPED:
+        messages = []
+        if companion_result.message:
+            messages.append(f"Companion phase: {companion_result.message}")
+        if validate_result.message:
+            messages.append(f"Final-state validation: {validate_result.message}")
+        return TestResult(Result.TEST_SKIPPED, "; ".join(messages))
+
+    return validate_result if validate_result.message else companion_result
+
+def _run_test_with_timeout(test: Test, func, timeout: timedelta):
+    previous_handler, previous_timer = _arm_test_timeout(timeout)
+    try:
+        return func()
+    finally:
+        _disarm_test_timeout(previous_handler, previous_timer)
+
+
+def _split_setup_test_result(
+    test: Test,
+    setup_result: BeforeState | tuple[BeforeState, object],
+) -> tuple[BeforeState, object | None]:
+    expects_test_state = has_companion_function(test)
+
+    if isinstance(setup_result, tuple):
+        if len(setup_result) != 2:
+            raise ValueError("setup_test() must return BeforeState or (BeforeState, TestState)")
+
+        if not expects_test_state:
+            raise ValueError("setup_test() must not return TestState when companion_function is not set")
+
+        return setup_result
+
+    if expects_test_state:
+        raise ValueError("setup_test() must return (BeforeState, TestState) when companion_function is set")
+
+    return setup_result, None
+
+
+def _run_validate_final_state(
+    validate_final_state: ValidateFinalStateFunction,
+    after_state: AfterState,
+    test_state: object | None,
+) -> TestResult:
+    try:
+        parameters = inspect.signature(validate_final_state).parameters.values()
+    except (TypeError, ValueError):
+        return validate_final_state(after_state, test_state)
+
+    if any(parameter.kind == inspect.Parameter.VAR_POSITIONAL for parameter in parameters):
+        return validate_final_state(after_state, test_state)
+
+    positional_parameters = [
+        parameter for parameter in parameters
+        if parameter.kind in (
+            inspect.Parameter.POSITIONAL_ONLY,
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        )
+    ]
+    if len(positional_parameters) >= 2:
+        return validate_final_state(after_state, test_state)
+
+    return validate_final_state(after_state)
+
+
+def _run_suite_hook(test_suite: TestSuite, hook_name: str) -> TestResult:
+    hook = getattr(test_suite, f"{hook_name}_function")
+    if hook is None:
+        return TestResult(Result.TEST_PASSED, "")
+
+    timeout = getattr(test_suite, f"{hook_name}_timeout")
+    print(ansi_colors.normal(f"> {hook_name.capitalize()} test suite '{test_suite.name}'"))
+
+    try:
+        result = _run_test_with_timeout(test_suite, hook, timeout)
+    except TestAssertionError as e:
+        result = e.result
+    except TestTimeoutError:
+        result = TestResult(Result.TEST_FAILED, f"Test suite {hook_name} timed out after {timeout}")
+
+    if result is None:
+        return TestResult(Result.TEST_PASSED, "")
+
+    if result.result == Result.TEST_PASSED:
+        return result
+
+    if result.result == Result.TEST_SKIPPED:
+        return result
+
+    message = f"Test suite {hook_name} failed"
+    if result.message:
+        message += f": {result.message}"
+
+    return TestResult(Result.TEST_FAILED, message)
+
+def _get_test_name(test: Test) -> str:
+    return getattr(test, "name", test.__class__.__name__)
+
+def _get_test_description(test: Test) -> str | None:
+    return getattr(test, "desc", None)
+
+
+def _get_test_id(test: Test) -> str:
+    return test.id or _get_test_name(test)
+
+
+def _get_restart_timeout(timeout: timedelta, current_probe) -> timedelta:
+    if current_probe is None:
+        return timeout
+
+    return timeout + getattr(current_probe, "setup_time", timedelta())
+
+
+def _persistent_data_state_differs(requested_state: BeforeState, running_state: BeforeState | None) -> bool:
+    if running_state is None:
+        return requested_state.persistent_data_state is not None
+
+    return requested_state.persistent_data_state != running_state.persistent_data_state
+
+def _log_test_start(test: Test):
+    message = f"> Executing '{_get_test_name(test)}' ({_get_test_id(test)})"
+    description = _get_test_description(test)
+    if description:
+        message += f"\n  Description: '{description}'"
+    print(ansi_colors.normal(message))
+
+def _log_test_result(test: Test, result: TestResult):
+    test_name = f"{_get_test_name(test)} ({_get_test_id(test)})"
+    if result.message:
+        match result.result:
+            case Result.TEST_PASSED:
+                print(ansi_colors.green(f"  {result.message}"))
+            case Result.TEST_SKIPPED:
+                print(ansi_colors.yellow(f"  {result.message}"))
+            case _:
+                print(ansi_colors.red(f"  {result.message}"))
+
+    status_text = {
+        Result.TEST_PASSED: "PASSED!",
+        Result.TEST_FAILED: "FAILED!",
+        Result.TEST_SKIPPED: "SKIPPED!",
+    }[result.result]
+    colorize = {
+        Result.TEST_PASSED: ansi_colors.green,
+        Result.TEST_FAILED: ansi_colors.red,
+        Result.TEST_SKIPPED: ansi_colors.yellow,
+    }[result.result]
+    print(colorize(f"  TEST: {test_name} - {status_text}"))
+
+
+def _color_summary_field(text: str, colorize, enabled: bool = True) -> str:
+    return colorize(text) if enabled else text
+
+
+def _log_summary(context: str, total_tests: int, executed_tests: int, passed_tests: int,
+                 skipped_tests: int, failed_tests: int):
+    print(ansi_colors.yellow(f"{context}:"))
+    print(
+        "Test Summary: "
+        f"{total_tests} Tests, "
+        f"{executed_tests} Executed, "
+        f"{ansi_colors.green(f'{passed_tests} Passed')}, "
+        f"{_color_summary_field(f'{skipped_tests} Skipped', ansi_colors.yellow, skipped_tests != 0)}, "
+        f"{_color_summary_field(f'{failed_tests} Failed', ansi_colors.red, failed_tests != 0)}."
+    )
+
+    if failed_tests != 0:
+        result = ansi_colors.red("FAILED")
+    elif passed_tests == 0 and skipped_tests != 0:
+        result = ansi_colors.yellow("SKIPPED")
+    else:
+        result = ansi_colors.green("PASSED")
+
+    print(f"Test Result: {result}")
+
+
+def _load_otp_config(args) -> OTP_config:
+    if args.otp_config_file and os.path.isfile(args.otp_config_file):
+        return OTP_config.from_config_file(args.otp_config_file)
+
+    return OTP_config.from_h_file(
+        args.rse_otp_layout_h_file,
+        args.compile_compiler,
+        args.compile_includes,
+        args.compile_defines,
+    )
+
+
+def _load_region_defines_config(args) -> C_macro:
+    return C_macro.from_h_file(args.region_defs_config_h_file, args.compile_includes, args.compile_defines)
+
+
+def _load_provisioning_configs(args) -> tuple[Provisioning_message_config, Provisioning_config]:
+    provisioning_message_config = Provisioning_message_config.from_h_file(
+        args.rse_provisioning_message_h_file,
+        args.compile_compiler,
+        args.compile_includes,
+        args.compile_defines,
+    )
+    provisioning_config = Provisioning_config.from_h_file(
+        args.rse_provisioning_layout_h_file,
+        args.rse_rotpk_policy_h_file,
+        args.compile_compiler,
+        args.compile_includes,
+        args.compile_defines,
+    )
+
+    return provisioning_message_config, provisioning_config
+
+
+def _load_persistent_data_state(args, region_defines_config):
+    return persistent_data_helpers.create_persistent_data_state(
+        args.rse_persistent_data_layout_h_file,
+        args.config_tfm_target_h_file,
+        args.compile_compiler,
+        args.compile_includes,
+        args.compile_defines,
+        region_defines_config,
+    )
+
+
+def _load_compile_metadata(args) -> tuple[str, list[str], list[str]]:
+    compiler = c_include.get_compiler(args.compile_commands_file, "otp_lcm.c")
+    includes = c_include.get_includes(args.compile_commands_file, "otp_lcm.c")
+    defines = [
+        define.replace('\\"', '"')
+        for define in c_include.get_defines(args.compile_commands_file, "otp_lcm.c")
+    ]
+    return compiler, includes, defines
+
+
+def _resolve_header_from_compile_includes(
+    compile_commands_file: str,
+    header_name: str,
+    fallback_path: str,
+) -> str:
+    if compile_commands_file and os.path.isfile(compile_commands_file):
+        try:
+            for include_dir in c_include.get_includes(compile_commands_file, "otp_lcm.c"):
+                candidate = os.path.join(include_dir, header_name)
+                if os.path.isfile(candidate):
+                    return candidate
+        except (IndexError, FileNotFoundError):
+            pass
+
+    return fallback_path
+
+
+def _build_start_states(
+    args,
+    default_otp_state: OTP_config,
+    otp_config: OTP_config,
+    persistent_data_state,
+    provisioning_message_config: Provisioning_message_config,
+    provisioning_config: Provisioning_config,
+    region_defines_config: C_macro,
+) -> dict[LCSState, BeforeState]:
+    return otp_helpers.build_start_states(
+        args,
+        default_otp_state,
+        otp_config,
+        persistent_data_state,
+        provisioning_message_config,
+        provisioning_config,
+        region_defines_config,
+    )
+
+
+def _filter_start_states(
+    available_start_states: dict[LCSState, BeforeState],
+    args,
+) -> dict[LCSState, BeforeState]:
+    return {
+        lcs_state: before_state
+        for lcs_state, before_state in available_start_states.items()
+        if (args.lcs is None or lcs_state.lcs.name == args.lcs)
+        and (args.tp_mode is None or lcs_state.tp_mode.name == args.tp_mode)
+    }
+
+def run_test(
+    test: Test,
+    test_suite: TestSuite,
+    base_state: BeforeState,
+    execution_context: execution_helpers.ExecutionContext | None,
+    running_state: BeforeState,
+    pending_reset: bool,
+    suite_setup_pending: bool,
+    args,
+    requires_probe: bool,
+    current_probe,
+) -> tuple[TestResult, execution_helpers.ExecutionContext | None, BeforeState, bool, bool]:
+    timeout = test.timeout
+    requested_state, test_state = _split_setup_test_result(test, test.setup_test(base_state))
+    crashed_after_state = None
+    current_execution_state = None
+    timed_out = False
+    execution_restarted = False
+
+    if execution_context is not None:
+        execution_helpers.set_execution_timeout(execution_context, timeout)
+        crashed_after_state = execution_helpers.poll_execution_ctx(execution_context, AfterState)
+        if crashed_after_state is None:
+            if current_probe is not None:
+                current_execution_state = execution_helpers.get_current_state(execution_context, AfterState)
+            else:
+                current_execution_state = running_state
+
+    can_reuse_execution = (
+        execution_context is not None
+        and crashed_after_state is None
+        and requested_state == current_execution_state
+        and not _persistent_data_state_differs(requested_state, running_state)
+    )
+
+    if not can_reuse_execution:
+        if execution_context is not None and crashed_after_state is None:
+            execution_helpers.terminate_execution(execution_context, AfterState)
+
+        execution_context = execution_helpers.start_execution(
+            requested_state,
+            probe_args=args,
+            timeout=_get_restart_timeout(timeout, current_probe),
+        )
+        running_state = requested_state
+        pending_reset = False
+        execution_restarted = True
+    elif pending_reset:
+        if current_probe and requested_state == current_execution_state:
+            try:
+                current_probe.trigger_reset(probe_module.ResetType.POR)
+                execution_helpers.set_execution_timeout(
+                    execution_context,
+                    _get_restart_timeout(timeout, current_probe),
+                )
+            except NotImplementedError:
+                execution_helpers.terminate_execution(execution_context, AfterState)
+                execution_context = execution_helpers.start_execution(
+                    requested_state,
+                    probe_args=args,
+                    timeout=_get_restart_timeout(timeout, current_probe),
+                )
+                running_state = requested_state
+            execution_restarted = True
+        else:
+            execution_helpers.terminate_execution(execution_context, AfterState)
+            execution_context = execution_helpers.start_execution(
+                requested_state,
+                probe_args=args,
+                timeout=_get_restart_timeout(timeout, current_probe),
+            )
+            running_state = requested_state
+            execution_restarted = True
+        pending_reset = False
+
+    if suite_setup_pending or execution_restarted:
+        setup_result = _run_suite_hook(test_suite, "setup")
+        if setup_result.result != Result.TEST_PASSED:
+            if execution_context is not None and current_probe is None:
+                execution_helpers.terminate_execution(execution_context, AfterState)
+                execution_context = None
+            return setup_result, execution_context, running_state, pending_reset, False
+
+    if has_companion_function(test):
+        try:
+            companion_result = _run_test_with_timeout(
+                test,
+                lambda: test.companion_function(test_state),
+                timeout,
+            )
+        except TestAssertionError as e:
+            companion_result = e.result
+        except TestTimeoutError:
+            companion_result = _timeout_test_result(test)
+            timed_out = True
+
+        if timed_out or companion_result.result != Result.TEST_PASSED:
+            result = companion_result
+        elif test.validate_final_state is not None:
+            after_state = execution_helpers.get_current_state(execution_context, AfterState)
+            try:
+                validate_result = _run_test_with_timeout(
+                    test,
+                    lambda: _run_validate_final_state(test.validate_final_state, after_state, test_state),
+                    timeout,
+                )
+            except TestAssertionError as e:
+                validate_result = e.result
+            except TestTimeoutError:
+                validate_result = _timeout_test_result(test)
+                timed_out = True
+
+            result = _combine_test_results(companion_result, validate_result)
+        else:
+            result = companion_result
+    else:
+        after_state = execution_helpers.wait_for_finish_execution(execution_context, AfterState)
+        execution_context = None
+        if after_state.timed_out:
+            result = _timeout_test_result(test)
+            timed_out = True
+        else:
+            result = _run_validate_final_state(test.validate_final_state, after_state, test_state)
+
+    if timed_out and execution_context is not None and current_probe is None:
+        execution_helpers.terminate_execution(execution_context, AfterState)
+        execution_context = None
+
+    if execution_context is not None:
+        if timed_out:
+            pending_reset = current_probe is not None
+        elif result.result == Result.TEST_PASSED:
+            pending_reset = test.reset_on_success
+        elif result.result == Result.TEST_FAILED:
+            pending_reset = test.reset_on_failure
+        else:
+            pending_reset = False
+    else:
+        pending_reset = False
+
+    return result, execution_context, running_state, pending_reset, False
+
+def main(requires_probe : bool = False):
+    import argparse
+    global parsed_args
+
+    _assign_test_ids()
+    _validate_test_ids()
+    available_test_ids = [
+        test.id
+        for test_suite in testsuites
+        for test in test_suite.tests
+        if test.id is not None
+    ]
+
+    default_source_dir = os.path.realpath(os.environ.get("SOURCE_DIR", "/workspace"))
+    default_build_dir = os.path.realpath(os.environ.get("BUILD_DIR",
+                                                        os.path.join(default_source_dir,
+                                                                     "build")))
+    default_compile_commands = _first_existing_path(
+        os.path.join(default_build_dir, "compile_commands.json"),
+        os.path.join(default_build_dir, "build-spe", "compile_commands.json"),
+        os.path.join(default_source_dir, "build", "compile_commands.json"),
+        os.path.join(default_source_dir, "build", "build-spe", "compile_commands.json"),
+    )
+    default_cmake_cache = _first_existing_path(
+        os.path.join(default_build_dir, "build-spe", "CMakeCache.txt"),
+        os.path.join(default_build_dir, "CMakeCache.txt"),
+        os.path.join(default_source_dir, "build", "build-spe", "CMakeCache.txt"),
+        os.path.join(default_source_dir, "build", "CMakeCache.txt"),
+    )
+    default_otp_config_file = _first_existing_path(
+        os.path.join(default_build_dir, "api_ns", "platform", "config", "otp_config.pickle"),
+        os.path.join(default_build_dir, "build-spe", "platform", "config", "otp_config.pickle"),
+        os.path.join(default_source_dir, "build", "api_ns", "platform", "config", "otp_config.pickle"),
+        os.path.join(default_source_dir, "build", "build-spe", "platform", "config", "otp_config.pickle"),
+    )
+    default_error_code_csv_file = _first_existing_path(
+        os.path.join(default_build_dir, "api_ns", "platform", "config", "error_codes_mapping.csv"),
+        os.path.join(default_build_dir, "build-spe", "platform", "target", "common", "common", "config",
+                     "error_codes_mapping.csv"),
+        os.path.join(default_source_dir, "build", "api_ns", "platform", "config", "error_codes_mapping.csv"),
+        os.path.join(default_source_dir, "build", "build-spe", "platform", "target", "common", "common",
+                     "config", "error_codes_mapping.csv"),
+    )
+
+    parser = argparse.ArgumentParser(allow_abbrev=False,
+                                     formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+                                     description=script_description)
+    parser.add_argument("--log_level", help="log level", required=False, default="WARNING", choices=logging._levelToName.values())
+    parser.add_argument("--lcs", required=False, choices=[lcs.name for lcs in LCS],
+                        help="Only run tests for the selected LCS")
+    parser.add_argument("--tp_mode", required=False, choices=[tp_mode.name for tp_mode in TP_MODE],
+                        help="Only run tests for the selected TP mode")
+    parser.add_argument("--test_id", required=False, choices=available_test_ids,
+                        help="Only run the selected test case ID")
+    parser.add_argument("--gdb", action="store_true",
+                        help="Use scripts/gdb.sh and always show FVP output")
+    parser.add_argument("--flash_image", type=arg_type_bytes,
+                        default=os.path.join(default_build_dir, "bin", "flash.bin"))
+    parser.add_argument("--otp_image", type=arg_type_bytes, required=False, default=bytes(16384))
+    parser.add_argument("--otp_config_file",
+                        required=False,
+                        default=default_otp_config_file)
+    parser.add_argument("--error_code_csv_file",
+                        required=False,
+                        default=default_error_code_csv_file)
+    parser.add_argument("--compile_commands_file",
+                        required=False,
+                        default=default_compile_commands)
+    parser.add_argument("--cmake_cache_file",
+                        required=False,
+                        default=default_cmake_cache)
+    parser.add_argument("--rse_otp_layout_h_file",
+                        required=False,
+                        default=os.path.join(default_source_dir,
+                                             "platform", "ext", "target", "arm", "rse", "common",
+                                             "rse_otp_layout.h"))
+    parser.add_argument("--rse_provisioning_message_h_file",
+                        required=False,
+                        default=os.path.join(default_source_dir,
+                                             "platform", "ext", "target", "arm", "rse", "common",
+                                             "rse_provisioning_message.h"))
+    parser.add_argument("--rse_provisioning_layout_h_file",
+                        required=False,
+                        default=os.path.join(default_source_dir,
+                                             "platform", "ext", "target", "arm", "rse", "common",
+                                             "provisioning", "rse_provisioning_values.h"))
+    parser.add_argument("--rse_rotpk_policy_h_file",
+                        required=False,
+                        default=os.path.join(default_source_dir,
+                                             "platform", "ext", "target", "arm", "rse", "common",
+                                             "rse_rotpk_policy.h"))
+    parser.add_argument("--rse_persistent_data_layout_h_file",
+                        required=False,
+                        default=os.path.join(default_source_dir,
+                                             "tests", "python_framework", "rse_persistent_data_layout.h"))
+    parser.add_argument("--config_tfm_target_h_file",
+                        required=False,
+                        default=_resolve_header_from_compile_includes(
+                            default_compile_commands,
+                            "config_tfm_target.h",
+                            os.path.join(default_source_dir,
+                                         "platform", "ext", "target", "arm", "rse", "common",
+                                         "config_tfm_target.h"),
+                        ))
+    parser.add_argument("--region_defs_config_h_file",
+                        required=False,
+                        default=os.path.join(default_source_dir,
+                                             "platform", "include", "tfm_boot_measurement.h"))
+    parser.add_argument("--cm_provisioning_blob",
+                        type=arg_type_input_filepath,
+                        required=False,
+                        default=os.path.join(default_build_dir, "bin", "provisioning", "cm_provisioning_0_message.bin"))
+    parser.add_argument("--dm_provisioning_blob",
+                        type=arg_type_input_filepath,
+                        required=False,
+                        default=os.path.join(default_build_dir, "bin", "provisioning", "dm_provisioning_0_message.bin"))
+    parser.add_argument("--cm_provisioning_key",
+                        type=arg_type_bytes,
+                        required=False,
+                        default=os.path.join(default_build_dir, "bin", "keys", "kprov_cm.bin"))
+    parser.add_argument("--dm_provisioning_key",
+                        type=arg_type_bytes,
+                        required=False,
+                        default=os.path.join(default_build_dir, "bin", "keys", "kprov_dm.bin"))
+
+    if (requires_probe):
+        current_probe = probe_module.probe_from_argument_parser(parser)
+        probe_module.set_probe(current_probe)
+    else:
+        current_probe = None
+
+    args = parser.parse_args()
+    parsed_args = args
+    logging.basicConfig(level=args.log_level, force=True)
+    error_code_helpers.set_error_code_csv_path(args.error_code_csv_file)
+    execution.set_use_gdb_script(args.gdb)
+    execution.set_show_fvp_output(args.gdb or logging.getLogger().isEnabledFor(logging.DEBUG))
+    args.compile_compiler, args.compile_includes, args.compile_defines = _load_compile_metadata(args)
+    otp_config = _load_otp_config(args)
+    execution.set_otp_config_template(otp_config)
+    region_defines_config = _load_region_defines_config(args)
+    persistent_data_state = _load_persistent_data_state(args, region_defines_config)
+    provisioning_message_config, provisioning_config = _load_provisioning_configs(args)
+    args.provisioning_cmake_cache = provisioning_helpers.load_cmake_cache(args.cmake_cache_file)
+    args.provisioning_message_config = provisioning_message_config
+    args.provisioning_config = provisioning_config
+    with open(args.cm_provisioning_blob, "rb") as cm_blob_file:
+        args.cm_provisioning_blob = provisioning_helpers.load_provisioning_blob(
+            cm_blob_file.read(),
+            provisioning_message_config,
+        )
+    with open(args.dm_provisioning_blob, "rb") as dm_blob_file:
+        args.dm_provisioning_blob = provisioning_helpers.load_provisioning_blob(
+            dm_blob_file.read(),
+            provisioning_message_config,
+        )
+
+    default_otp_state = execution.otp_config_from_bytes(args.otp_image)
+
+    start_states.clear()
+    start_states.update(
+        _filter_start_states(
+            _build_start_states(
+                args,
+                default_otp_state,
+                otp_config,
+                persistent_data_state,
+                provisioning_message_config,
+                provisioning_config,
+                region_defines_config,
+            ),
+            args,
+        )
+    )
+
+
+    failed_tests = 0
+    executed_tests = 0
+    passed_tests = 0
+    skipped_tests = 0
+
+    for lcs_state in start_states.keys():
+        for test_suite in testsuites:
+            suite_tests = [
+                test for test in test_suite.tests
+                if test.is_lcs_state_valid(lcs_state)
+                and (args.test_id is None or test.id == args.test_id)
+            ]
+            if not suite_tests:
+                continue
+
+            suite_executed_tests = 0
+            suite_failed_tests = 0
+            suite_passed_tests = 0
+            suite_skipped_tests = 0
+
+            print(
+                ansi_colors.yellow(
+                    "Running Test Suite {} ({}/{})...".format(
+                        test_suite.name,
+                        lcs_state.lcs.name,
+                        lcs_state.tp_mode.name,
+                    )
+                )
+            )
+
+            base_state = start_states[lcs_state]
+            running_state = base_state
+            execution_context = execution_helpers.start_execution(base_state, probe_args=args)
+            pending_reset = False
+            suite_setup_pending = True
+
+            try:
+                for t in suite_tests:
+                    executed_tests += 1
+                    suite_executed_tests += 1
+                    _log_test_start(t)
+
+                    result, execution_context, running_state, pending_reset, _ = run_test(
+                        t,
+                        test_suite,
+                        base_state,
+                        execution_context,
+                        running_state,
+                        pending_reset,
+                        suite_setup_pending,
+                        args,
+                        requires_probe,
+                        current_probe,
+                    )
+
+                    suite_setup_pending = pending_reset or execution_context is None
+
+                    _log_test_result(t, result)
+                    if result.result == Result.TEST_FAILED:
+                        failed_tests += 1
+                        suite_failed_tests += 1
+                    elif result.result == Result.TEST_PASSED:
+                        passed_tests += 1
+                        suite_passed_tests += 1
+                    elif result.result == Result.TEST_SKIPPED:
+                        skipped_tests += 1
+                        suite_skipped_tests += 1
+
+                teardown_result = _run_suite_hook(test_suite, "teardown")
+                if teardown_result.result == Result.TEST_FAILED:
+                    failed_tests += 1
+                    suite_failed_tests += 1
+                    print(ansi_colors.red(f"  {teardown_result.message}"))
+            except Exception as e:
+                if execution_context is not None:
+                    execution_helpers.terminate_execution(execution_context, AfterState)
+                raise(e)
+            finally:
+                if execution_context is not None:
+                    execution_helpers.terminate_execution(execution_context, AfterState)
+
+            _log_summary(
+                context=f"Test suite '{test_suite.name}' complete",
+                total_tests=len(suite_tests),
+                executed_tests=suite_executed_tests,
+                passed_tests=suite_passed_tests,
+                skipped_tests=suite_skipped_tests,
+                failed_tests=suite_failed_tests,
+            )
+
+    if executed_tests == 0:
+        logging.warning("No tests were executed")
+        return 1
+
+    _log_summary(
+        context="All tests complete",
+        total_tests=executed_tests,
+        executed_tests=executed_tests,
+        passed_tests=passed_tests,
+        skipped_tests=skipped_tests,
+        failed_tests=failed_tests,
+    )
+
+    return 1 if failed_tests else 0
+
+if __name__ == "__main__":
+    exit(main(True))

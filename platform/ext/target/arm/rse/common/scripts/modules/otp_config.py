@@ -128,6 +128,11 @@ class OTP_config:
             size = getattr(self.header, "{}_area_info".format(r)).size.get_value()
 
             if (offset and size):
-                b[offset:offset + size] = getattr(self, r).to_bytes()
+                region_bytes = getattr(self, r).to_bytes()
+                if len(region_bytes) < size:
+                    region_bytes += bytes(size - len(region_bytes))
+                else:
+                    region_bytes = region_bytes[:size]
+                b[offset:offset + size] = region_bytes
 
         return b

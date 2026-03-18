@@ -11,6 +11,8 @@ then
     ${SOURCE_DIR}/scripts/build.sh $@
 fi
 
+set_default RUN_DIR "${BUILD_DIR}/run"
+set_default UART_LOG_DIR "${RUN_DIR}/uart"
 set_default RUN_PLATFORM fvp
 
 if test -e "${PLATFORM_DIR}/run/${RUN_PLATFORM}.sh"

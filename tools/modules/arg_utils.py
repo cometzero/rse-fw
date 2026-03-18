@@ -129,7 +129,6 @@ def arg_type_elf_section(section_name : str):
     return lambda x: _arg_type_elf_section(x, section_name)
 
 def arg_type_elf(arg : str) -> bytes:
-
         return {"code": code_section.data(), "data": data_section.data() if data_section else None}
 
 def arg_type_input_filepath(arg : str) -> str:
@@ -184,9 +183,12 @@ def arg_type_curve(arg : str):
 def arg_type_bool(arg : str):
     larg = arg.lower()
 
-    assert larg in ["true", "false", "on", "off"], "Invalid boolean value {}".format(arg)
+    if larg in ["1", "true", "yes", "y", "on"]:
+        return True
+    if larg in ["0", "false", "no", "n", "off"]:
+        return False
 
-    return larg in ["true", "on"]
+    raise ValueError("Invalid boolean value {}".format(arg))
 
 def pre_parse_args(parser : argparse.ArgumentParser,
                    name : str,
