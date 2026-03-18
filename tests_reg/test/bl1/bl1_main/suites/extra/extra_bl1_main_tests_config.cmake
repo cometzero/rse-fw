@@ -5,7 +5,7 @@
 #
 #-------------------------------------------------------------------------------
 
-########################## load extra BL1_1 test suites source #################
+########################## load extra BL1_main test suites source #################
 
 # load source
 get_filename_component(EXTRA_BL1_MAIN_TEST_SUITE_NAME

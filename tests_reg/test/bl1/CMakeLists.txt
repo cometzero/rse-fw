@@ -12,4 +12,3 @@ if(NOT BL1)
 endif()
 
 add_subdirectory(bl1_main)
-add_subdirectory(bl1_2)

@@ -1,5 +1,5 @@
 #-------------------------------------------------------------------------------
-# Copyright (c) 2023, Arm Limited. All rights reserved.
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
@@ -13,7 +13,7 @@ cmake_minimum_required(VERSION 3.21)
 # Put the check here before secure regression tests start.
 include(${CMAKE_CURRENT_LIST_DIR}/../config/check_config.cmake)
 
-if(TFM_S_REG_TEST OR TEST_BL2 OR TEST_BL1_2 OR TEST_BL1_MAIN)
+if(TFM_S_REG_TEST OR TEST_BL2 OR TEST_BL1_MAIN)
     # In secure build, if a service/test looks for top-level directories, it will be a very long path.
     # Define variables of top-level directories to shorten the long paths.
     # Regresstion test directory
@@ -36,7 +36,7 @@ if(TEST_BL2)
     add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../bl2 ${CMAKE_CURRENT_BINARY_DIR}/bl2)
 endif()
 
-if(TEST_BL1_2 OR TEST_BL1_MAIN)
+if(TEST_BL1_MAIN)
     add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../bl1 ${CMAKE_CURRENT_BINARY_DIR}/bl1)
 endif()
 
