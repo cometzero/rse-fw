@@ -69,7 +69,7 @@ def parse_args(args : argparse.Namespace,
 
     return out
 
-def sign_then_encrypt_data(data : bytes,
+def encrypt_then_sign_data(data : bytes,
                            sign_and_encrypt_alg : str = None,
                            aad : bytes = bytes(0),
                            **kwargs,
@@ -78,7 +78,7 @@ def sign_then_encrypt_data(data : bytes,
         return combined_algs[sign_and_encrypt_alg](data=data, aad=aad, **kwargs)
     else:
         iv, ciphertext = encrypt_data.encrypt_data(data=data, **kwargs)
-        return iv, ciphertext, sign_data.sign_data(data=aad + data, **kwargs)
+        return iv, ciphertext, sign_data.sign_data(data=aad + ciphertext, **kwargs)
 
 def main():
     import argparse

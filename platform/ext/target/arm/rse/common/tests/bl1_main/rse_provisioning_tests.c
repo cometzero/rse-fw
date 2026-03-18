@@ -289,7 +289,7 @@ static enum tfm_plat_err_t setup_correct_key(bool is_cm)
     return rse_setup_provisioning_key(label, label_len, NULL, 0);
 }
 
-static enum tfm_plat_err_t aes_sign_encrypt_test_image(cc3xx_aes_mode_t mode,
+static enum tfm_plat_err_t aes_encrypt_sign_test_image(cc3xx_aes_mode_t mode,
                                                        enum rse_kmu_slot_id_t key,
                                                        struct rse_provisioning_message_blob_t *blob)
 {
@@ -471,18 +471,18 @@ ecdsa_initialise_key_data(struct rse_provisioning_ecdsa_gen_key_data_t *data)
 }
 
 static enum tfm_plat_err_t
-ecdsa_sign_then_encrypt_test_image(const uint32_t *private_key, size_t private_key_len,
+ecdsa_encrypt_then_sign_test_image(const uint32_t *private_key, size_t private_key_len,
                                    enum rse_kmu_slot_id_t key,
                                    struct rse_provisioning_message_blob_t *blob)
 {
     enum tfm_plat_err_t err;
 
-    err = ecdsa_sign_test_image(&blob->header, private_key, private_key_len);
+    err = aes_encrypt_sign_test_image(CC3XX_AES_MODE_CTR, key, blob);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
 
-    return aes_sign_encrypt_test_image(CC3XX_AES_MODE_CTR, key, blob);
+    return ecdsa_sign_test_image(&blob->header, private_key, private_key_len);
 }
 
 static void
@@ -622,10 +622,10 @@ init_test_image_sign_random_key(struct rse_provisioning_message_blob_t *blob,
 
     switch (signature_config) {
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_KRTL_DERIVATIVE:
-        return aes_sign_encrypt_test_image(CC3XX_AES_MODE_CCM, RSE_KMU_SLOT_PROVISIONING_KEY, blob);
+        return aes_encrypt_sign_test_image(CC3XX_AES_MODE_CCM, RSE_KMU_SLOT_PROVISIONING_KEY, blob);
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_IN_ROM:
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_NOT_IN_ROM:
-        return ecdsa_sign_then_encrypt_test_image(ecdsa_data->private_key,
+        return ecdsa_encrypt_then_sign_test_image(ecdsa_data->private_key,
                                                   ecdsa_data->private_key_len,
                                                   RSE_KMU_SLOT_PROVISIONING_KEY, blob);
     default:
@@ -701,9 +701,13 @@ void rse_bl1_provisioning_test_0002(struct test_result_t *ret)
 
     for (int idx = 0; idx < ARRAY_SIZE(corruption_ptrs); idx++) {
         for (int signature_idx = 0; signature_idx < ARRAY_SIZE(signature_config); signature_idx++) {
+            size_t original_msg_size;
+
             TEST_SETUP(init_test_image_sign_random_key(test_blob, &ecdsa_public_key_data,
                                                        signature_config[signature_idx], CODE_SIZE,
                                                        DATA_SIZE, SECRET_VALUES_SIZE, false, true));
+
+            original_msg_size = get_blob_size(test_blob);
 
             *(uint32_t *)corruption_ptrs[idx] ^= 0xDEADBEEF;
 
@@ -714,7 +718,7 @@ void rse_bl1_provisioning_test_0002(struct test_result_t *ret)
                      ARRAY_SIZE(corruption_ptrs));
 
             FIH_CALL(validate_and_unpack_message, plat_err, &test_blob->header,
-                     test_blob->code_and_data_and_secret_values, get_blob_size(test_blob),
+                     test_blob->code_and_data_and_secret_values, original_msg_size,
                      (void *)blob_code_buffer, sizeof(blob_code_buffer),
                      (void *)blob_data_buffer, sizeof(blob_data_buffer),
                      (void *)blob_secret_values_buffer, sizeof(blob_secret_values_buffer),
@@ -1161,15 +1165,15 @@ create_complete_signed_blob(struct rse_provisioning_message_blob_t *blob,
 
     switch (signature_config) {
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_KRTL_DERIVATIVE:
-        return aes_sign_encrypt_test_image(CC3XX_AES_MODE_CCM, RSE_KMU_SLOT_PROVISIONING_KEY, blob);
+        return aes_encrypt_sign_test_image(CC3XX_AES_MODE_CCM, RSE_KMU_SLOT_PROVISIONING_KEY, blob);
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_NOT_IN_ROM:
         memcpy(blob->header.public_key, key_data->public_key_x, key_data->public_key_x_len);
         memcpy(blob->header.public_key + key_data->public_key_x_len, key_data->public_key_y,
                key_data->public_key_y_len);
-        return ecdsa_sign_then_encrypt_test_image(key_data->private_key, key_data->private_key_len,
+        return ecdsa_encrypt_then_sign_test_image(key_data->private_key, key_data->private_key_len,
                                                   RSE_KMU_SLOT_PROVISIONING_KEY, blob);
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_IN_ROM:
-        return ecdsa_sign_then_encrypt_test_image(key_data->private_key,
+        return ecdsa_encrypt_then_sign_test_image(key_data->private_key,
                                                   key_data->private_key_len,
                                                   RSE_KMU_SLOT_PROVISIONING_KEY, blob);
     default:

@@ -53,7 +53,7 @@ bl1_1_create_provisioning_bundle = "bl1.create_provisioning_bundle:main"
 
 c_include = "tfm_tools.c_include:main"
 c_macro = "tfm_tools.c_macro:main"
-sign_then_encrypt_data = "tfm_tools.sign_then_encrypt_data:main"
+encrypt_then_sign_data = "tfm_tools.encrypt_then_sign_data:main"
 sign_data = "tfm_tools.sign_data:main"
 encrypt_data = "tfm_tools.encrypt_data:main"
 c_struct = "tfm_tools.c_struct:main"

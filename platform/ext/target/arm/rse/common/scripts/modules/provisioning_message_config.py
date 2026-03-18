@@ -10,7 +10,7 @@ from tfm_tools.c_struct import C_struct, C_enum
 from tfm_tools.c_macro import C_macro
 from tfm_tools import c_include
 from tfm_tools import arg_utils
-from tfm_tools import sign_then_encrypt_data
+from tfm_tools import encrypt_then_sign_data
 from tfm_tools import sign_data
 import pickle
 from secrets import token_bytes
@@ -104,7 +104,7 @@ def add_arguments(parser : argparse.ArgumentParser,
                                                 help="Version of provisioning blob",
                                                 type=int, required=required)
 
-        sign_then_encrypt_data.add_arguments(parser, prefix)
+        encrypt_then_sign_data.add_arguments(parser, prefix)
 
     return provisioning_message_config
 
@@ -123,7 +123,7 @@ def parse_args(args : argparse.Namespace,
                                                      "encrypt_secret_values"], prefix)
 
     out |= {
-        "sign_and_encrypt_kwargs" : sign_then_encrypt_data.parse_args(args, prefix),
+        "sign_and_encrypt_kwargs" : encrypt_then_sign_data.parse_args(args, prefix),
     }
 
     return out
@@ -390,7 +390,7 @@ def get_blob_message_aad_ciphertext(provisioning_message_config : Provisioning_m
     # Only encrypt if we have any plaintext or are using a combined
     # signature and encryption algorithm
     if (len(plaintext) != 0) or sign_and_encrypt_kwargs.get("sign_and_encrypt_alg"):
-        _, ciphertext, signature = sign_then_encrypt_data.sign_then_encrypt_data(**sign_and_encrypt_kwargs,
+        _, ciphertext, signature = encrypt_then_sign_data.encrypt_then_sign_data(**sign_and_encrypt_kwargs,
                                                                                 data = plaintext,
                                                                                 aad = aad,
                                                                                 iv=iv)

@@ -470,9 +470,8 @@ static fih_ret aes_decrypt_and_unpack_message(const struct rse_provisioning_auth
 }
 
 static enum tfm_plat_err_t hash_message(const struct rse_provisioning_authentication_header_t *header,
-                                        void *code_output, size_t code_output_size,
-                                        void *data_output, size_t data_output_size,
-                                        void *values_output, size_t values_output_size,
+                                        const void *code_and_data_and_secret_values,
+                                        size_t code_and_data_and_secret_values_size,
                                         uint8_t *hash, size_t hash_len, size_t *hash_size)
 {
     psa_status_t status;
@@ -493,17 +492,8 @@ static enum tfm_plat_err_t hash_message(const struct rse_provisioning_authentica
         return (enum tfm_plat_err_t)status;
     }
 
-    status = psa_hash_update(&hash_op, code_output, header->code_size);
-    if (status != PSA_SUCCESS) {
-        return (enum tfm_plat_err_t)status;
-    }
-
-    status = psa_hash_update(&hash_op, data_output, header->data_size);
-    if (status != PSA_SUCCESS) {
-        return (enum tfm_plat_err_t)status;
-    }
-
-    status = psa_hash_update(&hash_op, values_output, header->secret_values_size);
+    status = psa_hash_update(&hash_op, code_and_data_and_secret_values,
+                             code_and_data_and_secret_values_size);
     if (status != PSA_SUCCESS) {
         return (enum tfm_plat_err_t)status;
     }
@@ -533,21 +523,12 @@ static fih_ret ecdsa_validate_and_unpack_message(const struct rse_provisioning_a
     size_t public_key_y_size;
     size_t sig_point_len = header->signature_size / 2;
     size_t hash_size;
-
-    /* FixMe: Check the usage of AES in the ECDSA signed blob */
-    FIH_CALL(aes_decrypt_and_unpack_message, fih_rc, header, code_and_data_and_secret_values,
-             code_output, code_output_size,
-             data_output, data_output_size,
-             values_output, values_output_size,
-             setup_aes_key);
-    if (fih_rc != FIH_SUCCESS) {
-        FIH_RET(fih_rc);
-    }
+    size_t code_and_data_secret_values_size = header->code_size +
+                                              header->data_size +
+                                              header->secret_values_size;
 
     err = hash_message(header,
-                    code_output, code_output_size,
-                    data_output, data_output_size,
-                    values_output, values_output_size,
+                    code_and_data_and_secret_values, code_and_data_secret_values_size,
                     (uint8_t *)blob_hash, sizeof(blob_hash), &hash_size);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         FIH_RET(fih_ret_encode_zero_equality(err));
@@ -562,6 +543,17 @@ static fih_ret ecdsa_validate_and_unpack_message(const struct rse_provisioning_a
              public_key_x_size, public_key_y, public_key_y_size, blob_hash, hash_size,
              (uint32_t *)header->signature, sig_point_len,
              (uint32_t *)(header->signature + sig_point_len), sig_point_len);
+    if (fih_rc != FIH_SUCCESS) {
+        FIH_RET(fih_rc);
+    }
+
+    /* FixMe: Check the usage of AES in the ECDSA signed blob */
+    FIH_CALL(aes_decrypt_and_unpack_message, fih_rc, header, code_and_data_and_secret_values,
+        code_output, code_output_size,
+        data_output, data_output_size,
+        values_output, values_output_size,
+        setup_aes_key);
+
     FIH_RET(fih_rc);
 }
 #endif /* RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES */
