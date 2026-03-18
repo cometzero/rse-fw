@@ -214,6 +214,14 @@ wait_for_gdb() {
     return 1
 }
 
+prompt_input() {
+    local prompt_message="$1"
+    local var_name="$2"
+
+    read -r -p "$prompt_message: " input
+    printf -v "$var_name" '%s' "$input"
+}
+
 set_default LOG_DIR $(mktemp -d)
 mkdir -p ${LOG_DIR}
 set_default LOG_PATH ${LOG_DIR}/log.txt
