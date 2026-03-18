@@ -613,15 +613,11 @@ set(RSE_BL1_PLATFORM_COMMON_SOURCES
     $<$<BOOL:${RSE_PROVISION_RSE_ID}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_get_rse_id.c>
 )
 
-if (TARGET platform_bl1_1)
-    target_sources(platform_bl1_1
-        PRIVATE
-            ./bl1/boot_hal_bl1_1.c
-            ./bl1/bl1_1_debug.c
-            $<$<OR:$<BOOL:${TEST_BL1_1}>,$<BOOL:${TEST_BL1_MAIN}>>:${CMAKE_CURRENT_SOURCE_DIR}/tests/bl1_main/sku_test_stubs.c>
-            ${RSE_BL1_PLATFORM_COMMON_SOURCES}
-    )
-endif()
+target_include_directories(bl1_loader
+    PRIVATE
+        $<$<BOOL:${RSE_ENABLE_DCSU_PROVISIONING_COMMS}>:${PLATFORM_DIR}/ext/target/arm/drivers/dcsu/include>
+        $<$<BOOL:${RSE_ENABLE_DCSU_PROVISIONING_COMMS}>:${PLATFORM_DIR}/ext/target/arm/drivers/dcsu/default_config>
+)
 
 target_include_directories(platform_bl1_main_interface
     INTERFACE
