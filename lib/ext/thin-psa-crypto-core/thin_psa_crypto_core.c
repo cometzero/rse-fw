@@ -1521,6 +1521,9 @@ psa_status_t psa_unwrap_key(const psa_key_attributes_t *attributes,
 #endif /* MCUBOOT_ENC_IMAGES */
 
 /* Set the key for a multipart authenticated encryption operation. */
+/* cppcheck-suppress constParameterPointer
+ * Public PSA API signature must match psa/crypto.h.
+ */
 EXTERNAL_PSA_API(psa_aead_encrypt_setup,
         (psa_aead_operation_t *operation, psa_key_id_t key_id, psa_algorithm_t alg),
         operation, key_id, alg)
@@ -1557,6 +1560,9 @@ EXTERNAL_PSA_API(psa_aead_encrypt_setup,
 }
 
 /* Set the key for a multipart authenticated decryption operation. */
+/* cppcheck-suppress constParameterPointer
+ * Public PSA API signature must match psa/crypto.h.
+ */
 EXTERNAL_PSA_API(psa_aead_decrypt_setup,
         (psa_aead_operation_t *operation, psa_key_id_t key_id, psa_algorithm_t alg),
         operation, key_id, alg)
