@@ -11,18 +11,6 @@ add_library(rse_bl1_tests_platform INTERFACE)
 
 add_executable(rse_bl1_tests)
 
-if (TARGET platform_bl1_1)
-    target_sources(platform_bl1_1
-        PRIVATE
-            $<$<BOOL:${PLATFORM_DEFAULT_BL1_TEST_EXECUTION}>:${CMAKE_CURRENT_SOURCE_DIR}/run_test_executable.c>
-    )
-
-    target_include_directories(platform_bl1_1
-        PUBLIC
-            $<$<BOOL:${PLATFORM_DEFAULT_BL1_TEST_EXECUTION}>:${CMAKE_CURRENT_SOURCE_DIR}>
-    )
-endif()
-
 foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
     target_sources(${bl1_main_target}
         PRIVATE
