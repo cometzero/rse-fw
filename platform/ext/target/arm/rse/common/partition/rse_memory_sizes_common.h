@@ -98,18 +98,26 @@
 #define BL1_LOADER_DATA_SIZE (0x1000) /* 4 KiB */
 #endif
 
-#ifndef ROM_BL1_1_CODE_SIZE
-#define ROM_BL1_1_CODE_SIZE (ROM_SIZE - ROM_DMA_ICS_SIZE - ROM_BL1_LOADER_CODE_SIZE)
+#ifndef ROM_BL1_MAIN_CODE_SIZE
 #define ROM_BL1_MAIN_CODE_SIZE (ROM_SIZE - ROM_DMA_ICS_SIZE - ROM_BL1_LOADER_CODE_SIZE)
+#endif /* !ROM_BL1_MAIN_CODE_SIZE */
+
+#ifndef ROM_BL1_1_CODE_SIZE
+#define ROM_BL1_1_CODE_SIZE (ROM_BL1_MAIN_CODE_SIZE)
 #endif /* !ROM_BL1_1_CODE_SIZE */
 
+#ifndef BL1_MAIN_DATA_REGION_SIZE
+#define BL1_MAIN_DATA_REGION_SIZE (0x5900) /* 22.25 KiB */
+#endif
+
+/* Retained while the remaining RSE BL1_2 compatibility paths are cleaned up. */
 #ifndef OTP_BL1_2_CODE_SIZE
 #define OTP_BL1_2_CODE_SIZE (0x2000) /* 8 KiB */
 #endif
 
 //==============================================================================
 
-/* Heap and stack shared between BL1_1 and BL1_2 */
+/* Heap and stack used by BL1 main and legacy BL1_2 compatibility code. */
 #ifndef BL1_HEAP_SIZE
 #define BL1_HEAP_SIZE           (0x0001000)
 #endif

@@ -37,9 +37,9 @@
  *   blocks are disabled, that partition will automatically increase in size.
  *
  *
- * RSE memory layout is as follows during BL1_1
+ * RSE memory layout is as follows during BL1 loader
  *      |----------------------------------------------------------------------|
- * DTCM | 4 Blob Secrets | 28 BL1_1_DATA                                       |
+ * DTCM | 4 Blob values | >22 BL1 main data | 4 BL1 loader data                |
  *      |----------------------------------------------------------------------|
  *
  *      |----------------------------------------------------------------------|
@@ -47,24 +47,25 @@
  *      |----------------------------------------------------------------------|
  *
  *      |----------------------------------------------------------------------|
- * VM0  | 64 BL1_2                                                             |
+ * VM0  | 104 BL1 main                                                         |
  *      |----------------------------------------------------------------------|
  *      |----------------------------------------------------------------------|
  * VM1  | 20 Blob data | >26 Blob      | 2 Persistent data | ?16 OTP emulation |
  *      |----------------------------------------------------------------------|
  *
- * If the BL1 test binary is used, it is preloaded into the space where BL1_2 is
- * will be loaded. The data is places in VM1 where the blob would be loaded.
+ * If the BL1 test binary is used, it is preloaded into the free VM0 space
+ * after BL1 main. The test data is placed in VM1 where the blob would
+ * otherwise be loaded.
  *      |----------------------------------------------------------------------|
- * VM0  | 1 reserved | 63 Test Code                                            |
+ * VM0  | 104 BL1 main | >rest Test Code                                       |
  *      |----------------------------------------------------------------------|
  *      |----------------------------------------------------------------------|
  * VM1  | >46 Test Data                | 2 Persistent data | ?16 OTP emulation |
  *      |----------------------------------------------------------------------|
  *
- * RSE memory layout is as follows during BL1_2
+ * RSE memory layout is as follows during BL1 main
  *      |----------------------------------------------------------------------|
- * DTCM | 4 Blob Secrets | 28 BL1_2_DATA                                       |
+ * DTCM | 4 Blob values | >22 BL1 main data                                    |
  *      |----------------------------------------------------------------------|
  *
  *      |----------------------------------------------------------------------|
@@ -72,14 +73,14 @@
  *      |----------------------------------------------------------------------|
  *
  *      |----------------------------------------------------------------------|
- * VM0  | 64 BL1_2                                                             |
+ * VM0  | 104 BL1 main                                                         |
  *      |----------------------------------------------------------------------|
  *      |----------------------------------------------------------------------|
  * VM1  | 20 Blob data | >26 Blob      | 2 Persistent data | ?16 OTP emulation |
  *      |----------------------------------------------------------------------|
  *
- *  BL2 code is placed contiguously after the BL1_2 load area. If VM0_SIZE is
- *  64KiB, then this will be in VM1.
+ *  BL2 code is placed contiguously after the BL1 main execution window.
+ *  If VM0_SIZE is 64KiB, then this will be in VM1.
  *
  *      |----------------------------------------------------------------------|
  * VM1  | >46 BL2 code                 | 2 Persistent data | ?16 OTP emulation |
@@ -136,9 +137,7 @@
 
 //==============================================================================
 
-#define IMAGE_BL1_1_CODE_SIZE (ROM_BL1_1_CODE_SIZE)
-
-#define IMAGE_BL1_2_CODE_SIZE (OTP_BL1_2_CODE_SIZE)
+#define IMAGE_BL1_MAIN_CODE_SIZE (ROM_BL1_MAIN_CODE_SIZE)
 
 #define IMAGE_BL2_CODE_SIZE \
             (FLASH_BL2_PARTITION_SIZE - TFM_BL1_2_HEADER_MAX_SIZE)
@@ -200,14 +199,15 @@
 #define BL1_LOADER_DATA_START  (DTCM_BASE_S + DTCM_SIZE - BL1_LOADER_DATA_SIZE)
 #define BL1_LOADER_DATA_LIMIT  (BL1_LOADER_DATA_START + BL1_LOADER_DATA_SIZE - 1)
 
-/* TODO: To be removed later when all bl1_1 / bl1_2 code references are removed */
-#define BL1_1_CODE_START  (BL1_LOADER_CODE_START + BL1_LOADER_CODE_SIZE)
-#define BL1_1_CODE_SIZE   (IMAGE_BL1_1_CODE_SIZE)
-#define BL1_1_CODE_LIMIT  (BL1_1_CODE_START + BL1_1_CODE_SIZE - 1)
+#define BL1_MAIN_ROM_ADDR (BL1_LOADER_CODE_START + BL1_LOADER_CODE_SIZE)
+#define BL1_MAIN_ROM_SIZE (ROM_BL1_MAIN_CODE_SIZE)
 
-#define BL1_1_DATA_START  (DTCM_BASE_S + PROVISIONING_BUNDLE_VALUES_SIZE)
-#define BL1_1_DATA_SIZE   (0x4800) /* 18 KiB FIXME increase once code-sharing is removed */
-#define BL1_1_DATA_LIMIT  (BL1_1_DATA_START + BL1_1_DATA_SIZE - 1)
+#define BL1_MAIN_CODE_START  (VM0_BASE_S)
+#define BL1_MAIN_CODE_SIZE   (BL1_MAIN_RESERVED_SIZE)
+#define BL1_MAIN_CODE_LIMIT  (BL1_MAIN_CODE_START + BL1_MAIN_CODE_SIZE - 1)
+#define BL1_MAIN_DATA_START  (DTCM_BASE_S + PROVISIONING_BUNDLE_VALUES_SIZE)
+#define BL1_MAIN_DATA_SIZE   (BL1_MAIN_DATA_REGION_SIZE)
+#define BL1_MAIN_DATA_LIMIT  (BL1_MAIN_DATA_START + BL1_MAIN_DATA_SIZE - 1)
 
 #ifdef TFM_BL1_2_ENABLE_MLDSA
 #define MLDSA_DATA_SIZE   (0x19A28)
@@ -217,23 +217,21 @@
 #define MLDSA_DATA_START  (PROVISIONING_MESSAGE_START - MLDSA_DATA_SIZE)
 #define MLDSA_DATA_LIMIT  (MLDSA_DATA_START + MLDSA_DATA_SIZE - 1)
 
-#define BL1_MAIN_ROM_ADDR (BL1_LOADER_CODE_START + BL1_LOADER_CODE_SIZE)
-#define BL1_MAIN_ROM_SIZE (ROM_BL1_MAIN_CODE_SIZE)
-
-#define BL1_2_CODE_START  (VM0_BASE_S)
+/* Legacy aliases retained while the remaining BL1_1 / BL1_2 cleanup is in progress. */
+#define IMAGE_BL1_1_CODE_SIZE (IMAGE_BL1_MAIN_CODE_SIZE)
+#define IMAGE_BL1_2_CODE_SIZE (OTP_BL1_2_CODE_SIZE)
+#define BL1_1_CODE_START  (BL1_MAIN_ROM_ADDR)
+#define BL1_1_CODE_SIZE   (IMAGE_BL1_1_CODE_SIZE)
+#define BL1_1_CODE_LIMIT  (BL1_1_CODE_START + BL1_1_CODE_SIZE - 1)
+#define BL1_1_DATA_START  (BL1_MAIN_DATA_START)
+#define BL1_1_DATA_SIZE   (0x4800) /* Compatibility alias for the old BL1_1 split. */
+#define BL1_1_DATA_LIMIT  (BL1_1_DATA_START + BL1_1_DATA_SIZE - 1)
+#define BL1_2_CODE_START  (BL1_MAIN_CODE_START)
 #define BL1_2_CODE_SIZE   (IMAGE_BL1_2_CODE_SIZE)
 #define BL1_2_CODE_LIMIT  (BL1_2_CODE_START + BL1_2_CODE_SIZE - 1)
-
 #define BL1_2_DATA_START  (BL1_1_DATA_START + BL1_1_DATA_SIZE)
-#define BL1_2_DATA_SIZE   (0x1100) /* 4.25 KiB FIXME overlap once code-sharing is removed */
+#define BL1_2_DATA_SIZE   (BL1_MAIN_DATA_SIZE - BL1_1_DATA_SIZE)
 #define BL1_2_DATA_LIMIT  (BL1_2_DATA_START + BL1_2_DATA_SIZE - 1)
-
-#define BL1_MAIN_CODE_START  (VM0_BASE_S)
-#define BL1_MAIN_CODE_SIZE   (BL1_MAIN_RESERVED_SIZE)
-#define BL1_MAIN_CODE_LIMIT  (BL1_MAIN_CODE_START + BL1_MAIN_CODE_SIZE - 1)
-#define BL1_MAIN_DATA_START  (BL1_1_DATA_START)
-#define BL1_MAIN_DATA_SIZE   (BL1_1_DATA_SIZE + BL1_2_DATA_SIZE)
-#define BL1_MAIN_DATA_LIMIT  (BL1_MAIN_DATA_START + BL1_MAIN_DATA_SIZE - 1)
 
 #ifdef RSE_XIP
 #define BL2_IMAGE_START (PERSISTENT_DATA_BASE - FLASH_BL2_PARTITION_SIZE)
@@ -324,8 +322,8 @@
 #error "PROVISIONING_BUNDLE_DATA_SIZE + RSE_OTP_EMULATION_SRAM_SIZE + PERSISTENT_DATA_SIZE + RSE_PROVISIONING_MESSAGE_MAX_SIZE > VM1_SIZE"
 #endif
 
-#if BL2_IMAGE_START < BL1_2_CODE_START + BL1_MAIN_RESERVED_SIZE
-#error "BL2_IMAGE_START overlaps BL1_2_CODE, increase S_DATA_SIZE or NS_DATA_SIZE"
+#if BL2_IMAGE_START < BL1_MAIN_CODE_START + BL1_MAIN_CODE_SIZE
+#error "BL2_IMAGE_START overlaps BL1_MAIN_CODE, increase S_DATA_SIZE or NS_DATA_SIZE"
 #endif
 
 #if S_DATA_SIZE <= 0

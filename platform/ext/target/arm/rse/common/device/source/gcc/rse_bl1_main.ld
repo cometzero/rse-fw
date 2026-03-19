@@ -121,8 +121,8 @@ SECTIONS
 
     PROVIDE(__etext = LOADADDR(.data));
 
-    . = BL1_1_DATA_START;
-    Image$$BL1_1_ER_DATA_START$$Base = .;
+    . = BL1_MAIN_DATA_START;
+    Image$$BL1_MAIN_ER_DATA_START$$Base = .;
     .data : ALIGN(4)
     {
         __data_start__ = .;
@@ -175,8 +175,5 @@ SECTIONS
     Image$$ARM_LIB_HEAP$$ZI$$Limit = ADDR(.heap) + SIZEOF(.heap);
 
     PROVIDE(__stack = Image$$ARM_LIB_STACK$$ZI$$Limit);
-    Image$$BL1_1_ER_DATA_LIMIT$$Base = .;
-
-    Image$$BL1_2_ER_DATA_START$$Base = BL1_2_DATA_START;
-    Image$$BL1_2_ER_DATA_LIMIT$$Base = BL1_2_DATA_START + BL1_2_DATA_SIZE;
+    Image$$BL1_MAIN_ER_DATA_LIMIT$$Base = .;
 }
