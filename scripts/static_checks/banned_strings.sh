@@ -23,26 +23,27 @@ for banned_file in $(find "${SOURCE_DIR}" -name "banned_strings.txt"); do
     banned_dir="$(cd "$(dirname "$banned_file")" && pwd)"
 
     # Build the per-banned-file scan list: exclude anything under banned_dir
-    scan_files="$(
-        printf '%s\n' ${CHANGED_FILES} | while IFS= read -r f; do
+    # and skip binary files to avoid false positives from agrep.
+    mapfile -t scan_files < <(
+        printf '%s\n' "${CHANGED_FILES}" | while IFS= read -r f; do
             [ -n "$f" ] || continue
-            # Resolve to absolute path if possible for robust prefix matching
-            if [ -e "$f" ]; then
-                abs_f="$(cd "$(dirname "$f")" && pwd)/$(basename "$f")"
-            else
-                # If file doesn't exist (deleted/renamed), skip it
-                continue
-            fi
+            [ -e "$f" ] || continue
+
+            # Resolve to absolute path for robust prefix matching.
+            abs_f="$(cd "$(dirname "$f")" && pwd)/$(basename "$f")"
 
             case "$abs_f" in
-                "$banned_dir"/*) : ;;   # skip
-                *) printf '%s\n' "$f" ;;
+                "$banned_dir"/*) continue ;;
             esac
+
+            if grep -Iq . "$f" || [ ! -s "$f" ]; then
+                printf '%s\n' "$f"
+            fi
         done
-    )"
+    )
 
     # Nothing to scan for this banned_file
-    [ -n "$scan_files" ] || continue
+    [ "${#scan_files[@]}" -gt 0 ] || continue
 
     while IFS= read -r line; do
         [ -n "$line" ] || continue
@@ -50,7 +51,7 @@ for banned_file in $(find "${SOURCE_DIR}" -name "banned_strings.txt"); do
         word=$(echo "${line}" | cut -d":" -f1)
         fuzzy=$(echo "${line}" | cut -d":" -f2)
 
-        matches="$(agrep -i -${fuzzy} "$word" ${scan_files} 2>&1 || true)"
+        matches="$(agrep -i -${fuzzy} "$word" "${scan_files[@]}" 2>&1 || true)"
         if ! test -z "${matches}"
         then
             echo "Found matches for banned string $word":
