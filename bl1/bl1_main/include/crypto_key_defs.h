@@ -5,8 +5,8 @@
  *
  */
 
-#ifndef BL1_1_CRYPTO_KEY_DEFS_H
-#define BL1_1_CRYPTO_KEY_DEFS_H
+#ifndef BL1_MAIN_CRYPTO_KEY_DEFS_H
+#define BL1_MAIN_CRYPTO_KEY_DEFS_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -55,4 +55,4 @@ enum tfm_bl1_key_id_t {
 }
 #endif
 
-#endif /* BL1_1_CRYPTO_KEY_DEFS_H */
+#endif /* BL1_MAIN_CRYPTO_KEY_DEFS_H */

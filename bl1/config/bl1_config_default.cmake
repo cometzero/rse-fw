@@ -5,7 +5,6 @@
 #
 #-------------------------------------------------------------------------------
 
-set(BL1_1_CONFIG_DIR ${CMAKE_SOURCE_DIR}/bl1/bl1_main/default_config)
 set(BL1_2_CONFIG_DIR ${CMAKE_SOURCE_DIR}/bl1/bl1_main/default_config)
 
 set(TFM_BL2_ENCRYPTION_KEY_PATH         ${CMAKE_SOURCE_DIR}/bl1/bl1_main/bl2_dummy_encryption_key.bin CACHE FILEPATH "Path to binary key to use for encrypting BL2")
@@ -34,8 +33,6 @@ else()
     set(TFM_BL1_2_ECDSA_CURVE          "P256" CACHE STRING "Curve to use for BL1_2 ECDSA validation")
     set(TFM_BL1_2_DM_SIGNING_KEY_PATH   "${CMAKE_SOURCE_DIR}/bl2/ext/mcuboot/root-EC-${TFM_BL1_2_ECDSA_CURVE}_1.pem" CACHE FILEPATH "Path to binary BL2 signing private key")
 endif()
-
-set(TFM_BL1_1_MEASUREMENT_HASH_ALG "SHA256" CACHE STRING "Algorithm to use for measurement")
 
 if (TFM_BL1_2_ECDSA_CURVE STREQUAL "P384")
     set(TFM_BL1_2_MEASUREMENT_HASH_ALG "SHA384" CACHE STRING "Algorithm to use for measurement")

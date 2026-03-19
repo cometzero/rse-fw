@@ -7,7 +7,7 @@ ICS Assembly
 At build time, the following Python script generates the ICS binaries:
 
 ```
-<TFM_PATH>/platform/ext/target/arm/rse/common/bl1/scripts/create_bl1_1_dma_bin.py
+<TFM_PATH>/platform/ext/target/arm/rse/common/bl1/scripts/create_bl1_dma_bin.py
 ```
 
 Inputs

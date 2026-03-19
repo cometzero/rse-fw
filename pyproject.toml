@@ -48,8 +48,8 @@ docs = [
 mcuboot_imagesign_wrapper = "bl2.wrapper:main"
 mcuboot_imagesign_assemble = "bl2.assemble:main"
 
-bl1_1_create_bl1_2_image = "bl1.create_bl1_2_img:main"
-bl1_1_create_provisioning_bundle = "bl1.create_provisioning_bundle:main"
+bl1_main_create_bl2_image = "bl1.create_bl1_2_img:main"
+bl1_main_create_provisioning_bundle = "bl1.create_provisioning_bundle:main"
 
 c_include = "tfm_tools.c_include:main"
 c_macro = "tfm_tools.c_macro:main"

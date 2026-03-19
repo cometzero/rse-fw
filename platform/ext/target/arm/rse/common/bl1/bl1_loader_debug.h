@@ -5,8 +5,8 @@
  *
  */
 
-#ifndef __BL1_1_DEBUG_H__
-#define __BL1_1_DEBUG_H__
+#ifndef __BL1_LOADER_DEBUG_H__
+#define __BL1_LOADER_DEBUG_H__
 
 #include <stdint.h>
 #include "tfm_plat_defs.h"
@@ -21,10 +21,10 @@ extern "C" {
  *
  * \return                    0 on success, non-zero on error.
  */
-enum tfm_plat_err_t b1_1_platform_debug_init(void);
+enum tfm_plat_err_t b1_loader_platform_debug_init(void);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* __BL1_1_DEBUG_H__ */
+#endif /* __BL1_LOADER_DEBUG_H__ */

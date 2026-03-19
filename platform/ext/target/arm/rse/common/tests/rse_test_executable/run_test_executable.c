@@ -39,8 +39,3 @@ void run_bl1_loader_testsuite(void)
 {
     run_test_executable();
 }
-
-void run_bl1_1_testsuite(void)
-{
-    run_test_executable();
-}

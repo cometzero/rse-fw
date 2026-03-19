@@ -1017,8 +1017,8 @@ add_custom_command(
     OUTPUT ${bin_dir}/otp_dma_ics.hex
     OUTPUT ${bin_dir}/rom_dma_ics.csv
     OUTPUT ${bin_dir}/otp_dma_ics.csv
-    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/bl1/scripts/create_bl1_1_dma_bin.py
-    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/bl1/scripts/create_bl1_1_dma_bin.py
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/bl1/scripts/create_bl1_dma_bin.py
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/bl1/scripts/create_bl1_dma_bin.py
                     --input_file ${RSE_DMA_ICS_CONFIG_PATH}
                     --output_dir ${CMAKE_CURRENT_BINARY_DIR}
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/rom_dma_ics.bin ${bin_dir}
@@ -1227,10 +1227,6 @@ if (TFM_LOAD_NS_IMAGE)
 
     install(DIRECTORY   ${RSE_SUBPLATFORM_PAL_CONFIG_DIR}/
             DESTINATION ${INSTALL_PLATFORM_NS_DIR}/config/subplatform_pal_config
-    )
-
-    install(DIRECTORY   ${BL1_1_CONFIG_DIR}/
-            DESTINATION ${INSTALL_PLATFORM_NS_DIR}/bl1_1_config
     )
 
     install(DIRECTORY   ${BL1_2_CONFIG_DIR}/

@@ -7,14 +7,14 @@
 
 #include <stdbool.h>
 #include <string.h>
-#include "bl1_1_debug.h"
+#include "bl1_loader_debug.h"
 #include "device_definition.h"
 #include "lcm_drv.h"
 #include "rse_persistent_data.h"
 #include "tfm_plat_defs.h"
 #include "platform_dcu.h"
 
-enum tfm_plat_err_t b1_1_platform_debug_init(void)
+enum tfm_plat_err_t b1_loader_platform_debug_init(void)
 {
 #ifdef PLATFORM_PSA_ADAC_SECURE_DEBUG
     volatile uint32_t res;

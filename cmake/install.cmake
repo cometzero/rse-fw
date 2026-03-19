@@ -33,9 +33,6 @@ install(FILES       ${CMAKE_SOURCE_DIR}/cmake/utils.cmake
 ####################### export headers #########################################
 
 if (BL1 AND PLATFORM_DEFAULT_BL1)
-    install(DIRECTORY   ${BL1_1_CONFIG_DIR}/
-            DESTINATION ${INSTALL_PLATFORM_NS_DIR}/bl1_1_config)
-
     install(DIRECTORY   ${BL1_2_CONFIG_DIR}/
             DESTINATION ${INSTALL_PLATFORM_NS_DIR}/bl1_2_config)
 endif()

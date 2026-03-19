@@ -23,7 +23,7 @@
 #include "sam_interrupts.h"
 #include "tfm_hal_device_header.h"
 #include "region_defs.h"
-#include "startup_bl1_1_helpers.h"
+#include "startup_bl1_helpers.h"
 #include "system_core_init.h"
 #include "rse_persistent_data.h"
 

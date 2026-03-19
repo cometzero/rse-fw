@@ -8,7 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
-#include "bl1_1_debug.h"
+#include "bl1_loader_debug.h"
 #include "device_definition.h"
 #include "dma350_ch_drv.h"
 #include "dma350_regdef.h"
@@ -455,7 +455,7 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
     RSE_PERSISTENT_DATA->bl1_data.bl1_main_patch_version = 0;
 
     /* Apply debug enablement vector and invalidate HW keys if required. */
-    plat_err = b1_1_platform_debug_init();
+    plat_err = b1_loader_platform_debug_init();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_DEBUG_INIT_FAILED);
         return TFM_PLAT_ERR_BL1_LOADER_DEBUG_INIT_FAILED;

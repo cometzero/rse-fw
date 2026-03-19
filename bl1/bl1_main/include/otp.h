@@ -5,8 +5,8 @@
  *
  */
 
-#ifndef BL1_1_OTP_H
-#define BL1_1_OTP_H
+#ifndef BL1_MAIN_OTP_H
+#define BL1_MAIN_OTP_H
 
 #include <stdint.h>
 #include <stddef.h>
@@ -97,4 +97,4 @@ fih_ret bl1_otp_get_key_hash_alg(enum tfm_bl1_key_id_t key_id, enum tfm_bl1_hash
 }
 #endif
 
-#endif /* BL1_1_OTP_H */
+#endif /* BL1_MAIN_OTP_H */

@@ -5,8 +5,8 @@
  *
  */
 
-#ifndef __STARTUP_BL1_1_HELPERS__
-#define __STARTUP_BL1_1_HELPERS__
+#ifndef __STARTUP_BL1_HELPERS__
+#define __STARTUP_BL1_HELPERS__
 
 #include <stdint.h>
 #include "cc3xx_error.h"
@@ -194,4 +194,4 @@ void wait_for_dma_operation_complete(void)
 #ifdef __cplusplus
 }
 #endif
-#endif /* __STARTUP_BL1_1_HELPERS__ */
+#endif /* __STARTUP_BL1_HELPERS__ */

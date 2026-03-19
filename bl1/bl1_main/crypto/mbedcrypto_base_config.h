@@ -6,8 +6,8 @@
  */
 
 
-#ifndef BL1_1_MBEDCRYPO_CONFIG_H
-#define BL1_1_MBEDCRYPO_CONFIG_H
+#ifndef BL1_MAIN_MBEDCRYPO_CONFIG_H
+#define BL1_MAIN_MBEDCRYPO_CONFIG_H
 
 #ifdef __cplusplus
 extern "C" {
@@ -34,4 +34,4 @@ extern "C" {
 }
 #endif
 
-#endif /* BL1_1_MBEDCRYPO_CONFIG_H */
+#endif /* BL1_MAIN_MBEDCRYPO_CONFIG_H */

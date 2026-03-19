@@ -59,13 +59,13 @@ config TFM_BL1_DEFAULT_OTP
     bool
     default y
     help
-      Whether BL1_1 will use default OTP memory
+      Whether BL1_main will use default OTP memory
 
 config TFM_BL1_SOFTWARE_CRYPTO
     bool
     default y
     help
-      Whether BL1_1 will use software crypto
+      Whether BL1_main will use software crypto
 
 config TFM_BL1_2_ENABLE_LMS
     bool "Enable LMS PQ crypto for BL2 verification."
