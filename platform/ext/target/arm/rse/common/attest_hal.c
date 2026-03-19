@@ -100,21 +100,27 @@ enum tfm_plat_err_t tfm_plat_get_boot_seed(uint32_t size, uint8_t *buf)
     return TFM_PLAT_ERR_UNSUPPORTED;
 }
 
-enum tfm_plat_err_t tfm_plat_get_implementation_id(uint32_t *size, uint8_t *buf)
+enum tfm_plat_err_t tfm_plat_get_implementation_id(uint8_t *buf, uint32_t buf_size,
+                                                   uint32_t *implementation_id_size)
 {
-    /* TODO: Read SoC Family ID from SoC Identification Area */
-    uint32_t dummy_implementation_id = 0xACDCABBA;
+    enum tfm_plat_err_t status;
+    struct rse_implementation_id_t implementation_id;
 
-    if (size == NULL || buf == NULL) {
+    if (implementation_id_size == NULL || buf == NULL) {
         return TFM_PLAT_ERR_INVALID_INPUT;
     }
 
-    if (*size < sizeof(dummy_implementation_id)) {
+    if (buf_size < sizeof(struct rse_implementation_id_t)) {
         return TFM_PLAT_ERR_SYSTEM_ERR;
     }
 
-    memcpy(buf, &dummy_implementation_id, sizeof(dummy_implementation_id));
-    *size = sizeof(dummy_implementation_id);
+    status = rse_get_implementation_id_from_soc_info_reg(&implementation_id);
+    if (status != TFM_PLAT_ERR_SUCCESS) {
+        return status;
+    }
+
+    memcpy(buf, &implementation_id, sizeof(struct rse_implementation_id_t));
+    *implementation_id_size = sizeof(struct rse_implementation_id_t);
 
     return TFM_PLAT_ERR_SUCCESS;
 }
@@ -182,18 +188,6 @@ enum tfm_plat_err_t tfm_attest_hal_get_platform_hash_algo(uint32_t *size, const 
     /* Not including the null-terminator. */
     *size = (uint32_t)sizeof(hash_algo) - 1;
     *buf = hash_algo;
-
-    return TFM_PLAT_ERR_SUCCESS;
-}
-
-/* This is a stub implementation */
-enum tfm_plat_err_t rse_get_soc_info_reg(uint32_t *reg_val)
-{
-    if (reg_val == NULL) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
-    }
-
-    *reg_val = 0xDEADBEEF;
 
     return TFM_PLAT_ERR_SUCCESS;
 }
