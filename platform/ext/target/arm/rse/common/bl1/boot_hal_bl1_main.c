@@ -44,6 +44,11 @@
 #ifdef RSE_SUBPLATFORM_BOOT_HAL_HOOKS
 #include "rse_boot_hal_bl1_2.h"
 #endif /* RSE_SUBPLATFORM_BOOT_HAL_HOOKS */
+#include "tfm_plat_shared_measurement_data.h"
+#ifdef TFM_MEASURED_BOOT_API
+#include "tfm_boot_measurement.h"
+#include "tfm_boot_status.h"
+#endif /* TFM_MEASURED_BOOT_API */
 
 #define __CONCAT_(a, b) a##b
 #define _CONCAT(a, b)  __CONCAT_(a, b)
@@ -138,6 +143,130 @@ static void rse_caliptra_init(void)
 {
     /* TODO: implement Caliptra init when integration details are available. */
 }
+
+__attribute__((naked)) void boot_jump_to_next_image(uint32_t reset_handler_addr)
+{
+    __ASM volatile(
+#if !defined(__ICCARM__)
+        ".syntax unified                 \n"
+#endif
+        "mov     r7, r0                  \n"
+        "movs    r0, #0                  \n" /* Clear registers: R0-R12, */
+        "mov     r1, r0                  \n" /* except R7 */
+        "mov     r2, r0                  \n"
+        "mov     r3, r0                  \n"
+        "mov     r4, r0                  \n"
+        "mov     r5, r0                  \n"
+        "mov     r6, r0                  \n"
+        "mov     r8, r0                  \n"
+        "mov     r9, r0                  \n"
+        "mov     r10, r0                 \n"
+        "mov     r11, r0                 \n"
+        "mov     r12, r0                 \n"
+        "mov     lr,  r0                 \n"
+        "bx      r7                      \n" /* Jump to Reset_handler */
+    );
+}
+
+__NO_RETURN void boot_platform_error_state(uint32_t error)
+{
+    ERROR("Fatal boot error 0x%x (0x%x)\r\n",
+          error, fih_ret_decode_zero_equality((fih_ret)error));
+    while (1) {}
+}
+
+#ifdef TFM_MEASURED_BOOT_API
+static int boot_add_data_to_shared_area(uint8_t major_type,
+                                        uint16_t minor_type,
+                                        size_t size,
+                                        const uint8_t *data)
+{
+    struct shared_data_tlv_entry tlv_entry = {0};
+    struct tfm_boot_data *boot_data;
+    uintptr_t tlv_end, offset;
+    const uintptr_t data_base = tfm_plat_get_shared_measurement_data_base();
+    const size_t data_size = tfm_plat_get_shared_measurement_data_size();
+
+    if (data == NULL) {
+        return -1;
+    }
+
+    boot_data = (struct tfm_boot_data *)data_base;
+
+    if ((boot_data->header.tlv_magic != SHARED_DATA_TLV_INFO_MAGIC) ||
+        (boot_data->header.tlv_tot_len > data_size)) {
+        memset((void *)data_base, 0, data_size);
+        boot_data->header.tlv_magic = SHARED_DATA_TLV_INFO_MAGIC;
+        boot_data->header.tlv_tot_len = SHARED_DATA_HEADER_SIZE;
+    }
+
+    tlv_end = data_base + boot_data->header.tlv_tot_len;
+    offset = data_base + SHARED_DATA_HEADER_SIZE;
+
+    while (offset < tlv_end) {
+        memcpy(&tlv_entry, (const void *)offset, SHARED_DATA_ENTRY_HEADER_SIZE);
+        if (GET_MAJOR(tlv_entry.tlv_type) == major_type &&
+            GET_MINOR(tlv_entry.tlv_type) == minor_type) {
+            return -1;
+        }
+
+        offset += SHARED_DATA_ENTRY_SIZE(tlv_entry.tlv_len);
+    }
+
+    tlv_entry.tlv_type = SET_TLV_TYPE(major_type, minor_type);
+    tlv_entry.tlv_len = size;
+
+    if (SHARED_DATA_ENTRY_SIZE(size) >
+        (UINT16_MAX - boot_data->header.tlv_tot_len)) {
+        return -1;
+    } else if ((SHARED_DATA_ENTRY_SIZE(size) + boot_data->header.tlv_tot_len) >
+               data_size) {
+        return -1;
+    }
+
+    offset = tlv_end;
+    memcpy((void *)offset, &tlv_entry, SHARED_DATA_ENTRY_HEADER_SIZE);
+
+    offset += SHARED_DATA_ENTRY_HEADER_SIZE;
+    memcpy((void *)offset, data, size);
+
+    boot_data->header.tlv_tot_len += SHARED_DATA_ENTRY_SIZE(size);
+
+    return 0;
+}
+
+int boot_store_measurement(uint8_t index,
+                           const uint8_t *measurement,
+                           size_t measurement_size,
+                           const struct boot_measurement_metadata *metadata,
+                           bool lock_measurement)
+{
+    uint16_t minor_type;
+    uint8_t claim;
+    int rc;
+
+    if (index >= BOOT_MEASUREMENT_SLOT_MAX) {
+        return -1;
+    }
+
+    minor_type = SET_MBS_MINOR(index, SW_MEASURE_METADATA);
+    rc = boot_add_data_to_shared_area(TLV_MAJOR_MBS,
+                                      minor_type,
+                                      sizeof(struct boot_measurement_metadata),
+                                      (const uint8_t *)metadata);
+    if (rc) {
+        return rc;
+    }
+
+    claim = lock_measurement ? SW_MEASURE_VALUE_NON_EXTENDABLE
+                             : SW_MEASURE_VALUE;
+    minor_type = SET_MBS_MINOR(index, claim);
+    return boot_add_data_to_shared_area(TLV_MAJOR_MBS,
+                                        minor_type,
+                                        measurement_size,
+                                        measurement);
+}
+#endif /* TFM_MEASURED_BOOT_API */
 
 /* bootloader platform-specific hw initialization */
 int32_t rse_bl1_main_platform_init(void)

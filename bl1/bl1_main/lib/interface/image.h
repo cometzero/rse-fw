@@ -152,7 +152,7 @@ int bl1_2_image_flash_bind_write(bl1_2_image_flash_bind_ctx_t *w,
  *
  * @return fih_ret       Status code indicating the result of the copy operation.
  */
-fih_ret bl1_2_copy_image_header(uint32_t image_id, struct bl1_2_image_t *image);
+fih_ret bl1_main_copy_image_header(uint32_t image_id, struct bl1_2_image_t *image);
 
 #endif /* TFM_BL1_2_IMAGE_ENCRYPTION */
 #endif /* TFM_BL1_2_IMAGE_BINDING */

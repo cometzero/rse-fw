@@ -24,6 +24,9 @@ target_link_libraries(bl1_main_image_lib
 
 target_link_libraries(bl1_main_image_lib
     PRIVATE
-        platform_bl1_2
+        platform_bl1_main_interface
+        platform_region_defs
+        cmsis_stack_override
+        cmsis
         bl1_main_shared_lib_interface
 )

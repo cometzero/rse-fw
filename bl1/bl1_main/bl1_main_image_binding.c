@@ -109,7 +109,7 @@ static FIH_RET_TYPE(int) compute_binding_tag(const struct bl1_2_image_t *image,
     return FIH_SUCCESS;
 }
 
-FIH_RET_TYPE(int) bl1_2_do_image_binding(struct bl1_2_image_t *image, uint32_t image_id)
+FIH_RET_TYPE(int) bl1_main_do_image_binding(struct bl1_2_image_t *image, uint32_t image_id)
 {
     FIH_DECLARE(fih_rc, FIH_FAILURE);
     uint8_t out_tag[16];
@@ -129,7 +129,7 @@ FIH_RET_TYPE(int) bl1_2_do_image_binding(struct bl1_2_image_t *image, uint32_t i
     return FIH_SUCCESS;
 }
 
-FIH_RET_TYPE(int) bl1_2_validate_image_binding(struct bl1_2_image_t *image)
+FIH_RET_TYPE(int) bl1_main_validate_image_binding(struct bl1_2_image_t *image)
 {
     uint8_t computed[16];
     int rc;
@@ -166,7 +166,7 @@ static inline size_t pv_len(const struct bl1_2_image_t *image)
     return sizeof(image->protected_values);
 }
 
-FIH_RET_TYPE(int) bl1_2_do_image_binding(struct bl1_2_image_t *image,
+FIH_RET_TYPE(int) bl1_main_do_image_binding(struct bl1_2_image_t *image,
                                          uint32_t image_id)
 {
     FIH_DECLARE(fih_rc, FIH_FAILURE);
@@ -296,7 +296,7 @@ fail:
     FIH_RET(FIH_FAILURE);
 }
 
-FIH_RET_TYPE(int) bl1_2_validate_image_binding(struct bl1_2_image_t *image)
+FIH_RET_TYPE(int) bl1_main_validate_image_binding(struct bl1_2_image_t *image)
 {
     uint8_t       nonce[CCM_NONCE_LEN];
     const uint8_t *ct;

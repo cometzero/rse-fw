@@ -35,7 +35,7 @@ uint32_t __WEAK bl1_image_get_flash_offset(uint32_t image_id)
 }
 
 #ifndef TFM_BL1_MEMORY_MAPPED_FLASH
-fih_ret bl1_2_copy_image_header(uint32_t image_id, struct bl1_2_image_t *image)
+fih_ret bl1_main_copy_image_header(uint32_t image_id, struct bl1_2_image_t *image)
 {
     uint32_t flash_offset, header_base;
     int rc;

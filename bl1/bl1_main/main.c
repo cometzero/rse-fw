@@ -18,7 +18,6 @@
 #include "tfm_log.h"
 #include "bl1_log.h"
 #include "bl1_main_image.h"
-#include "bl1_main_image_ops.h"
 #include "region_defs.h"
 #include "pq_crypto.h"
 #include "tfm_plat_nv_counters.h"
@@ -58,6 +57,16 @@ __asm("  .global __ARM_use_no_argv\n");
 uint8_t computed_bl1_main_hash[32];
 /* Backward-compat symbol for code still referencing BL1_2 hash */
 extern uint8_t computed_bl1_2_hash[32] __attribute__((alias("computed_bl1_main_hash")));
+
+fih_int bl1_main_select_image(void)
+{
+    FIH_RET(0);
+}
+
+fih_int bl1_main_rollback_image(void)
+{
+    FIH_RET(0);
+}
 
 static int32_t bl1_main_crypto_init(void)
 {
@@ -976,3 +985,4 @@ int main(void)
     rse_bl1_main_error_state(0);
     FIH_PANIC;
 }
+
