@@ -279,7 +279,7 @@ then
     else
         PLATFORM_DIR=$(find "${TARGET_DIR}" -type f -name "platform_name.txt" -print0 |
                        while IFS= read -r -d '' file; do
-                           if grep -Fxq "${TFM_PLATFORM}" "$file"; then
+                           if grep -Fxq -- "${TFM_PLATFORM}" "$file"; then
                                echo "$file"
                                break
                            fi
