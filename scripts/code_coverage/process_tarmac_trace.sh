@@ -12,8 +12,8 @@ if test -z ${TARMAC_TRACE_OUTPUT_FILE_RAW}; then
 fi
 
 set_default TFM_TOOLS_DIR "${SOURCE_DIR}/lib/ext/tf-m-tools/repo"
-# By default only filter BL1_1
-set_default ELF_FILTER "bl1_1"
+# By default only filter BL1_main
+set_default ELF_FILTER "bl1_main"
 
 "${TFM_TOOLS_DIR}"/code_coverage/tfm_generate_coverage_report.sh --source_dir "${SOURCE_DIR}" \
                                                                  --build_dir "${BUILD_DIR}" \
