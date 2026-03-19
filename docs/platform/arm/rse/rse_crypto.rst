@@ -32,7 +32,7 @@ Currently, the BL1 bootloader calls into the RSE crypto accelerator via
 a combination of three separate APIs:
 
 1. The BL1 crypto api (as defined in
-   ``bl1/bl1_1/shared_lib/interface/crypto.h``),
+   ``bl1/bl1_main/include/bl1_crypto.h``),
 2. The cc3xx ``low_level_driver`` API (as defined in
    ``platform/ext/target/arm/drivers/cc3xx/low_level_driver/include/``)
 

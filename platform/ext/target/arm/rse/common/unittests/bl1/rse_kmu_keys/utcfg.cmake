@@ -38,7 +38,6 @@ list(APPEND UNIT_TEST_INCLUDE_DIRS ${CC3XX_SOURCE_DIR}/low_level_driver/include)
 list(APPEND UNIT_TEST_INCLUDE_DIRS ${PLATFORM_DIR}/ext/target/arm/drivers/lcm)
 list(APPEND UNIT_TEST_INCLUDE_DIRS ${PLATFORM_DIR}/ext/target/arm/drivers/kmu)
 list(APPEND UNIT_TEST_INCLUDE_DIRS ${PLATFORM_DIR}/include)
-list(APPEND UNIT_TEST_INCLUDE_DIRS ${TFM_ROOT_DIR}/bl1/bl1_1/shared_lib/interface)
 
 #-------------------------------------------------------------------------------
 # Compiledefs for UUT
@@ -71,7 +70,6 @@ list(APPEND MOCK_HEADERS ${CC3XX_SOURCE_DIR}/low_level_driver/include/cc3xx_kdf.
 list(APPEND MOCK_HEADERS ${PLATFORM_DIR}/ext/target/arm/drivers/kmu/kmu_drv.h)
 list(APPEND MOCK_HEADERS ${PLATFORM_DIR}/ext/target/arm/drivers/lcm/lcm_drv.h)
 list(APPEND MOCK_HEADERS ${PLATFORM_DIR}/include/tfm_plat_otp.h)
-list(APPEND MOCK_HEADERS ${TFM_ROOT_DIR}/bl1/bl1_1/shared_lib/interface/bl1_random.h)
 
 #-------------------------------------------------------------------------------
 # Labels for UT (Optional, tests can be grouped by labels)
