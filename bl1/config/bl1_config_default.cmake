@@ -5,11 +5,11 @@
 #
 #-------------------------------------------------------------------------------
 
-set(BL1_1_CONFIG_DIR ${CMAKE_SOURCE_DIR}/bl1/bl1_1/default_config)
+set(BL1_1_CONFIG_DIR ${CMAKE_SOURCE_DIR}/bl1/bl1_main/default_config)
 set(BL1_2_CONFIG_DIR ${CMAKE_SOURCE_DIR}/bl1/bl1_main/default_config)
 
 set(TFM_BL2_ENCRYPTION_KEY_PATH         ${CMAKE_SOURCE_DIR}/bl1/bl1_main/bl2_dummy_encryption_key.bin CACHE FILEPATH "Path to binary key to use for encrypting BL2")
-set(TFM_GUK_PATH                        ${CMAKE_SOURCE_DIR}/bl1/bl1_1/dummy_guk.bin                CACHE FILEPATH "Path to binary GUK key file to provision")
+set(TFM_GUK_PATH                        ${CMAKE_SOURCE_DIR}/bl1/bl1_main/dummy_guk.bin             CACHE FILEPATH "Path to binary GUK key file to provision")
 set(TFM_BL2_IMAGE_FLASH_AREA_NUM        0                                                          CACHE STRING   "Which flash area BL2 is stored in")
 
 set(TFM_GENERATE_BL1_2_CM_SIGNING_KEY OFF CACHE BOOL "Generate bl2 signing CM key")
@@ -92,8 +92,6 @@ set(TFM_BL1_2_IN_OTP                    TRUE        CACHE BOOL      "Whether BL1
 set(TFM_BL1_2_IN_FLASH                  FALSE       CACHE BOOL      "Whether BL1_2 is stored in FLASH")
 
 set(BL1_2_BUILD_TYPE                    ${CMAKE_BUILD_TYPE} CACHE STRING "Build type of BL1_2")
-
-set(BL1_1_SHARED_SYMBOLS_PATH ${CMAKE_SOURCE_DIR}/bl1/bl1_1/bl1_1_shared_symbols.txt CACHE FILEPATH "Path to list of symbols that BL1_1 that can be referenced from BL1_2")
 
 set(PLATFORM_DEFAULT_BL1_TEST_EXECUTION ON         CACHE BOOL "Whether to use platform-specific mechanism to run BL1 tests")
 set(PLATFORM_DEFAULT_BL1_1_TESTS        ON         CACHE BOOL "Whether to use platform-specific BL1_1 testsuite")

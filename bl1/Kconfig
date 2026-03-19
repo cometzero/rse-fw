@@ -19,7 +19,7 @@ config TFM_BL2_ENCRYPTION_KEY_PATH
 
 config TFM_GUK_PATH
     string
-    default "$(TFM_SOURCE_DIR)/bl1/bl1_1/dummy_guk.bin"
+    default "$(TFM_SOURCE_DIR)/bl1/bl1_main/dummy_guk.bin"
     help
       Path to binary GUK key file to provision
 
@@ -98,9 +98,5 @@ config TFM_BL1_2_IN_FLASH
 config BL1_2_BUILD_TYPE
     string "BL1_2 build type"
     default "$(CMAKE_BUILD_TYPE)"
-
-config BL1_1_SHARED_SYMBOLS_PATH
-    string "Path to list of symbols that BL1_1 that can be referenced from BL1_2"
-    default "${TFM_SOURCE_DIR}/bl1/bl1_1/bl1_1_shared_symbols.txt"
 
 endif

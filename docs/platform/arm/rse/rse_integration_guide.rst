@@ -223,7 +223,7 @@ Provisioning values
 The GUK is a key unique to a group of chips that have identical security
 properties, used to derive the attestation key. It is a 256-bit value that
 should be created from random number generator output. The dummy key in
-``bl1/bl1_1/dummy_guk.bin`` must be replaced by setting the build parameter
+``bl1/bl1_main/dummy_guk.bin`` must be replaced by setting the build parameter
 ``TFM_GUK_PATH`` to the path of the generated GUK.
 
 The RTL key is a 256-bit key embedded in the RSE HW and used for authenticated

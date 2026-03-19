@@ -204,7 +204,7 @@ BL1 tooling
 Image signing scripts are provided for BL1_1 and BL1_2. While the script is
 named ``create_bl2_img.py``, it can be used for any next stage image.
 
-- ``bl1/bl1_1/scripts/create_bl1_2_img.py``
+- ``bl1/bl1_main/scripts/create_bl1_2_img.py``
 - ``bl1/bl1_main/scripts/create_bl2_img.py``
 
 These sign (and encrypt in the case of ``create_bl2_img.py``) a given image file

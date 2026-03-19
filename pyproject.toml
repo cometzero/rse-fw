@@ -80,7 +80,7 @@ packages = ["tfm_tools", "bl2", "bl1", "rse", "rse_scripts"]
 [tool.setuptools.package-dir]
 tfm_tools = "tools/modules"
 bl2 = "bl2/ext/mcuboot/scripts"
-bl1 = "bl1/bl1_1/scripts"
+bl1 = "bl1/bl1_main/scripts"
 rse = "platform/ext/target/arm/rse/common/scripts/modules"
 rse_scripts = "platform/ext/target/arm/rse/common/scripts"
 
