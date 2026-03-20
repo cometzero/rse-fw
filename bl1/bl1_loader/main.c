@@ -220,6 +220,8 @@ static enum tfm_plat_err_t apply_bl1_patches(void)
             return TFM_PLAT_ERR_BL1_LOADER_PATCH_DATA_TRUNCATED;
         }
 
+        assert(cursor + patch.size <= sizeof(patch_area->patch_data));
+
         memcpy((uint8_t *)BL1_MAIN_CODE_START + patch.offset,
                (const uint8_t *)data + cursor,
                patch.size);
