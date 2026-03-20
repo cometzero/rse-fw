@@ -315,7 +315,7 @@ psa_status_t get_certificate_cdi_value(const struct cert_context_t *cert_ctx,
                                        uint8_t cdi_seal_buf[DICE_CDI_SIZE])
 {
     psa_status_t status;
-    size_t cdi_actual_size;
+    size_t cdi_actual_size = 0;
 
     /* Query the attest CDI */
     status = psa_export_key(cert_ctx->data.attest_cdi_key_id,
