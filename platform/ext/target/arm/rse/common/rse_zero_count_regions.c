@@ -19,6 +19,57 @@ struct zero_count_region_details_t {
     uint32_t zero_count_offset;
 };
 
+static enum tfm_plat_err_t reload_region_area_info(enum zero_count_regions_t region_id)
+{
+    if ((region_id >= ZC_OTP_CM_ROTPK_AREA_R0) && (region_id <= ZC_OTP_CM_ROTPK_AREA_RMAX)) {
+        region_id = ZC_OTP_CM_ROTPK_AREA;
+    } else if ((region_id >= ZC_OTP_DM_ROTPK_AREA_R0) && (region_id <= ZC_OTP_DM_ROTPK_AREA_RMAX)) {
+        region_id = ZC_OTP_DM_ROTPK_AREA;
+    }
+
+    switch (region_id) {
+    case ZC_OTP_CM_AREA:
+    case ZC_OTP_CM_ROTPK_AREA:
+        cm_area_info.raw_data = P_RSE_OTP_HEADER->cm_area_info.raw_data;
+        if (!P_RSE_OTP_CM_IS_VALID) {
+            return TFM_PLAT_ERR_INVALID_INPUT;
+        }
+
+        if (region_id == ZC_OTP_CM_ROTPK_AREA) {
+            cm_rotpk_area_info.offset = cm_area_info.offset + cm_area_info.size -
+                                        sizeof(P_RSE_OTP_CM->rotpk_areas);
+            cm_rotpk_area_info.size = sizeof(struct rse_otp_cm_rotpk_area_t);
+        }
+        break;
+
+    case ZC_OTP_BL1_PATCH_AREA:
+        bl1_patch_area_info.raw_data = P_RSE_OTP_HEADER->bl1_patch_area_info.raw_data;
+        if (!P_RSE_OTP_BL1_PATCH_IS_VALID) {
+            return TFM_PLAT_ERR_INVALID_INPUT;
+        }
+        break;
+
+    case ZC_OTP_DM_AREA:
+    case ZC_OTP_DM_ROTPK_AREA:
+        dm_area_info.raw_data = P_RSE_OTP_HEADER->dm_area_info.raw_data;
+        if (!P_RSE_OTP_DM_IS_VALID) {
+            return TFM_PLAT_ERR_INVALID_INPUT;
+        }
+
+        if (region_id == ZC_OTP_DM_ROTPK_AREA) {
+            dm_rotpk_area_info.offset = dm_area_info.offset + dm_area_info.size -
+                                        sizeof(P_RSE_OTP_DM->rotpk_areas);
+            dm_rotpk_area_info.size = sizeof(struct rse_otp_dm_rotpk_area_t);
+        }
+        break;
+
+    default:
+        break;
+    }
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
 static enum tfm_plat_err_t get_zero_count_region(enum zero_count_regions_t region_id,
                                                  struct zero_count_region_details_t *region_details)
 {
@@ -160,6 +211,11 @@ enum tfm_plat_err_t rse_zc_region_write_zero_count(enum zero_count_regions_t reg
     enum tfm_plat_err_t res;
     enum lcm_error_t lcm_err;
     uint32_t zero_count;
+
+    res = reload_region_area_info(region_id);
+    if (res != TFM_PLAT_ERR_SUCCESS) {
+        return res;
+    }
 
     res = get_zero_count_region(region_id, &region_details);
     if (res != TFM_PLAT_ERR_SUCCESS) {

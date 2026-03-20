@@ -17,6 +17,7 @@
 #include "rse_otp_dev.h"
 #include "tfm_plat_otp.h"
 #include "rse_otp_layout.h"
+#include "rse_zero_count_regions.h"
 #include "tfm_hal_platform.h"
 
 #if RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG == 256
@@ -155,17 +156,94 @@ static enum tfm_plat_err_t setup_bl1_patch_area(void)
     return TFM_PLAT_ERR_SUCCESS;
 }
 
+static enum tfm_plat_err_t write_zero_count(enum zero_count_regions_t region)
+{
+    return rse_zc_region_write_zero_count(region);
+}
+
+static enum tfm_plat_err_t write_cm_to_dm_zero_counts(void)
+{
+    enum tfm_plat_err_t err;
+
+    err = write_zero_count(ZC_OTP_HEADER_CM_AREA);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    err = write_zero_count(ZC_OTP_CM_AREA);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    err = write_zero_count(ZC_OTP_CM_ROTPK_AREA);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    err = write_zero_count(ZC_OTP_HEADER_BL1_PATCH_AREA);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    err = write_zero_count(ZC_OTP_BL1_PATCH_AREA);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    err = write_zero_count(ZC_OTP_HEADER_SOC_AREA);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+#ifndef OTP_CONFIG_DM_SETS_DM_AND_DYNAMIC_AREA_SIZE
+    err = write_zero_count(ZC_OTP_HEADER_DM_AREA);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    err = write_zero_count(ZC_OTP_HEADER_DYNAMIC_AREA);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+#endif /* OTP_CONFIG_DM_SETS_DM_AND_DYNAMIC_AREA_SIZE */
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
+static enum tfm_plat_err_t write_dm_to_se_zero_counts(void)
+{
+    enum tfm_plat_err_t err;
+
+#ifdef OTP_CONFIG_DM_SETS_DM_AND_DYNAMIC_AREA_SIZE
+    err = write_zero_count(ZC_OTP_HEADER_DM_AREA);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    err = write_zero_count(ZC_OTP_HEADER_DYNAMIC_AREA);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+#endif /* OTP_CONFIG_DM_SETS_DM_AND_DYNAMIC_AREA_SIZE */
+
+    err = write_zero_count(ZC_OTP_DM_AREA);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    err = write_zero_count(ZC_OTP_DM_ROTPK_AREA);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
 void rse_test_cm_to_dm(struct test_result_t *ret)
 {
     enum tfm_plat_err_t plat_err;
-    uint32_t new_lcs;
+    enum lcm_error_t lcm_err;
 
-    /* When making the state transition from CM->DM, we
-     * write the zero counts of the various areas. There
-     * does not actually need to be anything in the areas
-     * themselves, but we must configure the OTP header
-     * so that the code can figure out where the areas
-     * are */
     plat_err = setup_otp_area_infos();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         TEST_FAIL("Setup OTP area info failed");
@@ -178,10 +256,14 @@ void rse_test_cm_to_dm(struct test_result_t *ret)
         return;
     }
 
-    new_lcs = PLAT_OTP_LCS_PSA_ROT_PROVISIONING;
-    plat_err = tfm_plat_otp_write(PLAT_OTP_ID_LCS, sizeof(new_lcs),
-                             (uint8_t*)&new_lcs);
+    plat_err = write_cm_to_dm_zero_counts();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        TEST_FAIL("Writing CM to DM zero counts failed");
+        return;
+    }
+
+    lcm_err = lcm_set_lcs(&LCM_DEV_S, LCM_LCS_DM, 0);
+    if (lcm_err != LCM_ERROR_NONE) {
         TEST_FAIL("LCM CM to DM transition failed");
         return;
     }
@@ -209,12 +291,16 @@ void rse_test_dm_sp_enable(struct test_result_t *ret)
 void rse_test_dm_to_se(struct test_result_t *ret)
 {
     enum tfm_plat_err_t plat_err;
-    uint32_t new_lcs;
+    enum lcm_error_t lcm_err;
 
-    new_lcs = PLAT_OTP_LCS_SECURED;
-    plat_err = tfm_plat_otp_write(PLAT_OTP_ID_LCS, sizeof(new_lcs),
-                             (uint8_t*)&new_lcs);
+    plat_err = write_dm_to_se_zero_counts();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        TEST_FAIL("Writing DM to SE zero counts failed");
+        return;
+    }
+
+    lcm_err = lcm_set_lcs(&LCM_DEV_S, LCM_LCS_SE, 0);
+    if (lcm_err != LCM_ERROR_NONE) {
         TEST_FAIL("LCM DM to SE transition failed");
         return;
     }
@@ -227,13 +313,10 @@ void rse_test_dm_to_se(struct test_result_t *ret)
 
 void rse_test_se_to_rma(struct test_result_t *ret)
 {
-    enum tfm_plat_err_t plat_err;
-    uint32_t new_lcs;
+    enum lcm_error_t lcm_err;
 
-    new_lcs = PLAT_OTP_LCS_DECOMMISSIONED;
-    plat_err = tfm_plat_otp_write(PLAT_OTP_ID_LCS, sizeof(new_lcs),
-                             (uint8_t*)&new_lcs);
-    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+    lcm_err = lcm_set_lcs(&LCM_DEV_S, LCM_LCS_RMA, 0);
+    if (lcm_err != LCM_ERROR_NONE) {
         TEST_FAIL("LCM SE to RMA transition failed");
         return;
     }

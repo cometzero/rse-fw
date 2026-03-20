@@ -97,8 +97,6 @@ function(create_provisioning_code_target target linker_script entry_point
         PRIVATE
             $<$<BOOL:${CONFIG_GNU_SYSCALL_STUB_ENABLED}>:${CMAKE_SOURCE_DIR}/platform/ext/common/syscalls_stub.c>
             ${CMAKE_SOURCE_DIR}/secure_fw/shared/crt_memcpy.c
-            ${CMAKE_SOURCE_DIR}/secure_fw/shared/crt_memset.c
-            ${CMAKE_SOURCE_DIR}/secure_fw/partitions/lib/runtime/crt_memcmp.c
     )
 
     target_include_directories(${TARGET_NAME}

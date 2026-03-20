@@ -116,8 +116,8 @@ enum tfm_plat_err_t
  *
  */
 enum tfm_plat_err_t
-rse_generate_chip_output_data(struct rse_chip_output_data_fields_t *cod_fields,
-                              uint8_t *cod_cmac, size_t cod_cmac_size);
+rse_generate_chip_output_data_mac(struct rse_chip_output_data_fields_t *cod_fields,
+                                  uint8_t *cod_cmac, size_t cod_cmac_size);
 
 /**
  * @brief Sets up the key required for the generation of the COD data

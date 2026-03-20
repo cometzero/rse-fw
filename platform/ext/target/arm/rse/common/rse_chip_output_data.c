@@ -214,8 +214,8 @@ enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
 }
 
 enum tfm_plat_err_t
-rse_generate_chip_output_data(struct rse_chip_output_data_fields_t *cod_fields,
-                              uint8_t *cod_cmac, size_t cod_cmac_size)
+rse_generate_chip_output_data_mac(struct rse_chip_output_data_fields_t *cod_fields,
+                                  uint8_t *cod_cmac, size_t cod_cmac_size)
 
 {
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;

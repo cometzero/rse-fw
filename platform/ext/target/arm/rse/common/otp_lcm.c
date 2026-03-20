@@ -647,22 +647,6 @@ static enum tfm_plat_err_t check_areas_for_tampering(enum lcm_lcs_t lcs)
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-static enum lcm_lcs_t map_otp_lcs_to_lcm_lcs(enum plat_otp_lcs_t lcs)
-{
-    switch (lcs) {
-    case PLAT_OTP_LCS_ASSEMBLY_AND_TEST:
-        return LCM_LCS_CM;
-    case PLAT_OTP_LCS_PSA_ROT_PROVISIONING:
-        return LCM_LCS_DM;
-    case PLAT_OTP_LCS_SECURED:
-        return LCM_LCS_SE;
-    case PLAT_OTP_LCS_DECOMMISSIONED:
-        return LCM_LCS_RMA;
-    default:
-        return LCM_LCS_INVALID;
-    }
-}
-
 static enum plat_otp_lcs_t map_lcm_lcs_to_otp_lcs(enum lcm_lcs_t lcs)
 {
     switch (lcs) {
@@ -698,115 +682,6 @@ static enum tfm_plat_err_t otp_read_lcs(size_t out_len, uint8_t *out)
     *lcs = map_lcm_lcs_to_otp_lcs(lcm_lcs);
 
     return TFM_PLAT_ERR_SUCCESS;
-}
-
-static enum tfm_plat_err_t write_zero_counts(enum lcm_lcs_t new_lcs)
-{
-    enum tfm_plat_err_t err = TFM_PLAT_ERR_SUCCESS;
-    enum lcm_lcs_t dm_dynamic_area_lcs;
-
-    if (new_lcs == LCM_LCS_DM) {
-        err = rse_zc_region_write_zero_count(ZC_OTP_HEADER_CM_AREA);
-        if (err != TFM_PLAT_ERR_SUCCESS) {
-            return err;
-        }
-
-        cm_area_info.raw_data = P_RSE_OTP_HEADER->cm_area_info.raw_data;
-        err = rse_zc_region_write_zero_count(ZC_OTP_CM_AREA);
-        if (err != TFM_PLAT_ERR_SUCCESS) {
-            return err;
-        }
-        cm_rotpk_area_info.offset = cm_area_info.offset + cm_area_info.size
-                - sizeof(P_RSE_OTP_CM->rotpk_areas);
-        cm_rotpk_area_info.size = sizeof(struct rse_otp_cm_rotpk_area_t);
-
-        err = rse_zc_region_write_zero_count(ZC_OTP_CM_ROTPK_AREA);
-        if (err != TFM_PLAT_ERR_SUCCESS) {
-            return err;
-        }
-
-        err = rse_zc_region_write_zero_count(ZC_OTP_HEADER_BL1_PATCH_AREA);
-        if (err != TFM_PLAT_ERR_SUCCESS) {
-            return err;
-        }
-
-        bl1_patch_area_info.raw_data = P_RSE_OTP_HEADER->bl1_patch_area_info.raw_data;
-        err = rse_zc_region_write_zero_count(ZC_OTP_BL1_PATCH_AREA);
-        if (err != TFM_PLAT_ERR_SUCCESS) {
-            return err;
-        }
-
-#if defined(RSE_OTP_HAS_SOC_AREA)
-        err = rse_zc_region_write_zero_count(ZC_OTP_HEADER_SOC_AREA);
-        if (err != TFM_PLAT_ERR_SUCCESS) {
-            return err;
-        }
-#endif /* RSE_OTP_HAS_SOC_AREA */
-    }
-
-    /* If the DM is setting the size of the DM area then we don't know the size
-     * of this (and the dynamic area) during the DM provisioning LCS, so don't
-     * check them.
-     */
-#ifdef DM_SETS_DM_AND_DYNAMIC_AREA_SIZE
-    dm_dynamic_area_lcs = LCM_LCS_SE;
-#else
-    dm_dynamic_area_lcs = LCM_LCS_DM;
-#endif /* DM_SETS_DM_AND_DYNAMIC_AREA_SIZE */
-
-    if (new_lcs == dm_dynamic_area_lcs) {
-        err = rse_zc_region_write_zero_count(ZC_OTP_HEADER_DM_AREA);
-        if (err != TFM_PLAT_ERR_SUCCESS) {
-            return err;
-        }
-
-#if defined(RSE_OTP_HAS_DYNAMIC_AREA)
-        err = rse_zc_region_write_zero_count(ZC_OTP_HEADER_DYNAMIC_AREA);
-        if (err != TFM_PLAT_ERR_SUCCESS) {
-            return err;
-        }
-
-        dynamic_area_info.raw_data = P_RSE_OTP_HEADER->dynamic_area_info.raw_data;
-#endif /* RSE_OTP_HAS_DYNAMIC_AREA */
-    }
-
-    if (new_lcs == LCM_LCS_SE) {
-        dm_area_info.raw_data = P_RSE_OTP_HEADER->dm_area_info.raw_data;
-        err = rse_zc_region_write_zero_count(ZC_OTP_DM_AREA);
-        if (err != TFM_PLAT_ERR_SUCCESS) {
-            return err;
-        }
-
-#if !defined(RSE_NON_ENDORSED_DM_PROVISIONING) || defined(TEST_BL1_MAIN)
-        dm_rotpk_area_info.offset = dm_area_info.offset + dm_area_info.size
-                - sizeof(P_RSE_OTP_DM->rotpk_areas);
-        dm_rotpk_area_info.size = sizeof(struct rse_otp_dm_rotpk_area_t);
-
-        err = rse_zc_region_write_zero_count(ZC_OTP_DM_ROTPK_AREA);
-        if (err != TFM_PLAT_ERR_SUCCESS) {
-            return err;
-        }
-#endif /* RSE_NON_ENDORSED_DM_PROVISIONING */
-    }
-
-    return err;
-}
-
-static enum tfm_plat_err_t otp_write_lcs(size_t in_len, const uint8_t *in)
-{
-    enum tfm_plat_err_t err;
-    enum lcm_error_t lcm_err;
-    enum plat_otp_lcs_t new_lcs = *(enum plat_otp_lcs_t *)in;
-    enum lcm_lcs_t lcm_lcs = map_otp_lcs_to_lcm_lcs(new_lcs);
-
-    err = write_zero_counts(lcm_lcs);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
-    }
-
-    lcm_err = lcm_set_lcs(&LCM_DEV_S, lcm_lcs, 0);
-
-    return (enum tfm_plat_err_t)lcm_err;
 }
 
 #ifdef RSE_OTP_HAS_LFT_COUNTER
@@ -1075,7 +950,7 @@ enum tfm_plat_err_t tfm_plat_otp_write(enum tfm_otp_element_id_t id,
 
     switch (id) {
     case PLAT_OTP_ID_LCS:
-        return otp_write_lcs(in_len, in);
+        return TFM_PLAT_ERR_UNSUPPORTED;
 
     default:
         if (!otp_mapping_is_valid(id)) {
