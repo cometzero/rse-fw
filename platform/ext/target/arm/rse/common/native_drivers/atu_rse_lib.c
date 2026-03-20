@@ -21,6 +21,8 @@
 #define ATU_SLOT_FLAG_MANUAL       0x80U
 #define ATU_SLOT_WIN_MASK          0x7FU
 
+#define ATU_MAX_WINDOW_AMOUNT 32
+
 static inline uint32_t align_down_u32(uint32_t val, uint32_t align)
 {
     if (align == 0U) {
@@ -155,6 +157,8 @@ static uint8_t las_window_id_from_bank_win(const struct atu_las_ctx_t *las,
     /* Must fit in 7 bits */
     assert((win_id & ~ATU_SLOT_WIN_MASK) == 0);
 
+    assert(win_id < ATU_MAX_WINDOW_AMOUNT);
+
     return (win_id & ~ATU_SLOT_WIN_MASK) ? ATU_INVALID_U8 : win_id;
 }
 
@@ -281,6 +285,7 @@ static enum atu_error_t atu_slot_alloc_any(struct atu_dev_t *dev, uint8_t *slot_
 static enum atu_error_t atu_mem_alloc_init(struct atu_lib_t *atu)
 {
     enum atu_log_type_t las_type;
+    uint32_t window_amount;
 
     memset(atu->las, 0, sizeof(atu->las));
 
@@ -331,6 +336,12 @@ static enum atu_error_t atu_mem_alloc_init(struct atu_lib_t *atu)
             { size_1_16,   4U },
             { size_qtr,    2U },
         };
+
+        window_amount = 0;
+        for (uint32_t idx = 0; idx < ATU_DYN_BANK_COUNT; idx++) {
+            window_amount += scheme[idx].window_amount;
+        }
+        assert(window_amount < ATU_MAX_WINDOW_AMOUNT);
 
         /* Populate banks contiguously */
         uint32_t cur_bank_start = las->mem_start;
