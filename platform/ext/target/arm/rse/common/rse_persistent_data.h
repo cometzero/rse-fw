@@ -95,7 +95,7 @@ struct rse_persistent_data {
         /* Provisioning blob buffer pointer */
         uint32_t *provisioning_blob_buf;
         size_t provisioning_blob_buf_size;
-        /* BL1 loader stored BL1 main hash (non-CM LCS only) */
+        /* BL1 loader stored verified BL1 main hash */
         uint8_t bl1_main_hash[RSE_OTP_CONFIG_BL1_MAIN_HASH_SIZE];
         uint32_t bl1_main_patch_version;
         /* Used to keep track of the provisioning message which is staged */

@@ -9,13 +9,12 @@
 
 #include "tfm_plat_otp.h"
 #include "device_definition.h"
+#include "rse_persistent_data.h"
 #ifdef PLATFORM_PSA_ADAC_SECURE_DEBUG
 #include "lcm_drv.h"
 #endif /* PLATFORM_PSA_ADAC_SECURE_DEBUG */
 #include "fatal_error.h"
 #include "psa/crypto.h"
-
-extern uint8_t computed_bl1_main_hash[];
 
 enum tfm_plat_err_t rse_get_boot_state(uint8_t *state, size_t state_buf_len,
                        size_t *state_size, boot_state_include_mask_t mask)
@@ -82,7 +81,9 @@ enum tfm_plat_err_t rse_get_boot_state(uint8_t *state, size_t state_buf_len,
     }
 
     if (mask & RSE_BOOT_STATE_INCLUDE_BL1_MAIN_HASH) {
-        status = psa_hash_update(&hash_op, computed_bl1_main_hash, 32);
+        status = psa_hash_update(&hash_op,
+                                 RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash,
+                                 sizeof(RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash));
         if (status != PSA_SUCCESS) {
             return (enum tfm_plat_err_t)status;
         }
