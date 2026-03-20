@@ -1068,6 +1068,7 @@ add_custom_target(otp_layout_specification
 add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/config/otp_layout.csv
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_otp_layout_specification.py
     DEPENDS ${RSE_SUBPLATFORM_PAL_CONFIG_DIR}/rse_otp_config.h
+    DEPENDS otp_config
     DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/config/otp_config.pickle
     COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${CMAKE_SOURCE_DIR}/tools/modules
         ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_otp_layout_specification.py
