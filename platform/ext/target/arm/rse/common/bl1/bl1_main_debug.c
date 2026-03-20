@@ -6,7 +6,7 @@
  */
 
 #include <stdbool.h>
-#include "bl1_2_debug.h"
+#include "bl1_main_debug.h"
 #include "device_definition.h"
 #include "lcm_drv.h"
 #include "platform_dcu.h"

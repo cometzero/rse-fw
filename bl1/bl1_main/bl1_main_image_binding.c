@@ -8,7 +8,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
-#include "bl1_2_image_binding.h"
+#include "bl1_main_image_binding.h"
 #include "bl1_crypto.h"
 #include "fih.h"
 #include "tfm_builtin_key_ids.h"

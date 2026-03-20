@@ -18,7 +18,7 @@
 #include "cc3xx_drv.h"
 #include "kmu_drv.h"
 #include "rse_kmu_keys.h"
-#include "bl1_2_config.h"
+#include "bl1_main_config.h"
 #include "fatal_error.h"
 #include "bl1_crypto.h"
 

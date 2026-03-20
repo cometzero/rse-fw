@@ -88,7 +88,6 @@ if (TEST_BL1_MAIN)
             bl1_cc3xx_psa_driver_api
             bl1_cc3xx
             platform_bl1_main
-            platform_bl1_2
             gcc
     )
 endif()

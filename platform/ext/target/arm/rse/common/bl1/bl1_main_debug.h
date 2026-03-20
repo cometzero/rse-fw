@@ -5,8 +5,8 @@
  *
  */
 
-#ifndef __BL1_2_DEBUG_H__
-#define __BL1_2_DEBUG_H__
+#ifndef __BL1_MAIN_DEBUG_H__
+#define __BL1_MAIN_DEBUG_H__
 
 #include <stdint.h>
 
@@ -26,4 +26,4 @@ int32_t b1_2_platform_debug_init(void);
 }
 #endif
 
-#endif /* __BL1_2_DEBUG_H__ */
+#endif /* __BL1_MAIN_DEBUG_H__ */

@@ -13,7 +13,7 @@
 #include "cmsis_compiler.h"
 #include "mbedtls/lms.h"
 #include "fih.h"
-#include "image_layout_bl1_2.h"
+#include "image_layout_bl1_main.h"
 #include "Driver_Flash.h"
 
 #ifdef __cplusplus

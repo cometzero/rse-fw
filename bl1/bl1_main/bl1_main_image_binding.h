@@ -11,7 +11,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "image_layout_bl1_2.h"
+#include "image_layout_bl1_main.h"
 #include "fih.h"
 
 #ifdef __cplusplus

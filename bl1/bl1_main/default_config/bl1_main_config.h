@@ -3,8 +3,8 @@
  * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  */
 
-#ifndef __BL1_2_CONFIG_H__
-#define __BL1_2_CONFIG_H__
+#ifndef __BL1_MAIN_CONFIG_H__
+#define __BL1_MAIN_CONFIG_H__
 
 #ifndef TFM_BL1_2_SIG_MAX_SIZE
 #ifdef TFM_BL1_2_ENABLE_MLDSA
@@ -68,4 +68,4 @@
 #endif /* TFM_BL1_2_ENABLE_MLDSA */
 #endif /* TFM_BL1_2_HEADER_MAX_SIZE */
 
-#endif /* __BL1_2_CONFIG_H__ */
+#endif /* __BL1_MAIN_CONFIG_H__ */

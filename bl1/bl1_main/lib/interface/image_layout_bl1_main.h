@@ -10,7 +10,7 @@
 
 #include "region_defs.h"
 #include <stdint.h>
-#include "bl1_2_config.h"
+#include "bl1_main_config.h"
 
 #ifdef __cplusplus
 extern "C" {

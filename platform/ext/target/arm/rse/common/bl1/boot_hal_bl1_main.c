@@ -37,12 +37,12 @@
 #include "rse_clocks.h"
 #include "rse_sam_config.h"
 #include "rse_bl1_main_helpers.h"
-#include "bl1_2_debug.h"
+#include "bl1_main_debug.h"
 #include "sku_se_dev.h"
 #include "tfm_utils.h"
 #include "rse_postcodes.h"
 #ifdef RSE_SUBPLATFORM_BOOT_HAL_HOOKS
-#include "rse_boot_hal_bl1_2.h"
+#include "rse_boot_hal_bl1_main.h"
 #endif /* RSE_SUBPLATFORM_BOOT_HAL_HOOKS */
 #include "tfm_plat_shared_measurement_data.h"
 #ifdef TFM_MEASURED_BOOT_API

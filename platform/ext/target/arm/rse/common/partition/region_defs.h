@@ -25,7 +25,7 @@
 #if defined(RSE_BL1_TEST_BINARY) && !defined(RSE_TEST_BINARY_IN_SRAM)
 #include "rse_test_binary_location.h"
 #endif /* defined(RSE_BL1_TEST_BINARY) && defined(RSE_TEST_BINARY_IN_SRAM) */
-#include "bl1_2_config.h"
+#include "bl1_main_config.h"
 
 /* RSE memory layout diagram
  *

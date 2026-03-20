@@ -5,8 +5,8 @@
  *
  */
 
-#ifndef __RSE_BOOT_HAL_BL1_2_H__
-#define __RSE_BOOT_HAL_BL1_2_H__
+#ifndef __RSE_BOOT_HAL_BL1_MAIN_H__
+#define __RSE_BOOT_HAL_BL1_MAIN_H__
 
 #include "platform_error_codes.h"
 
@@ -29,4 +29,4 @@ enum tfm_plat_err_t bl1_2_rse_subplatform_post_init(void);
 }
 #endif
 
-#endif /* __RSE_BOOT_HAL_BL1_2_H__ */
+#endif /* __RSE_BOOT_HAL_BL1_MAIN_H__ */

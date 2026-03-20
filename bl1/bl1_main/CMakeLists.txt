@@ -142,11 +142,11 @@ add_custom_target(bl1_main_load_image_config
 
 add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/config/bl1_main_load_image_config.pickle
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/modules/bl1_main_load_image_config.py
-    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lib/interface/image_layout_bl1_2.h
-    DEPENDS ${BL1_2_CONFIG_DIR}/bl1_2_config.h
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lib/interface/image_layout_bl1_main.h
+    DEPENDS ${BL1_2_CONFIG_DIR}/bl1_main_config.h
     COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${CMAKE_SOURCE_DIR}/tools/modules
             ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/modules/bl1_main_load_image_config.py
-        --bl1_main_load_image_layout_h_file=${CMAKE_CURRENT_SOURCE_DIR}/lib/interface/image_layout_bl1_2.h
+        --bl1_main_load_image_layout_h_file=${CMAKE_CURRENT_SOURCE_DIR}/lib/interface/image_layout_bl1_main.h
         --compile_commands_file=${CMAKE_BINARY_DIR}/compile_commands.json
         --bl1_main_load_image_config_output_file=${CMAKE_CURRENT_BINARY_DIR}/config/bl1_main_load_image_config.pickle
 )
