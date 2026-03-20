@@ -13,3 +13,12 @@ rse_check_zero_bit_count
 rse_permanently_disable_device
 cc3xx_lowlevel_ecdsa_getpub
 computed_bl1_main_hash
+rse_bl1_random_generate_fast
+rse_chip_output_data_setup_key
+rse_generate_chip_output_data
+rse_fetch_cod_data_fields_from_otp
+rse_provisioning_get_message
+rse_setup_iak_seed
+_fih_ret_mask
+fih_delay_platform
+bl1_ecc_derive_key
