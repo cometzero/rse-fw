@@ -66,12 +66,15 @@ target_compile_definitions(tfm_psa_rot_partition_its_psa_crypto_interface
         # platforms may extend or override it by setting TF_PSA_CRYPTO_USER_CONFIG_FILE
         # to the platform-specific configuration file.
         TF_PSA_CRYPTO_CONFIG_FILE="${CMAKE_CURRENT_LIST_DIR}/tf_psa_crypto_base_config_its_aliasing.h"
+        PLATFORM_WORD_COPY=dpa_hardened_word_copy
+        PLATFORM_INCLUDE_FILE="dpa_hardened_word_copy.h"
 )
 
 target_include_directories(tfm_psa_rot_partition_its_psa_crypto_interface
     INTERFACE
         ${CMAKE_SOURCE_DIR}/interface/include
         ${CMAKE_SOURCE_DIR}/lib/ext/thin-psa-crypto-core
+        ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/rse/common
 )
 
 add_library(tfm_psa_rot_partition_its_psa_crypto STATIC)

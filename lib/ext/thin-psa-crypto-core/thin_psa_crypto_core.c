@@ -23,7 +23,7 @@
 #ifdef ALIASED_ITS_PARTITION_IS_BEING_BUILT
 #include "thin_psa_crypto_rename.h"
 #endif
-#include "dpa_hardened_word_copy.h"
+#include "platform_helpers.h"
 
 #include "psa/crypto.h"
 #include "psa_crypto_driver_wrappers.h"
@@ -909,7 +909,7 @@ psa_status_t psa_key_derivation_output_key(const psa_key_attributes_t *attribute
 
     /* Overwrite the g_key_data with the derived key */
     assert((key_bytes / sizeof(uint32_t)) % sizeof(uint32_t) == 0);
-    dpa_hardened_word_copy(g_key_data, output_key_data, key_bytes / sizeof(uint32_t));
+    __platform_word_copy(g_key_data, output_key_data, key_bytes / sizeof(uint32_t));
 
     /* Import the freshly-derived key into the thin core slot */
     status = psa_import_key(attributes, (uint8_t *)g_key_data, key_bytes, key);
