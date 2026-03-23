@@ -14,7 +14,7 @@ extern "C" {
 /* Maximum measurement value size that can be requested to store */
 #define MEASUREMENT_VALUE_MAX_SIZE          64U
 /* Minimum signer id size that can be requested to store */
-#define SIGNER_ID_MIN_SIZE   MEASUREMENT_VALUE_MIN_SIZE
+#define SIGNER_ID_MIN_SIZE                  0U
 /* Maximum signer id size that can be requested to store */
 #define SIGNER_ID_MAX_SIZE   MEASUREMENT_VALUE_MAX_SIZE
 /* The theoretical maximum image version is: "255.255.65535\0" */
