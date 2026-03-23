@@ -207,6 +207,7 @@ enum tfm_plat_err_t tfm_plat_get_instance_id(uint32_t *size, uint8_t **buf)
     uint32_t soc_info;
 
     size_t instance_id_index = 0;
+    uint8_t *soc_uid_ptr = (uint8_t *)soc_uid;
 
     if (size == NULL || buf == NULL) {
         return TFM_PLAT_ERR_INVALID_INPUT;
@@ -238,7 +239,8 @@ enum tfm_plat_err_t tfm_plat_get_instance_id(uint32_t *size, uint8_t **buf)
 
     /* Need to convert whole 12 byte SoC UID to big endian */
     for (size_t i = 0; i < sizeof(P_RSE_OTP_SOC_ID->unique_id); i++) {
-        soc_uid[instance_id_index] = soc_uid[sizeof(P_RSE_OTP_SOC_ID->unique_id) - 1 -i];
+        instance_id_buf[instance_id_index] = soc_uid_ptr[sizeof(P_RSE_OTP_SOC_ID->unique_id) - 1 -
+                                                         i];
         instance_id_index += 1;
     }
 
