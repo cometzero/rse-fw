@@ -107,7 +107,12 @@ static enum noc_s3_err noc_s3_check_interconnect_part_number(
     const struct noc_s3_dev *dev)
 {
     struct noc_s3_global_reg_map* reg;
-    if (dev != NULL && dev->periphbase == (uintptr_t)NULL) {
+
+    if (dev == NULL) {
+        return NOC_S3_ERR_INVALID_ARG;
+    }
+
+    if (dev->periphbase == (uintptr_t)NULL) {
         return NOC_S3_ERR_INVALID_ARG;
     }
 
