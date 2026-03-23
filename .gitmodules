@@ -37,10 +37,6 @@
 	path = lib/ext/mcuboot/repo
 	url = ../ext/mcuboot
 	branch = main
-[submodule "lib/ext/mbedcrypto/repo"]
-	path = lib/ext/mbedcrypto/repo
-	url = ../ext/mbedtls
-	branch = main
 [submodule "lib/ext/tf-psa-crypto/repo"]
 	path = lib/ext/tf-psa-crypto/repo
 	url = ../ext/TF-PSA-Crypto
