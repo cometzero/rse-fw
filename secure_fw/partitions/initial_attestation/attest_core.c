@@ -157,14 +157,14 @@ attest_add_implementation_id_claim(struct attest_token_encode_ctx *token_ctx)
 {
     uint8_t implementation_id[IMPLEMENTATION_ID_MAX_SIZE];
     enum tfm_plat_err_t res_plat;
-    uint32_t size = sizeof(implementation_id);
+    uint32_t size;
     struct q_useful_buf_c claim_value;
 
     if (token_ctx == NULL) {
         return TFM_PLAT_ERR_INVALID_INPUT;
     }
 
-    res_plat = tfm_plat_get_implementation_id(&size, implementation_id);
+    res_plat = tfm_plat_get_implementation_id(implementation_id, sizeof(implementation_id), &size);
     if (res_plat != TFM_PLAT_ERR_SUCCESS) {
         return PSA_ATTEST_ERR_CLAIM_UNAVAILABLE;
     }

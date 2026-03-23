@@ -63,16 +63,14 @@ extern "C" {
  * custom EAT claim with a value consisting of a CBOR byte string. The size of
  * this string will normally be 32 bytes to accommodate a 256 bit hash.
  *
- * \param[in/out] size  As an input value it indicates the size of the caller
- *                      allocated buffer (in bytes) to store the implementation
- *                      ID. At return its value is updated with the exact size
- *                      of the implementation ID.
- * \param[out]    buf   Pointer to the buffer to store the implementation ID
- *
+ * \param[out]   buf                       Pointer to the buf to store Implementation_id
+ * \param[in]    buf_size                  Size of `buf` in bytes
+ * \param[out]   implementation_id_size    Pointer to the variable to store the implementation ID
+ *                                         size
  * \return  Returns error code specified in \ref tfm_plat_err_t
  */
-enum tfm_plat_err_t tfm_plat_get_implementation_id(uint32_t *size,
-                                                   uint8_t  *buf);
+enum tfm_plat_err_t tfm_plat_get_implementation_id(uint8_t *buf, uint32_t buf_size,
+                                                   uint32_t *implementation_id_size);
 
 /**
  * \brief Get the PSA certification reference of the device.
