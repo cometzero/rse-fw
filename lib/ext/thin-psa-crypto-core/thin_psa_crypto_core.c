@@ -1355,6 +1355,54 @@ EXTERNAL_PSA_API(psa_cipher_decrypt_setup,
     FIH_RET(psa_cipher_setup(operation, key, alg, MBEDTLS_DECRYPT));
 }
 
+EXTERNAL_PSA_API(psa_cipher_decrypt,
+                 (psa_key_id_t key, psa_algorithm_t alg, const uint8_t *input, size_t input_length,
+                  uint8_t *output, size_t output_size, size_t *output_length),
+                 key, alg, input, input_length, output, output_size, output_length)
+{
+    psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+    const uint8_t *key_buffer = NULL;
+    size_t key_buffer_size = 0;
+    psa_status_t status;
+
+    assert(output_length != NULL);
+
+    if (!PSA_ALG_IS_CIPHER(alg)) {
+        status = PSA_ERROR_INVALID_ARGUMENT;
+        goto error_exit;
+    }
+
+    if (input_length != 0) {
+        assert(input != NULL);
+    }
+    if (output_size != 0) {
+        assert(output != NULL);
+    }
+
+    status = get_key_attributes_and_buffer(key, alg, &attributes, &key_buffer, &key_buffer_size);
+    if (status != PSA_SUCCESS) {
+        goto error_exit;
+    }
+
+    if (input_length < PSA_CIPHER_IV_LENGTH(psa_get_key_type(&attributes), alg)) {
+        status = PSA_ERROR_INVALID_ARGUMENT;
+        goto error_exit;
+    }
+
+    status = psa_driver_wrapper_cipher_decrypt(&attributes, key_buffer, key_buffer_size, alg, input,
+                                               input_length, output, output_size, output_length);
+    if (status != PSA_SUCCESS) {
+        goto error_exit;
+    }
+
+    FIH_RET(PSA_SUCCESS);
+
+error_exit:
+    FATAL_ERR(status);
+    *output_length = 0;
+    FIH_RET(status);
+}
+
 EXTERNAL_PSA_API(psa_cipher_set_iv,
         (psa_cipher_operation_t *operation, const uint8_t *iv_external, size_t iv_length),
         operation, iv_external, iv_length)
