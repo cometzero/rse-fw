@@ -537,7 +537,7 @@ fih_ret decrypt_image(uint32_t image_id, bl1_main_image_t *image)
         FIH_RET(fih_ret_encode_zero_equality(status));
     }
 
-    status = psa_cipher_set_iv(&op, image->header.ctr_iv, sizeof(image->header.ctr_iv));
+    status = psa_cipher_set_iv(&op, image->protected_values.ctr_iv, sizeof(image->protected_values.ctr_iv));
     if (status != PSA_SUCCESS) {
         (void)psa_cipher_abort(&op);
         (void)psa_destroy_key(psa_key_id);

@@ -192,7 +192,7 @@ FIH_RET_TYPE(int) bl1_main_do_image_binding(struct bl1_2_image_t *image,
         ERROR("CCM payload too large for nonce_len=%u (q=%u)\n", CCM_NONCE_LEN, q);
         FIH_RET(FIH_FAILURE);
     }
-    memcpy(nonce, image->header.ctr_iv, CCM_NONCE_LEN);
+    memcpy(nonce, image->protected_values.ctr_iv, CCM_NONCE_LEN);
 
     key_id = get_binding_key();
     if (key_id == PSA_KEY_ID_NULL) {
@@ -323,7 +323,7 @@ FIH_RET_TYPE(int) bl1_main_validate_image_binding(struct bl1_2_image_t *image)
         ERROR("CCM payload too large for nonce_len=%u (q=%u)\n", CCM_NONCE_LEN, q);
         FIH_RET(FIH_FAILURE);
     }
-    memcpy(nonce, image->header.ctr_iv, CCM_NONCE_LEN);
+    memcpy(nonce, image->protected_values.ctr_iv, CCM_NONCE_LEN);
 
 
     /* Init CCM (decrypt) */

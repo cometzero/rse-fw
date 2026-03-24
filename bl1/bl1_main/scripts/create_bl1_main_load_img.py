@@ -113,10 +113,10 @@ def create_bl1_main_load_image(bl1_main_load_image_config : BL1_main_load_image_
             iv, encrypted_data = encrypt_data.encrypt_data(get_data_to_encrypt(bl1_main_load_image_config),
                                                            **encrypt_args)
 
-        image.header.ctr_iv.set_value_from_bytes(iv)
+        image.protected_values.ctr_iv.set_value_from_bytes(iv)
         image.protected_values.encrypted_data.set_value_from_bytes(encrypted_data)
 
-        image.header.ctr_iv.set_value_from_bytes(iv)
+        image.protected_values.ctr_iv.set_value_from_bytes(iv)
         image.protected_values.encrypted_data.set_value_from_bytes(encrypted_data)
 
     # Signing the data

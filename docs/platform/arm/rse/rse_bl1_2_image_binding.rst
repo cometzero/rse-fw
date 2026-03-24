@@ -50,7 +50,7 @@ First boot:
 
 - BL1_2 decrypts BL2, verifies the signature, then re-encrypts the
   ``protected_values`` region in place using AES-CCM with the binding key.
-- The CCM nonce comes from ``header.ctr_iv`` (12 bytes) and a 16-byte tag is
+- The CCM nonce comes from ``protected_values.ctr_iv`` (12 bytes) and a 16-byte tag is
   produced. Flash is rewritten in streaming fashion so only a sector-sized
   buffer is needed.
 - The CCM tag is stored in the BL2 header's ``binding_tag`` field.

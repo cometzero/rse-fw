@@ -36,47 +36,86 @@ extern "C" {
 #define BL1_MAIN_LOAD_CODE_SIZE       (S_CODE_SIZE)
 #endif /* BL2 */
 
+/** \brief Monotonic software version carried in the BL1 image metadata. */
 __PACKED_STRUCT tfm_bl1_image_version_t {
-    uint8_t  major;
-    uint8_t  minor;
-    uint16_t revision;
-    uint32_t build_num;
+    uint8_t  major;     /*!< Major software version. */
+    uint8_t  minor;     /*!< Minor software version. */
+    uint16_t revision;  /*!< Revision component of the software version. */
+    uint32_t build_num; /*!< Build number associated with the image. */
 };
 
+/** \brief Signature record stored in the authenticated image header. */
 __PACKED_STRUCT tfm_bl1_image_signature_t {
 #ifdef TFM_BL1_2_EMBED_ROTPK_IN_IMAGE
-    uint8_t rotpk[TFM_BL1_2_ROTPK_MAX_SIZE];
-    uint32_t rotpk_len;
+    uint8_t rotpk[TFM_BL1_2_ROTPK_MAX_SIZE]; /*!< Embedded ROTPK material or
+                                                  hash, depending on
+                                                  configuration. */
+    uint32_t rotpk_len; /*!< Length in bytes of the embedded ROTPK
+                             material. */
 #endif
-    uint8_t sig[TFM_BL1_2_SIG_MAX_SIZE];
-    uint32_t sig_len;
+    uint8_t sig[TFM_BL1_2_SIG_MAX_SIZE]; /*!< Signature bytes covering the
+                                              protected image values. */
+    uint32_t sig_len; /*!< Length in bytes of the signature stored in
+                           \c sig. */
 };
 
+/** \brief BL1 image container holding authenticated metadata and payload. */
 __PACKED_STRUCT bl1_2_image_t {
     __PACKED_UNION {
         __PACKED_STRUCT {
+            /** \brief Unencrypted header authenticated by the image signatures. */
             __PACKED_STRUCT {
-#ifdef TFM_BL1_2_IMAGE_ENCRYPTION
-                uint8_t ctr_iv[16];
-#endif
 #ifdef TFM_BL1_2_IMAGE_BINDING
-                uint8_t binding_tag[16];
+                uint8_t binding_tag[16]; /*!< Optional binding tag tying the
+                                              image to a device state. */
 #endif /* TFM_BL1_2_IMAGE_BINDING */
-                struct tfm_bl1_image_signature_t sigs[TFM_BL1_2_SIGNER_AMOUNT];
+                struct tfm_bl1_image_signature_t sigs[TFM_BL1_2_SIGNER_AMOUNT]; /*!< Signature records
+                                                                                      accepted for this
+                                                                                      image. */
             } header;
+            /** \brief Protected metadata and loadable image payload. */
             __PACKED_STRUCT {
-                struct tfm_bl1_image_version_t version;
-                uint32_t security_counter;
-
+                struct tfm_bl1_image_version_t version; /*!< Authenticated
+                                                             software version
+                                                             of the payload
+                                                             image. */
+                uint32_t security_counter; /*!< Authenticated anti-rollback
+                                                 counter for the image. */
+                uint32_t image_load_addr; /*!< SRAM base address where the
+                                                full image container is
+                                                copied. */
+                uint8_t soc_unique_id[12]; /*!< Expected SoC unique ID for
+                                                 image/device binding. */
+                uint32_t flags; /*!< Authenticated image flags controlling
+                                      boot behaviour. */
+#ifdef TFM_BL1_2_IMAGE_ENCRYPTION
+                uint8_t ctr_iv[16]; /*!< CTR IV placed immediately before
+                                          ciphertext for single-shot
+                                          decryption. Must be last to use
+                                          the single-shot API. */
+#endif
+                /** \brief Encrypted or plaintext payload region copied into SRAM. */
                 __PACKED_STRUCT {
 #ifdef TFM_BL1_2_IMAGE_ENCRYPTION
-                    uint32_t decrypt_magic;
+                    uint32_t decrypt_magic; /*!< Magic value used to confirm
+                                                  successful decryption. */
 #endif
-                    uint8_t data[BL1_MAIN_LOAD_IMAGE_CODE_SIZE];
+                    uint8_t data[BL1_MAIN_LOAD_IMAGE_CODE_SIZE]; /*!< Loadable
+                                                                       image
+                                                                       bytes,
+                                                                       including
+                                                                       the
+                                                                       next-stage
+                                                                       vector
+                                                                       table. */
                 } encrypted_data;
             } protected_values;
         };
-        uint8_t raw[BL1_MAIN_LOAD_IMAGE_CODE_SIZE + TFM_BL1_2_HEADER_MAX_SIZE];
+        /** \brief Raw view sized for the maximum supported BL1 image header. */
+        uint8_t raw[BL1_MAIN_LOAD_IMAGE_CODE_SIZE + TFM_BL1_2_HEADER_MAX_SIZE]; /*!< Raw view sized for
+                                                                                       the maximum
+                                                                                       supported BL1
+                                                                                       image header. */
     };
 };
 
