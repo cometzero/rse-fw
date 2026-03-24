@@ -71,10 +71,10 @@
  * See cc3xx_lowlevel_init for further details.
  */
 #define CC3XX_DMA_REMAP_REGIONS \
-    {ITCM_BASE_S, ITCM_SIZE, ITCM_CPU0_BASE_S, 0x01000000}, \
-    {ITCM_BASE_NS, ITCM_SIZE, ITCM_CPU0_BASE_NS, 0x01000000}, \
-    {DTCM_BASE_S, DTCM_SIZE, DTCM_CPU0_BASE_S, 0x01000000}, \
-    {DTCM_BASE_NS, DTCM_SIZE, DTCM_CPU0_BASE_NS, 0x01000000}
+    {.region_base = ITCM_BASE_S,  .region_size = ITCM_SIZE, .remap_base = ITCM_CPU0_BASE_S,  .remap_cpusel_offset = 0x01000000, .valid = false}, \
+    {.region_base = ITCM_BASE_NS, .region_size = ITCM_SIZE, .remap_base = ITCM_CPU0_BASE_NS, .remap_cpusel_offset = 0x01000000, .valid = false}, \
+    {.region_base = DTCM_BASE_S,  .region_size = DTCM_SIZE, .remap_base = DTCM_CPU0_BASE_S,  .remap_cpusel_offset = 0x01000000, .valid = false}, \
+    {.region_base = DTCM_BASE_NS, .region_size = DTCM_SIZE, .remap_base = DTCM_CPU0_BASE_NS, .remap_cpusel_offset = 0x01000000, .valid = false}
 
 /* Whether DMA Check for Burst Restricted addresses is enabled */
 #define CC3XX_CONFIG_DMA_BURST_RESTRICTED_ENABLE
@@ -84,7 +84,7 @@
  * See cc3xx_low_level_init for further details.
  */
 #define CC3XX_DMA_BURST_RESTRICTED_REGIONS \
-    {KMU_BASE_S + 0x130, 0x400} /* KMU Key Slot Registers */
+    {.region_base = KMU_BASE_S + 0x130, .region_size = 0x400, .valid = false} /* KMU Key Slot Registers */
 
 /* Whether DMA supports working on cached memories */
 #define CC3XX_CONFIG_DMA_CACHE_FLUSH_ENABLE
