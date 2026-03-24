@@ -34,6 +34,33 @@ uint32_t __WEAK bl1_image_get_flash_offset(uint32_t image_id)
     }
 }
 
+fih_ret bl1_main_get_image_load_addr(uint32_t image_id, uint32_t *image_load_addr)
+{
+    uint32_t flash_offset;
+
+    flash_offset = bl1_image_get_flash_offset(image_id);
+
+#ifdef TFM_BL1_MEMORY_MAPPED_FLASH
+    const struct bl1_2_image_t *image =
+        (const struct bl1_2_image_t *)(FLASH_BL1_BASE_ADDRESS + flash_offset);
+
+    *image_load_addr = image->protected_values.image_load_addr;
+#else
+    int rc;
+    const uint32_t load_addr_offset = flash_offset +
+        offsetof(struct bl1_2_image_t, protected_values.image_load_addr);
+
+    rc = FLASH_DEV_NAME_BL1.ReadData(load_addr_offset,
+                                     image_load_addr,
+                                     sizeof(*image_load_addr));
+    if (rc < 0 || (size_t)rc != sizeof(*image_load_addr)) {
+        FIH_RET(FIH_FAILURE);
+    }
+#endif /* TFM_BL1_MEMORY_MAPPED_FLASH */
+
+    FIH_RET(FIH_SUCCESS);
+}
+
 #ifndef TFM_BL1_MEMORY_MAPPED_FLASH
 fih_ret bl1_main_copy_image_header(uint32_t image_id, struct bl1_2_image_t *image)
 {

@@ -469,6 +469,37 @@ fih_ret copy_image(uint32_t image_id, struct bl1_2_image_t *image)
     FIH_RET(FIH_SUCCESS);
 }
 
+static inline struct boot_arm_vector_table *bl1_main_vector_table_from_image(bl1_main_image_t *image)
+{
+    return (struct boot_arm_vector_table *)((uintptr_t)image +
+           offsetof(bl1_main_image_t, protected_values.encrypted_data.data));
+}
+
+static fih_ret is_image_load_addr_valid(uint32_t image_load_addr)
+{
+    uintptr_t image_end;
+    const uintptr_t bl1_code_end = BL1_MAIN_CODE_START + BL1_MAIN_CODE_SIZE;
+    const uintptr_t loadable_vm_end = PERSISTENT_DATA_BASE;
+    const size_t image_size = BL1_2_HEADER_SIZE + BL1_MAIN_LOAD_CODE_SIZE;
+
+    if (image_load_addr > UINTPTR_MAX - image_size) {
+        FIH_RET(FIH_FAILURE);
+    }
+
+    image_end = image_load_addr + image_size;
+
+    /* BL1 main executes from the bottom of VM0, and the upper
+     * persistent-data / OTP-emulation window is still needed
+     * when the next image is loaded, so the image must not
+     * overlap either region
+     */
+    if ((image_load_addr >= bl1_code_end) && (image_end <= loadable_vm_end)) {
+        FIH_RET(FIH_SUCCESS);
+    }
+
+    FIH_RET(FIH_FAILURE);
+}
+
 #ifdef TFM_BL1_MAIN_IMAGE_ENCRYPTION
 #ifndef TEST_BL1_MAIN
 static
@@ -554,12 +585,9 @@ fih_ret decrypt_image(uint32_t image_id, bl1_main_image_t *image)
 
 #if !defined(TFM_BL1_MAIN_IMAGE_BINDING) && !defined(TFM_BL1_MAIN_IMAGE_ENCRYPTION)
 /* Binding - OFF,  Encryption - OFF */
-static fih_ret bl1_main_validate_image(uint32_t image_id)
+static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
 {
     FIH_DECLARE(fih_rc, FIH_FAILURE);
-    bl1_main_image_t *image =
-        (bl1_main_image_t *)(BL2_CODE_START -
-                                 offsetof(bl1_main_image_t, protected_values.encrypted_data.data));
 
     FIH_CALL(copy_image, fih_rc, image_id, image);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
@@ -587,12 +615,9 @@ static fih_ret bl1_main_validate_image(uint32_t image_id)
 }
 #elif !defined(TFM_BL1_MAIN_IMAGE_BINDING) && defined(TFM_BL1_MAIN_IMAGE_ENCRYPTION)
 /* Binding - OFF,  Encryption - ON */
-static fih_ret bl1_main_validate_image(uint32_t image_id)
+static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
 {
     FIH_DECLARE(fih_rc, FIH_FAILURE);
-    bl1_main_image_t *image = (bl1_main_image_t *)(BL1_MAIN_LOAD_CODE_START -
-                                                   offsetof(bl1_main_image_t,
-                                                            protected_values.encrypted_data.data));
 
     FIH_CALL(copy_image, fih_rc, image_id, image);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
@@ -628,12 +653,9 @@ static fih_ret bl1_main_validate_image(uint32_t image_id)
 
 #elif defined(TFM_BL1_MAIN_IMAGE_BINDING) && !defined(TFM_BL1_MAIN_IMAGE_ENCRYPTION)
 /* Binding - ON, Encryption - OFF */
-static fih_ret bl1_main_validate_image(uint32_t image_id)
+static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
 {
     FIH_DECLARE(fih_rc, FIH_FAILURE);
-    bl1_main_image_t *image = (bl1_main_image_t *)(BL1_MAIN_LOAD_CODE_START -
-                                                   offsetof(bl1_main_image_t,
-                                                            protected_values.encrypted_data.data));
 
     FIH_CALL(copy_image, fih_rc, image_id, image);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
@@ -730,13 +752,9 @@ static fih_ret copy_image_header(uint32_t image_id, struct bl1_main_image_t *ima
     FIH_RET(FIH_SUCCESS);
 }
 
-static fih_ret bl1_main_validate_image(uint32_t image_id)
+static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
 {
     FIH_DECLARE(fih_rc, FIH_FAILURE);
-    struct bl1_main_image_t
-        *image = (struct bl1_main_image_t *)(BL1_MAIN_LOAD_CODE_START -
-                                             offsetof(struct bl1_main_image_t,
-                                                      protected_values.encrypted_data.data));
 
     FIH_CALL(copy_image_header, fih_rc, image_id, image);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
@@ -817,6 +835,7 @@ int main(void)
     enum tfm_plat_err_t plat_err;
     bool provisioning_required;
     uint32_t image_id = 0xFFFF;
+    uint32_t image_load_addr = 0;
 
     fih_rc = fih_ret_encode_zero_equality(rse_bl1_main_platform_init());
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
@@ -887,7 +906,18 @@ int main(void)
             FIH_PANIC;
         }
 
-        FIH_CALL(bl1_main_validate_image, fih_rc, image_id);
+        FIH_CALL(bl1_main_get_image_load_addr, fih_rc, image_id, &image_load_addr);
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            ERROR("BL2 image load address read failed\n");
+        } else {
+            FIH_CALL(is_image_load_addr_valid, fih_rc, image_load_addr);
+            if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+                ERROR("BL2 image load address is invalid\n");
+            } else {
+                FIH_CALL(bl1_main_validate_image, fih_rc, image_id,
+                         (bl1_main_image_t *)image_load_addr);
+            }
+        }
 
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
             FIH_CALL(bl1_main_rollback_image, image_id);
@@ -901,7 +931,18 @@ int main(void)
                 FIH_PANIC;
             }
 
-            FIH_CALL(bl1_main_validate_image, fih_rc, image_id);
+            FIH_CALL(bl1_main_get_image_load_addr, fih_rc, image_id, &image_load_addr);
+            if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+                ERROR("BL2 image load address read failed\n");
+            } else {
+                FIH_CALL(is_image_load_addr_valid, fih_rc, image_load_addr);
+                if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+                    ERROR("BL2 image load address is invalid\n");
+                } else {
+                    FIH_CALL(bl1_main_validate_image, fih_rc, image_id,
+                             (bl1_main_image_t *)image_load_addr);
+                }
+            }
         }
 
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
@@ -921,9 +962,9 @@ int main(void)
     }
 
     INFO("Jumping to BL2\n");
-    rse_bl1_main_start_next_image((struct boot_arm_vector_table *)BL1_MAIN_LOAD_CODE_START);
+    rse_bl1_main_start_next_image(
+        bl1_main_vector_table_from_image((bl1_main_image_t *)image_load_addr));
 
     rse_bl1_main_error_state(0);
     FIH_PANIC;
 }
-

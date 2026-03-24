@@ -71,6 +71,16 @@ def get_data_to_be_protected(bl1_main_load_image_config : BL1_main_load_image_co
 
     image.protected_values.security_counter.set_value(image_security_counter)
 
+    header_size = image.header.get_size()
+    protected_prefix_size = (
+        image.protected_values.get_size() -
+        image.protected_values.encrypted_data.data.get_size()
+    )
+    image_load_addr = int(config.BL1_MAIN_LOAD_CODE_START, 0) - (
+        header_size + protected_prefix_size
+    )
+    image.protected_values.image_load_addr.set_value(image_load_addr)
+
     if hasattr(config, "TFM_BL1_2_IMAGE_ENCRYPTION"):
         magic = config.TFM_BL1_2_IMAGE_DECRYPT_MAGIC_EXPECTED
         image.protected_values.encrypted_data.decrypt_magic.set_value(magic)
