@@ -22,21 +22,32 @@ parse_from_cmakecache()
     fi
 }
 
+cache_var_matches()
+{
+    local var_pattern="$1"
+    local expected_value="${2:-ON}"
+
+    if test -e "${CMAKECACHE_PATH}"
+    then
+        grep -Eq "^${var_pattern}:.*=${expected_value}$" "${CMAKECACHE_PATH}"
+    fi
+}
+
 wait_until_end()
 {
-    if test "$(parse_from_cmakecache TEST_BL1_MAIN)" == "ON"
+    if cache_var_matches "TEST_BL1_MAIN"
     then
         ENDMARKER="*** End of BL1_MAIN test suites ***"
-    elif test "$(parse_from_cmakecache TEST_BL1_LOADER)" == "ON"
+    elif cache_var_matches "TEST_BL1_LOADER"
     then
         ENDMARKER="*** End of BL1_LOADER test suites ***"
-    elif test "$(parse_from_cmakecache TEST_NS)" == "ON"
+    elif cache_var_matches "TEST_NS" || cache_var_matches "TEST_NS_.*"
     then
         ENDMARKER="*** End of Non-secure test suites ***"
-    elif test "$(parse_from_cmakecache TEST_S)" == "ON"
+    elif cache_var_matches "TEST_S" || cache_var_matches "TEST_S_.*"
     then
         ENDMARKER="*** End of Secure test suites ***"
-    elif test "$(parse_from_cmakecache TFM_PARTITION_FIRMWARE_UPDATE)" == "ON"
+    elif cache_var_matches "TFM_PARTITION_FIRMWARE_UPDATE"
     then
         ENDMARKER="Tests Passed  : 1"
     else
