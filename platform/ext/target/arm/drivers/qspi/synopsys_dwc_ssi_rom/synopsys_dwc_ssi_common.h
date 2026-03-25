@@ -198,9 +198,6 @@ enum xip_modes {
 
 bool wait_for_tfe_and_busy(const char *fn_name);
 bool wait_for_rxflr(const char *fn_name);
-
-bool wait_for_tfe_and_busy(const char *fn_name);
-bool wait_for_rxflr(const char *fn_name);
 void disable_dwc_ssi(void);
 void configure_ssi_for_transfer(uint32_t ctrlr0, uint32_t ctrlr1, uint32_t spi_ctrlr0, uint8_t txfthr);
 
