@@ -82,12 +82,6 @@ if (TEST_BL1_MAIN)
             bl1_main_test_suite_crypto
             bl1_main_test_suite_random
             bl1_main_test_suite_integration
-            bl1_main_image_lib
-            bl1_main_shared_lib
-            bl1_main_psa_crypto
-            bl1_cc3xx_psa_driver_api
-            bl1_cc3xx
-            platform_bl1_main
             gcc
     )
 endif()

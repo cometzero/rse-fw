@@ -340,13 +340,12 @@ if (RSE_BL1_TEST_BINARY)
     set(BL1_2_PLATFORM_SPECIFIC_LINK_LIBRARIES rse_bl1_tests_platform)
 endif()
 
-set(TEMP_BL1_MAIN_SHARED_SYMBOLS_PATH
-    ${CMAKE_CURRENT_LIST_DIR}/provisioning/bundle/bl1_main_prov_blob_shared_symbols.txt)
 if (TEST_BL1_MAIN AND RSE_BL1_TEST_BINARY)
-    list(APPEND TEMP_BL1_MAIN_SHARED_SYMBOLS_PATH
-         ${CMAKE_CURRENT_LIST_DIR}/tests/rse_test_executable/bl1_main_tests_shared_symbols.txt)
+    set(SHARED_SYMBOLS_FILE_PATH ${CMAKE_CURRENT_LIST_DIR}/tests/rse_test_executable/bl1_main_tests_shared_symbols.txt)
+else()
+    set(SHARED_SYMBOLS_FILE_PATH ${CMAKE_CURRENT_LIST_DIR}/provisioning/bundle/bl1_main_prov_blob_shared_symbols.txt)
 endif()
-set(BL1_MAIN_SHARED_SYMBOLS_PATH ${TEMP_BL1_MAIN_SHARED_SYMBOLS_PATH} CACHE FILEPATH "Path to list of BL1 main symbols that may be referenced externally")
+set(BL1_MAIN_SHARED_SYMBOLS_PATH ${SHARED_SYMBOLS_FILE_PATH} CACHE FILEPATH "Path to list of BL1 main symbols that may be referenced externally" FORCE)
 
 if (TEST_BL1_MAIN)
     set(EXTRA_BL1_MAIN_TEST_SUITE_PATH "${CMAKE_CURRENT_LIST_DIR}/tests/bl1_main" CACHE STRING "path to extra BL1 main testsuite")

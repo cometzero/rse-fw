@@ -21,6 +21,7 @@ target_include_directories(tfm_test_suite_extra_bl1_main
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/..
+        ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/rse/common/provisioning
 )
 
 target_link_libraries(tfm_test_suite_extra_bl1_main

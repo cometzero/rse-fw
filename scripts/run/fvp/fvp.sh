@@ -127,10 +127,16 @@ configure_one_rse() {
         set_default VMADDRWIDTH 16
         fvp_add_param_if_exists "${rse_prefix}.VMADDRWIDTH" "16"
 
-        prov_bundles="${prov_bundles} --data ${rse_prefix}.sram1=${combined_bundle}@0x5000"
+        if test -e "${combined_bundle}"
+        then
+            prov_bundles="${prov_bundles} --data ${rse_prefix}.sram1=${combined_bundle}@0x5000"
+        fi
     else
         set_default VMADDRWIDTH 19
-        prov_bundles="${prov_bundles} --data ${rse_prefix}.sram1=${combined_bundle}@0x60000"
+        if test -e "${combined_bundle}"
+        then
+            prov_bundles="${prov_bundles} --data ${rse_prefix}.sram1=${combined_bundle}@0x60000"
+        fi
     fi
 
     # Ensure VMADDRWIDTH is set to selected default

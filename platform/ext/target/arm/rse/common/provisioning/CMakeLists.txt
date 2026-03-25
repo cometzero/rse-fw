@@ -7,7 +7,9 @@
 
 find_package(Python3)
 
-add_subdirectory(bundle)
+if (NOT (TEST_BL1_MAIN AND RSE_BL1_TEST_BINARY))
+    add_subdirectory(bundle)
+endif()
 
 target_sources(platform_s
     PRIVATE
