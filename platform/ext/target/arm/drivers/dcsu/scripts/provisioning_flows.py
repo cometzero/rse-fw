@@ -89,9 +89,14 @@ class Command:
             raise NameError(f'{command_word} requires byte order of data')
 
         # if the data file is passed append to build path
-        if hasattr(command_data, 'data_file'):
+        if hasattr(command_data, 'data_file') and command_data.data_file is not None:
             command_data.data_file = \
                     os.path.join(buildpath, command_data.data_file)
+
+        # if the output file is passed append to build path
+        if hasattr(command_data, 'output_file') and command_data.output_file is not None:
+            command_data.output_file = \
+                    os.path.join(buildpath, command_data.output_file)
 
         self.command_word = command_word
         self.command_resp = command_resp
@@ -100,13 +105,29 @@ class Command:
     def __str__(self):
         return f"Command({self.command_word.name}, {self.command_data})"
 
+    def _write_output_file(self, data: bytes) -> None:
+        """Write returned command data to a file if requested."""
+        output_file = getattr(self.command_data, 'output_file', None)
+        if output_file is None or data is None:
+            return
+
+        output_dir = os.path.dirname(output_file)
+        if output_dir:
+            os.makedirs(output_dir, exist_ok=True)
+
+        with open(output_file, "wb") as f:
+            f.write(data)
+
     def _exec_tx(self, backend, context) -> dcsu_tx_message_error:
         """ executes all the tx commands """
         match dcsu_command(backend, context,
                            self.command_word,
                            self.command_data):
-            case output, _: return output
-            case output:    return output
+            case output, data:
+                self._write_output_file(data)
+                return output
+            case output:
+                return output
 
     def _exec_rx(self, backend, context) -> dcsu_rx_message_error:
         """ executes all the rx commands """
