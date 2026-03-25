@@ -55,7 +55,6 @@ target_link_libraries(bl1_main_tests
         tfm_test_framework_common
         bl1_main_shared_lib_interface
         platform_bl1_main_interface
-        bl1_main_image_lib
         bl1_main_test_suite_crypto
         bl1_main_test_suite_random
         bl1_main_test_suite_integration

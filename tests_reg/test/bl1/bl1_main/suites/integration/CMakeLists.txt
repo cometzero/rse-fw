@@ -15,12 +15,13 @@ target_sources(bl1_main_test_suite_integration
 target_include_directories(bl1_main_test_suite_integration
     PUBLIC
         .
+    PRIVATE
+        ${CMAKE_SOURCE_DIR}/bl1/bl1_main/lib/interface
 )
 
 target_link_libraries(bl1_main_test_suite_integration
     PRIVATE
         tfm_test_framework_common
-        bl1_main_image_lib
         bl1_main_shared_lib_interface
         platform_region_defs
         platform_bl1_main_interface
