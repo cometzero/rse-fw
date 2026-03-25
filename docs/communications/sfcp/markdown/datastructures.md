@@ -5,7 +5,7 @@ Datastructures
 -----------------
 
 ```c
-!include`startLine=18, endLine=44` headers/sfcp_datastructures.h
+!include`startLine=39, endLine=65` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_defs.h
 ```
 
 * ``metadata.packet_type`` specifies the type of the Packet. It MUST be an
@@ -63,7 +63,7 @@ Datastructures
 ----------------
 
 ```c
-!include`startLine=46, endLine=74` headers/sfcp_datastructures.h
+!include`startLine=87, endLine=115` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_defs.h
 ```
 
 This structure defines the Packet. Different members of the unions are used

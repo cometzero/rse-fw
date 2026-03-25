@@ -15,7 +15,7 @@ A Packet may optionally include a Client ID. This is indicated by setting
 the `.uses_id_extension` bit in the `.header`.
 
 ``` {.c}
-!include`startLine=25, endLine=44` headers/sfcp_datastructures.h
+!include`startLine=65, endLine=84` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_defs.h
 ```
 
 If this bit is set, a ``uint16_t client_id`` field is added to the Packet
@@ -45,7 +45,7 @@ A Packet may optionally include a Application ID. This is indicated by
 setting the `.uses_id_extension` bit in the `.header`.
 
 ``` {.c}
-!include`startLine=25, endLine=44` headers/sfcp_datastructures.h
+!include`startLine=65, endLine=84` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_defs.h
 ```
 
 If this bit is set, a ``uint16_t application_id`` field is added to the Packet

@@ -65,7 +65,7 @@ Trusted Subnet configuration
 ----------------------------
 
 ```c
-!include`startLine=53, endLine=66` headers/sfcp_cryptography.h
+!include`startLine=38, endLine=53` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_trusted_subnet.h
 ```
 
 * `id` is the ID of the Trusted Subnet. This ID may be chosen arbitrarily, but
@@ -152,7 +152,7 @@ It is permissible for packets during this stage to use
 2. The Server sends an empty reply
 
 ```c
-!include`startLine=79, endLine=83` headers/sfcp_cryptography.h
+!include`startLine=44, endLine=48` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_encryption_handshake.c
 ```
 
 #### Get IV request
@@ -170,7 +170,7 @@ It is permissible for packets during this stage to use
    cryptographically secure random value.
 
 ```c
-!include`startLine=85, endLine=93` headers/sfcp_cryptography.h
+!include`startLine=50, endLine=58` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_encryption_handshake.c
 ```
 
 #### Send IVs
@@ -202,7 +202,7 @@ It is permissible for packets during this stage to use
    d. In all other cases, an error reply is returned.
 
 ```c
-!include`startLine=95, endLine=100` headers/sfcp_cryptography.h
+!include`startLine=60, endLine=64` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_encryption_handshake.c
 ```
 
 #### Generate key
@@ -235,7 +235,7 @@ authenticate with the server.
 3. Every node deletes the derived key.
 
 ```c
-!include`startLine=102, endLine=105` headers/sfcp_cryptography.h
+!include`startLine=66, endLine=69` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_encryption_handshake.c
 ```
 
 After the procedure is complete all future Packets can be sent without using the

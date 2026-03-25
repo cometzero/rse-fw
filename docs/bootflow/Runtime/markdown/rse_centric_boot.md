@@ -165,7 +165,7 @@ is required to load at least the RSE runtime.
 The proposed RIV partition contains a single entry-point.
 
 ```
-!include`startLine=92, endLine=104` headers/rse_image_verification.h
+!include`startLine=61, endLine=67` lib/ext/tf-m-extras/repo/partitions/rse_image_verification/interface/include/rse_image_verification_api.h
 ```
 
 * ``image`` and ``image_len`` is the pointer to the image, and the size of the
@@ -189,7 +189,7 @@ The proposed RIV partition contains a single entry-point.
 is the structure containing the data required to verify the image. It contains:
 
 ```
-!include`startLine=74, endLine=77` headers/rse_image_verification.h
+!include`startLine=105, endLine=107` lib/ext/tf-m-extras/repo/partitions/rse_image_verification/interface/include/rse_image_verification_defs.h
 ```
 
 * ``chains_amount``, the amount (not size) of chains in the object
@@ -205,7 +205,7 @@ matches the combined sizes of the chains after parsing them.
 is the object which describes a single chain. It contains:
 
 ```
-!include`startLine=62, endLine=72` headers/rse_image_verification.h
+!include`startLine=93, endLine=102` lib/ext/tf-m-extras/repo/partitions/rse_image_verification/interface/include/rse_image_verification_defs.h
 ```
 
 * ``chain_size``, the size of the entire chain object (used in the parsing of
@@ -251,7 +251,7 @@ is the object which describes a single chain. It contains:
 is the object which describes a single link. It contains:
 
 ```
-!include`startLine=40, endLine=50` headers/rse_image_verification.h
+!include`startLine=71, endLine=80` lib/ext/tf-m-extras/repo/partitions/rse_image_verification/interface/include/rse_image_verification_defs.h
 ```
 
 * ``alg`` is the algorithm used to verify chain link, or equivalently the type of the key:
@@ -293,7 +293,7 @@ is the object describing the NV counter used for protection of the image or
 root chain. It contains:
 
 ```
-!include`startLine=33, endLine=38` headers/rse_image_verification.h
+!include`startLine=64, endLine=69` lib/ext/tf-m-extras/repo/partitions/rse_image_verification/interface/include/rse_image_verification_defs.h
 ```
 
 * ``offset_in_image``, the offset of the NV counter in the image or chain data.
@@ -315,7 +315,7 @@ to create the ``struct rse_boot_measurement_value_t`` which is returned to the c
 (and stored in the RSE measured boot service). It contains:
 
 ```
-!include`startLine=52, endLine=60` headers/rse_image_verification.h
+!include`startLine=83, endLine=90` lib/ext/tf-m-extras/repo/partitions/rse_image_verification/interface/include/rse_image_verification_defs.h
 ```
 
 * ``root_hash``, the hash of the ``chain_data`` of the final link in the chain, or
@@ -566,7 +566,7 @@ the parameters to the RIV.
 is the most commonly used entrypoint to the RBS:
 
 ```
-!include`startLine=32, endLine=36` headers/rse_bootloader.h
+!include`startLine=49, endLine=51` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/interface/include/rse_bootloader_service_api.h
 ```
 
 * ``uuid`` is the UUID of the image to load.
@@ -583,7 +583,7 @@ Note this is not the expected usage, as in general the **RSE
 Image Verification Service** will be used for this purpose:
 
 ```
-!include`startLine=38, endLine=44` headers/rse_bootloader.h
+!include`startLine=65, endLine=69` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/interface/include/rse_bootloader_service_api.h
 ```
 
 * ``image`` is a pointer to the buffer containing the image to load.
@@ -603,7 +603,7 @@ This will be called on partition initialization and each of these
 images will then be loaded:
 
 ```
-!include`startLine=19, endLine=21` headers/rse_bootloader_hal.h
+!include`startLine=43, endLine=45` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/rse_bootloader_service_hal.h
 ```
 
 * ``uuids`` receives the array of UUIDs to load.
@@ -613,7 +613,7 @@ images will then be loaded:
 is called before loading the image:
 
 ```
-!include`startLine=28, endLine=29` headers/rse_bootloader_hal.h
+!include`startLine=57, endLine=59` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/rse_bootloader_service_hal.h
 ```
 
 * ``uuid`` is the UUID of the image being loaded.
@@ -622,7 +622,7 @@ is called before loading the image:
 is called to obtain the image offset in the flash and its size:
 
 ```
-!include`startLine=23, endLine=26` headers/rse_bootloader_hal.h
+!include`startLine=68, endLine=69` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/rse_bootloader_service_hal.h
 ```
 
 * ``uuid`` is the UUID of the image being loaded.
@@ -635,7 +635,7 @@ is called to obtain the image offset in the flash and its size:
 ``rse_bootloader_backend_load_image_from_buffer``:
 
 ```
-!include`startLine=31, endLine=32` headers/rse_bootloader_hal.h
+!include`startLine=78, endLine=79` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/rse_bootloader_service_hal.h
 ```
 
 * ``uuid`` is the UUID of the image being loaded.
@@ -646,7 +646,7 @@ is called to obtain the image offset in the flash and its size:
 is the most commonly used function:
 
 ```
-!include`startLine=16, endLine=22` headers/rse_bootloader_backend.h
+!include`startLine=54, endLine=60` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/rse_bootloader_service_backend.h
 ```
 
 * ``uuid`` is the UUID of the image to load.
@@ -671,7 +671,7 @@ of the ``flash_offset`` and ``flash_size`` parameters,
 it contains ``image`` and ``image_len``:
 
 ```
-!include`startLine=24, endLine=30` headers/rse_bootloader_backend.h
+!include`startLine=74, endLine=80` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/rse_bootloader_service_backend.h
 ```
 
 * ``image`` is a pointer to the image to load. The image will be copied from this location
@@ -708,4 +708,3 @@ of the RBS.
 is another potential backend. This would make use of the
 RIV for image verification and would require additional
 implementation of flash loading functionality.
-

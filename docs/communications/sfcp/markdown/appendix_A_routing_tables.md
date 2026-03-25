@@ -15,7 +15,7 @@ A routing table is an array of (``uint8_t``) ``sfcp_link_id_t``s, one for each N
 in the system.
 
 ``` {.C}
-!include`startLine=19, endLine=19` headers/sfcp_routing.h
+!include`startLine=33, endLine=33` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_link_defs.h
 ```
 
 It is valid to either:

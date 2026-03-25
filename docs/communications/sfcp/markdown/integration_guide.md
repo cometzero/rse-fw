@@ -281,7 +281,7 @@ Implementing the SFCP Protocol
 ### Datastructures
 
 ```c
-!include`startLine=18, endLine=77` headers/sfcp_datastructures.h
+!include`startLine=39, endLine=115` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_defs.h
 ```
 
 !include`startLine=11, endLine=60` datastructures.md

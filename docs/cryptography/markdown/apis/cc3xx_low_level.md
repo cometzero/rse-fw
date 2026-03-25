@@ -8,7 +8,7 @@ This section documents the semantics of various functions in the cc3xx
 ### ``cc3xx_lowlevel_init``
 
 ``` {.c}
-!include`startLine=26, endLine=26` headers/cc3xx_low_level/cc3xx_init.h
+!include`startLine=26, endLine=26` platform/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx/low_level_driver/include/cc3xx_init.h
 ```
 
 This function initializes the cryptographic accelerator. Before this function
@@ -21,7 +21,7 @@ state might be stored in data sections that are reinitialized between stages.
 ### ``cc3xx_lowlevel_uninit``
 
 ``` {.c}
-!include`startLine=34, endLine=34` headers/cc3xx_low_level/cc3xx_init.h
+!include`startLine=34, endLine=34` platform/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx/low_level_driver/include/cc3xx_init.h
 ```
 
 This function uninitializes the cryptographic accelerator. Once this is called,
@@ -37,7 +37,7 @@ data within the accelerator.
 ### ``cc3xx_lowlevel_dma_remap_region_init``
 
 ``` {.c}
-!include`startLine=82, endLine=83` headers/cc3xx_low_level/cc3xx_dma.h
+!include`startLine=82, endLine=83` platform/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx/low_level_driver/include/cc3xx_dma.h
 ```
 
 This function configures a memory remap region. Any DMA access to an address
@@ -54,7 +54,7 @@ the DMA.
 ### ``cc3xx_lowlevel_dma_burst_restricted_region_init``
 
 ``` {.c}
-!include`startLine=120, endLine=121` headers/cc3xx_low_level/cc3xx_dma.h
+!include`startLine=120, endLine=121` platform/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx/low_level_driver/include/cc3xx_dma.h
 ```
 
 This function defines a region where the bus does not support burst
@@ -71,7 +71,7 @@ It MUST be called before any DMA accesses to such regions occur.
 ### ``cc3xx_lowlevel_aes_init``
 
 ``` {.c}
-!include`startLine=138, endLine=142` headers/cc3xx_low_level/cc3xx_aes.h
+!include`startLine=155, endLine=159` platform/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx/low_level_driver/include/cc3xx_aes.h
 ```
 
 This function initializes an AES operation with the specified parameters.
@@ -84,7 +84,7 @@ AES](#aes-countermeasures).
 ### ``cc3xx_lowlevel_aes_get_state``
 
 ``` {.c}
-!include`startLine=150, endLine=150` headers/cc3xx_low_level/cc3xx_aes.h
+!include`startLine=167, endLine=167` platform/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx/low_level_driver/include/cc3xx_aes.h
 ```
 
 This function retrieves the current internal state of the AES operation. It
@@ -99,7 +99,7 @@ AES](#aes-countermeasures).
 ### ``cc3xx_lowlevel_aes_set_state``
 
 ``` {.c}
-!include`startLine=163, endLine=163` headers/cc3xx_low_level/cc3xx_aes.h
+!include`startLine=180, endLine=180` platform/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx/low_level_driver/include/cc3xx_aes.h
 ```
 
 This function sets the internal state of the AES operation from a previously
@@ -112,7 +112,7 @@ AES](#aes-countermeasures).
 ### ``cc3xx_lowlevel_aes_set_tag_len``
 
 ``` {.c}
-!include`startLine=173, endLine=173` headers/cc3xx_low_level/cc3xx_aes.h
+!include`startLine=190, endLine=190` platform/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx/low_level_driver/include/cc3xx_aes.h
 ```
 
 This function sets the tag length for authenticated encryption modes (AEAD),
@@ -126,7 +126,7 @@ called, then the tag length will be the maximum allowed for that mode.
 ### ``cc3xx_lowlevel_aes_set_data_len``
 
 ``` {.c}
-!include`startLine=184, endLine=184` headers/cc3xx_low_level/cc3xx_aes.h
+!include`startLine=201, endLine=201` platform/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx/low_level_driver/include/cc3xx_aes.h
 ```
 
 This function sets the expected data lengths for AES operations, specifically
@@ -139,7 +139,7 @@ in other modes.
 ### ``cc3xx_lowlevel_aes_set_output_buffer``
 
 ``` {.c}
-!include`startLine=206, endLine=206` headers/cc3xx_low_level/cc3xx_aes.h
+!include`startLine=223, endLine=223` platform/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx/low_level_driver/include/cc3xx_aes.h
 ```
 
 This function specifies the buffer where the AES engine should place its
@@ -155,7 +155,7 @@ multiple of 16 bytes.
 ### ``cc3xx_lowlevel_aes_update``
 
 ``` {.c}
-!include`startLine=215, endLine=215` headers/cc3xx_low_level/cc3xx_aes.h
+!include`startLine=232, endLine=232` platform/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx/low_level_driver/include/cc3xx_aes.h
 ```
 
 This function submits input data to be encrypted or decrypted. It processes the
@@ -171,7 +171,7 @@ AES](#aes-countermeasures).
 ### ``cc3xx_lowlevel_aes_update_authed_data``
 
 ``` {.c}
-!include`startLine=232, endLine=232` headers/cc3xx_low_level/cc3xx_aes.h
+!include`startLine=249, endLine=249` platform/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx/low_level_driver/include/cc3xx_aes.h
 ```
 
 This function inputs additional authenticated data (AAD) for AEAD/MAC modes,
@@ -187,7 +187,7 @@ AES](#aes-countermeasures).
 ### ``cc3xx_lowlevel_aes_finish``
 
 ``` {.c}
-!include`startLine=249, endLine=249` headers/cc3xx_low_level/cc3xx_aes.h
+!include`startLine=266, endLine=266` platform/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx/low_level_driver/include/cc3xx_aes.h
 ```
 
 This function finalizes the AES operation and processes any remaining buffered
@@ -207,7 +207,7 @@ AES](#aes-countermeasures).
 ### ``cc3xx_lowlevel_aes_uninit``
 
 ``` {.c}
-!include`startLine=258, endLine=258` headers/cc3xx_low_level/cc3xx_aes.h
+!include`startLine=275, endLine=275` platform/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx/low_level_driver/include/cc3xx_aes.h
 ```
 
 This function uninitializes the AES engine. It MUST be called once the AES
@@ -222,7 +222,7 @@ invoked to clean up state even in the case of errors.
 ### ``cc3xx_lowlevel_kdf_cmac``
 
 ``` {.c}
-!include`startLine=53, endLine=58` headers/cc3xx_low_level/cc3xx_kdf.h
+!include`startLine=53, endLine=58` platform/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx/low_level_driver/include/cc3xx_kdf.h
 ```
 
 This function implements a counter-mode KDF following NIST SP800-108 revision 1

@@ -8,7 +8,7 @@ In either mode, the Sender first calls ``sfcp_init_msg`` to prepare
 an `sfcp_msg_t`.
 
 ```c
-!include`startLine=64, endLine=73` headers/sfcp_api.h
+!include`startLine=207, endLine=211` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp.h
 ```
 
 * `buf` is the buffer into which to prepare the Message
@@ -49,7 +49,7 @@ the `payload` pointer (with size not exceeding `payload_len`), then calls
 `sfcp_send_msg`
 
 ```c
-!include`startLine=38, endLine=41` headers/sfcp_api.h
+!include`startLine=229, endLine=229` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp.h
 ```
 
 * `msg` is a `sfcp_msg_t *` which was returned by `sfcp_init_msg` and
@@ -68,7 +68,7 @@ attempt to receive a reply.
 In polling mode, the Sender calls ``sfcp_receive_reply``
 
 ```c
-!include`startLine=58, endLine=61` headers/sfcp_api.h
+!include`startLine=335, endLine=337` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp.h
 ```
 
 * `buf` is the buffer to which the Reply will be copied.
@@ -118,7 +118,7 @@ handles this interrupt by:
 5. At some point, ``sfcp_pop_reply_from_buffer`` is called
 
 ```c
-!include`startLine=93, endLine=97` headers/sfcp_api.h
+!include`startLine=457, endLine=459` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp.h
 ```
 
 * `buffer_handle` is a `sfcp_buffer_handle_t` which MUST have been received
@@ -161,7 +161,7 @@ Receiving Messages in Polling mode
 In this mode, the Receiver calls ``sfcp_receive_msg``
 
 ```c
-!include`startLine=50, endLine=56` headers/sfcp_api.h
+!include`startLine=303, endLine=306` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp.h
 ```
 
 * `Sender` specifies the Node ID of the Sender to receive a Message from. If
@@ -221,7 +221,7 @@ handles this interrupt by:
 5. At some point, ``sfcp_pop_msg_from_buffer`` is called
 
 ```c
-!include`startLine=82, endLine=89` headers/sfcp_api.h
+!include`startLine=395, endLine=399` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp.h
 ```
 
 * `buffer_handle` is a `sfcp_buffer_handle_t` which MUST have been received
@@ -270,7 +270,7 @@ Regardless of how the Message was received, the Receiver first calls
 `sfcp_init_reply` to prepare the Reply
 
 ```c
-!include`startLine=75, endLine=78` headers/sfcp_api.h
+!include`startLine=248, endLine=251` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp.h
 ```
 
 * `buf` is the buffer into which to prepare the Reply
@@ -292,7 +292,7 @@ the `payload` pointer (with size not exceeding `payload_len`), then calls
 `sfcp_send_reply`
 
 ```c
-!include`startLine=43, endLine=45` headers/sfcp_api.h
+!include`startLine=265, endLine=266` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp.h
 ```
 
 * `reply` is a `sfcp_reply_t *` which was returned by
