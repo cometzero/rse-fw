@@ -7,12 +7,13 @@
 
 #include "image.h"
 
+#include <string.h>
+
 #include "Driver_Flash.h"
 #include "flash_layout.h"
 #include "region_defs.h"
 #include "fih.h"
 #ifdef TFM_BL1_2_IMAGE_BINDING
-#include <string.h>
 #include "tfm_log.h"
 #endif /* TFM_BL1_2_IMAGE_BINDING */
 
@@ -34,7 +35,10 @@ uint32_t __WEAK bl1_image_get_flash_offset(uint32_t image_id)
     }
 }
 
-fih_ret bl1_main_get_image_load_addr(uint32_t image_id, uint32_t *image_load_addr)
+static fih_ret bl1_main_read_image_protected_value(uint32_t image_id,
+                                                   size_t field_offset,
+                                                   void *buf,
+                                                   size_t buf_len)
 {
     uint32_t flash_offset;
 
@@ -44,21 +48,46 @@ fih_ret bl1_main_get_image_load_addr(uint32_t image_id, uint32_t *image_load_add
     const struct bl1_2_image_t *image =
         (const struct bl1_2_image_t *)(FLASH_BL1_BASE_ADDRESS + flash_offset);
 
-    *image_load_addr = image->protected_values.image_load_addr;
+    memcpy(buf, (const uint8_t *)&image->protected_values + field_offset, buf_len);
 #else
     int rc;
-    const uint32_t load_addr_offset = flash_offset +
-        offsetof(struct bl1_2_image_t, protected_values.image_load_addr);
+    const uint32_t field_flash_offset =
+        flash_offset +
+        offsetof(struct bl1_2_image_t, protected_values) +
+        field_offset;
 
-    rc = FLASH_DEV_NAME_BL1.ReadData(load_addr_offset,
-                                     image_load_addr,
-                                     sizeof(*image_load_addr));
-    if (rc < 0 || (size_t)rc != sizeof(*image_load_addr)) {
+    rc = FLASH_DEV_NAME_BL1.ReadData(field_flash_offset, buf, buf_len);
+    if (rc < 0 || (size_t)rc != buf_len) {
         FIH_RET(FIH_FAILURE);
     }
 #endif /* TFM_BL1_MEMORY_MAPPED_FLASH */
 
     FIH_RET(FIH_SUCCESS);
+}
+
+fih_ret bl1_main_get_image_load_addr(uint32_t image_id, uint32_t *image_load_addr)
+{
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
+
+    FIH_CALL(bl1_main_read_image_protected_value, fih_rc, image_id,
+             offsetof(struct bl1_2_image_t, protected_values.image_load_addr) -
+             offsetof(struct bl1_2_image_t, protected_values),
+             image_load_addr, sizeof(*image_load_addr));
+    FIH_RET(fih_rc);
+}
+
+fih_ret bl1_main_get_image_soc_unique_id(uint32_t image_id,
+                                         uint8_t *soc_unique_id)
+{
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    const size_t expected_soc_unique_id_len =
+        sizeof(((struct bl1_2_image_t *)0)->protected_values.soc_unique_id);
+
+    FIH_CALL(bl1_main_read_image_protected_value, fih_rc, image_id,
+             offsetof(struct bl1_2_image_t, protected_values.soc_unique_id) -
+             offsetof(struct bl1_2_image_t, protected_values),
+             soc_unique_id, expected_soc_unique_id_len);
+    FIH_RET(fih_rc);
 }
 
 #ifndef TFM_BL1_MEMORY_MAPPED_FLASH

@@ -62,6 +62,17 @@ fih_ret bl1_image_copy_to_sram(uint32_t image_id, uint8_t *out);
 fih_ret bl1_main_get_image_load_addr(uint32_t image_id, uint32_t *image_load_addr);
 
 /**
+ * @brief Reads the SoC unique ID recorded in the image metadata.
+ *
+ * @param[in]  image_id        Identifier of the image whose SoC unique ID is requested.
+ * @param[out] soc_unique_id   Output buffer for the SoC unique ID.
+ *
+ * @return fih_ret Status code indicating success or failure.
+ */
+fih_ret bl1_main_get_image_soc_unique_id(uint32_t image_id,
+                                         uint8_t *soc_unique_id);
+
+/**
  * @brief BL1_2 selects the active BL2 image
  *
  * @note This function must call FIH_PANIC if no active image is available.

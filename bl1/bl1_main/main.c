@@ -30,8 +30,10 @@
 #include "rse_bl1_random.h"
 #include "rse_rom_config.h"
 #include "rse_persistent_data.h"
+#include "rse_otp_dev.h"
 #include "tfm_plat_shared_measurement_data.h"
 #include "cc3xx_drv.h"
+#include "tfm_utils.h"
 
 #ifdef TFM_BL1_MAIN_IMAGE_BINDING
 #include "bl1_main_image_binding.h"
@@ -475,7 +477,39 @@ static inline struct boot_arm_vector_table *bl1_main_vector_table_from_image(bl1
            offsetof(bl1_main_image_t, protected_values.encrypted_data.data));
 }
 
-static fih_ret is_image_load_addr_valid(uint32_t image_load_addr)
+#if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
+static fih_ret check_image_soc_unique_id(uint32_t image_id)
+{
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    uint32_t image_soc_unique_id[
+        sizeof(((bl1_main_image_t *)0)->protected_values.soc_unique_id) /
+        sizeof(uint32_t)];
+    const uintptr_t otp_soc_unique_id_addr = (const uintptr_t)P_RSE_OTP_SOC_ID->unique_id;
+    const uint32_t *otp_soc_unique_id = (const uint32_t *)otp_soc_unique_id_addr;
+
+    _Static_assert(
+        (sizeof(((bl1_main_image_t *)0)->protected_values.soc_unique_id) %
+         sizeof(uint32_t)) == 0,
+        "SoC unique ID size must be word-aligned");
+
+    FIH_CALL(bl1_main_get_image_soc_unique_id, fih_rc, image_id,
+             (uint8_t *)image_soc_unique_id);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        FIH_RET(fih_rc);
+    }
+
+    for (size_t idx = 0; idx < ARRAY_SIZE(image_soc_unique_id); idx++) {
+        if (image_soc_unique_id[idx] != otp_soc_unique_id[idx]) {
+            FIH_RET(FIH_FAILURE);
+        }
+    }
+
+    FIH_RET(FIH_SUCCESS);
+}
+#endif /* defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER) */
+
+static fih_ret check_image_protected_values(uint32_t image_id,
+                                            uint32_t image_load_addr)
 {
     uintptr_t image_end;
     const uintptr_t bl1_code_end = BL1_MAIN_CODE_START + BL1_MAIN_CODE_SIZE;
@@ -493,11 +527,20 @@ static fih_ret is_image_load_addr_valid(uint32_t image_load_addr)
      * when the next image is loaded, so the image must not
      * overlap either region
      */
-    if ((image_load_addr >= bl1_code_end) && (image_end <= loadable_vm_end)) {
-        FIH_RET(FIH_SUCCESS);
+    if ((image_load_addr < bl1_code_end) || (image_end > loadable_vm_end)) {
+        FIH_RET(FIH_FAILURE);
     }
 
-    FIH_RET(FIH_FAILURE);
+#if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
+
+    FIH_CALL(check_image_soc_unique_id, fih_rc, image_id);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        FIH_RET(fih_rc);
+    }
+#endif /* defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER) */
+
+    FIH_RET(FIH_SUCCESS);
 }
 
 #ifdef TFM_BL1_MAIN_IMAGE_ENCRYPTION
@@ -910,9 +953,10 @@ int main(void)
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
             ERROR("BL2 image load address read failed\n");
         } else {
-            FIH_CALL(is_image_load_addr_valid, fih_rc, image_load_addr);
+            FIH_CALL(check_image_protected_values,
+                     fih_rc, image_id, image_load_addr);
             if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-                ERROR("BL2 image load address is invalid\n");
+                ERROR("BL2 image protected values are invalid\n");
             } else {
                 FIH_CALL(bl1_main_validate_image, fih_rc, image_id,
                          (bl1_main_image_t *)image_load_addr);
@@ -935,9 +979,10 @@ int main(void)
             if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
                 ERROR("BL2 image load address read failed\n");
             } else {
-                FIH_CALL(is_image_load_addr_valid, fih_rc, image_load_addr);
+                FIH_CALL(check_image_protected_values,
+                         fih_rc, image_id, image_load_addr);
                 if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-                    ERROR("BL2 image load address is invalid\n");
+                    ERROR("BL2 image protected values are invalid\n");
                 } else {
                     FIH_CALL(bl1_main_validate_image, fih_rc, image_id,
                              (bl1_main_image_t *)image_load_addr);
