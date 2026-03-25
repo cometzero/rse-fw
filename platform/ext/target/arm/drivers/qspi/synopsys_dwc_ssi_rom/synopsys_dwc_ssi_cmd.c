@@ -29,7 +29,10 @@ static bool read_sfdp_signature(uint8_t* sfdp_header)
     configure_ssi_for_transfer(SFDP_CONFIG_PARAM_CTRL0, SFDP_HEADER_LEN - 1, SFDP_CONFIG_PARAM_SPI_CTRL0, 1);
     g_dwc_ssi->dr[0] = SFDP_CMD;
     g_dwc_ssi->dr[0] = SFDP_ADDR;
-    if (!wait_for_tfe_and_busy(__func__)) return false;
+
+    if (!wait_for_tfe_and_busy(__func__)) {
+        return false;
+    }
 
     for (uint8_t i = 0; i < SFDP_HEADER_LEN; i++) {
         if (!wait_for_rxflr(__func__)) return false;
@@ -61,17 +64,22 @@ static bool read_sfdp(void)
     configure_ssi_for_transfer(SFDP_CONFIG_PARAM_CTRL0, SFDP_BFPT_PAR_LEN - 1, SFDP_CONFIG_PARAM_SPI_CTRL0, 1);
     g_dwc_ssi->dr[0] = SFDP_CMD;
     g_dwc_ssi->dr[0] = addr;
-    if (!wait_for_tfe_and_busy(__func__)) return false;
+
+    if (!wait_for_tfe_and_busy(__func__)) {
+        return false;
+    }
 
     for (uint8_t i = 0; i < SFDP_BFPT_PAR_LEN; i++) {
         if (!wait_for_rxflr(__func__)) return false;
         sfdp_bfpt[i] = g_dwc_ssi->dr[0];
     }
 
-    bool supported = (sfdp_bfpt[SFDP_BFPT_QOFR_POS] & SFDP_BFPT_QOFR_MASK);
+    const bool supported = (sfdp_bfpt[SFDP_BFPT_QOFR_POS] & SFDP_BFPT_QOFR_MASK);
     INFO("Fast Read 1-1-4 support: %s\r\n", supported ? "Yes" : "No");
 
-    if (!supported) return false;
+    if (!supported) {
+        return false;
+    }
 
     uint8_t cmd = sfdp_bfpt[SFDP_BFPT_CMD_POS];
     uint8_t wait = sfdp_bfpt[SFDP_BFPT_DCYCLE_POS] & SFDP_BFPT_DCYCLE_MASK;
@@ -107,10 +115,15 @@ static bool flash_header_check_success(void)
 
     g_dwc_ssi->dr[0] = sfdp_quad_flash_params.fast_mode_cmd;
     g_dwc_ssi->dr[0] = FLASH_HEADER_CHECK_ADDR;
-    if (!wait_for_tfe_and_busy(__func__)) return false;
+
+    if (!wait_for_tfe_and_busy(__func__)) {
+        return false;
+    }
 
     for (uint8_t i = 0; i < FLASH_HEADER_CHECK_SIZE; i++) {
-        if (!wait_for_rxflr(__func__)) return false;
+        if (!wait_for_rxflr(__func__)) {
+            return false;
+        }
         flash_header[i] = __builtin_bswap32(g_dwc_ssi->dr[0]);
     }
 
@@ -143,10 +156,15 @@ void dwc_ssi_quad_read(uint32_t offs, uint8_t *data, uint32_t cnt)
 
         g_dwc_ssi->dr[0] = sfdp_quad_flash_params.fast_mode_cmd;
         g_dwc_ssi->dr[0] = current_addr;
-        if (!wait_for_tfe_and_busy(__func__)) return;
+
+        if (!wait_for_tfe_and_busy(__func__)) {
+            return;
+        }
 
         for (uint32_t i = 0; i < read_size; i++) {
-            if (!wait_for_rxflr(__func__)) return;
+            if (!wait_for_rxflr(__func__)) {
+                return;
+            }
             uint32_t word = g_dwc_ssi->dr[0];
             data[data_off + 0] = (word >> 24) & 0xFF;
             data[data_off + 1] = (word >> 16) & 0xFF;
@@ -179,10 +197,15 @@ void dwc_ssi_single_read(uint32_t offs, uint8_t *data, uint32_t cnt)
 
         g_dwc_ssi->dr[0] = SINGLE_SPI_READ_CMD;
         g_dwc_ssi->dr[0] = current_addr;
-        if (!wait_for_tfe_and_busy(__func__)) return;
+
+        if (!wait_for_tfe_and_busy(__func__)) {
+            return;
+        }
 
         for (uint32_t i = 0; i < read_size; i++) {
-            if (!wait_for_rxflr(__func__)) return;
+            if (!wait_for_rxflr(__func__)) {
+                return;
+            }
             data[data_off++] = g_dwc_ssi->dr[0];
         }
 
@@ -211,7 +234,7 @@ static bool set_enhv_confreg(uint8_t arg0)
     configure_ssi_for_transfer(DWC_SINGLE_TX_CONFIG_CTRL0_PARAMS, 0, DWC_SINGLE_TX_CONFIG_SPI_CTRL0_PARAMS, 1);
     g_dwc_ssi->dr[0] = 0x61;
     g_dwc_ssi->dr[0] = arg0;
-    if (wait_for_tfe_and_busy(__func__) == false) {
+    if (!wait_for_tfe_and_busy(__func__)) {
         return false;
     }
 
@@ -224,7 +247,7 @@ static bool send_we(void)
 {
     configure_ssi_for_transfer(DWC_SINGLE_TX_CONFIG_CTRL0_PARAMS, 0, DWC_SINGLE_TX_CONFIG_SPI_CTRL0_PARAMS, 0);
     g_dwc_ssi->dr[0] = 0x6;
-    if (wait_for_tfe_and_busy(__func__) == false) {
+    if (!wait_for_tfe_and_busy(__func__)) {
         return false;
     }
 
@@ -244,7 +267,7 @@ uint32_t get_enhv_confreg(void)
         return false;
     }
 
-    if(!wait_for_rxflr(__func__)) {
+    if (!wait_for_rxflr(__func__)) {
         g_dwc_ssi->ssienr = REGISTER_DISABLE;
         return false;
     }
@@ -266,13 +289,13 @@ uint32_t read_jedecid(void)
     // Send JEDEC ID command
     g_dwc_ssi->dr[0] = 0x9F;
 
-    if (wait_for_tfe_and_busy(__func__) == false) {
+    if (!wait_for_tfe_and_busy(__func__)) {
         g_dwc_ssi->ssienr = REGISTER_DISABLE;
         return 0xFFFFFFFF;
     }
 
     for (uint8_t i = 0; i < 3; i++) {
-        if (wait_for_rxflr(__func__) == false) {
+        if (!wait_for_rxflr(__func__)) {
             g_dwc_ssi->ssienr = REGISTER_DISABLE;
             return 0xFFFFFFFF;
         }

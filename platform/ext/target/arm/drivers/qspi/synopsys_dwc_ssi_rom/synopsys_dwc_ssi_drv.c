@@ -3,7 +3,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-
 #define NUM_CPU_CYCLES_1_MS                 750000
 
 /*
@@ -23,7 +22,7 @@ static void mdelay (uint32_t ms)
     }
 }
 
-void dwc_spi_initialize()
+void dwc_spi_initialize(void)
 {
     uint32_t reg_map = DW_SPI_REG_S_BASE;
     uint32_t spicr0_mask = 0, spicr0_data = 0;

@@ -48,12 +48,14 @@ bool wait_for_rxflr(const char *fn_name)
     return true;
 }
 
-void disable_dwc_ssi(void) {
+void disable_dwc_ssi(void)
+{
     g_dwc_ssi->ssienr = REGISTER_DISABLE;
     g_dwc_ssi->ser = REGISTER_DISABLE;
 }
 
-void configure_ssi_for_transfer(uint32_t ctrlr0, uint32_t ctrlr1, uint32_t spi_ctrlr0, uint8_t txfthr) {
+void configure_ssi_for_transfer(uint32_t ctrlr0, uint32_t ctrlr1, uint32_t spi_ctrlr0, uint8_t txfthr)
+{
     disable_dwc_ssi();
     g_dwc_ssi->ctrlr0 = ctrlr0;
     g_dwc_ssi->ctrlr1 = ctrlr1;
@@ -86,9 +88,10 @@ bool read_sfdp_with_rxd(uint32_t rx_sample_delay, uint32_t baudr) {
 
     for (uint8_t i = 0; i < SFDP_SIGNATURE_LEN; i++) {
         timeout = timeout_max;
-        while (g_dwc_ssi->rxflr == 0 && --timeout);
-        if (timeout == 0)
-        {
+
+        while (g_dwc_ssi->rxflr == 0 && --timeout) {};
+
+        if (timeout == 0) {
             ERROR("Timeout: SFDP sig cmd read\r\n");
             break;
         }
@@ -100,15 +103,16 @@ bool read_sfdp_with_rxd(uint32_t rx_sample_delay, uint32_t baudr) {
 }
 
 static bool read_sfdp_with_rx_sample_delay(uint32_t rx_sample_delay_in, uint32_t baudr_in,
-                                           uint32_t *rx_sample_delay_out, uint32_t *baudr_out) {
-
+                                           uint32_t *rx_sample_delay_out, uint32_t *baudr_out)
+{
     // Fine-tune RXD increment by trial
 
     uint32_t rx_sample_delay_iter = rx_sample_delay_in - base_rx_sample_delay;
 
     while (rx_sample_delay_iter <= RX_SAMPLE_DELAY_MAX) {
-        if (!read_sfdp_with_rxd(rx_sample_delay_iter + base_rx_sample_delay, baudr_in))
+        if (!read_sfdp_with_rxd(rx_sample_delay_iter + base_rx_sample_delay, baudr_in)) {
             break;
+        }
         rx_sample_delay_iter++;
     }
 
@@ -121,7 +125,8 @@ static bool read_sfdp_with_rx_sample_delay(uint32_t rx_sample_delay_in, uint32_t
 }
 
 
-bool calibrate_rx_sample_delay(uint32_t *rx_sample_delay_out, uint32_t *baudr_out) {
+bool calibrate_rx_sample_delay(uint32_t *rx_sample_delay_out, uint32_t *baudr_out)
+{
     for (uint32_t baudr = baudr_min; baudr <= baudr_max; baudr *= 2) {
         for (uint32_t delay = 0; delay <= RX_SAMPLE_DELAY_MAX; delay++) {
 
