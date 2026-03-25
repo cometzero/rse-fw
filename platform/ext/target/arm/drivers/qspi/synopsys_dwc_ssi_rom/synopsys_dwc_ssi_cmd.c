@@ -84,7 +84,7 @@ static bool read_sfdp(void)
     return true;
 }
 
-__attribute__((noinline)) static bool flash_header_check_gpt_version(uint32_t flash_header_gpt_version)
+static bool flash_header_check_gpt_version(uint32_t flash_header_gpt_version)
 {
     return (flash_header_gpt_version == FLASH_GPT_VERSION);
 }
@@ -93,7 +93,7 @@ __attribute__((noinline)) static bool flash_header_check_gpt_version(uint32_t fl
  * Function to check if the read in quad 1-1-4 mode is returning the correct GPT
  * header.
  */
-__attribute__((noinline)) static bool flash_header_check_success(void)
+static bool flash_header_check_success(void)
 {
     uint32_t flash_header[FLASH_HEADER_CHECK_SIZE];
     bool is_flash_header_gpt;
@@ -162,7 +162,7 @@ void dwc_ssi_quad_read(uint32_t offs, uint8_t *data, uint32_t cnt)
     disable_dwc_ssi();
 }
 
-__attribute__((noinline, optimize("O0"))) void dwc_ssi_single_read(uint32_t offs, uint8_t *data, uint32_t cnt)
+void dwc_ssi_single_read(uint32_t offs, uint8_t *data, uint32_t cnt)
 {
     uint32_t current_addr = offs, data_off = 0;
     long remaining_bytes = cnt;
@@ -193,7 +193,7 @@ __attribute__((noinline, optimize("O0"))) void dwc_ssi_single_read(uint32_t offs
     disable_dwc_ssi();
 }
 
-__attribute__((noinline, optimize("O0"))) void dwc_ssi_cmd_read(uint32_t offs, uint8_t *data, uint32_t cnt)
+void dwc_ssi_cmd_read(uint32_t offs, uint8_t *data, uint32_t cnt)
 {
     VERBOSE("SFDP Quad dummy_cycles   : %d\r\n", sfdp_quad_flash_params.dummy_cycles);
     VERBOSE("SFDP Quad fast_mode_cmd  : %x\r\n", sfdp_quad_flash_params.fast_mode_cmd);
@@ -205,7 +205,8 @@ __attribute__((noinline, optimize("O0"))) void dwc_ssi_cmd_read(uint32_t offs, u
     }
 }
 
-__attribute__((noinline, optimize("O0"), unused)) static bool set_enhv_confreg(uint8_t arg0)
+__attribute__((unused))
+static bool set_enhv_confreg(uint8_t arg0)
 {
     configure_ssi_for_transfer(DWC_SINGLE_TX_CONFIG_CTRL0_PARAMS, 0, DWC_SINGLE_TX_CONFIG_SPI_CTRL0_PARAMS, 1);
     g_dwc_ssi->dr[0] = 0x61;
@@ -218,8 +219,8 @@ __attribute__((noinline, optimize("O0"), unused)) static bool set_enhv_confreg(u
     return true;
 }
 
-
-__attribute__((noinline, optimize("O0"), unused)) static bool send_we(void)
+__attribute__((unused))
+static bool send_we(void)
 {
     configure_ssi_for_transfer(DWC_SINGLE_TX_CONFIG_CTRL0_PARAMS, 0, DWC_SINGLE_TX_CONFIG_SPI_CTRL0_PARAMS, 0);
     g_dwc_ssi->dr[0] = 0x6;
@@ -231,7 +232,7 @@ __attribute__((noinline, optimize("O0"), unused)) static bool send_we(void)
     return true;
 }
 
-__attribute__((noinline, optimize("O0"))) uint32_t get_enhv_confreg(void)
+uint32_t get_enhv_confreg(void)
 {
     uint32_t rdata = 0;
     configure_ssi_for_transfer(DWC_SINGLE_RX_CONFIG_CTRL0_PARAMS, 0, DWC_SINGLE_TX_CONFIG_SPI_CTRL0_PARAMS, 0);
@@ -253,7 +254,7 @@ __attribute__((noinline, optimize("O0"))) uint32_t get_enhv_confreg(void)
     return rdata;
 }
 
-__attribute__((optimize("O0"))) uint32_t read_jedecid(void)
+uint32_t read_jedecid(void)
 {
     uint8_t rdata[3] = {0};
 
