@@ -1,0 +1,304 @@
+body.rse-docs-page {
+  background-color: #ffffff;
+  padding: 50px;
+  font: 14px/1.5 "Noto Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  color: #555555;
+  font-weight: 400;
+}
+
+body.rse-docs-page .skip-link {
+  position: absolute;
+  left: 24px;
+  top: -48px;
+  z-index: 1000;
+  padding: 10px 14px;
+  background: #ffffff;
+  border: 2px solid #005a9c;
+  border-radius: 4px;
+  color: #005a9c;
+  text-decoration: none;
+}
+
+body.rse-docs-page .skip-link:focus,
+body.rse-docs-page .skip-link:focus-visible {
+  top: 24px;
+}
+
+body.rse-docs-page .wrapper {
+  width: 980px;
+  margin: 0 auto;
+}
+
+body.rse-docs-page .page-sidebar,
+body.rse-docs-page .page-footer {
+  width: 280px;
+  float: left;
+  position: fixed;
+  -webkit-font-smoothing: subpixel-antialiased;
+}
+
+body.rse-docs-page .page-sidebar {
+  top: 50px;
+}
+
+body.rse-docs-page .page-footer {
+  bottom: 50px;
+}
+
+body.rse-docs-page .page-content {
+  width: 640px;
+  float: right;
+  padding-bottom: 50px;
+}
+
+body.rse-docs-page .page-title {
+  margin: 0 0 18px;
+  font-size: 28px;
+  line-height: 1.1;
+}
+
+body.rse-docs-page .page-title a {
+  color: #222222;
+  text-decoration: none;
+}
+
+body.rse-docs-page .page-title a:hover,
+body.rse-docs-page .page-title a:focus {
+  color: #069;
+}
+
+body.rse-docs-page .page-subtitle,
+body.rse-docs-page .page-footer p {
+  margin: 0 0 20px;
+}
+
+body.rse-docs-page .page-toc {
+  margin-top: 28px;
+  max-height: calc(100vh - 240px);
+  overflow: auto;
+  padding-right: 12px;
+}
+
+body.rse-docs-page .page-toc-title {
+  color: #393939;
+  font-size: 18px;
+  line-height: 1.1;
+  margin: 0 0 16px;
+}
+
+body.rse-docs-page #TOC ul {
+  list-style: none;
+  margin: 0;
+  padding-left: 0;
+}
+
+body.rse-docs-page #TOC ul ul {
+  padding-left: 16px;
+}
+
+body.rse-docs-page #TOC li {
+  margin: 0 0 6px;
+}
+
+body.rse-docs-page #TOC a {
+  color: #267cb9;
+  text-decoration: none;
+}
+
+body.rse-docs-page #TOC a:hover,
+body.rse-docs-page #TOC a:focus,
+body.rse-docs-page #TOC a:focus-visible {
+  color: #069;
+  font-weight: 700;
+}
+
+body.rse-docs-page #TOC .toc-section-number {
+  color: #666666;
+  display: inline-block;
+  min-width: 2.8em;
+}
+
+body.rse-docs-page h1,
+body.rse-docs-page h2,
+body.rse-docs-page h3,
+body.rse-docs-page h4,
+body.rse-docs-page h5,
+body.rse-docs-page h6 {
+  color: #222222;
+  margin: 0 0 20px;
+}
+
+body.rse-docs-page h1,
+body.rse-docs-page h2,
+body.rse-docs-page h3 {
+  line-height: 1.1;
+}
+
+body.rse-docs-page h1 {
+  font-size: 28px;
+}
+
+body.rse-docs-page h2 {
+  color: #393939;
+  font-size: 24px;
+}
+
+body.rse-docs-page h3,
+body.rse-docs-page h4,
+body.rse-docs-page h5,
+body.rse-docs-page h6 {
+  color: #494949;
+}
+
+body.rse-docs-page p,
+body.rse-docs-page ul,
+body.rse-docs-page ol,
+body.rse-docs-page table,
+body.rse-docs-page pre,
+body.rse-docs-page dl {
+  margin: 0 0 20px;
+}
+
+body.rse-docs-page a {
+  color: #267cb9;
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+
+body.rse-docs-page a:hover,
+body.rse-docs-page a:focus,
+body.rse-docs-page a:focus-visible {
+  color: #069;
+}
+
+body.rse-docs-page a:focus-visible,
+body.rse-docs-page button:focus-visible,
+body.rse-docs-page [tabindex]:focus-visible {
+  outline: 3px solid #005a9c;
+  outline-offset: 2px;
+}
+
+body.rse-docs-page a small {
+  font-size: 11px;
+  color: #777777;
+  margin-top: -0.3em;
+  display: block;
+}
+
+body.rse-docs-page strong {
+  color: #222222;
+}
+
+body.rse-docs-page blockquote {
+  border-left: 1px solid #e5e5e5;
+  margin: 0 0 20px;
+  padding: 0 0 0 20px;
+  font-style: italic;
+}
+
+body.rse-docs-page pre {
+  padding: 8px 15px;
+  background: #f8f8f8;
+  border-radius: 5px;
+  border: 1px solid #e5e5e5;
+  overflow-x: auto;
+}
+
+body.rse-docs-page code,
+body.rse-docs-page pre {
+  font-family: Monaco, "Bitstream Vera Sans Mono", "Lucida Console", Terminal,
+    Consolas, "Liberation Mono", "DejaVu Sans Mono", "Courier New", monospace;
+  color: #333333;
+}
+
+body.rse-docs-page table {
+  width: 100%;
+  border-collapse: collapse;
+  display: table;
+}
+
+body.rse-docs-page th,
+body.rse-docs-page td {
+  text-align: left;
+  padding: 5px 10px;
+  border-bottom: 1px solid #e5e5e5;
+}
+
+body.rse-docs-page th {
+  color: #444444;
+}
+
+body.rse-docs-page hr {
+  border: 0;
+  background: #e5e5e5;
+  height: 1px;
+  margin: 0 0 20px;
+}
+
+body.rse-docs-page img {
+  max-width: 100%;
+  height: auto;
+}
+
+body.rse-docs-page main:focus {
+  outline: none;
+}
+
+body.rse-docs-page .sourceCode {
+  background: #f8f8f8;
+}
+
+@media print, screen and (max-width: 1040px) {
+  body.rse-docs-page {
+    padding: 24px;
+  }
+
+  body.rse-docs-page .wrapper {
+    width: auto;
+    margin: 0;
+  }
+
+  body.rse-docs-page .page-sidebar,
+  body.rse-docs-page .page-content,
+  body.rse-docs-page .page-footer {
+    width: auto;
+    float: none;
+    position: static;
+  }
+
+  body.rse-docs-page .page-content {
+    border-top: 1px solid #e5e5e5;
+    margin-top: 24px;
+    padding-top: 24px;
+  }
+
+  body.rse-docs-page .page-toc {
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+}
+
+@media print, screen and (max-width: 720px) {
+  body.rse-docs-page {
+    padding: 15px;
+    word-wrap: break-word;
+  }
+
+  body.rse-docs-page pre,
+  body.rse-docs-page code {
+    word-wrap: normal;
+  }
+}
+
+@media print {
+  body.rse-docs-page {
+    padding: 0.4in;
+    font-size: 12pt;
+    color: #444444;
+  }
+
+  body.rse-docs-page .page-toc {
+    display: none;
+  }
+}

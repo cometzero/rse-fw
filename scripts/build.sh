@@ -192,20 +192,7 @@ then
     CCACHE_ARGS="-DCMAKE_C_COMPILER_LAUNCHER=ccache"
 fi
 
-# uv caches under ~/.cache; force it into our writable cache volume.
-set_default UV_CACHE_DIR ${CACHE_DIR}/uv
-export UV_CACHE_DIR
-mkdir -p ${UV_CACHE_DIR}
-
-# pip tries ~/.cache/pip; redirect it as well to avoid permission warnings.
-set_default PIP_CACHE_DIR ${CACHE_DIR}/pip
-export PIP_CACHE_DIR
-mkdir -p ${PIP_CACHE_DIR}
-
-python3 -m venv ${BUILD_DIR}/venv
-source ${BUILD_DIR}/venv/bin/activate
-python3 -m pip install uv
-python3 -m uv pip install -r ${SOURCE_DIR}/tools/requirements.txt
+setup_python_venv ${BUILD_DIR}/venv
 python3 -m uv pip install --force-reinstall ${SOURCE_DIR} || true
 
 # Make sure if any build argument uses ${SOURCE_DIR} or variants it gets

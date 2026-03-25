@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="$lang$" xml:lang="$lang$"$if(dir)$ dir="$dir$"$endif$>
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+$for(author-meta)$
+  <meta name="author" content="$author-meta$" />
+$endfor$
+$if(date-meta)$
+  <meta name="dcterms.date" content="$date-meta$" />
+$endif$
+$if(keywords)$
+  <meta name="keywords" content="$for(keywords)$$keywords$$sep$, $endfor$" />
+$endif$
+$if(description-meta)$
+  <meta name="description" content="$description-meta$" />
+$endif$
+  <title>$if(title-prefix)$$title-prefix$ - $endif$$pagetitle$</title>
+  <style>
+    $styles.html()$
+  </style>
+$for(css)$
+  <link rel="stylesheet" href="$css$" />
+$endfor$
+$for(header-includes)$
+  $header-includes$
+$endfor$
+$if(math)$
+$if(mathjax)$
+  <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+$endif$
+  $math$
+$endif$
+</head>
+<body class="rse-docs-page">
+$for(include-before)$
+$include-before$
+$endfor$
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="wrapper">
+    <header class="page-sidebar">
+$if(title)$
+      <div class="page-title-block">
+        <h1 class="page-title"><a href="./">$title$</a></h1>
+$if(subtitle)$
+        <p class="page-subtitle">$subtitle$</p>
+$endif$
+      </div>
+$endif$
+$if(toc)$
+      <nav id="$idprefix$TOC" class="page-toc" role="doc-toc" aria-label="Table of contents">
+        <h2 class="page-toc-title">$if(toc-title)$$toc-title$$else$Contents$endif$</h2>
+        $table-of-contents$
+      </nav>
+$endif$
+    </header>
+    <main id="main-content" class="page-content" tabindex="-1">
+$body$
+    </main>
+    <footer class="page-footer">
+      <p><small>Built from repository sources</small></p>
+    </footer>
+  </div>
+$for(include-after)$
+$include-after$
+$endfor$
+</body>
+</html>
