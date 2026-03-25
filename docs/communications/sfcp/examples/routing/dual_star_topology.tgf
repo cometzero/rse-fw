@@ -1,0 +1,16 @@
+0 Hub RSE 0
+1 Hub 1 Spoke RSE 1
+2 Hub 1 Spoke RSE 2
+3 Hub 1 Spoke RSE 3
+4 Hub RSE 4
+5 Hub 5 Spoke RSE 5
+6 Hub 5 Spoke RSE 6
+7 Hub 5 Spoke RSE 7
+#
+0 5 Node 4 Link 1 Node 4 Link 1
+0 2 Node 0 Link 3 Node 1 Link 1
+0 3 Node 0 Link 4 Node 2 Link 1
+0 4 Node 0 Link 4 Node 3 Link 1
+4 6 Node 4 Link 2 Node 5 Link 1
+4 7 Node 4 Link 3 Node 6 Link 1
+4 8 Node 4 Link 4 Node 7 Link 1

@@ -1,0 +1,16 @@
+graph G {
+    layout=neato;
+    node [shape=circle, fixedsize=true, width=0.8, fontsize=8];
+    edge [fontsize=8];
+
+    1 [label="RSE 0", pos="0,0!"];
+    2 [label="RSE 1", pos="200,200!"];
+    3 [label="RSE 2", pos="200,-200!"];
+    4 [label="BMC",   pos="400,0!"];
+    5 [label="I3C Bus", pos="200,0!", shape=rectangle, width=0.8, height=0.8, fontsize=10];
+
+    1 -- 5 [label="Node 0 Link 1"];
+    2 -- 5 [label="Node 1 Link 1"];
+    3 -- 5 [label="Node 2 Link 1"];
+    4 -- 5 [label="Node 3 Link 1"];
+}
