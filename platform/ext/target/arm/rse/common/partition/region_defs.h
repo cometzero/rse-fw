@@ -22,9 +22,6 @@
 #include "flash_layout.h"
 #include "platform_base_address.h"
 #include "rse_memory_sizes.h"
-#if defined(RSE_BL1_TEST_BINARY) && !defined(RSE_TEST_BINARY_IN_SRAM)
-#include "rse_test_binary_location.h"
-#endif /* defined(RSE_BL1_TEST_BINARY) && defined(RSE_TEST_BINARY_IN_SRAM) */
 #include "bl1_main_config.h"
 
 /* RSE memory layout diagram
@@ -293,12 +290,12 @@
 #define NS_PARTITION_SIZE (FLASH_NS_PARTITION_SIZE)
 
 /* RSE ROM test binary is preloaded into the free VM0 space after BL1 main. */
-#if defined(RSE_BL1_TEST_BINARY) && defined(RSE_TEST_BINARY_IN_SRAM)
+#ifdef RSE_BL1_TEST_BINARY
 #define RSE_TESTS_CODE_START (BL1_MAIN_CODE_START + BL1_MAIN_CODE_SIZE)
 #define RSE_TESTS_CODE_SIZE  (VM1_BASE_S - RSE_TESTS_CODE_START)
 #define RSE_TESTS_DATA_START (VM1_BASE_S)
 #define RSE_TESTS_DATA_SIZE  (VM1_SIZE - RSE_OTP_EMULATION_SRAM_SIZE - PERSISTENT_DATA_SIZE)
-#endif /* defined(RSE_BL1_TEST_BINARY) && defined(RSE_TEST_BINARY_IN_SRAM) */
+#endif /* RSE_BL1_TEST_BINARY */
 
 #define SECONDARY_PARTITION_START (FWU_HOST_IMAGE_BASE_S)
 #define SECONDARY_PARTITION_SIZE (HOST_IMAGE_MAX_SIZE)

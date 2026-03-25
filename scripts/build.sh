@@ -262,24 +262,11 @@ then
     source "${SOURCE_DIR}/scripts/build/${TFM_PLATFORM}_build.sh"
 fi
 
-if test -e ${BUILD_DIR}/bin/rse_bl1_tests.bin && \
-   test $(parse_from_cmakecache RSE_TEST_BINARY_IN_SRAM) != "ON"
-then
-    # FixMe: Decide if non-SRAM test binary should be supported and if so, how to handle the offset
-    # for it. For now, we just place it at 0x10000 which is after BL1_loader and before the
-    # ROM DMA ICS binary.
-    srec_cat \
-             ${BUILD_DIR}/bin/bl1_loader.bin -Binary -offset 0x0 \
-             ${BUILD_DIR}/bin/rse_bl1_tests.bin -Binary -offset 0x10000 \
-             ${BUILD_DIR}/bin/rom_dma_ics.bin -Binary -offset 0x1F000 \
-             -o ${BUILD_DIR}/bin/rom.bin -Binary
-else
-    srec_cat \
-                ${BUILD_DIR}/bin/bl1_loader.bin -Binary -offset 0x0 \
-                ${BUILD_DIR}/bin/bl1_main.bin -Binary -offset 0x5000 \
-                ${BUILD_DIR}/bin/rom_dma_ics.bin -Binary -offset 0x1F000 -fill 0x00 0x1F000 0x20000 \
-                -o ${BUILD_DIR}/bin/rom.bin -Binary
-fi
+srec_cat \
+            ${BUILD_DIR}/bin/bl1_loader.bin -Binary -offset 0x0 \
+            ${BUILD_DIR}/bin/bl1_main.bin -Binary -offset 0x5000 \
+            ${BUILD_DIR}/bin/rom_dma_ics.bin -Binary -offset 0x1F000 -fill 0x00 0x1F000 0x20000 \
+            -o ${BUILD_DIR}/bin/rom.bin -Binary
 
 sector_size=512
 fip_max_size=8388608

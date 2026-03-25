@@ -332,7 +332,6 @@ endif()
 
 if (TEST_BL1_MAIN OR TEST_BL1_LOADER)
     set(RSE_BL1_TEST_BINARY                 ON         CACHE BOOL "Create and run a separate BL1 test binary")
-    set(RSE_TEST_BINARY_IN_SRAM             ON         CACHE BOOL "Whether the RSE BL1 test binary is stored in SRAM")
 endif()
 
 if (RSE_BL1_TEST_BINARY)

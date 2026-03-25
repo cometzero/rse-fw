@@ -154,9 +154,8 @@ configure_one_rse() {
         fvp_add_param_if_exists "${rse_prefix}.ecc_checker_1.enable_ecc_check" "1"
     fi
 
-    # BL1 tests in SRAM
-    if test -e "${BUILD_DIR}/bin/rse_bl1_tests.bin" && \
-       test "$(parse_from_cmakecache RSE_TEST_BINARY_IN_SRAM)" = "ON"; then
+    # BL1 tests are always preloaded into SRAM.
+    if test -e "${BUILD_DIR}/bin/rse_bl1_tests.bin"; then
         local rse_test_sram_offset
 
         rse_test_sram_offset="$(get_rse_test_sram_offset)" || rse_test_sram_offset="0x400"

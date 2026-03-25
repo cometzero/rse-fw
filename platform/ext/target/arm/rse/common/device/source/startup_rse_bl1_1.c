@@ -232,7 +232,7 @@ static inline void __attribute__ ((always_inline)) setup_tram_encryption(void)
     wait_for_dma_operation_complete();
 }
 
-#if !(defined(RSE_BL1_TEST_BINARY) && defined(RSE_TEST_BINARY_IN_SRAM))
+#if !defined(RSE_BL1_TEST_BINARY)
 static inline void __attribute__ ((always_inline)) erase_vm0_and_vm1(void)
 {
     register uint32_t vm_erase_size __asm("r0");
@@ -249,7 +249,7 @@ static inline void __attribute__ ((always_inline)) erase_vm0_and_vm1(void)
 
     startup_dma_double_word_memset(VM0_BASE_S, vm_erase_size , 0x0);
 }
-#endif /* !(RSE_BL1_TEST_BINARY && RSE_TEST_BINARY_IN_SRAM) */
+#endif /* !RSE_BL1_TEST_BINARY */
 
 /*----------------------------------------------------------------------------
   Reset Handler called on controller reset
@@ -271,7 +271,7 @@ void __NO_RETURN Reset_Handler(void)
 
     setup_tram_encryption();
 
-#if !(defined(RSE_BL1_TEST_BINARY) && defined(RSE_TEST_BINARY_IN_SRAM))
+#if !defined(RSE_BL1_TEST_BINARY)
     erase_vm0_and_vm1();
 #endif
 

@@ -21,11 +21,11 @@
 /* The uppermost RETAINED_RAM_SIZE bytes of VM1 are retained after cold reset */
 #ifndef RETAINED_RAM_SIZE
 #ifdef RSE_XIP
-#if defined(RSE_BL1_TEST_BINARY) && defined(RSE_TEST_BINARY_IN_SRAM)
+#ifdef RSE_BL1_TEST_BINARY
 #define RETAINED_RAM_SIZE                0x00008000 /* 32 KiB */
 #else
 #define RETAINED_RAM_SIZE                0x0000B000 /* 44 KiB */
-#endif
+#endif /* RSE_BL1_TEST_BINARY */
 #else /* RSE_XIP */
 #define RETAINED_RAM_SIZE                0x00020000 /* 128 KiB */
 #endif /* RSE_XIP */
