@@ -148,7 +148,7 @@ configure_one_rse() {
         fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.update_raw_image" "1"
         fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.read_from_file"   "1"
         fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.use_image_file"   "1"
-        echo "Using NVM image at $(pwd)/nvm_image.bin"
+        echo "Using NVM image at $(realpath "${OTP_FILE}")"
     else
         fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.use_image_file" "0"
     fi
