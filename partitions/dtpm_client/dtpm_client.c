@@ -194,8 +194,6 @@ static psa_status_t hash_platform_config_data(uint8_t *serialized_config_data,
                                               psa_algorithm_t hash_algo, uint8_t *digest_buf,
                                               size_t digest_buf_size, size_t *digest_len)
 {
-    size_t serialized_buf_len;
-
     if (digest_buf_size < PSA_HASH_LENGTH(hash_algo)) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
