@@ -285,17 +285,22 @@ FVP_ARGS="${FVP_ARGS} ${RSE_EXTRA_FVP_ARGS}"
 echo "${FVP} ${FVP_ARGS}" > ${LOG_DIR}/run_fvp_with_args.sh
 
 echo "====================== Starting output ======================"
-
-stdbuf -o L ${FVP} ${FVP_ARGS} | stdbuf -o 0 awk '{print "\033[35m[FVP]: " $0 "\033[0m"}' &
-FVP_PGRP="$!"
+# The FVP working directory must be writable so the model can create temporary runtime files
+WORKDIR="$(mktemp -d)"
 
 cleanup() {
     set +m
     for pg in "${PGRPS[@]}"; do kill -TERM -- "-$pg" &>/dev/null || true; done
     kill -9 -- "-${FVP_PGRP}" &>/dev/null
+    rm -rf $WORKDIR
 }
 
 trap cleanup EXIT
+
+pushd "$WORKDIR" > /dev/null
+stdbuf -o L ${FVP} ${FVP_ARGS} | stdbuf -o 0 awk '{print "\033[35m[FVP]: " $0 "\033[0m"}' &
+FVP_PGRP="$!"
+popd > /dev/null
 
 if ! test -z "${COMPANION_SCRIPT}"
 then
