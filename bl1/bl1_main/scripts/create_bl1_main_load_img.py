@@ -30,6 +30,7 @@ def add_arguments(parser : argparse.ArgumentParser,
     add_prefixed_argument(parser, "bl1_main_load_image_bin", prefix, help="Binary file for BL1_main load image code and data", type=arg_type_bytes, required=True)
     add_prefixed_argument(parser, "image_version", prefix, help="BL1_main load image version", type=arg_type_version, default="0.0.0+0", required=False)
     add_prefixed_argument(parser, "image_security_counter", prefix, help="BL1_main load image security counter value", type=int, default=0, required=False)
+    add_prefixed_argument(parser, "soc_uid", prefix, help="BL1_main load image SoC UID", type=arg_type_bytes, required=False)
 
     for i in range(int(image_config.TFM_BL1_2_SIGNER_AMOUNT)):
         sign_data.add_arguments(parser, "signer_{}".format(i), False)
@@ -43,6 +44,7 @@ def parse_args(args : argparse.Namespace,
                ) -> dict:
     out = parse_args_automatically(args, ["bl1_main_load_image_bin", "image_version",
                                           "image_security_counter",
+                                          "soc_uid",
                                           "bl1_main_load_image_config"], prefix)
     out["encrypt_args"] = encrypt_data.parse_args(args)
     for i in range(int(out["bl1_main_load_image_config"].TFM_BL1_2_SIGNER_AMOUNT)):
@@ -57,6 +59,7 @@ def get_data_to_be_protected(bl1_main_load_image_config : BL1_main_load_image_co
                           bl1_main_load_image_bin : bytes,
                           image_version : [int] = [0, 0, 0, 0],
                           image_security_counter : int = 0,
+                          soc_uid : bytes = None,
                           ) -> bytes:
     image = bl1_main_load_image_config.image
     config = bl1_main_load_image_config.defines
@@ -70,6 +73,13 @@ def get_data_to_be_protected(bl1_main_load_image_config : BL1_main_load_image_co
         image.protected_values.version.build_num.set_value(image_version[3])
 
     image.protected_values.security_counter.set_value(image_security_counter)
+
+    if soc_uid is not None:
+        expected_soc_uid_len = image.protected_values.soc_unique_id.get_size()
+        assert len(soc_uid) == expected_soc_uid_len, \
+            "SoC UID size {} does not match expected size {}".format(
+                len(soc_uid), expected_soc_uid_len)
+        image.protected_values.soc_unique_id.set_value_from_bytes(soc_uid)
 
     header_size = image.header.get_size()
     protected_prefix_size = (
@@ -96,6 +106,7 @@ def create_bl1_main_load_image(bl1_main_load_image_config : BL1_main_load_image_
                                bl1_main_load_image_bin : bytes,
                                image_version: [int] = [0, 0, 0, 0],
                                image_security_counter: int = 0,
+                               soc_uid : bytes = None,
                                encrypted_data : bytes = None,
                                encrypt_args : dict = {},
                                **kwargs
@@ -106,7 +117,8 @@ def create_bl1_main_load_image(bl1_main_load_image_config : BL1_main_load_image_
     data_to_be_protected = get_data_to_be_protected(bl1_main_load_image_config=bl1_main_load_image_config,
                                                     bl1_main_load_image_bin=bl1_main_load_image_bin,
                                                     image_version=image_version,
-                                                    image_security_counter=image_security_counter)
+                                                    image_security_counter=image_security_counter,
+                                                    soc_uid=soc_uid)
     with open("script.bin", "wb") as f:
         f.write(data_to_be_protected)
 
