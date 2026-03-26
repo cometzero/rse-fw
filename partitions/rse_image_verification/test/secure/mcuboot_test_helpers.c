@@ -5,8 +5,6 @@
 
 #include "mcuboot_test_helpers.h"
 #include "platform_nv_counters_ids.h"
-#include "psa/crypto_sizes.h"
-#include "psa/crypto_values.h"
 #include "rse_image_verification_api.h"
 #include "rse_image_verification_defs.h"
 #include "rse_image_verification_helpers.h"

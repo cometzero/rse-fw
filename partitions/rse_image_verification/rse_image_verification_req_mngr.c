@@ -11,10 +11,6 @@
 
 #include "measured_boot_api.h"
 #include "psa/client.h"
-#include "psa/crypto_sizes.h"
-#include "psa/crypto_struct.h"
-#include "psa/crypto_types.h"
-#include "psa/crypto_values.h"
 #include "psa/error.h"
 #include "public_key_encoding_helper.h"
 #include "rse_image_verification_defs.h"

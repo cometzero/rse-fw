@@ -7,7 +7,7 @@
 #define __RSE_BOOT_MEASUREMENT_H__
 
 #include "measured_boot_api.h"
-#include "psa/crypto_sizes.h"
+#include <psa/crypto.h>
 #include <stddef.h>
 #include <stdint.h>
 
