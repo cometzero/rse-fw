@@ -23,32 +23,31 @@
 #include "rse_soc_uid.h"
 
 /**
- * @brief Summary Checks that a OTP memory area is not all-zeros.
+ * @brief Checks whether an OTP memory area contains any non-zero word.
  *
  * @note  It directly accesses the OTP memory without going through the HAL
  *        to minimise the performance overhead
  *
- * @param[in] start  Base address for the OTP memory area to check. Must be
- *                   provided through the usage of OTP_OFFSET() usually
- * @param[in] length The length in bytes of the memory area to check
- *                   Must be a multiple of a word, which is a reasonable
- *                   assumption as fields in the OTP area are aligned
+ * @param[in] start         Pointer to the start of the OTP area to check.
+ * @param[in] size          Length in bytes of the area to check. This must be
+ *                          word-aligned.
  *
  * @return true if the area is non-zero, false otherwise
  *
  */
-static bool check_non_zero_area(uintptr_t start, size_t length)
+static bool check_non_zero_area(volatile const void *start, uint32_t size)
 {
-    assert(!(length % sizeof(uint32_t)));
-    const uintptr_t end = start + length;
+    volatile const uint32_t *words = start;
 
-    const uint32_t *ptr = (const uint32_t *)start;
-    while (((uintptr_t)ptr < end) && (*ptr == 0x0UL)) {
-        ptr++;
+    assert(!(size % sizeof(uint32_t)));
+
+    for (uint32_t idx = 0; idx < size / sizeof(uint32_t); idx += 1) {
+        if (words[idx] != 0) {
+            return true;
+        }
     }
 
-    /* If ptr reaches the end it means it was all zeros */
-    return !((uintptr_t)ptr == end);
+    return false;
 }
 
 static bool is_rse_chip_output_data_available_in_otp(void)
@@ -58,12 +57,12 @@ static bool is_rse_chip_output_data_available_in_otp(void)
     }
 
     const bool is_cmac_available =
-        check_non_zero_area((uintptr_t)OTP_OFFSET(P_RSE_OTP_CM->cod.cod_cmac),
+        check_non_zero_area(P_RSE_OTP_CM->cod.cod_cmac,
                             sizeof(P_RSE_OTP_CM->cod.cod_cmac));
 #ifdef RSE_OTP_HAS_COD_RAK_PUB
     if (is_cmac_available) {
         return check_non_zero_area(
-            (uintptr_t)OTP_OFFSET(P_RSE_OTP_CM->cod.rak_pub),
+            P_RSE_OTP_CM->cod.rak_pub,
             sizeof(P_RSE_OTP_CM->cod.rak_pub));
     }
 #endif /* RSE_OTP_HAS_COD_RAK_PUB */
@@ -74,7 +73,7 @@ static bool is_rse_chip_output_data_available_in_otp(void)
 #if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
 static bool ieee_ecid_is_generated(void)
 {
-    return check_non_zero_area((uintptr_t)P_RSE_OTP_SOC_ID->ieee_ecid,
+    return check_non_zero_area(P_RSE_OTP_SOC_ID->ieee_ecid,
                                sizeof(P_RSE_OTP_SOC_ID->ieee_ecid));
 }
 
@@ -111,7 +110,7 @@ enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
     enum lcm_error_t lcm_err;
     enum tfm_plat_err_t plat_err;
     size_t hash_size;
-    uint8_t otp_dma_ics[RSE_OTP_DMA_ICS_SIZE];
+    __ALIGNED(4) uint8_t otp_dma_ics[RSE_OTP_DMA_ICS_SIZE];
     const struct rse_otp_area_info_t bl1_patch_area_info = P_RSE_OTP_HEADER->bl1_patch_area_info;
     const size_t bl1_main_hash_offset = bl1_patch_area_info.offset +
                                         offsetof(struct rse_otp_bl1_patch_area_t, bl1_main_hash);
@@ -199,7 +198,7 @@ rse_generate_chip_output_data(struct rse_chip_output_data_fields_t *cod_fields,
     const psa_key_id_t key_id = cc3xx_get_opaque_key(RSE_KMU_SLOT_EXPORT_KEY);
 
     status = psa_mac_compute(key_id, PSA_ALG_CMAC,
-                             (const uint8_t *)&cod_fields, sizeof(cod_fields),
+                             (const uint8_t *)cod_fields, sizeof(*cod_fields),
                              cod_cmac, cod_cmac_size, &mac_length);
 
     if (status != PSA_SUCCESS) {

@@ -17,6 +17,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include "config_tfm.h"
+#include "cmsis_compiler.h"
 #include "region_defs.h"
 #include "rse_provisioning_message.h"
 #include "rse_otp_config.h"
@@ -112,7 +113,7 @@ struct rse_persistent_data {
          * region
          */
         struct {
-            struct rse_provisioning_reply_t cod_reply; /*!< Stored COD reply in SRAM */
+            __ALIGNED(4) struct rse_provisioning_reply_t cod_reply; /*!< Stored COD reply in SRAM */
             bool cod_reply_is_valid;                   /*!< Whether COD reply is valid */
         };
     } bl1_data;

@@ -254,7 +254,7 @@ static enum dcsu_error_t rx_read_cod_data(struct dcsu_dev_t *dev,
         return err;
     }
 
-    for (uint32_t idx = 0; idx < read_words / sizeof(uint32_t); idx++) {
+    for (uint32_t idx = 0; idx < read_words; idx++) {
         p_dcsu->diag_tx_data[idx] = cod_data[idx];
     }
 
