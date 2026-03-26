@@ -11,11 +11,13 @@
 #include "rse_persistent_data.h"
 #include "rse_debug_config.h"
 #include "kmu_drv.h"
-#include "cc3xx_opaque_keys.h"
-#include "rse_kmu_slot_ids.h"
 #include "tfm_log.h"
 #include "tfm_hal_platform.h"
+#ifdef RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION
+#include "rse_kmu_slot_ids.h"
+#include "cc3xx_opaque_keys.h"
 #include "psa/crypto.h"
+#endif /* RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION */
 
 #include <assert.h>
 #include <string.h>
@@ -44,6 +46,7 @@ static bool high_value_debug_would_be_enabled(const uint32_t *request)
     return any_bits_overlap(request, mask);
 }
 
+#ifdef RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION
 static enum tfm_plat_err_t mac_op(const uint32_t *request, uint32_t *tag, bool is_check)
 {
     psa_status_t status;
@@ -97,6 +100,7 @@ static enum tfm_plat_err_t calc_mac_tag(const uint32_t *request, uint32_t *tag)
 {
     return mac_op(request, tag, false);
 }
+#endif /* RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION */
 
 static void clear_debug_request(void)
 {
@@ -163,6 +167,7 @@ enum tfm_plat_err_t handle_debug_request_from_runtime(void)
         return TFM_PLAT_ERR_INVALID_RSE_DEBUG_REQUEST;
     }
 
+#ifdef RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION
     if (high_value_debug_would_be_enabled(req)) {
         enum tfm_plat_err_t err = check_mac_tag(req,
                                                 RSE_PERSISTENT_DATA->bl1_data.debug_request.mac_tag);
@@ -171,6 +176,7 @@ enum tfm_plat_err_t handle_debug_request_from_runtime(void)
             return err;
         }
     }
+#endif /* RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION */
 
     INFO("Setting DCUs from request %08X%08X%08X%08X\n", req[3], req[2], req[1], req[0]);
     lcm_err = lcm_dcu_set_enabled(&LCM_DEV_S, (uint8_t *)req);
@@ -199,6 +205,7 @@ enum tfm_plat_err_t make_debug_request_and_reset(uint32_t *request)
         RSE_PERSISTENT_DATA->bl1_data.debug_request.certified_debug_vector[idx] = request[idx];
     }
 
+#ifdef RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION
     if (high_value_debug_would_be_enabled(request)) {
         enum tfm_plat_err_t err = calc_mac_tag(request,
                                                RSE_PERSISTENT_DATA->bl1_data.debug_request.mac_tag);
@@ -207,6 +214,7 @@ enum tfm_plat_err_t make_debug_request_and_reset(uint32_t *request)
             return err;
         }
     }
+#endif /* RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION */
 
     RSE_PERSISTENT_DATA->bl1_data.debug_request.cookie = RSE_DEBUG_REQUEST_COOKIE;
 
