@@ -348,7 +348,6 @@ int32_t rse_bl1_main_platform_init(void)
 
 int32_t rse_bl1_main_platform_post_init(void)
 {
-    int32_t rc;
     enum tfm_plat_err_t plat_err;
 
     uint32_t vhuk_seed[8 * RSE_AMOUNT];
