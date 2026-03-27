@@ -19,7 +19,6 @@ if (BL2)
 endif()
 
 if (BL1 AND PLATFORM_DEFAULT_BL1)
-    add_library(platform_bl1_2 STATIC)
     add_library(platform_bl1_main STATIC)
     add_library(platform_bl1_main_unpatchable STATIC)
     add_library(platform_bl1_main_interface INTERFACE)
@@ -270,75 +269,9 @@ if(BL2)
     )
 endif()
 
-#========================= Platform BL1_2 =====================================#
+#========================= Platform BL1 main =============================#
 
 if(BL1 AND PLATFORM_DEFAULT_BL1)
-    target_include_directories(platform_bl1_2
-        PRIVATE
-            .
-            include
-            ext/driver
-    )
-
-    target_link_libraries(platform_bl1_2
-        INTERFACE
-            platform_region_defs
-            platform_common_interface
-            cmsis_stack_override
-            cmsis
-    )
-
-    target_compile_definitions(platform_bl1_2
-        INTERFACE
-            $<$<BOOL:${CRYPTO_HW_ACCELERATOR}>:CRYPTO_HW_ACCELERATOR>
-            $<$<BOOL:${PLATFORM_DEFAULT_OTP}>:PLATFORM_DEFAULT_OTP>
-            $<$<BOOL:${OTP_NV_COUNTERS_RAM_EMULATION}>:OTP_NV_COUNTERS_RAM_EMULATION=1>
-            $<$<BOOL:${TFM_DUMMY_PROVISIONING}>:TFM_DUMMY_PROVISIONING>
-            $<$<BOOL:${PLATFORM_DEFAULT_NV_COUNTERS}>:PLATFORM_DEFAULT_NV_COUNTERS>
-            $<$<BOOL:${PLATFORM_DEFAULT_OTP_WRITEABLE}>:OTP_WRITEABLE>
-            $<$<BOOL:${TFM_BL1_MEMORY_MAPPED_FLASH}>:TFM_BL1_MEMORY_MAPPED_FLASH>
-            $<$<BOOL:${TFM_BL1_2_IN_OTP}>:TFM_BL1_2_IN_OTP>
-            $<$<AND:$<BOOL:${CONFIG_TFM_BOOT_STORE_MEASUREMENTS}>,$<NOT:$<BOOL:${CONFIG_TFM_BOOT_STORE_ENCODED_MEASUREMENTS}>>>:TFM_MEASURED_BOOT_API>
-            $<$<AND:$<BOOL:${TFM_LOG_FATAL_ERRORS}>,$<NOT:$<STREQUAL:${TFM_BL1_LOG_LEVEL},"LOG_LEVEL_NONE">>>:LOG_FATAL_ERRORS>
-            $<$<AND:$<BOOL:${TFM_LOG_NONFATAL_ERRORS}>,$<NOT:$<STREQUAL:${TFM_BL1_LOG_LEVEL},"LOG_LEVEL_NONE">>>:LOG_NONFATAL_ERRORS>
-    )
-
-    target_sources(platform_bl1_2
-        PRIVATE
-            ext/common/boot_hal_bl1_2.c
-            $<$<BOOL:${PLATFORM_DEFAULT_BL1_2_IMAGE_SELECT}>:ext/common/boot_hal_bl1_2_image_select.c>
-            $<$<BOOL:${PLATFORM_DEFAULT_NV_COUNTERS}>:ext/common/template/nv_counters.c>
-            $<$<OR:$<BOOL:${PLATFORM_DEFAULT_NV_COUNTERS}>,$<BOOL:${PLATFORM_DEFAULT_OTP}>>:ext/common/template/flash_otp_nv_counters_backend.c>
-            $<$<BOOL:${PLATFORM_DEFAULT_OTP}>:ext/common/template/otp_flash.c>
-            $<$<BOOL:${PLATFORM_DEFAULT_SHARED_MEASUREMENT_DATA}>:ext/common/template/tfm_shared_measurement_data.c>
-    )
-
-    target_link_libraries(platform_bl1_2
-        PUBLIC
-            platform_bl1_main_interface
-            tfm_helper_lib
-            tfm_boot_status
-        PRIVATE
-            tfm_fih
-            tfm_fih_headers
-            tfm_log
-            tfm_vprintf
-            platform_region_defs
-            bl1_main_shared_lib_interface
-    )
-
-    target_compile_options(platform_bl1_2
-        PUBLIC
-            $<$<BOOL:${BL1_2_SANITIZE}>:-fsanitize=${BL1_2_SANITIZE}>
-            ${BL1_COMPILER_CP_FLAG}
-    )
-
-    target_link_options(platform_bl1_2
-        PUBLIC
-            ${BL1_LINKER_CP_OPTION}
-    )
-
-    #========================= Platform BL1 main =============================#
 
     target_include_directories(platform_bl1_main_interface
         INTERFACE

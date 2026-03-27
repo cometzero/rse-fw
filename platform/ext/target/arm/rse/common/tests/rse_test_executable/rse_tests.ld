@@ -126,7 +126,7 @@ SECTIONS
 
     PROVIDE(__etext = LOADADDR(.data));
 
-    . = BL1_1_DATA_START;
+    . = BL1_MAIN_DATA_START;
     Image$$BL1_1_ER_DATA_START$$Base = .;
     .data : ALIGN(4)
     {

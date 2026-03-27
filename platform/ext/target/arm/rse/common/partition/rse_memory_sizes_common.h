@@ -110,14 +110,9 @@
 #define BL1_MAIN_DATA_REGION_SIZE (0x5900) /* 22.25 KiB */
 #endif
 
-/* Retained while the remaining RSE BL1_2 compatibility paths are cleaned up. */
-#ifndef OTP_BL1_2_CODE_SIZE
-#define OTP_BL1_2_CODE_SIZE (0x2000) /* 8 KiB */
-#endif
-
 //==============================================================================
 
-/* Heap and stack used by BL1 main and legacy BL1_2 compatibility code. */
+/* Heap and stack used by BL1 main. */
 #ifndef BL1_HEAP_SIZE
 #define BL1_HEAP_SIZE           (0x0001000)
 #endif
