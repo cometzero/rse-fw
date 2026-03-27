@@ -14,8 +14,6 @@
 #include "config_tfm_target_rse_common.h"
 #include "device/host_device_cfg.h"
 #include "device/rse_expansion_device_definition.h"
-#include "host_base_address.h"
-#include "platform_irq.h"
 
 /* Set the initial attestation token profile */
 #define ATTEST_TOKEN_PROFILE_PSA_IOT_1           1

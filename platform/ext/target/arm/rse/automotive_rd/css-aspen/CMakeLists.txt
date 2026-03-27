@@ -5,8 +5,9 @@
 
 cmake_policy(SET CMP0076 NEW)
 set(CMAKE_CURRENT_SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR})
+set(RSE_COMMON_SOURCE_DIR    ${CMAKE_CURRENT_LIST_DIR}/../../common)
 
-add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../../common common)
+add_subdirectory(${RSE_COMMON_SOURCE_DIR} common)
 
 #========================= Platform Region Defs ===============================#
 
@@ -15,6 +16,14 @@ target_include_directories(platform_region_defs
         .
 )
 
+#========================= TF-M platform config ===============================#
+# FIXME: Paths for various driver headers included by config_tfm_target.h
+target_include_directories(tfm_config
+    INTERFACE
+        $<BUILD_INTERFACE:${RSE_COMMON_SOURCE_DIR}/native_drivers>
+        $<BUILD_INTERFACE:${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata>
+        $<BUILD_INTERFACE:${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi>
+)
 #========================= Platform BL1 =====================================#
 
 foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
