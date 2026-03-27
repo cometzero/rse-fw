@@ -91,18 +91,17 @@ enum tfm_plat_err_t rse_get_boot_state(uint8_t *state, size_t state_buf_len,
 
 #ifdef PLATFORM_PSA_ADAC_SECURE_DEBUG
     if (mask & RSE_BOOT_STATE_INCLUDE_DCU_STATE) {
-        /* Get current DCU state */
-        enum lcm_error_t lcm_err;
         uint32_t dcu_state[LCM_DCU_WIDTH_IN_BYTES / sizeof(uint32_t)];
 
         lcm_err = lcm_dcu_get_enabled(&LCM_DEV_S, (uint8_t *)dcu_state);
         if (lcm_err != LCM_ERROR_NONE) {
-            return -1;
+            return (enum tfm_plat_err_t)lcm_err;
         }
 
-        err = cc3xx_lowlevel_hash_update((uint8_t *)dcu_state, LCM_DCU_WIDTH_IN_BYTES);
-        if (err != CC3XX_ERR_SUCCESS) {
-            return (enum tfm_plat_err_t)err;
+        status = psa_hash_update(&hash_op, (uint8_t *)dcu_state,
+                                 LCM_DCU_WIDTH_IN_BYTES);
+        if (status != PSA_SUCCESS) {
+            return (enum tfm_plat_err_t)status;
         }
     }
 #endif /* PLATFORM_PSA_ADAC_SECURE_DEBUG */

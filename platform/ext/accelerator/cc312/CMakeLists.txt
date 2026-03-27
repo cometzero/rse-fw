@@ -65,16 +65,6 @@ if (BL2)
             bl2_crypto_config
     )
 
-    if (${PLATFORM_PSA_ADAC_SECURE_DEBUG})
-        target_link_libraries(psa_adac_psa_crypto
-            PUBLIC
-                bl2_crypto
-        )
-        target_sources(psa_adac_psa_crypto
-            PRIVATE
-                crypto_hw.c
-        )
-    endif()
 
 endif()
 
@@ -213,6 +203,24 @@ if (TFM_PARTITION_CRYPTO)
             $<$<C_COMPILER_ID:GNU>:-Wno-unused-parameter>
             $<$<C_COMPILER_ID:ARMClang>:-Wno-unused-parameter>
     )
+
+    if (${PLATFORM_PSA_ADAC_SECURE_DEBUG} AND TARGET trusted-firmware-m-psa-adac)
+        if (${CC3XX_RUNTIME_ENABLED} AND TARGET crypto_service_cc3xx)
+            target_sources(trusted-firmware-m-psa-adac
+                PRIVATE
+                    crypto_hw.c
+            )
+            target_link_libraries(trusted-firmware-m-psa-adac
+                PRIVATE
+                    crypto_service_cc3xx
+            )
+        else()
+            target_link_libraries(trusted-firmware-m-psa-adac
+                PRIVATE
+                    crypto_service_crypto_hw
+            )
+        endif()
+    endif()
 
     unset(CC312_LIB_PREFIX)
     unset(CC312_PLATFORM_DEPENDENCY)
