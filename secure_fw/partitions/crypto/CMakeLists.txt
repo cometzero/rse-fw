@@ -181,8 +181,9 @@ target_sources(${TF_PSA_CRYPTO_TARGET_PREFIX}tfpsacrypto
         $<$<NOT:$<BOOL:${CRYPTO_HW_ACCELERATOR}>>:${CMAKE_CURRENT_SOURCE_DIR}/tfm_mbedcrypto_alt.c>
 )
 
-target_compile_options(${TF_PSA_CRYPTO_TARGET_PREFIX}tfpsacrypto
-    PRIVATE
+add_library(psa_crypto_library_flags INTERFACE)
+target_compile_options(psa_crypto_library_flags
+    INTERFACE
         $<$<C_COMPILER_ID:GNU>:-Wno-unused-const-variable>
         $<$<C_COMPILER_ID:GNU>:-Wno-unused-parameter>
         $<$<C_COMPILER_ID:ARMClang>:-Wno-unused-const-variable>
@@ -193,6 +194,7 @@ target_compile_options(${TF_PSA_CRYPTO_TARGET_PREFIX}tfpsacrypto
 target_link_libraries(${TF_PSA_CRYPTO_TARGET_PREFIX}tfpsacrypto
     PRIVATE
         platform_s
+        psa_crypto_library_flags
     PUBLIC
         crypto_service_tfpsacrypto_config
     INTERFACE
@@ -216,7 +218,17 @@ target_compile_options(${TF_PSA_CRYPTO_TARGET_PREFIX}p256m
         ${COMPILER_CP_FLAG}
 )
 
-# Passing TF-PSA-Crypto configuration and required include paths to the driver targets
-target_link_libraries(${TF_PSA_CRYPTO_TARGET_PREFIX}builtin PRIVATE crypto_service_tfpsacrypto_config)
-target_link_libraries(${TF_PSA_CRYPTO_TARGET_PREFIX}p256m   PRIVATE crypto_service_tfpsacrypto_config)
-target_link_libraries(${TF_PSA_CRYPTO_TARGET_PREFIX}everest PRIVATE crypto_service_tfpsacrypto_config)
+# Passing TF-PSA-Crypto configuration, include paths and compiler flags to the driver targets
+set(TF_PSA_CRYPTO_DRIVER_TARGETS
+    ${TF_PSA_CRYPTO_TARGET_PREFIX}builtin
+    ${TF_PSA_CRYPTO_TARGET_PREFIX}p256m
+    ${TF_PSA_CRYPTO_TARGET_PREFIX}everest
+)
+
+foreach(__tfpsa_driver IN LISTS TF_PSA_CRYPTO_DRIVER_TARGETS)
+    target_link_libraries(${__tfpsa_driver}
+        PRIVATE
+            crypto_service_tfpsacrypto_config
+            psa_crypto_library_flags
+    )
+endforeach()
