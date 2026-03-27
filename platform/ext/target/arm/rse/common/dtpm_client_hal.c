@@ -138,9 +138,9 @@ static enum tfm_plat_err_t get_arm_otp_code(struct security_config *security_con
     }
 
     if (MEASURED_BOOT_HASH_ALG == PSA_ALG_SHA_256) {
-        arm_otp_code.algorithm_id = TPM_ALG_SHA256;
+        arm_otp_code.algorithm_id = EVLOG_TPM_ALG_SHA256;
     } else if (MEASURED_BOOT_HASH_ALG == PSA_ALG_SHA_384) {
-        arm_otp_code.algorithm_id = TPM_ALG_SHA384;
+        arm_otp_code.algorithm_id = EVLOG_TPM_ALG_SHA384;
     } else {
         return TFM_PLAT_ERR_MAX_VALUE;
     }
@@ -281,9 +281,9 @@ static enum tfm_plat_err_t get_arm_rotpk_data_array(bool is_cm,
         arm_rotpk_data[rotpk_cnt].slot_idx = rotpk_cnt;
 
         if (rse_hash_alg == RSE_ROTPK_HASH_ALG_SHA256) {
-            arm_rotpk_data[rotpk_cnt].algorithm_id = TPM_ALG_SHA256;
+            arm_rotpk_data[rotpk_cnt].algorithm_id = EVLOG_TPM_ALG_SHA256;
         } else if (rse_hash_alg == RSE_ROTPK_HASH_ALG_SHA384) {
-            arm_rotpk_data[rotpk_cnt].algorithm_id = TPM_ALG_SHA384;
+            arm_rotpk_data[rotpk_cnt].algorithm_id = EVLOG_TPM_ALG_SHA384;
         } else {
             return TFM_PLAT_ERR_UNSUPPORTED;
         }
