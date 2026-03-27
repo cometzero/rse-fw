@@ -269,6 +269,7 @@ then
         --iris-server \
         --iris-port ${IRIS_PORT} \
         --print-port-number \
+        --iris-allow-remote \
     "
     if test -z "${IRIS_START_PAUSED}"
     then
