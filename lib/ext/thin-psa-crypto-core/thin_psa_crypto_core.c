@@ -1366,17 +1366,12 @@ EXTERNAL_PSA_API(psa_cipher_decrypt,
     psa_status_t status;
 
     assert(output_length != NULL);
+    assert((input_length == 0) == (input == NULL));
+    assert((output_size == 0) == (output == NULL));
 
     if (!PSA_ALG_IS_CIPHER(alg)) {
         status = PSA_ERROR_INVALID_ARGUMENT;
         goto error_exit;
-    }
-
-    if (input_length != 0) {
-        assert(input != NULL);
-    }
-    if (output_size != 0) {
-        assert(output != NULL);
     }
 
     status = get_key_attributes_and_buffer(key, alg, &attributes, &key_buffer, &key_buffer_size);
@@ -1649,7 +1644,7 @@ EXTERNAL_PSA_API(psa_aead_update_ad,
 
     assert(operation != NULL);
     assert(operation->id != 0);
-    assert((!input_length) ^ (input != NULL));
+    assert((input_length == 0) == (input == NULL));
 
     status = psa_driver_wrapper_aead_update_ad(operation,
                                                input,
@@ -1672,8 +1667,8 @@ EXTERNAL_PSA_API(psa_aead_update,
 
     assert(operation != NULL);
     assert(operation->id != 0);
-    assert((!input_length) ^ (input != NULL));
-    assert((!output_size) ^ (output != NULL));
+    assert((input_length == 0) == (input == NULL));
+    assert((output_size == 0) == (output == NULL));
 
     status = psa_driver_wrapper_aead_update(operation,
                                             input,
@@ -1700,7 +1695,7 @@ EXTERNAL_PSA_API(psa_aead_finish,
     assert(operation != NULL);
     assert(operation->id != 0);
     assert(ciphertext_length != NULL);
-    assert((!ciphertext_size) ^ (ciphertext != NULL));
+    assert((ciphertext_size == 0) == (ciphertext == NULL));
     assert(tag != NULL);
     assert(tag_length != NULL);
 
@@ -1730,7 +1725,7 @@ EXTERNAL_PSA_API(psa_aead_verify,
     assert(operation != NULL);
     assert(operation->id != 0);
     assert(plaintext_length != NULL);
-    assert((!plaintext_size) ^ (plaintext != NULL));
+    assert((plaintext_size == 0) == (plaintext == NULL));
     assert(tag != NULL);
     assert(tag_length != 0);
 
