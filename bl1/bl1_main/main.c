@@ -468,6 +468,8 @@ fih_ret copy_image(uint32_t image_id, struct bl1_2_image_t *image)
     bl1_image_copy_to_sram(image_id, (uint8_t *)image);
 #endif /* TFM_BL1_MEMORY_MAPPED_FLASH */
 
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_LOAD_COMPLETE);
+
     FIH_RET(FIH_SUCCESS);
 }
 
@@ -958,6 +960,7 @@ int main(void)
             if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
                 ERROR("BL2 image protected values are invalid\n");
             } else {
+                rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_LOAD_START);
                 FIH_CALL(bl1_main_validate_image, fih_rc, image_id,
                          (bl1_main_image_t *)image_load_addr);
             }
@@ -984,6 +987,7 @@ int main(void)
                 if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
                     ERROR("BL2 image protected values are invalid\n");
                 } else {
+                    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_LOAD_START);
                     FIH_CALL(bl1_main_validate_image, fih_rc, image_id,
                              (bl1_main_image_t *)image_load_addr);
                 }
@@ -999,6 +1003,8 @@ int main(void)
             }
         }
     } while (FIH_NOT_EQ(fih_rc, FIH_SUCCESS));
+
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_HASH_CHECK_COMPLETE);
 
     fih_rc = fih_ret_encode_zero_equality(rse_bl1_main_post_load(0));
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {

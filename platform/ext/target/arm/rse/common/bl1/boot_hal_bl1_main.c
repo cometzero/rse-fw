@@ -274,7 +274,7 @@ int32_t rse_bl1_main_platform_init(void)
     int32_t result;
     enum tfm_plat_err_t plat_err;
 
-    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL12_EXECUTION_START);
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_EXECUTION_START);
 
     /* Initialize stack limit register */
     uint32_t msp_stack_bottom =
@@ -332,7 +332,7 @@ int32_t rse_bl1_main_platform_init(void)
         return result;
     }
 
-    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL12_FLASH_INIT_COMPLETE);
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_FLASH_INIT_COMPLETE);
 
 #ifdef RSE_HAS_LSIO_ATU
     const enum atu_error_t atu_lsio_init_err = atu_rse_drv_init(&ATU_LIB_LSIO_S, &ATU_DEV_LSIO_S,
