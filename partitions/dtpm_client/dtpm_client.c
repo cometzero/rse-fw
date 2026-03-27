@@ -49,7 +49,7 @@ static const struct tpm_chip_timeouts tpm_timeouts = {
         .msec_d = 30,
 };
 
-static const struct tpm_chip_data tpm_chip_data = {
+static struct tpm_chip_data tpm_chip_data = {
     .locality = 0,
     .timeouts = &tpm_timeouts,
 };
@@ -103,8 +103,6 @@ static psa_status_t read_mb_measurement(uint8_t slot_index,
 
 psa_status_t dtpm_startup()
 {
-    int status;
-
     if (tpm_interface_init(tpm_spi_plat, &tpm_timeout_ops, &tpm_chip_data, 0)) {
         ERROR("%s: Interface init failed\n", __func__);
         return PSA_ERROR_HARDWARE_FAILURE;
@@ -415,7 +413,7 @@ psa_status_t tfm_dtpm_client_init(void)
     }
 
     if (event_log_write_header(supported_algs, ARRAY_SIZE(supported_algs),
-                               0, "", sizeof(""))) {
+                               0, NULL, 0U)) {
         return PSA_ERROR_PROGRAMMER_ERROR;
     }
 
@@ -460,7 +458,7 @@ psa_status_t tfm_dtpm_client_init(void)
          * format `<SW_TYPE_STR>-v<VERSION_STR>`. If these are missing from the measured boot
          * metadata, fall back to using platform defined `name` supplied with `event_log_metadata`.
          */
-        status = form_event_log_name(&measurement, &event_name, ARRAY_SIZE(event_name));
+        status = form_event_log_name(&measurement, (char *)event_name, ARRAY_SIZE(event_name));
         if (status != PSA_SUCCESS) {
             if (ARRAY_SIZE(event_name) < strlen(event_log_metadata.name) + 1) {
                 return PSA_ERROR_PROGRAMMER_ERROR;
