@@ -495,11 +495,7 @@ static enum atu_error_t check_log_overlap(struct atu_dev_t *dev,
             return atu_err;
         }
 
-        if ((region_log_start <= log_addr_start) && (log_addr_start < region_log_end)) {
-            return ATU_MAPPING_AVAIL;
-        }
-
-        if ((region_log_start <= log_addr_end) && (log_addr_end < region_log_end)) {
+        if ((log_addr_start < region_log_end) && (region_log_start < log_addr_end)) {
             return ATU_MAPPING_AVAIL;
         }
     }
