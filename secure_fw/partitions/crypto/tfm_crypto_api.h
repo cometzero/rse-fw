@@ -103,7 +103,7 @@ psa_status_t tfm_crypto_operation_lookup(enum tfm_crypto_operation_type type,
  */
 psa_status_t tfm_crypto_key_management_interface(psa_invec in_vec[],
                                             psa_outvec out_vec[],
-                                            struct tfm_crypto_key_id_s *encoded_key);
+                                            const struct tfm_crypto_key_id_s *encoded_key);
 /**
  * \brief This function acts as interface for the MAC module
  *
@@ -115,7 +115,7 @@ psa_status_t tfm_crypto_key_management_interface(psa_invec in_vec[],
  */
 psa_status_t tfm_crypto_mac_interface(psa_invec in_vec[],
                                       psa_outvec out_vec[],
-                                      struct tfm_crypto_key_id_s *encoded_key);
+                                      const struct tfm_crypto_key_id_s *encoded_key);
 /**
  * \brief This function acts as interface for the Cipher module
  *
@@ -127,7 +127,7 @@ psa_status_t tfm_crypto_mac_interface(psa_invec in_vec[],
  */
 psa_status_t tfm_crypto_cipher_interface(psa_invec in_vec[],
                                          psa_outvec out_vec[],
-                                         struct tfm_crypto_key_id_s *encoded_key);
+                                         const struct tfm_crypto_key_id_s *encoded_key);
 /**
  * \brief This function acts as interface for the AEAD module
  *
@@ -139,7 +139,7 @@ psa_status_t tfm_crypto_cipher_interface(psa_invec in_vec[],
  */
 psa_status_t tfm_crypto_aead_interface(psa_invec in_vec[],
                                        psa_outvec out_vec[],
-                                       struct tfm_crypto_key_id_s *encoded_key);
+                                       const struct tfm_crypto_key_id_s *encoded_key);
 
 /**
  * \brief This function acts as interface for the Asymmetric signing module
@@ -152,7 +152,7 @@ psa_status_t tfm_crypto_aead_interface(psa_invec in_vec[],
  */
 psa_status_t tfm_crypto_asymmetric_sign_interface(psa_invec in_vec[],
                                                   psa_outvec out_vec[],
-                                                  struct tfm_crypto_key_id_s *encoded_key);
+                                                  const struct tfm_crypto_key_id_s *encoded_key);
 
 /**
  * \brief This function acts as interface for the Asymmetric encryption module
@@ -165,7 +165,7 @@ psa_status_t tfm_crypto_asymmetric_sign_interface(psa_invec in_vec[],
  */
 psa_status_t tfm_crypto_asymmetric_encrypt_interface(psa_invec in_vec[],
                                                      psa_outvec out_vec[],
-                                                     struct tfm_crypto_key_id_s *encoded_key);
+                                                     const struct tfm_crypto_key_id_s *encoded_key);
 
 /**
  * \brief This function acts as interface for the Key derivation module
@@ -178,7 +178,7 @@ psa_status_t tfm_crypto_asymmetric_encrypt_interface(psa_invec in_vec[],
  */
 psa_status_t tfm_crypto_key_derivation_interface(psa_invec in_vec[],
                                                  psa_outvec out_vec[],
-                                                 struct tfm_crypto_key_id_s *encoded_key);
+                                                 const struct tfm_crypto_key_id_s *encoded_key);
 /**
  * \brief This function acts as interface for the Random module
  *

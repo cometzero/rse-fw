@@ -127,7 +127,7 @@ int tfm_crypto_can_do_cipher(psa_key_type_t key_type, psa_algorithm_t alg)
 
 psa_status_t tfm_crypto_cipher_interface(psa_invec in_vec[],
                                          psa_outvec out_vec[],
-                                         struct tfm_crypto_key_id_s *encoded_key)
+                                         const struct tfm_crypto_key_id_s *encoded_key)
 {
     const struct tfm_crypto_pack_iovec *iov = in_vec[0].base;
     psa_status_t status = PSA_ERROR_NOT_SUPPORTED;
@@ -314,7 +314,7 @@ release_operation_and_return:
 #else /* CRYPTO_CIPHER_MODULE_ENABLED */
 psa_status_t tfm_crypto_cipher_interface(psa_invec in_vec[],
                                          psa_outvec out_vec[],
-                                         struct tfm_crypto_key_id_s *encoded_key)
+                                         const struct tfm_crypto_key_id_s *encoded_key)
 {
     (void)in_vec;
     (void)out_vec;

@@ -71,6 +71,7 @@ then
         --suppress=redundantInitialization:*/security_cnt.c
         --suppress=unreadVariable:*/tfm_crypto_func_api.c
         --suppress=unreadVariable:*/tfm_crypto_secure_api.c
+        --suppress=constParameterPointer:*/tfm_crypto_api.c
         --suppress=preprocessorErrorDirective:*/mldsa/src/ct.h:362
         --suppress=constParameterPointer:*/psa_crypto_driver_wrappers.h
         --suppress=*:*/tf-psa-crypto/*

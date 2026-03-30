@@ -26,7 +26,7 @@
 #if CRYPTO_ASYM_SIGN_MODULE_ENABLED
 psa_status_t tfm_crypto_asymmetric_sign_interface(psa_invec in_vec[],
                                                   psa_outvec out_vec[],
-                                                  struct tfm_crypto_key_id_s *encoded_key)
+                                                  const struct tfm_crypto_key_id_s *encoded_key)
 {
     const struct tfm_crypto_pack_iovec *iov = in_vec[0].base;
     psa_status_t status = PSA_ERROR_NOT_SUPPORTED;
@@ -89,7 +89,7 @@ psa_status_t tfm_crypto_asymmetric_sign_interface(psa_invec in_vec[],
 #else /* CRYPTO_ASYM_SIGN_MODULE_ENABLED */
 psa_status_t tfm_crypto_asymmetric_sign_interface(psa_invec in_vec[],
                                                   psa_outvec out_vec[],
-                                                  struct tfm_crypto_key_id_s *encoded_key)
+                                                  const struct tfm_crypto_key_id_s *encoded_key)
 {
     (void)in_vec;
     (void)out_vec;
@@ -102,7 +102,7 @@ psa_status_t tfm_crypto_asymmetric_sign_interface(psa_invec in_vec[],
 #if CRYPTO_ASYM_ENCRYPT_MODULE_ENABLED
 psa_status_t tfm_crypto_asymmetric_encrypt_interface(psa_invec in_vec[],
                                                      psa_outvec out_vec[],
-                                                     struct tfm_crypto_key_id_s *encoded_key)
+                                                     const struct tfm_crypto_key_id_s *encoded_key)
 {
     const struct tfm_crypto_pack_iovec *iov = in_vec[0].base;
     psa_status_t status = PSA_ERROR_NOT_SUPPORTED;
@@ -155,7 +155,7 @@ psa_status_t tfm_crypto_asymmetric_encrypt_interface(psa_invec in_vec[],
 #else /* CRYPTO_ASYM_ENCRYPT_MODULE_ENABLED */
 psa_status_t tfm_crypto_asymmetric_encrypt_interface(psa_invec in_vec[],
                                                      psa_outvec out_vec[],
-                                                     struct tfm_crypto_key_id_s *encoded_key)
+                                                     const struct tfm_crypto_key_id_s *encoded_key)
 {
     (void)in_vec;
     (void)out_vec;
