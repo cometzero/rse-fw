@@ -34,7 +34,7 @@ static int setup_test_image(bl1_main_image_t **image)
 #ifdef TFM_BL1_MEMORY_MAPPED_FLASH
     memcpy(*image,
            (const uint8_t *)(FLASH_BL1_BASE_ADDRESS + bl1_image_get_flash_offset(0)),
-           BL2_CODE_SIZE + BL1_2_HEADER_SIZE);
+           BL2_CODE_SIZE + BL1_MAIN_HEADER_SIZE);
     return 0;
 #else
     FIH_DECLARE(fih_rc, FIH_FAILURE);

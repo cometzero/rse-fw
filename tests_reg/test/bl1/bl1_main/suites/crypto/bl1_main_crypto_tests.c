@@ -886,7 +886,7 @@ static struct test_t crypto_tests[] = {
      "Crypto AES256-CTR output null-pointer test" },
     {&tfm_bl1_crypto_test_2014, "TFM_BL1_CRYPTO_TEST_2014",
      "Crypto AES256-CTR counter overflow test" },
-#if defined(TFM_BL1_2_ENABLE_LMS)
+#if defined(TFM_BL1_MAIN_ENABLE_LMS)
     {&tfm_bl1_crypto_test_2017, "TFM_BL1_CRYPTO_TEST_2017",
      "Crypto LMS verification test" },
 #endif
