@@ -27,11 +27,11 @@ config TFM_BL2_IMAGE_FLASH_AREA_NUM
     int "Which flash area BL2 is stored in"
     default 0
 
-config TFM_GENERATE_BL1_2_CM_SIGNING_KEY
+config TFM_GENERATE_BL1_MAIN_CM_SIGNING_KEY
     bool "Generate new keypair or use TFM_BL2_CM_SIGNING_KEY_PATH for signing"
     default n
 
-config TFM_GENERATE_BL1_2_DM_SIGNING_KEY
+config TFM_GENERATE_BL1_MAIN_DM_SIGNING_KEY
     bool "Generate new keypair or use TFM_BL2_DM_SIGNING_KEY_PATH for signing"
     default n
 
@@ -51,7 +51,7 @@ config TFM_BL1_MEMORY_MAPPED_FLASH
     bool "BL1 Access flash content"
     default y
 
-config TFM_BL1_2_IMAGE_BINDING
+config TFM_BL1_MAIN_IMAGE_BINDING
     bool "Enable BL2 image binding with AES-CMAC"
     default n
 
@@ -67,13 +67,13 @@ config TFM_BL1_SOFTWARE_CRYPTO
     help
       Whether BL1_main will use software crypto
 
-config TFM_BL1_2_ENABLE_LMS
+config TFM_BL1_MAIN_ENABLE_LMS
     bool "Enable LMS PQ crypto for BL2 verification."
     default n
     help
       Enable LMS PQ crypto for BL2 verification.
 
-config TFM_BL1_2_ENABLE_ECDSA
+config TFM_BL1_MAIN_ENABLE_ECDSA
     bool "Enable ECDSA crypto for BL2 verification."
     default n
     help
@@ -87,16 +87,16 @@ config TFM_BL1_IMAGE_SECURITY_COUNTER_BL2
     int "Security counter value to include with BL2 image"
     default 1
 
-config TFM_BL1_2_IN_OTP
-    bool "Whether BL1_2 is stored in OTP"
+config TFM_BL1_MAIN_IN_OTP
+    bool "Whether BL1 main is stored in OTP"
     default y
 
-config TFM_BL1_2_IN_FLASH
-    bool "Whether BL1_2 is stored in FLASH"
+config TFM_BL1_MAIN_IN_FLASH
+    bool "Whether BL1 main is stored in FLASH"
     default n
 
-config BL1_2_BUILD_TYPE
-    string "BL1_2 build type"
+config BL1_MAIN_BUILD_TYPE
+    string "BL1 main build type"
     default "$(CMAKE_BUILD_TYPE)"
 
 endif

@@ -58,7 +58,7 @@ if (BL2)
     )
 endif()
 
-if(TFM_BL1_2_IMAGE_BINDING)
+if(TFM_BL1_MAIN_IMAGE_BINDING)
     if(TARGET bl1_main)
         target_sources(bl1_main
             PRIVATE

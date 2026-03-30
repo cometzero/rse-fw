@@ -32,10 +32,10 @@ def add_arguments(parser : argparse.ArgumentParser,
     add_prefixed_argument(parser, "image_security_counter", prefix, help="BL1_main load image security counter value", type=int, default=0, required=False)
     add_prefixed_argument(parser, "soc_uid", prefix, help="BL1_main load image SoC UID", type=arg_type_bytes, required=False)
 
-    for i in range(int(image_config.TFM_BL1_2_SIGNER_AMOUNT)):
+    for i in range(int(image_config.TFM_BL1_MAIN_SIGNER_AMOUNT)):
         sign_data.add_arguments(parser, "signer_{}".format(i), False)
 
-    if hasattr(image_config, "TFM_BL1_2_IMAGE_ENCRYPTION"):
+    if hasattr(image_config, "TFM_BL1_MAIN_IMAGE_ENCRYPTION"):
         encrypt_data.add_arguments(parser, "", required)
 
 
@@ -47,7 +47,7 @@ def parse_args(args : argparse.Namespace,
                                           "soc_uid",
                                           "bl1_main_load_image_config"], prefix)
     out["encrypt_args"] = encrypt_data.parse_args(args)
-    for i in range(int(out["bl1_main_load_image_config"].TFM_BL1_2_SIGNER_AMOUNT)):
+    for i in range(int(out["bl1_main_load_image_config"].TFM_BL1_MAIN_SIGNER_AMOUNT)):
         out["signer_{}_args".format(i)] = sign_data.parse_args(args,
                                                                prefix="signer_{}".format(i))
 
@@ -91,8 +91,8 @@ def get_data_to_be_protected(bl1_main_load_image_config : BL1_main_load_image_co
     )
     image.protected_values.image_load_addr.set_value(image_load_addr)
 
-    if hasattr(config, "TFM_BL1_2_IMAGE_ENCRYPTION"):
-        magic = config.TFM_BL1_2_IMAGE_DECRYPT_MAGIC_EXPECTED
+    if hasattr(config, "TFM_BL1_MAIN_IMAGE_ENCRYPTION"):
+        magic = config.TFM_BL1_MAIN_IMAGE_DECRYPT_MAGIC_EXPECTED
         image.protected_values.encrypted_data.decrypt_magic.set_value(magic)
 
     return image.protected_values.to_bytes()
@@ -125,7 +125,7 @@ def create_bl1_main_load_image(bl1_main_load_image_config : BL1_main_load_image_
     image.protected_values.set_value_from_bytes(data_to_be_protected)
 
     # Encrypting the data
-    if hasattr(config, "TFM_BL1_2_IMAGE_ENCRYPTION"):
+    if hasattr(config, "TFM_BL1_MAIN_IMAGE_ENCRYPTION"):
         if (not encrypted_data):
             if (encrypt_args["kdf_args"]):
                 encrypt_args["kdf_args"].update({
@@ -142,18 +142,18 @@ def create_bl1_main_load_image(bl1_main_load_image_config : BL1_main_load_image_
         image.protected_values.encrypted_data.set_value_from_bytes(encrypted_data)
 
     # Signing the data
-    for i in range(int(config.TFM_BL1_2_SIGNER_AMOUNT)):
+    for i in range(int(config.TFM_BL1_MAIN_SIGNER_AMOUNT)):
         if not kwargs["signer_{}_args".format(i)]:
             continue
         else:
             sign_args = kwargs["signer_{}_args".format(i)]
 
         if "sign_hash_alg" in sign_args.keys():
-            config_hash_alg = convert_hash_define(getattr(config, "TFM_BL1_2_MEASUREMENT_HASH_ALG"), "TFM_BL1_HASH_ALG")
+            config_hash_alg = convert_hash_define(getattr(config, "TFM_BL1_MAIN_MEASUREMENT_HASH_ALG"), "TFM_BL1_HASH_ALG")
             assert(config_hash_alg.name == sign_args["sign_hash_alg"].name)
 
 
-        curve = convert_curve_define(getattr(config, "TFM_BL1_2_ECDSA_CURVE"), "TFM_BL1_CURVE")
+        curve = convert_curve_define(getattr(config, "TFM_BL1_MAIN_ECDSA_CURVE"), "TFM_BL1_CURVE")
         sign_args.update({"curve": curve})
 
         if "sig_{}".format(i) not in kwargs.keys():
@@ -165,7 +165,7 @@ def create_bl1_main_load_image(bl1_main_load_image_config : BL1_main_load_image_
         image.header.sigs[i].sig.set_value_from_bytes(sig)
         image.header.sigs[i].sig_len.set_value(len(sig))
 
-        if hasattr(config, "TFM_BL1_2_EMBED_ROTPK_IN_IMAGE"):
+        if hasattr(config, "TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE"):
             if "pub_key_{}".format(i) not in kwargs.keys():
                 pub_key = sign_data.get_pubkey(**sign_args)
             else:
@@ -175,12 +175,12 @@ def create_bl1_main_load_image(bl1_main_load_image_config : BL1_main_load_image_
             image.header.sigs[i].rotpk_len.set_value(len(pub_key))
 
     image_size = image.get_size()
-    image_max_size = int(config.BL1_MAIN_LOAD_IMAGE_CODE_SIZE, 0) + int(config.TFM_BL1_2_HEADER_MAX_SIZE, 0)
+    image_max_size = int(config.BL1_MAIN_LOAD_IMAGE_CODE_SIZE, 0) + int(config.TFM_BL1_MAIN_HEADER_MAX_SIZE, 0)
     header_size = image_size - image.protected_values.encrypted_data.data.get_size()
-    header_max_size = int(config.TFM_BL1_2_HEADER_MAX_SIZE, 0)
+    header_max_size = int(config.TFM_BL1_MAIN_HEADER_MAX_SIZE, 0)
 
     assert header_size <= header_max_size, "Header size {} is larger than HEADER_MAX_SIZE {}".format(header_size, header_max_size)
-    assert image_size <= image_max_size, "Image size {} is larger than BL1_MAIN_LOAD_IMAGE_CODE_SIZE + TFM_BL1_2_HEADER_MAX_SIZE {}".format(image_size, image_max_size)
+    assert image_size <= image_max_size, "Image size {} is larger than BL1_MAIN_LOAD_IMAGE_CODE_SIZE + TFM_BL1_MAIN_HEADER_MAX_SIZE {}".format(image_size, image_max_size)
 
     logger.debug(image)
 

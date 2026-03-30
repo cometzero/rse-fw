@@ -22,7 +22,7 @@ extern "C" {
 
 #define BL1_MAIN_HEADER_SIZE (offsetof(struct bl1_main_image_t, protected_values.encrypted_data.data))
 
-#if defined(TFM_BL1_2_IMAGE_BINDING) && defined(TFM_BL1_2_IMAGE_ENCRYPTION)
+#if defined(TFM_BL1_MAIN_IMAGE_BINDING) && defined(TFM_BL1_MAIN_IMAGE_ENCRYPTION)
 
 #define FLASH_PAGE_SIZE      1024U
 #define FLASH_SECTOR_SIZE    (4U * 1024U)
@@ -92,7 +92,7 @@ fih_int bl1_2_select_image(void);
  */
 fih_int bl1_2_rollback_image(void);
 
-#if defined(TFM_BL1_2_IMAGE_BINDING)
+#if defined(TFM_BL1_MAIN_IMAGE_BINDING)
 
 /**
  * @brief Store the image binding tag for a BL2 image.
@@ -111,7 +111,7 @@ fih_ret bl1_main_store_image_binding_tag(uint32_t image_id,
                                          bl1_main_image_t *image,
                                          const uint8_t tag[16]);
 
-#ifdef TFM_BL1_2_IMAGE_ENCRYPTION
+#ifdef TFM_BL1_MAIN_IMAGE_ENCRYPTION
 typedef struct {
     ARM_DRIVER_FLASH *flash;
     uintptr_t region_base;    /* start of flash region to overwrite */
@@ -175,8 +175,8 @@ int bl1_main_image_flash_bind_write(bl1_main_image_flash_bind_ctx_t *w,
  */
 fih_ret bl1_main_copy_image_header(uint32_t image_id, bl1_main_image_t *image);
 
-#endif /* TFM_BL1_2_IMAGE_ENCRYPTION */
-#endif /* TFM_BL1_2_IMAGE_BINDING */
+#endif /* TFM_BL1_MAIN_IMAGE_ENCRYPTION */
+#endif /* TFM_BL1_MAIN_IMAGE_BINDING */
 
 #ifdef __cplusplus
 }

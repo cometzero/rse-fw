@@ -39,7 +39,7 @@ FIH_RET_TYPE(int) is_binding_tag_present(const bl1_main_image_t *image)
     }
 }
 
-#ifndef TFM_BL1_2_IMAGE_ENCRYPTION
+#ifndef TFM_BL1_MAIN_IMAGE_ENCRYPTION
 static FIH_RET_TYPE(int) store_binding_tag(bl1_main_image_t *image,
                                            uint8_t tag[16],
                                            uint32_t image_id)
@@ -405,4 +405,4 @@ fail:
     psa_aead_abort(&op);
     FIH_RET(FIH_FAILURE);
 }
-#endif /* TFM_BL1_2_IMAGE_ENCRYPTION */
+#endif /* TFM_BL1_MAIN_IMAGE_ENCRYPTION */

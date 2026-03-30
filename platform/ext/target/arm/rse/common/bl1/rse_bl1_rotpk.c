@@ -27,7 +27,7 @@ static enum tfm_otp_element_id_t bl1_key_id_to_otp_id(enum tfm_bl1_key_id_t key_
     switch (key_id) {
     case TFM_BL1_KEY_ROTPK_0:
         return rse_cm_get_bl1_rotpk();
-#if TFM_BL1_2_SIGNER_AMOUNT == 2
+#if TFM_BL1_MAIN_SIGNER_AMOUNT == 2
     case TFM_BL1_KEY_ROTPK_0 + 1:
         return rse_dm_get_bl1_rotpk();
 #endif

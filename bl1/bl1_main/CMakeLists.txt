@@ -7,7 +7,7 @@
 
 find_package(Python3)
 
-set(CMAKE_BUILD_TYPE ${BL1_2_BUILD_TYPE})
+set(CMAKE_BUILD_TYPE ${BL1_MAIN_BUILD_TYPE})
 
 add_subdirectory(lib)
 add_subdirectory(shared_lib)
@@ -22,7 +22,7 @@ set_target_properties(bl1_main
 
 set(BL1_MAIN_COMMON_SOURCES
     main.c
-    $<$<BOOL:${TFM_BL1_2_IMAGE_BINDING}>:bl1_main_image_binding.c>
+    $<$<BOOL:${TFM_BL1_MAIN_IMAGE_BINDING}>:bl1_main_image_binding.c>
     $<$<BOOL:${CONFIG_GNU_SYSCALL_STUB_ENABLED}>:${CMAKE_SOURCE_DIR}/platform/ext/common/syscalls_stub.c>
     ${CMAKE_SOURCE_DIR}/secure_fw/partitions/lib/runtime/crt_memcmp.c
     ${CMAKE_SOURCE_DIR}/secure_fw/shared/crt_memset.c
@@ -47,8 +47,8 @@ set(BL1_MAIN_COMMON_COMPILE_DEFS
     TFM_BL1_MAIN_VERSION_MAJOR=${TFM_BL1_MAIN_VERSION_MAJOR}
     TFM_BL1_MAIN_VERSION_MINOR=${TFM_BL1_MAIN_VERSION_MINOR}
     TFM_BL1_MAIN_PATCH_VERSION=${TFM_BL1_MAIN_PATCH_VERSION}
-    $<$<BOOL:${TFM_BL1_2_ENABLE_LMS}>:TFM_BL1_2_ENABLE_LMS>
-    $<$<BOOL:${TFM_BL1_2_ENABLE_ECDSA}>:TFM_BL1_2_ENABLE_ECDSA>
+    $<$<BOOL:${TFM_BL1_MAIN_ENABLE_LMS}>:TFM_BL1_MAIN_ENABLE_LMS>
+    $<$<BOOL:${TFM_BL1_MAIN_ENABLE_ECDSA}>:TFM_BL1_MAIN_ENABLE_ECDSA>
     $<$<AND:$<BOOL:${CONFIG_TFM_BOOT_STORE_MEASUREMENTS}>,$<NOT:$<BOOL:${CONFIG_TFM_BOOT_STORE_ENCODED_MEASUREMENTS}>>>:TFM_MEASURED_BOOT_API>
 )
 
@@ -142,7 +142,7 @@ add_custom_target(bl1_main_load_image_config
 add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/config/bl1_main_load_image_config.pickle
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/modules/bl1_main_load_image_config.py
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lib/interface/image_layout_bl1_main.h
-    DEPENDS ${BL1_2_CONFIG_DIR}/bl1_main_config.h
+    DEPENDS ${BL1_MAIN_CONFIG_DIR}/bl1_main_config.h
     COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${CMAKE_SOURCE_DIR}/tools/modules
             ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/modules/bl1_main_load_image_config.py
         --bl1_main_load_image_layout_h_file=${CMAKE_CURRENT_SOURCE_DIR}/lib/interface/image_layout_bl1_main.h
@@ -152,12 +152,12 @@ add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/config/bl1_main_load_image
 
 foreach(manufacturer "cm" "dm")
     string(TOUPPER "${manufacturer}" MANUFACTURER)
-    if(TFM_GENERATE_BL1_2_${MANUFACTURER}_SIGNING_KEY)
-        set(GENERATED_BL1_2_SIGNING_KEY_TARGET bl1_generated_${manufacturer}_signing_key)
-        set(SIGNING_ALG ${TFM_BL1_2_${MANUFACTURER}_SIGNING_ALG})
+    if(TFM_GENERATE_BL1_MAIN_${MANUFACTURER}_SIGNING_KEY)
+        set(GENERATED_BL1_MAIN_SIGNING_KEY_TARGET bl1_generated_${manufacturer}_signing_key)
+        set(SIGNING_ALG ${TFM_BL1_MAIN_${MANUFACTURER}_SIGNING_ALG})
 
         if ("${SIGNING_ALG}" STREQUAL "LMS")
-            add_custom_target(${GENERATED_BL1_2_SIGNING_KEY_TARGET}
+            add_custom_target(${GENERATED_BL1_MAIN_SIGNING_KEY_TARGET}
                 SOURCES
                     bl1_generated_rotpk_${manufacturer}.pub
                     bl1_generated_rotpk_${manufacturer}.prv
@@ -170,79 +170,79 @@ foreach(manufacturer "cm" "dm")
                 COMMAND hsslms
                     genkey bl1_generated_rotpk_${manufacturer}
                     --levels 1 --lms 10 --lmots 8 --alg sha256 --trunc 32
-                COMMAND ${CMAKE_COMMAND} -E echo "Generating bl1_2 lms key command"
+                COMMAND ${CMAKE_COMMAND} -E echo "Generating BL1 main LMS key command"
                 COMMAND ${CMAKE_COMMAND} -E copy
                     bl1_generated_rotpk_${manufacturer}.pub
                     bl1_generated_rotpk_${manufacturer}.prv
                     $<TARGET_FILE_DIR:bl1_main>
             )
 
-            set(TFM_BL1_2_${MANUFACTURER}_SIGNING_KEY_PATH "$<TARGET_FILE_DIR:bl1_main>/bl1_generated_rotpk_${manufacturer}.pub" CACHE FILEPATH "" FORCE)
+            set(TFM_BL1_MAIN_${MANUFACTURER}_SIGNING_KEY_PATH "$<TARGET_FILE_DIR:bl1_main>/bl1_generated_rotpk_${manufacturer}.pub" CACHE FILEPATH "" FORCE)
         else()
-            add_custom_target(${GENERATED_BL1_2_SIGNING_KEY_TARGET}
+            add_custom_target(${GENERATED_BL1_MAIN_SIGNING_KEY_TARGET}
                 SOURCES
-                    generated-EC-${TFM_BL1_2_ECDSA_CURVE}_${manufacturer}.pem
+                    generated-EC-${TFM_BL1_MAIN_ECDSA_CURVE}_${manufacturer}.pem
             )
 
             add_custom_command(
-                OUTPUT generated-EC-${TFM_BL1_2_ECDSA_CURVE}_${manufacturer}.pem
-                COMMAND ${CMAKE_COMMAND} -E echo "Generating bl1_2 ecdsa key command"
+                OUTPUT generated-EC-${TFM_BL1_MAIN_ECDSA_CURVE}_${manufacturer}.pem
+                COMMAND ${CMAKE_COMMAND} -E echo "Generating BL1 main ECDSA key command"
                 COMMAND ${Python3_EXECUTABLE} ${MCUBOOT_PATH}/scripts/imgtool.py
                     keygen
-                    -k generated-EC-${TFM_BL1_2_ECDSA_CURVE}_${manufacturer}.pem
-                    -t ecdsa-$<LOWER_CASE:${TFM_BL1_2_ECDSA_CURVE}>
+                    -k generated-EC-${TFM_BL1_MAIN_ECDSA_CURVE}_${manufacturer}.pem
+                    -t ecdsa-$<LOWER_CASE:${TFM_BL1_MAIN_ECDSA_CURVE}>
                 COMMAND ${CMAKE_COMMAND} -E copy
-                    generated-EC-${TFM_BL1_2_ECDSA_CURVE}_${manufacturer}.pem
+                    generated-EC-${TFM_BL1_MAIN_ECDSA_CURVE}_${manufacturer}.pem
                     $<TARGET_FILE_DIR:bl1_main>
             )
 
-            set(TFM_BL1_2_${MANUFACTURER}_SIGNING_KEY_PATH "$<TARGET_FILE_DIR:bl1_main>/generated-EC-${TFM_BL1_2_ECDSA_CURVE}_${manufacturer}.pem" CACHE FILEPATH "" FORCE)
+            set(TFM_BL1_MAIN_${MANUFACTURER}_SIGNING_KEY_PATH "$<TARGET_FILE_DIR:bl1_main>/generated-EC-${TFM_BL1_MAIN_ECDSA_CURVE}_${manufacturer}.pem" CACHE FILEPATH "" FORCE)
         endif()
     endif()
 endforeach()
 
 if (BL2)
-    set(BL1_2_SIGNING_TARGET_NAME bl2)
+    set(BL1_MAIN_SIGNING_TARGET_NAME bl2)
 else()
-    set(BL1_2_SIGNING_TARGET_NAME tfm_s)
+    set(BL1_MAIN_SIGNING_TARGET_NAME tfm_s)
 endif()
 
-set(BL1_2_INPUT_BIN ${BL1_2_SIGNING_TARGET_NAME}.bin)
-set(BL1_2_OUTPUT_SIGNED_BIN ${BL1_2_SIGNING_TARGET_NAME}_signed.bin)
+set(BL1_MAIN_INPUT_BIN ${BL1_MAIN_SIGNING_TARGET_NAME}.bin)
+set(BL1_MAIN_OUTPUT_SIGNED_BIN ${BL1_MAIN_SIGNING_TARGET_NAME}_signed.bin)
 
-get_target_property(bin_dir ${BL1_2_SIGNING_TARGET_NAME} RUNTIME_OUTPUT_DIRECTORY)
+get_target_property(bin_dir ${BL1_MAIN_SIGNING_TARGET_NAME} RUNTIME_OUTPUT_DIRECTORY)
 
-add_custom_target(${BL1_2_SIGNING_TARGET_NAME}_signed_bin
+add_custom_target(${BL1_MAIN_SIGNING_TARGET_NAME}_signed_bin
     ALL
-    SOURCES ${BL1_2_OUTPUT_SIGNED_BIN}
-    SOURCES ${bin_dir}/${BL1_2_OUTPUT_SIGNED_BIN}
+    SOURCES ${BL1_MAIN_OUTPUT_SIGNED_BIN}
+    SOURCES ${bin_dir}/${BL1_MAIN_OUTPUT_SIGNED_BIN}
 )
 
-add_custom_command(OUTPUT ${BL1_2_OUTPUT_SIGNED_BIN}
-    OUTPUT ${bin_dir}/${BL1_2_OUTPUT_SIGNED_BIN}
+add_custom_command(OUTPUT ${BL1_MAIN_OUTPUT_SIGNED_BIN}
+    OUTPUT ${bin_dir}/${BL1_MAIN_OUTPUT_SIGNED_BIN}
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_bl1_main_load_img.py
     DEPENDS bl1_main_load_image_config
     DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/config/bl1_main_load_image_config.pickle
-    DEPENDS $<$<BOOL:${TFM_GENERATE_BL1_2_CM_SIGNING_KEY}>:bl1_generated_cm_signing_key>
-    DEPENDS $<$<AND:$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>,$<BOOL:${TFM_GENERATE_BL1_2_DM_SIGNING_KEY}>>:bl1_generated_dm_signing_key>
-    DEPENDS ${bin_dir}/${BL1_2_INPUT_BIN} ${BL1_2_SIGNING_TARGET_NAME}_bin
+    DEPENDS $<$<BOOL:${TFM_GENERATE_BL1_MAIN_CM_SIGNING_KEY}>:bl1_generated_cm_signing_key>
+    DEPENDS $<$<AND:$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>,$<BOOL:${TFM_GENERATE_BL1_MAIN_DM_SIGNING_KEY}>>:bl1_generated_dm_signing_key>
+    DEPENDS ${bin_dir}/${BL1_MAIN_INPUT_BIN} ${BL1_MAIN_SIGNING_TARGET_NAME}_bin
     COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${CMAKE_SOURCE_DIR}/tools/modules
             ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_bl1_main_load_img.py
                     --bl1_main_load_image_config ${CMAKE_CURRENT_BINARY_DIR}/config/bl1_main_load_image_config.pickle
-                    --bl1_main_load_image_bin ${bin_dir}/${BL1_2_INPUT_BIN}
-                    --image_output_file ${BL1_2_OUTPUT_SIGNED_BIN}
-                    --signer_0:sign_alg ${TFM_BL1_2_CM_SIGNING_ALG}
-                    --signer_0:sign_key ${TFM_BL1_2_CM_SIGNING_KEY_PATH}
-                    --signer_0:sign_hash_alg ${TFM_BL1_2_MEASUREMENT_HASH_ALG}
-                    $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--signer_1:sign_alg=${TFM_BL1_2_DM_SIGNING_ALG}>
-                    $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--signer_1:sign_key=${TFM_BL1_2_DM_SIGNING_KEY_PATH}>
-                    $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--signer_1:sign_hash_alg=${TFM_BL1_2_MEASUREMENT_HASH_ALG}>
+                    --bl1_main_load_image_bin ${bin_dir}/${BL1_MAIN_INPUT_BIN}
+                    --image_output_file ${BL1_MAIN_OUTPUT_SIGNED_BIN}
+                    --signer_0:sign_alg ${TFM_BL1_MAIN_CM_SIGNING_ALG}
+                    --signer_0:sign_key ${TFM_BL1_MAIN_CM_SIGNING_KEY_PATH}
+                    --signer_0:sign_hash_alg ${TFM_BL1_MAIN_MEASUREMENT_HASH_ALG}
+                    $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--signer_1:sign_alg=${TFM_BL1_MAIN_DM_SIGNING_ALG}>
+                    $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--signer_1:sign_key=${TFM_BL1_MAIN_DM_SIGNING_KEY_PATH}>
+                    $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--signer_1:sign_hash_alg=${TFM_BL1_MAIN_MEASUREMENT_HASH_ALG}>
                     --image_version ${TFM_BL1_IMAGE_VERSION_BL2}
                     --image_security_counter ${TFM_BL1_IMAGE_SECURITY_COUNTER_BL2}
-                    $<$<BOOL:${TFM_BL1_2_IMAGE_ENCRYPTION}>:--encrypt_key=${TFM_BL2_ENCRYPTION_KEY_PATH}>
-                    $<$<BOOL:${TFM_BL1_2_IMAGE_ENCRYPTION}>:--encrypt_alg=AES_CTR>
-                    $<$<BOOL:${TFM_BL1_2_IMAGE_ENCRYPTION}>:--kdf_alg=$<IF:$<BOOL:${TFM_BL1_SOFTWARE_CRYPTO}>,hkdf,sp800-108_cmac>>
-    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/${BL1_2_OUTPUT_SIGNED_BIN} ${bin_dir}
+                    $<$<BOOL:${TFM_BL1_MAIN_IMAGE_ENCRYPTION}>:--encrypt_key=${TFM_BL2_ENCRYPTION_KEY_PATH}>
+                    $<$<BOOL:${TFM_BL1_MAIN_IMAGE_ENCRYPTION}>:--encrypt_alg=AES_CTR>
+                    $<$<BOOL:${TFM_BL1_MAIN_IMAGE_ENCRYPTION}>:--kdf_alg=$<IF:$<BOOL:${TFM_BL1_SOFTWARE_CRYPTO}>,hkdf,sp800-108_cmac>>
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/${BL1_MAIN_OUTPUT_SIGNED_BIN} ${bin_dir}
 )
 
 if (BL2)

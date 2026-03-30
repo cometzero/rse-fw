@@ -8,7 +8,7 @@
 config MBEDCRYPTO_BUILD_TYPE
     default "relwithdebinfo"
 
-config BL1_2_BUILD_TYPE
+config BL1_MAIN_BUILD_TYPE
     default "relwithdebinfo"
 
 config CONFIG_TFM_HALT_ON_CORE_PANIC

@@ -170,7 +170,7 @@ static fih_ret add_signer_measurement(uint8_t *rotpk_hash, size_t rotpk_hash_siz
 static fih_ret submit_boot_measurement(const bl1_main_image_t *image)
 {
     FIH_DECLARE(fih_rc, FIH_FAILURE);
-    static uint8_t measurement_hash[TFM_BL1_2_MEASUREMENT_HASH_MAX_SIZE];
+    static uint8_t measurement_hash[TFM_BL1_MAIN_MEASUREMENT_HASH_MAX_SIZE];
     static size_t measurement_hash_size;
     psa_status_t status;
     struct boot_measurement_version image_version = {
@@ -181,7 +181,7 @@ static fih_ret submit_boot_measurement(const bl1_main_image_t *image)
     };
 
     /* Calculate the image hash for measured boot */
-    status = psa_hash_compute((psa_algorithm_t)TFM_BL1_2_MEASUREMENT_HASH_ALG,
+    status = psa_hash_compute((psa_algorithm_t)TFM_BL1_MAIN_MEASUREMENT_HASH_ALG,
                                (uint8_t *)&image->protected_values,
                                sizeof(image->protected_values),
                                measurement_hash, sizeof(measurement_hash),
@@ -274,7 +274,7 @@ static fih_ret validate_image_signature(bl1_main_image_t *img,
 #endif /* defined(TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE) || defined(TFM_MEASURED_BOOT_API) */
 
 #ifdef TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE
-    assert(rotpk_size <= TFM_BL1_2_ROTPK_HASH_MAX_SIZE);
+    assert(rotpk_size <= TFM_BL1_MAIN_ROTPK_HASH_MAX_SIZE);
 
     if (sig->rotpk_len > sizeof(sig->rotpk)) {
         ERROR("Image ROTPK hash size mismatch\n");
@@ -373,7 +373,7 @@ static fih_ret validate_image_signature(bl1_main_image_t *img,
 static fih_ret is_image_signature_valid(bl1_main_image_t *img)
 {
     FIH_DECLARE(fih_rc, FIH_FAILURE);
-    static uint8_t hash[TFM_BL1_2_MEASUREMENT_HASH_MAX_SIZE];
+    static uint8_t hash[TFM_BL1_MAIN_MEASUREMENT_HASH_MAX_SIZE];
     static size_t hash_size;
     uint32_t idx;
 #ifdef TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES

@@ -69,7 +69,7 @@ target_include_directories(platform_region_defs
         config
         config/subplatform_pal_config
         config/subplatform_pal_default_config/default_base
-        bl1_2_config
+        bl1_main_config
 )
 
 if (RSE_XIP)

@@ -52,10 +52,10 @@
  * size can't fit the OTP, so it must not define RSE_OTP_HAS_COD_RAK_PUB
  */
 
-/* CM ROTPK size must be largest of BL1_2 hash alg size, MCUBoot hash alg size
+/* CM ROTPK size must be largest of BL1 main hash alg size, MCUBoot hash alg size
  * and (if present) DM sign key hash alg size */
-#define RSE_OTP_CONFIG_TFM_BL1_2_ROTPK_HASH_ALG_SIZE \
-    RSE_ROTPK_SIZE_FROM_ALG(TFM_BL1_2_ROTPK_HASH_ALG)
+#define RSE_OTP_CONFIG_TFM_BL1_MAIN_ROTPK_HASH_ALG_SIZE \
+    RSE_ROTPK_SIZE_FROM_ALG(TFM_BL1_MAIN_ROTPK_HASH_ALG)
 #define RSE_OTP_CONFIG_MCUBOOT_ROTPK_HASH_ALG_SIZE RSE_ROTPK_SIZE_FROM_ALG(MCUBOOT_ROTPK_HASH_ALG)
 #ifdef RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_HASH_ALG
 #define RSE_OTP_CONFIG_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_HASH_ALG_SIZE \
@@ -69,7 +69,7 @@
 
 #define RSE_OTP_CM_ROTPK_SIZE                                                                     \
     (RSE_OTP_CONFIG_MAX_SIZE_OF_THREE(                                                            \
-        RSE_OTP_CONFIG_TFM_BL1_2_ROTPK_HASH_ALG_SIZE, RSE_OTP_CONFIG_MCUBOOT_ROTPK_HASH_ALG_SIZE, \
+        RSE_OTP_CONFIG_TFM_BL1_MAIN_ROTPK_HASH_ALG_SIZE, RSE_OTP_CONFIG_MCUBOOT_ROTPK_HASH_ALG_SIZE, \
         RSE_OTP_CONFIG_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_HASH_ALG_SIZE))
 
 #define RSE_OTP_CM_ROTPK_AMOUNT 4

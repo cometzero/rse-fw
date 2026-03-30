@@ -8,7 +8,7 @@
 config MBEDCRYPTO_BUILD_TYPE
     default "minsizerel"
 
-config BL1_2_BUILD_TYPE
+config BL1_MAIN_BUILD_TYPE
     default "minsizerel"
 
 if BL2

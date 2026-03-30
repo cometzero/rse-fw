@@ -18,7 +18,7 @@ extern "C" {
 
 typedef struct bl1_main_image_t bl1_main_image_t;
 
-#define TFM_BL1_2_IMAGE_DECRYPT_MAGIC_EXPECTED 0xDEADBEEF
+#define TFM_BL1_MAIN_IMAGE_DECRYPT_MAGIC_EXPECTED 0xDEADBEEF
 
 #ifndef __PACKED_STRUCT
 #define __PACKED_STRUCT struct __attribute__((packed))
@@ -48,14 +48,14 @@ __PACKED_STRUCT tfm_bl1_image_version_t {
 
 /** \brief Signature record stored in the authenticated image header. */
 __PACKED_STRUCT tfm_bl1_image_signature_t {
-#ifdef TFM_BL1_2_EMBED_ROTPK_IN_IMAGE
-    uint8_t rotpk[TFM_BL1_2_ROTPK_MAX_SIZE]; /*!< Embedded ROTPK material or
+#ifdef TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE
+    uint8_t rotpk[TFM_BL1_MAIN_ROTPK_MAX_SIZE]; /*!< Embedded ROTPK material or
                                                   hash, depending on
                                                   configuration. */
     uint32_t rotpk_len; /*!< Length in bytes of the embedded ROTPK
                              material. */
 #endif
-    uint8_t sig[TFM_BL1_2_SIG_MAX_SIZE]; /*!< Signature bytes covering the
+    uint8_t sig[TFM_BL1_MAIN_SIG_MAX_SIZE]; /*!< Signature bytes covering the
                                               protected image values. */
     uint32_t sig_len; /*!< Length in bytes of the signature stored in
                            \c sig. */
@@ -67,11 +67,11 @@ __PACKED_STRUCT bl1_main_image_t {
         __PACKED_STRUCT {
             /** \brief Unencrypted header authenticated by the image signatures. */
             __PACKED_STRUCT {
-#ifdef TFM_BL1_2_IMAGE_BINDING
+#ifdef TFM_BL1_MAIN_IMAGE_BINDING
                 uint8_t binding_tag[16]; /*!< Optional binding tag tying the
                                               image to a device state. */
-#endif /* TFM_BL1_2_IMAGE_BINDING */
-                struct tfm_bl1_image_signature_t sigs[TFM_BL1_2_SIGNER_AMOUNT]; /*!< Signature records
+#endif /* TFM_BL1_MAIN_IMAGE_BINDING */
+                struct tfm_bl1_image_signature_t sigs[TFM_BL1_MAIN_SIGNER_AMOUNT]; /*!< Signature records
                                                                                       accepted for this
                                                                                       image. */
             } header;
@@ -90,7 +90,7 @@ __PACKED_STRUCT bl1_main_image_t {
                                                  image/device binding. */
                 uint32_t flags; /*!< Authenticated image flags controlling
                                       boot behaviour. */
-#ifdef TFM_BL1_2_IMAGE_ENCRYPTION
+#ifdef TFM_BL1_MAIN_IMAGE_ENCRYPTION
                 uint8_t ctr_iv[16]; /*!< CTR IV placed immediately before
                                           ciphertext for single-shot
                                           decryption. Must be last to use
@@ -98,7 +98,7 @@ __PACKED_STRUCT bl1_main_image_t {
 #endif
                 /** \brief Encrypted or plaintext payload region copied into SRAM. */
                 __PACKED_STRUCT {
-#ifdef TFM_BL1_2_IMAGE_ENCRYPTION
+#ifdef TFM_BL1_MAIN_IMAGE_ENCRYPTION
                     uint32_t decrypt_magic; /*!< Magic value used to confirm
                                                   successful decryption. */
 #endif
@@ -114,7 +114,7 @@ __PACKED_STRUCT bl1_main_image_t {
             } protected_values;
         };
         /** \brief Raw view sized for the maximum supported BL1 image header. */
-        uint8_t raw[BL1_MAIN_LOAD_IMAGE_CODE_SIZE + TFM_BL1_2_HEADER_MAX_SIZE]; /*!< Raw view sized for
+        uint8_t raw[BL1_MAIN_LOAD_IMAGE_CODE_SIZE + TFM_BL1_MAIN_HEADER_MAX_SIZE]; /*!< Raw view sized for
                                                                                        the maximum
                                                                                        supported BL1
                                                                                        image header. */

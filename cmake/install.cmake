@@ -33,8 +33,8 @@ install(FILES       ${CMAKE_SOURCE_DIR}/cmake/utils.cmake
 ####################### export headers #########################################
 
 if (BL1 AND PLATFORM_DEFAULT_BL1)
-    install(DIRECTORY   ${BL1_2_CONFIG_DIR}/
-            DESTINATION ${INSTALL_PLATFORM_NS_DIR}/bl1_2_config)
+    install(DIRECTORY   ${BL1_MAIN_CONFIG_DIR}/
+            DESTINATION ${INSTALL_PLATFORM_NS_DIR}/bl1_main_config)
 endif()
 
 install(FILES       ${INTERFACE_INC_DIR}/psa/api_broker.h

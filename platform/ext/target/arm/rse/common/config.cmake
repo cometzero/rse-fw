@@ -123,9 +123,9 @@ set(RSE_USE_OTP_EMULATION_IN_SRAM       OFF        CACHE BOOL "Whether to use th
 set(TFM_BL1_MEMORY_MAPPED_FLASH         ON         CACHE BOOL "Whether BL1 can directly access flash content")
 set(TFM_BL1_FIH_ENABLE                  ON         CACHE BOOL "Whether BL1 enables FIH config items from bl1_fih_config.h")
 
-set(TFM_BL1_2_MEASUREMENT_HASH_ALG ${MEASURED_BOOT_HASH_ALG} CACHE STRING "Algorithm to use for measurement")
-set(TFM_BL1_2_EMBED_ROTPK_IN_IMAGE      ON         CACHE STRING    "Whether to embed ROTPK in image and then verify against stored hash")
-set(TFM_BL1_2_ENABLE_ROTPK_POLICIES     ON         CACHE STRING    "Whether to allow individual key signing policies for BL1_2 image")
+set(TFM_BL1_MAIN_MEASUREMENT_HASH_ALG ${MEASURED_BOOT_HASH_ALG} CACHE STRING "Algorithm to use for measurement")
+set(TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE      ON         CACHE STRING    "Whether to embed ROTPK in image and then verify against stored hash")
+set(TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES     ON         CACHE STRING    "Whether to allow individual key signing policies for the BL1 main image")
 
 set(RSE_DMA_ICS_CONFIG_PATH             ${CMAKE_CURRENT_LIST_DIR}/bl1/scripts/dma_config.yaml CACHE FILEPATH "Path to DMA ICS config")
 set(RSE_ENABLE_ROM_SELF_TESTS           OFF        CACHE BOOL "Whether the ROM will run the self tests early during boot")
@@ -349,10 +349,9 @@ if (TEST_BL1_MAIN OR TEST_BL1_LOADER)
 endif()
 
 if (RSE_BL1_TEST_BINARY)
-    set(PLATFORM_DEFAULT_BL1_2_TESTS    OFF        CACHE BOOL "Whether to use platform-specific BL1_2 testsuite")
+    set(PLATFORM_DEFAULT_BL1_MAIN_TESTS    OFF        CACHE BOOL "Whether to use platform-specific BL1 main testsuite")
     set(BL1_LOADER_PLATFORM_SPECIFIC_LINK_LIBRARIES rse_bl1_tests_platform)
     set(BL1_MAIN_PLATFORM_SPECIFIC_LINK_LIBRARIES rse_bl1_tests_platform)
-    set(BL1_2_PLATFORM_SPECIFIC_LINK_LIBRARIES rse_bl1_tests_platform)
 endif()
 
 if (TEST_BL1_MAIN AND RSE_BL1_TEST_BINARY)

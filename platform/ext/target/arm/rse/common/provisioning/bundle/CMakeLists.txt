@@ -332,14 +332,14 @@ endif()
 set(CM_BUNDLE_SCRIPT_ARGS
     --secret_cm:guk=${TFM_GUK_PATH}
     --non_secret_cm:otp_dma_ics=${CMAKE_BINARY_DIR}/bin/otp_dma_ics.bin
-    $<$<OR:$<BOOL:${TFM_BL1_2_IMAGE_ENCRYPTION}>,$<BOOL:${MCUBOOT_ENCRYPT_KW}>>:--secret_cm:secret_keys.image_encryption_key=${RSE_CM_IMAGE_ENCRYPTION_KEY_PATH}>
+    $<$<OR:$<BOOL:${TFM_BL1_MAIN_IMAGE_ENCRYPTION}>,$<BOOL:${MCUBOOT_ENCRYPT_KW}>>:--secret_cm:secret_keys.image_encryption_key=${RSE_CM_IMAGE_ENCRYPTION_KEY_PATH}>
 
     --non_secret_cm:cm.cm_policies=${RSE_OTP_CM_POLICIES}
 
-    --non_secret_cm:cm.rotpk_areas_0.rotpk_0=${TFM_BL1_2_CM_SIGNING_KEY_PATH}
+    --non_secret_cm:cm.rotpk_areas_0.rotpk_0=${TFM_BL1_MAIN_CM_SIGNING_KEY_PATH}
     --non_secret_cm:cm.rotpk_areas_0.rotpk_policy_0 RSE_ROTPK_POLICY_SIG_REQUIRED
-    --non_secret_cm:cm.rotpk_areas_0.rotpk_type_0 RSE_ROTPK_TYPE_${TFM_BL1_2_CM_SIGNING_ALG}
-    --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_0 RSE_ROTPK_HASH_ALG_${TFM_BL1_2_ROTPK_HASH_ALG}
+    --non_secret_cm:cm.rotpk_areas_0.rotpk_type_0 RSE_ROTPK_TYPE_${TFM_BL1_MAIN_CM_SIGNING_ALG}
+    --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_0 RSE_ROTPK_HASH_ALG_${TFM_BL1_MAIN_ROTPK_HASH_ALG}
 
     --non_secret_cm:cm.rotpk_areas_0.rotpk_1=${MCUBOOT_KEY_S}
     --non_secret_cm:cm.rotpk_areas_0.rotpk_policy_1 RSE_ROTPK_POLICY_SIG_REQUIRED
@@ -396,17 +396,17 @@ set(DM_BUNDLE_SCRIPT_DEPS
 )
 
 set(DM_BUNDLE_SCRIPT_ARGS
-    $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_0=${TFM_BL1_2_DM_SIGNING_KEY_PATH}>
-    $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_policy_0=RSE_ROTPK_POLICY_SIG_OPTIONAL>
-    $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_type_0=RSE_ROTPK_TYPE_${TFM_BL1_2_DM_SIGNING_ALG}>
-    $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_hash_alg_0=RSE_ROTPK_HASH_ALG_${TFM_BL1_2_ROTPK_HASH_ALG}>
+    $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_0=${TFM_BL1_MAIN_DM_SIGNING_KEY_PATH}>
+    $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_policy_0=RSE_ROTPK_POLICY_SIG_OPTIONAL>
+    $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_type_0=RSE_ROTPK_TYPE_${TFM_BL1_MAIN_DM_SIGNING_ALG}>
+    $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_hash_alg_0=RSE_ROTPK_HASH_ALG_${TFM_BL1_MAIN_ROTPK_HASH_ALG}>
 
     --non_secret_dm:dm.rotpk_areas_0.rotpk_1=${MCUBOOT_KEY_NS}
     --non_secret_dm:dm.rotpk_areas_0.rotpk_policy_1 RSE_ROTPK_POLICY_SIG_REQUIRED
     --non_secret_dm:dm.rotpk_areas_0.rotpk_type_1 RSE_ROTPK_TYPE_${MCUBOOT_ROTPK_TYPE}
     --non_secret_dm:dm.rotpk_areas_0.rotpk_hash_alg_1 RSE_ROTPK_HASH_ALG_${MCUBOOT_ROTPK_HASH_ALG}
     $<$<BOOL:${RSE_PROVISION_ROUTING_TABLES}>:--routing_tables=${CMAKE_CURRENT_BINARY_DIR}/../../config/routing_tables.pickle>
-    $<$<OR:$<BOOL:${TFM_BL1_2_IMAGE_ENCRYPTION}>,$<BOOL:${MCUBOOT_ENCRYPT_KW}>>:--secret_dm:secret_keys.image_encryption_key=${RSE_DM_IMAGE_ENCRYPTION_KEY_PATH}>
+    $<$<OR:$<BOOL:${TFM_BL1_MAIN_IMAGE_ENCRYPTION}>,$<BOOL:${MCUBOOT_ENCRYPT_KW}>>:--secret_dm:secret_keys.image_encryption_key=${RSE_DM_IMAGE_ENCRYPTION_KEY_PATH}>
 )
 
 if (RSE_DM_CHAINED_PROVISIONING)

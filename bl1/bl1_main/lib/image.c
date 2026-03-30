@@ -13,9 +13,9 @@
 #include "flash_layout.h"
 #include "region_defs.h"
 #include "fih.h"
-#ifdef TFM_BL1_2_IMAGE_BINDING
+#ifdef TFM_BL1_MAIN_IMAGE_BINDING
 #include "tfm_log.h"
-#endif /* TFM_BL1_2_IMAGE_BINDING */
+#endif /* TFM_BL1_MAIN_IMAGE_BINDING */
 
 #ifndef TFM_BL1_MEMORY_MAPPED_FLASH
 extern ARM_DRIVER_FLASH FLASH_DEV_NAME_BL1;
@@ -127,7 +127,7 @@ fih_ret bl1_image_copy_to_sram(uint32_t image_id, uint8_t *out)
 }
 #endif /* !TFM_BL1_MEMORY_MAPPED_FLASH */
 
-#ifdef TFM_BL1_2_IMAGE_BINDING
+#ifdef TFM_BL1_MAIN_IMAGE_BINDING
 extern ARM_DRIVER_FLASH FLASH_DEV_NAME_BL1;
 
 #define BL1_FLASH_MAX_SECTOR_SIZE 0x1000
@@ -266,7 +266,7 @@ fih_ret bl1_main_store_image_binding_tag(uint32_t image_id,
     return FIH_SUCCESS;
 }
 
-#ifdef TFM_BL1_2_IMAGE_ENCRYPTION
+#ifdef TFM_BL1_MAIN_IMAGE_ENCRYPTION
 static inline uintptr_t align_down(uintptr_t v, uintptr_t a)
 {
     return v & ~(a - 1u);
@@ -423,5 +423,5 @@ int bl1_main_image_flash_bind_write(bl1_main_image_flash_bind_ctx_t *ctx,
     }
     return 0;
 }
-#endif /* TFM_BL1_2_IMAGE_ENCRYPTION */
-#endif /* TFM_BL1_2_IMAGE_BINDING */
+#endif /* TFM_BL1_MAIN_IMAGE_ENCRYPTION */
+#endif /* TFM_BL1_MAIN_IMAGE_BINDING */

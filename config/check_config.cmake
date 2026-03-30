@@ -23,10 +23,10 @@ tfm_invalid_config(TFM_ISOLATION_LEVEL EQUAL 3 AND CONFIG_TFM_STACK_WATERMARKS)
 
 ########################## BL1 #################################################
 
-tfm_invalid_config(TFM_BL1_2_IN_OTP AND TFM_BL1_2_IN_FLASH)
+tfm_invalid_config(TFM_BL1_MAIN_IN_OTP AND TFM_BL1_MAIN_IN_FLASH)
 
 # MLDSA requires big amount of RAM not available on compute platforms
-tfm_invalid_config(TFM_BL1_2_ENABLE_MLDSA AND RSE_XIP)
+tfm_invalid_config(TFM_BL1_MAIN_ENABLE_MLDSA AND RSE_XIP)
 
 ########################## BL2 #################################################
 
@@ -106,13 +106,13 @@ tfm_invalid_config(TFM_TZ_REENTRANCY_CHECK AND NOT
 
 ######################## Sanitization checks ###################################
 
-tfm_invalid_config(BL1_2_SANITIZE AND C_COMPILER_ID:IAR)
+tfm_invalid_config(BL1_MAIN_SANITIZE AND C_COMPILER_ID:IAR)
 tfm_invalid_config(BL2_SANITIZE   AND C_COMPILER_ID:IAR)
 tfm_invalid_config(TFM_SANITIZE   AND C_COMPILER_ID:IAR)
 
 
-get_property(BL1_2_SANITIZER_ALLOWED_VALUES CACHE BL1_2_SANITIZE PROPERTY STRINGS)
-tfm_invalid_config(BL1_2_SANITIZE AND NOT BL1_2_SANITIZE IN_LIST BL1_2_SANITIZER_ALLOWED_VALUES)
+get_property(BL1_MAIN_SANITIZER_ALLOWED_VALUES CACHE BL1_MAIN_SANITIZE PROPERTY STRINGS)
+tfm_invalid_config(BL1_MAIN_SANITIZE AND NOT BL1_MAIN_SANITIZE IN_LIST BL1_MAIN_SANITIZER_ALLOWED_VALUES)
 
 get_property(BL2_SANITIZER_ALLOWED_VALUES CACHE BL2_SANITIZE PROPERTY STRINGS)
 tfm_invalid_config(BL2_SANITIZE AND NOT BL2_SANITIZE IN_LIST BL2_SANITIZER_ALLOWED_VALUES)
