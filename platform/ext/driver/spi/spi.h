@@ -31,6 +31,6 @@ struct spi_plat {
 	const struct spi_ops *ops;
 };
 
-struct spi_plat *spi_platform_init(struct spi_gpio_data *spi_config);
+struct spi_plat *spi_platform_init(const struct spi_gpio_data *spi_config);
 
 #endif /* SPI_H */
