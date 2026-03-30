@@ -211,6 +211,11 @@ endif()
 
 set(BL1_MAIN_INPUT_BIN ${BL1_MAIN_SIGNING_TARGET_NAME}.bin)
 set(BL1_MAIN_OUTPUT_SIGNED_BIN ${BL1_MAIN_SIGNING_TARGET_NAME}_signed.bin)
+set(BL1_MAIN_IMAGE_FLAGS 0)
+
+if (RSE_BL1_LOAD_IMAGE_INSECURE)
+    set(BL1_MAIN_IMAGE_FLAGS 1)
+endif()
 
 get_target_property(bin_dir ${BL1_MAIN_SIGNING_TARGET_NAME} RUNTIME_OUTPUT_DIRECTORY)
 
@@ -241,6 +246,7 @@ add_custom_command(OUTPUT ${BL1_MAIN_OUTPUT_SIGNED_BIN}
                     $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--signer_1:sign_hash_alg=${TFM_BL1_MAIN_MEASUREMENT_HASH_ALG}>
                     --image_version ${TFM_BL1_IMAGE_VERSION_BL2}
                     --image_security_counter ${TFM_BL1_IMAGE_SECURITY_COUNTER_BL2}
+                    --image_flags ${BL1_MAIN_IMAGE_FLAGS}
                     $<$<BOOL:${TFM_BL1_MAIN_IMAGE_ENCRYPTION}>:--encrypt_key=${TFM_BL2_ENCRYPTION_KEY_PATH}>
                     $<$<BOOL:${TFM_BL1_MAIN_IMAGE_ENCRYPTION}>:--encrypt_alg=AES_CTR>
                     $<$<BOOL:${TFM_BL1_MAIN_IMAGE_ENCRYPTION}>:--kdf_alg=sp800-108_cmac>

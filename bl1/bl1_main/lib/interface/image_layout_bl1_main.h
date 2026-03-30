@@ -19,6 +19,7 @@ extern "C" {
 typedef struct bl1_main_image_t bl1_main_image_t;
 
 #define TFM_BL1_MAIN_IMAGE_DECRYPT_MAGIC_EXPECTED 0xDEADBEEF
+#define TFM_BL1_MAIN_IMAGE_FLAG_INSECURE_ZERO_KEY (1UL << 0)
 
 #ifndef __PACKED_STRUCT
 #define __PACKED_STRUCT struct __attribute__((packed))
@@ -87,7 +88,9 @@ __PACKED_STRUCT bl1_main_image_t {
                 uint8_t soc_unique_id[12]; /*!< Expected SoC unique ID for
                                                  image/device binding. */
                 uint32_t flags; /*!< Authenticated image flags controlling
-                                      boot behaviour. */
+                                      boot behaviour, including insecure test
+                                      modes such as forcing the BL2 image
+                                      encryption key to all-zero. */
 #ifdef TFM_BL1_MAIN_IMAGE_ENCRYPTION
                 uint8_t ctr_iv[16]; /*!< CTR IV placed immediately before
                                           ciphertext for single-shot

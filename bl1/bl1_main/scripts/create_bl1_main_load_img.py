@@ -30,6 +30,7 @@ def add_arguments(parser : argparse.ArgumentParser,
     add_prefixed_argument(parser, "bl1_main_load_image_bin", prefix, help="Binary file for BL1_main load image code and data", type=arg_type_bytes, required=True)
     add_prefixed_argument(parser, "image_version", prefix, help="BL1_main load image version", type=arg_type_version, default="0.0.0+0", required=False)
     add_prefixed_argument(parser, "image_security_counter", prefix, help="BL1_main load image security counter value", type=int, default=0, required=False)
+    add_prefixed_argument(parser, "image_flags", prefix, help="BL1_main load image flags", type=lambda value: int(value, 0), default=0, required=False)
     add_prefixed_argument(parser, "soc_uid", prefix, help="BL1_main load image SoC UID", type=arg_type_bytes, required=False)
 
     for i in range(int(image_config.TFM_BL1_MAIN_SIGNER_AMOUNT)):
@@ -44,6 +45,7 @@ def parse_args(args : argparse.Namespace,
                ) -> dict:
     out = parse_args_automatically(args, ["bl1_main_load_image_bin", "image_version",
                                           "image_security_counter",
+                                          "image_flags",
                                           "soc_uid",
                                           "bl1_main_load_image_config"], prefix)
     out["encrypt_args"] = encrypt_data.parse_args(args)
@@ -59,6 +61,7 @@ def get_data_to_be_protected(bl1_main_load_image_config : BL1_main_load_image_co
                           bl1_main_load_image_bin : bytes,
                           image_version : [int] = [0, 0, 0, 0],
                           image_security_counter : int = 0,
+                          image_flags : int = 0,
                           soc_uid : bytes = None,
                           ) -> bytes:
     image = bl1_main_load_image_config.image
@@ -73,6 +76,7 @@ def get_data_to_be_protected(bl1_main_load_image_config : BL1_main_load_image_co
         image.protected_values.version.build_num.set_value(image_version[3])
 
     image.protected_values.security_counter.set_value(image_security_counter)
+    image.protected_values.flags.set_value(image_flags)
 
     if soc_uid is not None:
         expected_soc_uid_len = image.protected_values.soc_unique_id.get_size()
@@ -106,6 +110,7 @@ def create_bl1_main_load_image(bl1_main_load_image_config : BL1_main_load_image_
                                bl1_main_load_image_bin : bytes,
                                image_version: [int] = [0, 0, 0, 0],
                                image_security_counter: int = 0,
+                               image_flags: int = 0,
                                soc_uid : bytes = None,
                                encrypted_data : bytes = None,
                                encrypt_args : dict = {},
@@ -118,6 +123,7 @@ def create_bl1_main_load_image(bl1_main_load_image_config : BL1_main_load_image_
                                                     bl1_main_load_image_bin=bl1_main_load_image_bin,
                                                     image_version=image_version,
                                                     image_security_counter=image_security_counter,
+                                                    image_flags=image_flags,
                                                     soc_uid=soc_uid)
     with open("script.bin", "wb") as f:
         f.write(data_to_be_protected)
