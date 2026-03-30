@@ -174,24 +174,24 @@ enum tfm_plat_err_t tfm_plat_provisioning_perform(void)
         provisioning_message_size = size;
     } else if (lcs == LCM_LCS_CM) {
         err = rse_provisioning_get_message(provisioning_message, provisioning_message_size,
-                                           PROVISIONING_STAGING_STATUS_BL1_2_MESSAGE);
+                                           PROVISIONING_STAGING_STATUS_BL1_MAIN_MESSAGE);
         if (err != TFM_PLAT_ERR_SUCCESS) {
             return err;
         }
     } else if (lcs == LCM_LCS_DM) {
         err = rse_provisioning_get_message(provisioning_message, provisioning_message_size,
-                                           PROVISIONING_STAGING_STATUS_BL1_2_MESSAGE);
+                                           PROVISIONING_STAGING_STATUS_BL1_MAIN_MESSAGE);
         if (err != TFM_PLAT_ERR_SUCCESS) {
             return err;
         }
     } else if (provisioning_required_without_flash(lcs)) {
         err = rse_provisioning_get_message(provisioning_message, provisioning_message_size,
-                                           PROVISIONING_STAGING_STATUS_BL1_2_MESSAGE);
+                                           PROVISIONING_STAGING_STATUS_BL1_MAIN_MESSAGE);
         if (err != TFM_PLAT_ERR_SUCCESS) {
             return err;
         }
     } else {
-        return TFM_PLAT_ERR_BL1_2_PROVISIONING_NOT_REQUIRED;
+        return TFM_PLAT_ERR_BL1_MAIN_PROVISIONING_NOT_REQUIRED;
     }
 
     err = handle_provisioning_message(provisioning_message, provisioning_message_size, &config,
