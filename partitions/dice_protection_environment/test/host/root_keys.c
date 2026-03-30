@@ -18,7 +18,7 @@ psa_key_id_t rot_cdi_id = PSA_KEY_ID_NULL;
 
 /*
  * Use this hard coded data as the RoT CDI. In normal operation this value is
- * derived by BL1_1.
+ * derived by BL1_main.
  */
 static const char rot_cdi[] = {
     0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5,

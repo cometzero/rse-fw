@@ -448,7 +448,7 @@ static dpe_error_t prepare_certificate(struct cert_context_t *cert_ctx)
     parent_cert_ctx = cert_ctx->parent_cert_ptr;
     assert(parent_cert_ctx != NULL);
 
-    /* For RoT certificate, CDI and issuer seed values are calculated by BL1_1 */
+    /* For RoT certificate, CDI and issuer seed values are calculated by BL1_main */
     if ((!cert_ctx->is_rot_cert_ctx) &&
         (!cert_ctx->is_external_pub_key_provided)) {
 
