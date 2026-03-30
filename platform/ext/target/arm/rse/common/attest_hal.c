@@ -21,6 +21,7 @@
 #include "rse_otp_dev.h"
 #include "lcm_drv.h"
 #include "rse_get_soc_info_reg.h"
+#include "tfm_utils.h"
 
 /* 0x01 : First byte is always this value
  * SOC_INFO_ID: 4 bytes
@@ -29,39 +30,108 @@
  */
 static uint8_t instance_id_buf[INSTANCE_ID_MAX_SIZE];
 
+#define DEVICE_STATUS_FUNCTIONAL_STATUS_OFFSET 15
+#define DEVICE_STATUS_FUNCTIONAL_STATUS_DEVICE_FUNCTIONAL 0x0
+#define DEVICE_STATUS_FUNCTIONAL_STATUS_DEVICE_FUNCTIONAL_AND_DEBUGGED 0x1
+
 struct arm_platform_config_map {
     uint8_t dcu_key;
     uint8_t dcu_bits[LCM_DCU_WIDTH_IN_BYTES];
 };
 
-static enum tfm_security_lifecycle_t map_otp_lcs_to_tfm_slc(enum plat_otp_lcs_t lcs)
+static enum tfm_security_lifecycle_t map_lcm_lcs_to_tfm_slc(enum lcm_lcs_t lcs)
 {
     switch (lcs) {
-    case PLAT_OTP_LCS_ASSEMBLY_AND_TEST:
+    case LCM_LCS_CM:
         return TFM_SLC_ASSEMBLY_AND_TEST;
-    case PLAT_OTP_LCS_PSA_ROT_PROVISIONING:
+    case LCM_LCS_DM:
         return TFM_SLC_PSA_ROT_PROVISIONING;
-    case PLAT_OTP_LCS_SECURED:
+    case LCM_LCS_SE:
         return TFM_SLC_SECURED;
-    case PLAT_OTP_LCS_DECOMMISSIONED:
+    case LCM_LCS_RMA:
         return TFM_SLC_DECOMMISSIONED;
-    case PLAT_OTP_LCS_UNKNOWN:
+    case LCM_LCS_INVALID:
     default:
         return TFM_SLC_UNKNOWN;
     }
 }
 
+/*
+* +------------------------------------------+--------------------------+
+* | Rule / Use Case                          | Result                   |
+* +------------------------------------------+--------------------------+
+* | CM                                       | Device Assembly and Test |
+* | DM                                       | Provisioning             |
+* | RMA                                      | Decommissioned           |
+* | SE                                       | Secured                  |
+* | TP mode is TCI (Test Chip)               | Device Assembly and Test |
+* | Secure boot enable fuse is not blown     | Device Assembly and Test |
+* | SE + RSE Debug open in Device Status     | PRoT Debug               |
+* | SE + any bits in DCU 0 - 31 enabled      | PRoT Debug               |
+* | SE + any bits in DCU 32 - 127 enabled    | Non-PRoT Debug           |
+* +------------------------------------------+--------------------------+
+*/
 enum tfm_security_lifecycle_t tfm_attest_hal_get_security_lifecycle(void)
 {
-    enum plat_otp_lcs_t otp_lcs;
     enum tfm_plat_err_t err;
+    enum lcm_error_t lcm_err;
+    enum lcm_lcs_t lcs;
+    enum lcm_tp_mode_t mode;
+    uint32_t device_status;
+    uint16_t functional_status;
+    uint32_t dcu_state[LCM_DCU_WIDTH_IN_BYTES / sizeof(uint32_t)];
 
-    err = tfm_plat_otp_read(PLAT_OTP_ID_LCS, sizeof(otp_lcs), (uint8_t *)&otp_lcs);
+    lcm_err = lcm_get_lcs(&LCM_DEV_S, &lcs);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return TFM_SLC_UNKNOWN;
+    }
+
+    lcm_err = lcm_get_tp_mode(&LCM_DEV_S, &mode);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return TFM_SLC_UNKNOWN;
+    }
+
+    err = tfm_plat_otp_read(PLAT_OTP_ID_DEVICE_STATUS, sizeof(device_status),
+                           (uint8_t *)&device_status);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return TFM_SLC_UNKNOWN;
     }
 
-    return map_otp_lcs_to_tfm_slc(otp_lcs);
+    lcm_err = lcm_dcu_get_enabled(&LCM_DEV_S, (uint8_t *)&dcu_state);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return TFM_SLC_UNKNOWN;
+    }
+
+    /* Check for TP mode */
+    if (mode == LCM_TP_MODE_TCI) {
+        return TFM_SLC_ASSEMBLY_AND_TEST;
+    }
+
+    /* Note: Platforms need to add check for secure boot enable fuse is not blown */
+
+    /* Check exceptions for case where LCM LCS is SE */
+    if (lcs == LCM_LCS_SE) {
+        functional_status = device_status >> DEVICE_STATUS_FUNCTIONAL_STATUS_OFFSET;
+
+        /* Check if RSE Debug open is recorded in Device Status */
+        if (functional_status == DEVICE_STATUS_FUNCTIONAL_STATUS_DEVICE_FUNCTIONAL_AND_DEBUGGED) {
+            return TFM_SLC_RECOVERABLE_PSA_ROT_DEBUG;
+        }
+
+        for (uint8_t i = 0; i < ARRAY_SIZE(dcu_state); i++) {
+            /* Check 0-32 bits of DCU state */
+            if (dcu_state[i] && i == 0) {
+                return TFM_SLC_RECOVERABLE_PSA_ROT_DEBUG;
+            }
+
+            /* Check 32-127 bits of DCU state */
+            if (dcu_state[i] && i != 0) {
+                return TFM_SLC_NON_PSA_ROT_DEBUG;
+            }
+        }
+    }
+
+    return map_lcm_lcs_to_tfm_slc(lcs);
 }
 
 enum tfm_plat_err_t tfm_attest_hal_get_verification_service(uint32_t *size, uint8_t *buf)
