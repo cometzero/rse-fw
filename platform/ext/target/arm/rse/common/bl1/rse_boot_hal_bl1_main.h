@@ -15,7 +15,7 @@ extern "C" {
 #endif
 
 /**
- * \brief On a specific RSE subplatform, extend the common BL1_2
+ * \brief On a specific RSE subplatform, extend the common BL1 main
  *        boot_platform_post_init() function that is shared by all RSE
  *        subplatforms. Runs at the end of said boot_platform_post_init().
  *
@@ -23,7 +23,7 @@ extern "C" {
  *         platform error code otherwise.
  */
 
-enum tfm_plat_err_t bl1_2_rse_subplatform_post_init(void);
+enum tfm_plat_err_t bl1_main_rse_subplatform_post_init(void);
 
 #ifdef __cplusplus
 }

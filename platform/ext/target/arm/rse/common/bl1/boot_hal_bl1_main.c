@@ -443,7 +443,7 @@ int32_t rse_bl1_main_platform_post_init(void)
 #endif /* RSE_OTP_HAS_DM_IMAGE_ENCRYPTION_KEYS */
 
 #ifdef RSE_SUBPLATFORM_BOOT_HAL_HOOKS
-    plat_err = bl1_2_rse_subplatform_post_init();
+    plat_err = bl1_main_rse_subplatform_post_init();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
