@@ -301,7 +301,7 @@ static psa_status_t compute_attestation_cdi_input(struct cert_context_t *cert_ct
     size_t ctx_data_size, hash_len;
     int i;
     uint16_t num_of_linked_components;
-    struct component_context_t *comp_ctx;
+    const struct component_context_t *comp_ctx;
 
     num_of_linked_components = cert_ctx->linked_components.count;
     if (num_of_linked_components == 0) {
@@ -355,7 +355,7 @@ static psa_status_t compute_seal_cdi_input(struct cert_context_t *cert_ctx)
     uint8_t seal_ctx_data[SEAL_CONTEXT_DATA_MAX_SIZE];
     size_t ctx_data_size, hash_len;
     uint16_t i, num_of_linked_components;
-    struct component_context_t *comp_ctx;
+    const struct component_context_t *comp_ctx;
 
     num_of_linked_components = cert_ctx->linked_components.count;
     if (num_of_linked_components == 0) {
@@ -443,7 +443,7 @@ static dpe_error_t get_encoded_cdi_to_export(struct cert_context_t *cert_ctx,
 static dpe_error_t prepare_certificate(struct cert_context_t *cert_ctx)
 {
     psa_status_t status;
-    struct cert_context_t *parent_cert_ctx;
+    const struct cert_context_t *parent_cert_ctx;
 
     parent_cert_ctx = cert_ctx->parent_cert_ptr;
     assert(parent_cert_ctx != NULL);
@@ -711,7 +711,7 @@ validate_derive_context_inputs(int input_ctx_handle,
                                bool allow_new_context_to_export,
                                bool export_cdi)
 {
-    struct component_context_t *parent_ctx;
+    const struct component_context_t *parent_ctx;
     uint16_t parent_ctx_idx;
 
     if (export_cdi && !create_certificate) {
@@ -921,7 +921,7 @@ process_certificate_request(struct component_context_t *derived_ctx,
 
 static dpe_error_t
 check_if_mixing_custom_params(uint32_t cert_id,
-                              struct component_context_t *parent_ctx)
+                              const struct component_context_t *parent_ctx)
 {
     bool is_cert_id_supplied = (cert_id != DPE_CERT_ID_INVALID);
 
@@ -1086,7 +1086,7 @@ clean_up_and_exit:
 }
 
 static unsigned int
-check_if_component_is_linked_to_certificate(struct component_context_t *comp_ctx,
+check_if_component_is_linked_to_certificate(const struct component_context_t *comp_ctx,
                                             struct cert_context_t **cert_ctx)
 {
     int i, j, match_count;
@@ -1372,7 +1372,7 @@ dpe_error_t get_certificate_chain_request(int input_ctx_handle,
     dpe_error_t err;
     uint16_t comp_ctx_idx;
     psa_status_t status;
-    struct cert_context_t *cert_ctx;
+    const struct cert_context_t *cert_ctx;
     struct component_context_t *comp_ctx;
 
     log_get_certificate_chain(input_ctx_handle, retain_context,
