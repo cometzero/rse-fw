@@ -301,6 +301,10 @@ void psa_cipher_padded_modes_test(const psa_key_type_t key_type,
         status = psa_cipher_finish(&handle, &encrypted_data[total_output_length],
                                    sizeof(encrypted_data) - total_output_length,
                                    &output_length);
+        if (status != PSA_SUCCESS) {
+            TEST_FAIL("Error finalising the cipher operation");
+            goto abort;
+        }
 
         total_output_length += output_length;
     }
@@ -1626,7 +1630,7 @@ void psa_mac_test(const psa_algorithm_t alg,
     const size_t msg_size[] = {25, 32};
     const uint32_t msg_num = sizeof(msg_size)/sizeof(msg_size[0]);
     uint32_t idx, start_idx = 0;
-    uint8_t *hmac_res;
+    const uint8_t *hmac_res;
 #ifdef TFM_CRYPTO_TEST_SINGLE_PART_FUNCS
     /* Use a fixed-size buffer for the largest supported hash size */
     uint8_t hmac[PSA_MAC_MAX_SIZE];
@@ -1679,9 +1683,9 @@ void psa_mac_test(const psa_algorithm_t alg,
     for (idx=0; hash_alg[idx] != PSA_ALG_HMAC_GET_HASH(alg); idx++);
 
     if (key_bits == BIT_SIZE_TEST_LONG_KEY) {
-        hmac_res = (uint8_t *)long_key_hmac_val;
+        hmac_res = (const uint8_t *)long_key_hmac_val;
     } else {
-        hmac_res = (uint8_t *)hmac_val[idx];
+        hmac_res = (const uint8_t *)hmac_val[idx];
     }
 
 #ifdef TFM_CRYPTO_TEST_SINGLE_PART_FUNCS
@@ -2416,7 +2420,7 @@ void psa_persistent_key_test(psa_key_id_t key_id, struct test_result_t *ret)
     psa_key_attributes_t key_attributes = PSA_KEY_ATTRIBUTES_INIT;
     size_t data_len;
     const uint8_t data[] = "THIS IS MY KEY1";
-    uint8_t data_out[sizeof(data)] = {0};
+    uint8_t data_out[sizeof(data)] = {0}; /* cppcheck-suppress unreadVariable */
 
     if (NR_TEST_AES_MODE(test_aes_mode_array) < 1) {
         TEST_FAIL("A cipher mode in AES is required in current test case");
@@ -3295,7 +3299,7 @@ void psa_sign_verify_hash_test(psa_algorithm_t alg, uint8_t curve_selector,
     uint8_t ecdsa_pub_key[
         PSA_KEY_EXPORT_ECC_PUBLIC_KEY_MAX_SIZE(PSA_BYTES_TO_BITS(ECDSA_KEYS_PRIV_SZ_MAX))];
     size_t pub_key_length = 0;
-    const psa_algorithm_t hash_alg = PSA_ALG_GET_HASH(alg);
+    const psa_algorithm_t hash_alg = PSA_ALG_GET_HASH(alg); /* cppcheck-suppress shadowVariable */
 
     uint8_t hash[PSA_HASH_MAX_SIZE];
     size_t hash_length = 0;
@@ -3719,6 +3723,7 @@ int psa_aead_as_authenticator_test(void)
         } else
 #endif /* TFM_CRYPTO_TEST_ALG_GCM */
 #if defined(TFM_CRYPTO_TEST_ALG_CCM)
+        /* cppcheck-suppress knownConditionTrueFalse */
         if (test_sel == 1) {
             alg = PSA_ALG_CCM;
         } else
