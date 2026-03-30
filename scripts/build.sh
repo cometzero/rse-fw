@@ -49,6 +49,23 @@ fi
 setup_python_venv ${BUILD_DIR}/venv
 python3 -m uv pip install --force-reinstall ${SOURCE_DIR} || true
 
+if test "${TFM_GENERATE_CORIM_REFERENCE_VALUES}" == "ON"
+then
+    # Install Go binaries
+    set_default GO_DIR ${BUILD_DIR}/go
+    mkdir -p ${GO_DIR}
+    export GOPATH=${GO_DIR}
+    export PATH=${GO_DIR}/bin:$PATH
+    # With this flag go command will create new directories in the module cache with
+    # read-write permissions instead of making them read-only, so the module cache
+    # may be deleted with commands like rm -r without changing permissions first
+    export GOFLAGS="${GOFLAGS} -modcacherw"
+
+    # Install veraison/cocli
+    set_default COCLI_VERSION v1.0.0-alpha0
+    go install github.com/veraison/cocli@${COCLI_VERSION}
+fi
+
 get_rse_rom_layout_value() {
     local macro_name="$1"
     "${SOURCE_DIR}/scripts/build/get_rse_rom_layout_value.py" \

@@ -338,8 +338,10 @@ CMAKECACHE_PATH=${BUILD_DIR}/build-spe/CMakeCache.txt
 if test -e ${CMAKECACHE_PATH}
 then
     TFM_PLATFORM=$(parse_from_cmakecache TFM_PLATFORM)
+    TFM_GENERATE_CORIM_REFERENCE_VALUES=$(parse_from_cmakecache TFM_GENERATE_CORIM_REFERENCE_VALUES)
 else
     TFM_PLATFORM=$(echo "$@" | sed 's/.*-D *TFM_PLATFORM=\([^[:space:]]*\).*/\1/g')
+    TFM_GENERATE_CORIM_REFERENCE_VALUES=$(echo "$@" | sed 's/.*-D *TFM_GENERATE_CORIM_REFERENCE_VALUES=\([^[:space:]]*\).*/\1/g')
 fi
 
 TARGET_DIR=${SOURCE_DIR}/platform/ext/target/
