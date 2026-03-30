@@ -242,9 +242,9 @@ dpe_error_t initialise_boot_data(void)
     return DPE_NO_ERROR;
 }
 
-static bool bl1_2_cond(uint8_t slot)
+static bool bl1_main_cond(uint8_t slot)
 {
-    return slot == BOOT_MEASUREMENT_SLOT_BL1_2;
+    return slot == BOOT_MEASUREMENT_SLOT_BL1_MAIN;
 }
 
 static bool bl2_cond(uint8_t slot)
@@ -274,9 +274,9 @@ dpe_error_t derive_boot_data_contexts(int rot_ctx_handle,
     int plat_ctx_handle;
     int invalid_ctx_handle;
 
-    /* Only the BL1_2 measurement is included in the RoT certificate */
+    /* Only the BL1 main measurement is included in the RoT certificate */
     itr = NULL;
-    ret = get_measurement_for_slot_cond(&bl1_2_cond, &itr, &dice_inputs);
+    ret = get_measurement_for_slot_cond(&bl1_main_cond, &itr, &dice_inputs);
     if (ret != 1) {
         /* RoT certificate measurement is either malformed or missing, fatal error */
         return DPE_INTERNAL_ERROR;
