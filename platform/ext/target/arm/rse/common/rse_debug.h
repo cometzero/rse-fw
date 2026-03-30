@@ -6,6 +6,7 @@
 #ifndef __RSE_DEBUG_H__
 #define __RSE_DEBUG_H__
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stddef.h>
 #include "tfm_plat_defs.h"
@@ -52,13 +53,34 @@ enum tfm_plat_err_t handle_debug_request_from_runtime(void);
 enum tfm_plat_err_t handle_early_rse_debug_req(void);
 
 /**
+ * @brief Determine whether a debug request must be handled through the BL1
+ *        reset flow.
+ *
+ * Requests which touch RSE debug domains, high-value debug domains, or any
+ * other domains covered by the reset-required policy mask must be staged in
+ * persistent data and applied by BL1 after reset instead of being applied
+ * directly by runtime.
+ *
+ * @param[in] request Pointer to the requested DCU enable vector. The vector is
+ *                    expected to contain LCM_DCU_WIDTH_IN_BYTES bytes
+ *                    (LCM_DCU_WIDTH_IN_BYTES / sizeof(uint32_t) = 4 words).
+ *
+ * @retval true  The request must be handled through the reset path.
+ * @retval false The request may be applied directly by runtime, subject to
+ *               other runtime checks such as current DCU lock state.
+ */
+bool rse_debug_request_requires_reset(const uint32_t *request);
+
+/**
  * @brief Stage a debug request in persistent data and reset the system.
  *
  * Stores the supplied debug vector for processing by the next boot stage. If
  * the request enables any high-value debug functionality, an authentication tag
  * is generated and stored alongside the request before reset is triggered.
  *
- * @param[in] request Pointer to the requested DCU enable vector.
+ * @param[in] request Pointer to the requested DCU enable vector. The vector is
+ *                    expected to contain LCM_DCU_WIDTH_IN_BYTES bytes
+ *                    (LCM_DCU_WIDTH_IN_BYTES / sizeof(uint32_t) = 4 words).
  *
  * @retval TFM_PLAT_ERR_SUCCESS Not expected to be returned because the platform
  *                              reset is triggered after staging the request.

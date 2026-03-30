@@ -34,16 +34,26 @@ static bool any_bits_overlap(const uint32_t *v1, const uint32_t *v2) {
 
 static bool rse_debug_would_be_enabled(const uint32_t *request)
 {
-    uint32_t mask[4] = RSE_DEBUG_CONFIG_RSE_DEBUG_MASK;
+    const uint32_t mask[4] = RSE_DEBUG_CONFIG_RSE_DEBUG_MASK;
 
     return any_bits_overlap(request, mask);
 }
 
 static bool high_value_debug_would_be_enabled(const uint32_t *request)
 {
-    uint32_t mask[4] = RSE_DEBUG_CONFIG_HIGH_VALUE_DEBUG_MASK;
+    const uint32_t mask[4] = RSE_DEBUG_CONFIG_HIGH_VALUE_DEBUG_MASK;
 
     return any_bits_overlap(request, mask);
+}
+
+bool rse_debug_request_requires_reset(const uint32_t *request)
+{
+    const uint32_t mask[4] = RSE_DEBUG_CONFIG_RESET_REQUIRED_MASK;
+    bool has_rse_debug = rse_debug_would_be_enabled(request);
+    bool has_high_value_debug = high_value_debug_would_be_enabled(request);
+    bool has_reset_required_debug = any_bits_overlap(request, mask);
+
+    return (has_rse_debug || has_high_value_debug || has_reset_required_debug);
 }
 
 #ifdef RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION

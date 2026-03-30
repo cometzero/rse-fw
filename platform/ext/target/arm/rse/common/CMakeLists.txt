@@ -286,8 +286,8 @@ target_sources(platform_s
         ./rse_sam_config.c
         ./rse_attack_tracking_counter.c
         runtime_shared_data.c
+        $<$<BOOL:${PLATFORM_PSA_ADAC_SECURE_DEBUG}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_debug.c>
         soft_crc/soft_crc.c
-        $<$<BOOL:${PLATFORM_PSA_ADAC_SECURE_DEBUG}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_debug_after_reset.c>
         ./rse_permanently_disable_device.c
         ./rse_zero_count.c
         ./rse_zero_count_regions.c
