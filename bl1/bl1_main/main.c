@@ -127,7 +127,7 @@ static void collect_bl1_main_measurement(void)
         .measurement_type = TFM_BL1_MAIN_MEASUREMENT_HASH_ALG,
         .signer_id = { 0 },
         .signer_id_size = 0,
-        .sw_type = "BL1_2",
+        .sw_type = "BL1_MAIN",
         .sw_version = { 0 },
     };
 
@@ -139,7 +139,7 @@ static void collect_bl1_main_measurement(void)
         0,
     };
 
-    if (boot_store_measurement(BOOT_MEASUREMENT_SLOT_BL1_2,
+    if (boot_store_measurement(BOOT_MEASUREMENT_SLOT_BL1_MAIN,
                                RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash,
                                sizeof(RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash),
                                &bl1_main_metadata, true)) {

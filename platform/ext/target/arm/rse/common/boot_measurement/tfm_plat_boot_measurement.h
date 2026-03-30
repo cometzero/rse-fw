@@ -11,7 +11,7 @@
 #include "rse_rotpk_config.h"
 
 enum boot_measurement_slot_t {
-    BOOT_MEASUREMENT_SLOT_BL1_2 = 0,
+    BOOT_MEASUREMENT_SLOT_BL1_MAIN = 0,
     BOOT_MEASUREMENT_SLOT_BL2,
     BOOT_MEASUREMENT_SLOT_RT_0,
     BOOT_MEASUREMENT_SLOT_RT_1,
