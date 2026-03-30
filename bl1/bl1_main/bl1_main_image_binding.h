@@ -5,8 +5,8 @@
  *
  */
 
-#ifndef __BL1_2_IMAGE_BINDING_H__
-#define __BL1_2_IMAGE_BINDING_H__
+#ifndef __BL1_MAIN_IMAGE_BINDING_H__
+#define __BL1_MAIN_IMAGE_BINDING_H__
 
 #include <stddef.h>
 #include <stdint.h>
@@ -28,7 +28,7 @@ extern "C" {
  *
  * @return FIH_SUCCESS on success (if binding tag is found), non-zero on error
  */
-FIH_RET_TYPE(int) is_binding_tag_present(const struct bl1_2_image_t *image);
+FIH_RET_TYPE(int) is_binding_tag_present(const bl1_main_image_t *image);
 
 /**
  * @brief Computes a cryptographic tag for the BL2 image.
@@ -42,8 +42,8 @@ FIH_RET_TYPE(int) is_binding_tag_present(const struct bl1_2_image_t *image);
  *
  * @return FIH_SUCCESS on success, non-zero on error
  */
-FIH_RET_TYPE(int) bl1_main_do_image_binding(struct bl1_2_image_t *image,
-                                         uint32_t image_id);
+FIH_RET_TYPE(int) bl1_main_do_image_binding(bl1_main_image_t *image,
+                                            uint32_t image_id);
 
 /**
  * @brief Verifies the stored tag during subsequent boots.
@@ -55,10 +55,10 @@ FIH_RET_TYPE(int) bl1_main_do_image_binding(struct bl1_2_image_t *image,
  *
  * @return FIH_SUCCESS on success, non-zero on error
  */
-FIH_RET_TYPE(int) bl1_main_validate_image_binding(struct bl1_2_image_t *image);
+FIH_RET_TYPE(int) bl1_main_validate_image_binding(bl1_main_image_t *image);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* __BL1_2_IMAGE_BINDING_H__ */
+#endif /* __BL1_MAIN_IMAGE_BINDING_H__ */

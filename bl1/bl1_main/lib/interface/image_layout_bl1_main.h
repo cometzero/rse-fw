@@ -16,6 +16,8 @@
 extern "C" {
 #endif
 
+typedef struct bl1_main_image_t bl1_main_image_t;
+
 #define TFM_BL1_2_IMAGE_DECRYPT_MAGIC_EXPECTED 0xDEADBEEF
 
 #ifndef __PACKED_STRUCT
@@ -60,7 +62,7 @@ __PACKED_STRUCT tfm_bl1_image_signature_t {
 };
 
 /** \brief BL1 image container holding authenticated metadata and payload. */
-__PACKED_STRUCT bl1_2_image_t {
+__PACKED_STRUCT bl1_main_image_t {
     __PACKED_UNION {
         __PACKED_STRUCT {
             /** \brief Unencrypted header authenticated by the image signatures. */

@@ -40,7 +40,7 @@ class BL1_main_load_image_config:
     @staticmethod
     def from_h_file(h_file_path, compiler, includes, defines):
         image = C_struct.from_h_file(h_file_path,
-                                              'bl1_2_image_t',
+                                              'bl1_main_image_t',
                                               compiler,
                                               includes, defines)
 

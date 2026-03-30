@@ -5,8 +5,8 @@
  *
  */
 
-#ifndef BL1_2_IMAGE_H
-#define BL1_2_IMAGE_H
+#ifndef BL1_MAIN_IMAGE_H
+#define BL1_MAIN_IMAGE_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -20,7 +20,7 @@
 extern "C" {
 #endif
 
-#define BL1_2_HEADER_SIZE (offsetof(struct bl1_2_image_t, protected_values.encrypted_data.data))
+#define BL1_MAIN_HEADER_SIZE (offsetof(struct bl1_main_image_t, protected_values.encrypted_data.data))
 
 #if defined(TFM_BL1_2_IMAGE_BINDING) && defined(TFM_BL1_2_IMAGE_ENCRYPTION)
 
@@ -73,7 +73,7 @@ fih_ret bl1_main_get_image_soc_unique_id(uint32_t image_id,
                                          uint8_t *soc_unique_id);
 
 /**
- * @brief BL1_2 selects the active BL2 image
+ * @brief Selects the active BL2 image
  *
  * @note This function must call FIH_PANIC if no active image is available.
  *       It must NOT return an invalid image index.
@@ -83,7 +83,7 @@ fih_ret bl1_main_get_image_soc_unique_id(uint32_t image_id,
 fih_int bl1_2_select_image(void);
 
 /**
- * @brief BL1_2 rolls back to the previous BL2 image
+ * @brief Rolls back to the previous BL2 image
  *
  * @note This function must call FIH_PANIC if it failed to roll back images.
  *       It must NOT return an invalid image index.
@@ -98,7 +98,7 @@ fih_int bl1_2_rollback_image(void);
  * @brief Store the image binding tag for a BL2 image.
  *
  * This function persists a 16-byte binding tag for the BL2 image identified
- * by image_id. The tag is used to bind BL1_2 to a particular BL2 image and
+ * by image_id. The tag is used to bind BL1 main to a particular BL2 image and
  * must be stored in non-volatile storage (for example, flash) so it survives
  * resets and firmware updates.
  *
@@ -107,9 +107,9 @@ fih_int bl1_2_rollback_image(void);
  * @param tag       16-byte image binding tag to store
  * @return FIH_SUCCESS on success; FIH_FAILURE on error
  */
-fih_ret bl1_2_store_image_binding_tag(uint32_t image_id,
-                                      struct bl1_2_image_t *image,
-                                      const uint8_t tag[16]);
+fih_ret bl1_main_store_image_binding_tag(uint32_t image_id,
+                                         bl1_main_image_t *image,
+                                         const uint8_t tag[16]);
 
 #ifdef TFM_BL1_2_IMAGE_ENCRYPTION
 typedef struct {
@@ -121,7 +121,7 @@ typedef struct {
     uint32_t  sector_size;    /* flash sector_size */
     uint32_t  prog_unit;      /* flash program_unit */
     uint8_t  *sector_buf;     /* RAM buffer of size sector_size */
-} bl1_2_image_flash_bind_ctx_t;
+} bl1_main_image_flash_bind_ctx_t;
 
 /**
  * @brief Begins the binding process for a flash image region.
@@ -138,11 +138,11 @@ typedef struct {
  *
  * @return 0 on success, or a negative error code on failure.
  */
-int bl1_2_image_flash_bind_begin(bl1_2_image_flash_bind_ctx_t *w,
-                                 uintptr_t region_base,
-                                 size_t    region_len,
-                                 uint8_t  *sector_buf,
-                                 size_t    sector_buf_len);
+int bl1_main_image_flash_bind_begin(bl1_main_image_flash_bind_ctx_t *w,
+                                    uintptr_t region_base,
+                                    size_t    region_len,
+                                    uint8_t  *sector_buf,
+                                    size_t    sector_buf_len);
 
 /**
  * @brief Writes data to the flash image using the provided context.
@@ -157,9 +157,9 @@ int bl1_2_image_flash_bind_begin(bl1_2_image_flash_bind_ctx_t *w,
  *
  * @return 0 on success, or a negative error code on failure.
  */
-int bl1_2_image_flash_bind_write(bl1_2_image_flash_bind_ctx_t *w,
-                                 const uint8_t *buf,
-                                 size_t len);
+int bl1_main_image_flash_bind_write(bl1_main_image_flash_bind_ctx_t *w,
+                                    const uint8_t *buf,
+                                    size_t len);
 
 /**
  * @brief Copies the header of the specified image into the provided image structure.
@@ -169,11 +169,11 @@ int bl1_2_image_flash_bind_write(bl1_2_image_flash_bind_ctx_t *w,
  * returns a status code indicating the success or failure of the operation.
  *
  * @param[in]  image_id  Identifier of the image whose header is to be copied.
- * @param[out] image     Pointer to a bl1_2_image_t structure where the image header will be stored.
+ * @param[out] image     Pointer to a bl1_main_image_t structure where the image header will be stored.
  *
  * @return fih_ret       Status code indicating the result of the copy operation.
  */
-fih_ret bl1_main_copy_image_header(uint32_t image_id, struct bl1_2_image_t *image);
+fih_ret bl1_main_copy_image_header(uint32_t image_id, bl1_main_image_t *image);
 
 #endif /* TFM_BL1_2_IMAGE_ENCRYPTION */
 #endif /* TFM_BL1_2_IMAGE_BINDING */
@@ -182,4 +182,4 @@ fih_ret bl1_main_copy_image_header(uint32_t image_id, struct bl1_2_image_t *imag
 }
 #endif
 
-#endif /* BL1_2_IMAGE_H */
+#endif /* BL1_MAIN_IMAGE_H */

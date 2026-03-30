@@ -10,6 +10,6 @@
 #include "image.h"
 
 /** @brief BL1 main image descriptor type. */
-typedef struct bl1_2_image_t bl1_main_image_t;
+typedef struct bl1_main_image_t bl1_main_image_t;
 
 #endif /* __BL1_MAIN_IMAGE_H__ */

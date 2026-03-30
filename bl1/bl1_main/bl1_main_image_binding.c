@@ -24,7 +24,7 @@ static inline psa_key_id_t get_binding_key(void)
     return cc3xx_get_opaque_key(RSE_KMU_SLOT_SECURE_BINDING_KEY);
 }
 
-FIH_RET_TYPE(int) is_binding_tag_present(const struct bl1_2_image_t *image)
+FIH_RET_TYPE(int) is_binding_tag_present(const bl1_main_image_t *image)
 {
     static const uint8_t zero_tag[16] = {0};
     int rc;
@@ -40,7 +40,7 @@ FIH_RET_TYPE(int) is_binding_tag_present(const struct bl1_2_image_t *image)
 }
 
 #ifndef TFM_BL1_2_IMAGE_ENCRYPTION
-static FIH_RET_TYPE(int) store_binding_tag(struct bl1_2_image_t *image,
+static FIH_RET_TYPE(int) store_binding_tag(bl1_main_image_t *image,
                                            uint8_t tag[16],
                                            uint32_t image_id)
 {
@@ -49,7 +49,7 @@ static FIH_RET_TYPE(int) store_binding_tag(struct bl1_2_image_t *image,
     /* Update the RAM copy header */
     memcpy(image->header.binding_tag, tag, sizeof(image->header.binding_tag));
 
-    FIH_CALL(bl1_2_store_image_binding_tag, fih_rc, image_id, image, tag);
+    FIH_CALL(bl1_main_store_image_binding_tag, fih_rc, image_id, image, tag);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
         FIH_RET(fih_rc);
     }
@@ -57,8 +57,8 @@ static FIH_RET_TYPE(int) store_binding_tag(struct bl1_2_image_t *image,
     return FIH_SUCCESS;
 }
 
-static FIH_RET_TYPE(int) compute_binding_tag(const struct bl1_2_image_t *image,
-                                   uint8_t out_tag[16])
+static FIH_RET_TYPE(int) compute_binding_tag(const bl1_main_image_t *image,
+                                             uint8_t out_tag[16])
 {
     uint8_t hash[32];
     size_t hash_len;
@@ -109,7 +109,7 @@ static FIH_RET_TYPE(int) compute_binding_tag(const struct bl1_2_image_t *image,
     return FIH_SUCCESS;
 }
 
-FIH_RET_TYPE(int) bl1_main_do_image_binding(struct bl1_2_image_t *image, uint32_t image_id)
+FIH_RET_TYPE(int) bl1_main_do_image_binding(bl1_main_image_t *image, uint32_t image_id)
 {
     FIH_DECLARE(fih_rc, FIH_FAILURE);
     uint8_t out_tag[16];
@@ -129,7 +129,7 @@ FIH_RET_TYPE(int) bl1_main_do_image_binding(struct bl1_2_image_t *image, uint32_
     return FIH_SUCCESS;
 }
 
-FIH_RET_TYPE(int) bl1_main_validate_image_binding(struct bl1_2_image_t *image)
+FIH_RET_TYPE(int) bl1_main_validate_image_binding(bl1_main_image_t *image)
 {
     uint8_t computed[16];
     int rc;
@@ -153,28 +153,28 @@ FIH_RET_TYPE(int) bl1_main_validate_image_binding(struct bl1_2_image_t *image)
 
 #else
 /* Encryption and binding; AEAD - CCM */
-#define BL1_2_BIND_BLOCK_SIZE (FLASH_PAGE_SIZE)
+#define BL1_MAIN_BIND_BLOCK_SIZE (FLASH_PAGE_SIZE)
 #define CCM_NONCE_LEN 12   /* CCM L=3 → max payload len ~ 16MB */
 
-static inline const uint8_t* pv_start(struct bl1_2_image_t *image)
+static inline const uint8_t* pv_start(bl1_main_image_t *image)
 {
     return (const uint8_t *)&image->protected_values;
 }
 
-static inline size_t pv_len(const struct bl1_2_image_t *image)
+static inline size_t pv_len(const bl1_main_image_t *image)
 {
     return sizeof(image->protected_values);
 }
 
-FIH_RET_TYPE(int) bl1_main_do_image_binding(struct bl1_2_image_t *image,
-                                         uint32_t image_id)
+FIH_RET_TYPE(int) bl1_main_do_image_binding(bl1_main_image_t *image,
+                                            uint32_t image_id)
 {
     FIH_DECLARE(fih_rc, FIH_FAILURE);
     int rc;
     uint8_t nonce[CCM_NONCE_LEN];
     uint32_t local_tag[16 / sizeof(uint32_t)];
     size_t off, block_size;
-    uint8_t out_buf[BL1_2_BIND_BLOCK_SIZE];
+    uint8_t out_buf[BL1_MAIN_BIND_BLOCK_SIZE];
     uint8_t sector_buf[FLASH_SECTOR_SIZE];
     size_t out_len, tag_len;
     psa_key_id_t key_id = PSA_KEY_ID_NULL;
@@ -185,7 +185,7 @@ FIH_RET_TYPE(int) bl1_main_do_image_binding(struct bl1_2_image_t *image,
 
     /* Map image_id -> absolute flash offset */
     const uint32_t img_off = bl1_image_get_flash_offset(image_id);
-    const uintptr_t pv_base = (uintptr_t)img_off + offsetof(struct bl1_2_image_t, protected_values);
+    const uintptr_t pv_base = (uintptr_t)img_off + offsetof(bl1_main_image_t, protected_values);
 
     uint32_t q = 15 - CCM_NONCE_LEN;
     if ((pv_size >> (8u * q)) != 0) {
@@ -203,25 +203,25 @@ FIH_RET_TYPE(int) bl1_main_do_image_binding(struct bl1_2_image_t *image,
     psa_status_t st;
     st = psa_aead_encrypt_setup(&op, key_id, PSA_ALG_CCM);
     if (st != PSA_SUCCESS) {
-        ERROR("BL1_2 binding: CCM setup failed (%d)", (int)st);
+        ERROR("BL1 main binding: CCM setup failed (%d)", (int)st);
         return -1;
     }
 
     st = psa_aead_set_lengths(&op, 0, pv_size);
     if (st != PSA_SUCCESS) {
-        ERROR("BL1_2 binding: CCM set_lengths failed (%d)", (int)st);
+        ERROR("BL1 main binding: CCM set_lengths failed (%d)", (int)st);
         return -1;
     }
 
     st = psa_aead_set_nonce(&op, nonce, CCM_NONCE_LEN);
     memset(nonce, 0, sizeof(nonce));
     if (st != PSA_SUCCESS) {
-        ERROR("BL1_2 binding: CCM set_nonce failed (%d)", (int)st);
+        ERROR("BL1 main binding: CCM set_nonce failed (%d)", (int)st);
         return -1;
     }
 
-    bl1_2_image_flash_bind_ctx_t fw;
-    rc = bl1_2_image_flash_bind_begin(&fw, pv_base, pv_size, sector_buf, sizeof(sector_buf));
+    bl1_main_image_flash_bind_ctx_t fw;
+    rc = bl1_main_image_flash_bind_begin(&fw, pv_base, pv_size, sector_buf, sizeof(sector_buf));
     if (rc) {
         ERROR("Failed to begin flash binding write\n");
         psa_aead_abort(&op);
@@ -230,7 +230,7 @@ FIH_RET_TYPE(int) bl1_main_do_image_binding(struct bl1_2_image_t *image,
 
     off = 0;
     while (off < pv_size) {
-        block_size = BL1_2_BIND_BLOCK_SIZE;
+        block_size = BL1_MAIN_BIND_BLOCK_SIZE;
         if (block_size > pv_size - off) {
             block_size = pv_size - off;
         }
@@ -244,7 +244,7 @@ FIH_RET_TYPE(int) bl1_main_do_image_binding(struct bl1_2_image_t *image,
 
         /* PSA may output less than block_size; write the produced bytes */
         if (out_len > 0) {
-            rc = bl1_2_image_flash_bind_write(&fw, out_buf, out_len);
+            rc = bl1_main_image_flash_bind_write(&fw, out_buf, out_len);
             if (rc) {
                 ERROR("Failed to write encrypted block to flash at offset 0x%08X\n", (unsigned)(pv_base + off));
                 goto fail;
@@ -263,7 +263,7 @@ FIH_RET_TYPE(int) bl1_main_do_image_binding(struct bl1_2_image_t *image,
 
     /* Write any remaining ciphertext tail */
     if (out_len > 0) {
-        rc = bl1_2_image_flash_bind_write(&fw, out_buf, out_len);
+        rc = bl1_main_image_flash_bind_write(&fw, out_buf, out_len);
         if (rc) {
             ERROR("Failed to write final encrypted bytes to flash\n");
             memset(local_tag, 0, sizeof(local_tag));
@@ -280,7 +280,7 @@ FIH_RET_TYPE(int) bl1_main_do_image_binding(struct bl1_2_image_t *image,
     memcpy(image->header.binding_tag, local_tag, 16);
 
     /* Write tag to flash */
-    FIH_CALL(bl1_2_store_image_binding_tag, fih_rc, image_id,
+    FIH_CALL(bl1_main_store_image_binding_tag, fih_rc, image_id,
              image, (const uint8_t *)local_tag);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
         ERROR("Failed to store binding tag to flash\n");
@@ -296,13 +296,13 @@ fail:
     FIH_RET(FIH_FAILURE);
 }
 
-FIH_RET_TYPE(int) bl1_main_validate_image_binding(struct bl1_2_image_t *image)
+FIH_RET_TYPE(int) bl1_main_validate_image_binding(bl1_main_image_t *image)
 {
     uint8_t       nonce[CCM_NONCE_LEN];
     const uint8_t *ct;
     size_t        total, chunk, in_off, out_off, out_len;
     uint8_t       *dst;
-    uint8_t tmp[BL1_2_BIND_BLOCK_SIZE];
+    uint8_t tmp[BL1_MAIN_BIND_BLOCK_SIZE];
     psa_status_t          st;
     psa_key_id_t          key_id = PSA_KEY_ID_NULL;
     psa_aead_operation_t  op  = PSA_AEAD_OPERATION_INIT;
@@ -329,7 +329,7 @@ FIH_RET_TYPE(int) bl1_main_validate_image_binding(struct bl1_2_image_t *image)
     /* Init CCM (decrypt) */
     st = psa_aead_decrypt_setup(&op, key_id, PSA_ALG_CCM);
     if (st != PSA_SUCCESS) {
-        ERROR("BL1_2 binding: CCM setup failed (%d)", (int)st);
+        ERROR("BL1 main binding: CCM setup failed (%d)", (int)st);
         return -1;
     }
 
@@ -352,7 +352,7 @@ FIH_RET_TYPE(int) bl1_main_validate_image_binding(struct bl1_2_image_t *image)
     in_off  = 0;
     out_off = 0;
     while (in_off < total) {
-        chunk = BL1_2_BIND_BLOCK_SIZE;
+        chunk = BL1_MAIN_BIND_BLOCK_SIZE;
         if (chunk > (total - in_off)) {
             chunk = total - in_off;
         }

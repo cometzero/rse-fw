@@ -57,8 +57,6 @@ __asm("  .global __ARM_use_no_argv\n");
 #endif
 
 uint8_t computed_bl1_main_hash[32];
-/* Backward-compat symbol for code still referencing BL1_2 hash */
-extern uint8_t computed_bl1_2_hash[32] __attribute__((alias("computed_bl1_main_hash")));
 
 fih_int bl1_main_select_image(void)
 {
@@ -169,7 +167,7 @@ static fih_ret add_signer_measurement(uint8_t *rotpk_hash, size_t rotpk_hash_siz
     FIH_RET(FIH_SUCCESS);
 }
 
-static fih_ret submit_boot_measurement(const struct bl1_2_image_t *image)
+static fih_ret submit_boot_measurement(const bl1_main_image_t *image)
 {
     FIH_DECLARE(fih_rc, FIH_FAILURE);
     static uint8_t measurement_hash[TFM_BL1_2_MEASUREMENT_HASH_MAX_SIZE];
@@ -442,24 +440,24 @@ fih_ret bl1_main_validate_image_at_addr(bl1_main_image_t *image)
     FIH_RET(FIH_SUCCESS);
 }
 
-fih_ret copy_image(uint32_t image_id, struct bl1_2_image_t *image)
+fih_ret copy_image(uint32_t image_id, bl1_main_image_t *image)
 {
 #ifdef TFM_BL1_MEMORY_MAPPED_FLASH
-    struct bl1_2_image_t *image_to_copy;
+    bl1_main_image_t *image_to_copy;
     /* If we have memory-mapped flash, we can do the decrypt directly from the
      * flash and output to the SRAM. This is significantly faster if the AES
      * invocation calls through to a crypto accelerator with a DMA, and slightly
      * faster otherwise.
      */
-    image_to_copy = (struct bl1_2_image_t *)(FLASH_BL1_BASE_ADDRESS +
+    image_to_copy = (bl1_main_image_t *)(FLASH_BL1_BASE_ADDRESS +
                        bl1_image_get_flash_offset(image_id));
 
     /*
-     * struct bl1_2_image_t contains extra bytes at the end as the raw[] field is
+     * bl1_main_image_t contains extra bytes at the end as the raw[] field is
      * calculated for max header size. Copy according the real size.
      */
     memcpy(image, image_to_copy,
-           offsetof(struct bl1_2_image_t, protected_values.encrypted_data.data) +
+           offsetof(bl1_main_image_t, protected_values.encrypted_data.data) +
            sizeof(image->protected_values.encrypted_data.data));
 #else
     /* If the flash isn't memory-mapped, defer to the flash driver to copy the
@@ -516,7 +514,7 @@ static fih_ret check_image_protected_values(uint32_t image_id,
     uintptr_t image_end;
     const uintptr_t bl1_code_end = BL1_MAIN_CODE_START + BL1_MAIN_CODE_SIZE;
     const uintptr_t loadable_vm_end = PERSISTENT_DATA_BASE;
-    const size_t image_size = BL1_2_HEADER_SIZE + BL1_MAIN_LOAD_CODE_SIZE;
+    const size_t image_size = BL1_MAIN_HEADER_SIZE + BL1_MAIN_LOAD_CODE_SIZE;
 
     if (image_load_addr > UINTPTR_MAX - image_size) {
         FIH_RET(FIH_FAILURE);

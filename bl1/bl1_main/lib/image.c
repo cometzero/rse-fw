@@ -45,15 +45,15 @@ static fih_ret bl1_main_read_image_protected_value(uint32_t image_id,
     flash_offset = bl1_image_get_flash_offset(image_id);
 
 #ifdef TFM_BL1_MEMORY_MAPPED_FLASH
-    const struct bl1_2_image_t *image =
-        (const struct bl1_2_image_t *)(FLASH_BL1_BASE_ADDRESS + flash_offset);
+    const bl1_main_image_t *image =
+        (const bl1_main_image_t *)(FLASH_BL1_BASE_ADDRESS + flash_offset);
 
     memcpy(buf, (const uint8_t *)&image->protected_values + field_offset, buf_len);
 #else
     int rc;
     const uint32_t field_flash_offset =
         flash_offset +
-        offsetof(struct bl1_2_image_t, protected_values) +
+        offsetof(bl1_main_image_t, protected_values) +
         field_offset;
 
     rc = FLASH_DEV_NAME_BL1.ReadData(field_flash_offset, buf, buf_len);
@@ -70,8 +70,8 @@ fih_ret bl1_main_get_image_load_addr(uint32_t image_id, uint32_t *image_load_add
     FIH_DECLARE(fih_rc, FIH_FAILURE);
 
     FIH_CALL(bl1_main_read_image_protected_value, fih_rc, image_id,
-             offsetof(struct bl1_2_image_t, protected_values.image_load_addr) -
-             offsetof(struct bl1_2_image_t, protected_values),
+             offsetof(bl1_main_image_t, protected_values.image_load_addr) -
+             offsetof(bl1_main_image_t, protected_values),
              image_load_addr, sizeof(*image_load_addr));
     FIH_RET(fih_rc);
 }
@@ -81,17 +81,17 @@ fih_ret bl1_main_get_image_soc_unique_id(uint32_t image_id,
 {
     FIH_DECLARE(fih_rc, FIH_FAILURE);
     const size_t expected_soc_unique_id_len =
-        sizeof(((struct bl1_2_image_t *)0)->protected_values.soc_unique_id);
+        sizeof(((bl1_main_image_t *)0)->protected_values.soc_unique_id);
 
     FIH_CALL(bl1_main_read_image_protected_value, fih_rc, image_id,
-             offsetof(struct bl1_2_image_t, protected_values.soc_unique_id) -
-             offsetof(struct bl1_2_image_t, protected_values),
+             offsetof(bl1_main_image_t, protected_values.soc_unique_id) -
+             offsetof(bl1_main_image_t, protected_values),
              soc_unique_id, expected_soc_unique_id_len);
     FIH_RET(fih_rc);
 }
 
 #ifndef TFM_BL1_MEMORY_MAPPED_FLASH
-fih_ret bl1_main_copy_image_header(uint32_t image_id, struct bl1_2_image_t *image)
+fih_ret bl1_main_copy_image_header(uint32_t image_id, bl1_main_image_t *image)
 {
     uint32_t flash_offset, header_base;
     int rc;
@@ -99,12 +99,12 @@ fih_ret bl1_main_copy_image_header(uint32_t image_id, struct bl1_2_image_t *imag
     flash_offset = bl1_image_get_flash_offset(image_id);
 
     header_base = (uintptr_t)flash_offset +
-                                offsetof(struct bl1_2_image_t, header);
+                                offsetof(bl1_main_image_t, header);
 
     rc = FLASH_DEV_NAME_BL1.ReadData(header_base,
                                         &image->header,
-                                        BL1_2_HEADER_SIZE);
-    if (rc < 0 || (uint32_t)rc != BL1_2_HEADER_SIZE) {
+                                        BL1_MAIN_HEADER_SIZE);
+    if (rc < 0 || (uint32_t)rc != BL1_MAIN_HEADER_SIZE) {
         FIH_RET(FIH_FAILURE);
     }
 
@@ -119,9 +119,9 @@ fih_ret bl1_image_copy_to_sram(uint32_t image_id, uint8_t *out)
     flash_offset = bl1_image_get_flash_offset(image_id);
 
     fih_rc = fih_ret_encode_zero_equality(
-        FIH_NOT_EQ(BL1_MAIN_LOAD_CODE_SIZE + BL1_2_HEADER_SIZE,
+        FIH_NOT_EQ(BL1_MAIN_LOAD_CODE_SIZE + BL1_MAIN_HEADER_SIZE,
                    FLASH_DEV_NAME_BL1.ReadData(flash_offset, out,
-                                               BL1_MAIN_LOAD_CODE_SIZE + BL1_2_HEADER_SIZE)));
+                                               BL1_MAIN_LOAD_CODE_SIZE + BL1_MAIN_HEADER_SIZE)));
 
     FIH_RET(fih_rc);
 }
@@ -165,9 +165,9 @@ static int program_buffer_aligned(ARM_DRIVER_FLASH *drv,
     return 0;
 }
 
-fih_ret bl1_2_store_image_binding_tag(uint32_t image_id,
-                                      struct bl1_2_image_t *image,
-                                      const uint8_t tag[16])
+fih_ret bl1_main_store_image_binding_tag(uint32_t image_id,
+                                         bl1_main_image_t *image,
+                                         const uint8_t tag[16])
 {
     int rc;
     uint8_t flash_bytes[16], confirm_bytes[16];
@@ -188,7 +188,7 @@ fih_ret bl1_2_store_image_binding_tag(uint32_t image_id,
     /* Compute absolute flash address of the 16B binding_tag field */
     const uint32_t field_flash_off =
         bl1_image_get_flash_offset(image_id) +
-        (uint32_t)offsetof(struct bl1_2_image_t, header.binding_tag);
+        (uint32_t)offsetof(bl1_main_image_t, header.binding_tag);
 
     const uint32_t tag_len = sizeof(image->header.binding_tag);
 
@@ -321,11 +321,11 @@ static int update_patch_sector_ram(ARM_DRIVER_FLASH *flash,
     return 0;
 }
 
-int bl1_2_image_flash_bind_begin(bl1_2_image_flash_bind_ctx_t *ctx,
-                                 uintptr_t region_base,
-                                 size_t    region_len,
-                                 uint8_t  *sector_buf,
-                                 size_t    sector_buf_len)
+int bl1_main_image_flash_bind_begin(bl1_main_image_flash_bind_ctx_t *ctx,
+                                    uintptr_t region_base,
+                                    size_t    region_len,
+                                    uint8_t  *sector_buf,
+                                    size_t    sector_buf_len)
 {
     ARM_DRIVER_FLASH *flash = &FLASH_DEV_NAME_BL1;
     const ARM_FLASH_INFO *flash_info = flash->GetInfo();
@@ -348,9 +348,9 @@ int bl1_2_image_flash_bind_begin(bl1_2_image_flash_bind_ctx_t *ctx,
     return 0;
 }
 
-int bl1_2_image_flash_bind_write(bl1_2_image_flash_bind_ctx_t *ctx,
-                                 const uint8_t *buf,
-                                 size_t len)
+int bl1_main_image_flash_bind_write(bl1_main_image_flash_bind_ctx_t *ctx,
+                                    const uint8_t *buf,
+                                    size_t len)
 {
     size_t remaining, cap_in_sec, whole, s, block, written;
     uintptr_t sec_base;
