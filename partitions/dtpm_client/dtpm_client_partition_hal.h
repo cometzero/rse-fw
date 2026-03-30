@@ -12,9 +12,9 @@
 extern "C" {
 #endif /* __cplusplus */
 
-#include "stdint.h"
-#include "event_record.h"
+#include <stdint.h>
 
+#include "event_record.h"
 #include "tfm_plat_defs.h"
 #include "tpm_platform.h"
 #include "tcg.h"
