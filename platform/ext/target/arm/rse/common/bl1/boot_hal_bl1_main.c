@@ -165,27 +165,6 @@ static enum tfm_plat_err_t rse_caliptra_init(void)
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-static enum tfm_plat_err_t rse_should_setup_dm_keys(bool *setup_dm_keys)
-{
-    *setup_dm_keys = true;
-
-#if defined(RSE_BOOT_IN_DM_LCS)
-    enum lcm_lcs_t lcs;
-    enum lcm_error_t lcm_err;
-
-    lcm_err = lcm_get_lcs(&LCM_DEV_S, &lcs);
-    if (lcm_err != LCM_ERROR_NONE) {
-        return (enum tfm_plat_err_t)lcm_err;
-    }
-
-    if (lcs == LCM_LCS_DM) {
-        *setup_dm_keys = false;
-    }
-#endif /* RSE_BOOT_IN_DM_LCS */
-
-    return TFM_PLAT_ERR_SUCCESS;
-}
-
 __attribute__((naked)) void boot_jump_to_next_image(uint32_t reset_handler_addr)
 {
     __ASM volatile(
@@ -394,78 +373,11 @@ int32_t rse_bl1_main_platform_init(void)
 int32_t rse_bl1_main_platform_post_init(void)
 {
     enum tfm_plat_err_t plat_err;
-    bool setup_dm_keys;
-
-    uint32_t vhuk_seed[8 * RSE_AMOUNT];
-    size_t vhuk_seed_len;
 
     plat_err = rse_apply_sku_se_dev_overrides();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
-
-    plat_err = rse_derive_vhuk_seed(vhuk_seed, sizeof(vhuk_seed), &vhuk_seed_len);
-    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        return plat_err;
-    }
-
-    plat_err = rse_setup_vhuk((uint8_t *)vhuk_seed, vhuk_seed_len);
-    if (plat_err) {
-        return plat_err;
-    }
-
-    /* Derive IAK_SEED from HUK in the KMU */
-    plat_err = rse_setup_iak_seed(NULL, 0);
-    if (plat_err) {
-        return plat_err;
-    }
-
-#ifdef RSE_BOOT_KEYS_CCA
-    plat_err = rse_setup_dak_seed();
-    if (plat_err) {
-        return plat_err;
-    }
-#endif
-#ifdef RSE_BOOT_KEYS_DPE
-    plat_err = rse_setup_rot_cdi();
-    if (plat_err) {
-        return plat_err;
-    }
-#endif
-
-    plat_err = rse_setup_cm_authentication_key();
-    if (plat_err) {
-        return plat_err;
-    }
-
-    plat_err = rse_should_setup_dm_keys(&setup_dm_keys);
-    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        return plat_err;
-    }
-
-    if (setup_dm_keys) {
-        plat_err = rse_setup_dm_authentication_key();
-        if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-            return plat_err;
-        }
-    }
-
-#ifdef RSE_OTP_HAS_CM_IMAGE_ENCRYPTION_KEYS
-    plat_err = rse_setup_cm_image_encryption_keys(false);
-    if (plat_err) {
-        return plat_err;
-    }
-#endif /* RSE_OTP_HAS_CM_IMAGE_ENCRYPTION_KEYS */
-
-#ifdef RSE_OTP_HAS_DM_IMAGE_ENCRYPTION_KEYS
-    if (setup_dm_keys) {
-        plat_err = rse_setup_dm_image_encryption_keys(false);
-        if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-            return plat_err;
-        }
-    }
-#endif /* RSE_OTP_HAS_DM_IMAGE_ENCRYPTION_KEYS */
-
 #ifdef RSE_SUBPLATFORM_BOOT_HAL_HOOKS
     plat_err = bl1_main_rse_subplatform_post_init();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {

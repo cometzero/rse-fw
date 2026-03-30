@@ -18,6 +18,7 @@
 #include "fih.h"
 #include "tfm_log.h"
 #include "bl1_log.h"
+#include "bl1_image_boot_keys.h"
 #include "bl1_main_image.h"
 #include "region_defs.h"
 #include "pq_crypto.h"
@@ -59,6 +60,8 @@ __asm("  .global __ARM_use_no_argv\n");
 #endif
 
 uint8_t computed_bl1_main_hash[32];
+
+static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image);
 
 #ifdef TFM_BL1_MAIN_IMAGE_BINDING
 static fih_ret bl1_main_record_binding_signer(uint8_t *binding_context,
@@ -671,6 +674,37 @@ static fih_ret check_image_protected_values(uint32_t image_id,
     FIH_RET(FIH_SUCCESS);
 }
 
+static fih_ret attempt_image_boot(uint32_t image_id, uint32_t *image_load_addr)
+{
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
+
+    INFO("Attempting to boot image %d\n", image_id);
+
+    fih_rc = fih_ret_encode_zero_equality(rse_bl1_main_pre_load(image_id));
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        rse_bl1_main_error_state(fih_rc);
+        FIH_PANIC;
+    }
+
+    FIH_CALL(bl1_main_get_image_load_addr, fih_rc, image_id, image_load_addr);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        ERROR("BL2 image load address read failed\n");
+        FIH_RET(fih_rc);
+    }
+
+    FIH_CALL(check_image_protected_values, fih_rc, image_id, *image_load_addr);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        ERROR("BL2 image protected values are invalid\n");
+        FIH_RET(fih_rc);
+    }
+
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_LOAD_START);
+    FIH_CALL(bl1_main_validate_image, fih_rc, image_id,
+             (bl1_main_image_t *)*image_load_addr);
+
+    FIH_RET(fih_rc);
+}
+
 #ifdef TFM_BL1_MAIN_IMAGE_ENCRYPTION
 #ifndef TEST_BL1_MAIN
 static
@@ -809,6 +843,12 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
     }
     INFO("BL2 image validated successfully\n");
 
+    FIH_CALL(bl1_invalidate_auth_setup_enc, fih_rc, image);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        ERROR("BL2 image decryption key preparation failed\n");
+        FIH_RET(fih_rc);
+    }
+
     FIH_CALL(decrypt_image, fih_rc, image_id, image);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
         ERROR("BL2 image failed to decrypt\n");
@@ -859,6 +899,7 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
                 ERROR("BL2 image security_counter failed to validate\n");
                 FIH_RET(fih_rc);
             }
+
         } else {
             ERROR("BL2 image binding verification failed\n");
             /* Continue with asymmetric verification */
@@ -881,11 +922,13 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
             ERROR("BL2 image failed to validate\n");
             FIH_RET(fih_rc);
         }
+
         INFO("BL2 image signature validated; Bind the image \n");
         FIH_CALL(bl1_main_finish_first_verified_boot, fih_rc, image_id, image);
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
             FIH_RET(fih_rc);
         }
+
     }
 
     FIH_RET(FIH_SUCCESS);
@@ -953,6 +996,7 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
                 ERROR("BL2 image security_counter failed to validate\n");
                 FIH_RET(fih_rc);
             }
+
         } else {
             ERROR("BL2 image binding verification failed\n");
             FIH_RET(fih_rc);
@@ -970,7 +1014,12 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
             ERROR("BL2 image failed to validate\n");
             FIH_RET(fih_rc);
         }
-        INFO("BL2 image signature verified\n");
+
+        FIH_CALL(bl1_invalidate_auth_setup_enc, fih_rc, image);
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            ERROR("BL2 image decryption key preparation failed\n");
+            FIH_RET(fih_rc);
+        }
 
         FIH_CALL(decrypt_image, fih_rc, image_id, image);
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
@@ -983,6 +1032,7 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
             FIH_RET(fih_rc);
         }
+
     }
 
     FIH_RET(FIH_SUCCESS);
@@ -1067,56 +1117,16 @@ int main(void)
 
     do {
         FIH_CALL(bl1_main_select_image, image_id);
-
-        INFO("Attempting to boot image %d\n", image_id);
-
-        fih_rc = fih_ret_encode_zero_equality(
-                    rse_bl1_main_pre_load(image_id));
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-            rse_bl1_main_error_state(fih_rc);
-            FIH_PANIC;
-        }
-
-        FIH_CALL(bl1_main_get_image_load_addr, fih_rc, image_id, &image_load_addr);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-            ERROR("BL2 image load address read failed\n");
-        } else {
-            FIH_CALL(check_image_protected_values,
-                     fih_rc, image_id, image_load_addr);
-            if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-                ERROR("BL2 image protected values are invalid\n");
-            } else {
-                rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_LOAD_START);
-                FIH_CALL(bl1_main_validate_image, fih_rc, image_id,
-                         (bl1_main_image_t *)image_load_addr);
-            }
-        }
+        FIH_CALL(attempt_image_boot, fih_rc, image_id, &image_load_addr);
 
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
             FIH_CALL(bl1_main_rollback_image, image_id);
-
-            INFO("Attempting to boot image %d\n", image_id);
-
             fih_rc = fih_ret_encode_zero_equality(
-                        rse_bl1_main_pre_load(image_id));
+                bl1_invalidate_decryption_keys());
             if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-                rse_bl1_main_error_state(fih_rc);
-                FIH_PANIC;
-            }
-
-            FIH_CALL(bl1_main_get_image_load_addr, fih_rc, image_id, &image_load_addr);
-            if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-                ERROR("BL2 image load address read failed\n");
+                ERROR("BL2 image decryption key invalidation failed\n");
             } else {
-                FIH_CALL(check_image_protected_values,
-                         fih_rc, image_id, image_load_addr);
-                if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-                    ERROR("BL2 image protected values are invalid\n");
-                } else {
-                    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_LOAD_START);
-                    FIH_CALL(bl1_main_validate_image, fih_rc, image_id,
-                             (bl1_main_image_t *)image_load_addr);
-                }
+                FIH_CALL(attempt_image_boot, fih_rc, image_id, &image_load_addr);
             }
         }
 
@@ -1131,6 +1141,13 @@ int main(void)
     } while (FIH_NOT_EQ(fih_rc, FIH_SUCCESS));
 
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_HASH_CHECK_COMPLETE);
+
+    FIH_CALL(bl1_setup_remaining_keys, fih_rc, (bl1_main_image_t *)image_load_addr);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        ERROR("BL2 image boot key transition failed\n");
+        rse_bl1_main_error_state(fih_rc);
+        FIH_PANIC;
+    }
 
     fih_rc = fih_ret_encode_zero_equality(rse_bl1_main_post_load(0));
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {

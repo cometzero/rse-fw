@@ -21,6 +21,7 @@ set_target_properties(bl1_main
 )
 
 set(BL1_MAIN_COMMON_SOURCES
+    bl1_image_boot_keys.c
     main.c
     $<$<BOOL:${TFM_BL1_MAIN_IMAGE_BINDING}>:bl1_main_image_binding.c>
     $<$<BOOL:${CONFIG_GNU_SYSCALL_STUB_ENABLED}>:${CMAKE_SOURCE_DIR}/platform/ext/common/syscalls_stub.c>
