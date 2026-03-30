@@ -240,6 +240,7 @@ attest_token_encode_start(struct attest_token_encode_ctx *me,
     me->key_select = key_select;
 
     attest_ret = attest_get_initial_attestation_key_id(&attest_key_id);
+    /* cppcheck-suppress knownConditionTrueFalse */
     if (attest_ret != PSA_ATTEST_ERR_SUCCESS) {
         return ATTEST_TOKEN_ERR_GENERAL;
     }
