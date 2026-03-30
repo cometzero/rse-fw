@@ -127,7 +127,7 @@ SECTIONS
     PROVIDE(__etext = LOADADDR(.data));
 
     . = BL1_MAIN_DATA_START;
-    Image$$BL1_1_ER_DATA_START$$Base = .;
+    Image$$BL1_MAIN_ER_DATA_START$$Base = .;
     .data : ALIGN(4)
     {
         __data_start__ = .;
@@ -179,7 +179,7 @@ SECTIONS
     } > RAM
     Image$$ARM_LIB_HEAP$$ZI$$Limit = ADDR(.heap) + SIZEOF(.heap);
 
-    /* No PROVIDE as want to override shared symbol from BL1_1 */
+    /* No PROVIDE as want to override shared symbol from BL1_main */
     __stack = Image$$ARM_LIB_STACK$$ZI$$Limit;
     Image$$RSE_TESTS_ER_DATA_LIMIT$$Base = .;
 }

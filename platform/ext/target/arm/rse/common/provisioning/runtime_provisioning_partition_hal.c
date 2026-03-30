@@ -20,7 +20,7 @@
 #include "device_definition.h"
 
 /* 3KiB buffer to store provisioned blob, will be passed to
- * BL1_1 via persistent data */
+ * BL1_main via persistent data */
 static uint32_t *blob_buffer = (uint32_t *)RUNTIME_PROVISIONING_MESSAGE_START;
 static size_t blob_buffer_size = RUNTIME_PROVISIONING_MESSAGE_MAX_SIZE;
 
@@ -118,7 +118,7 @@ static enum tfm_plat_err_t handle_full_message(void)
 
 #if defined(RSE_BOOT_IN_DM_LCS) || defined(RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING)
     case RSE_PROVISIONING_MESSAGE_TYPE_BLOB:
-        /* Reset and let BL1_1 parse the authenticated message */
+        /* Reset and let BL1_main parse the authenticated message */
         return request_reset();
 #endif
 

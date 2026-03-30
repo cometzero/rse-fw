@@ -328,7 +328,7 @@ int32_t rse_bl1_main_platform_init(void)
     enum atu_error_t atu_err;
     /**
      * If logging is disabled, or the RSE is not using a UART
-     * from the system memory map, then BL1_1 will not have initialised
+     * from the system memory map, then BL1_loader will not have initialised
      * the MPU for the ATU window. We therefore need to initialise the
      * MPU here and configure the whole ATU window to be device
      * memory to avoid CPU caching

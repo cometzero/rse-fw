@@ -99,7 +99,7 @@ int get_runtime_shared_data(uint8_t  major_type,
     runtime_data = (struct tfm_runtime_data *)RSE_PERSISTENT_DATA->shared_data.runtime_to_boot_data;
 
     /* The ADAC runtime service writes the permission mask bits into the memory
-     * which is shared between TF-M ADAC runtime service and BL1_1
+     * which is shared between TF-M ADAC runtime service and BL1
      */
     if (runtime_data->header.tlv_magic != RUNTIME_SHARED_DATA_TLV_INFO_MAGIC) {
         return -1;

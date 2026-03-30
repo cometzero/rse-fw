@@ -47,9 +47,9 @@ set(TFM_BL1_MAIN_VERSION_MINOR          0           CACHE STRING    "Minor versi
 set(TFM_BL1_MAIN_PATCH_VERSION          0           CACHE STRING    "Patch revision provisioned for BL1 main")
 
 set(TFM_BL1_LOG_LEVEL                   LOG_LEVEL_INFO CACHE STRING "The level of BL1 logging to uart")
-set(TFM_BL1_DEFAULT_OTP                 ON          CACHE BOOL      "Whether BL1_1 will use default OTP memory")
-set(TFM_BL1_SOFTWARE_CRYPTO             OFF          CACHE BOOL      "Whether BL1_1 will use software crypto")
-set(TFM_BL1_FIH_ENABLE                  OFF         CACHE BOOL      "Whether BL1 enables FIH config items from bl1_fih_config.h")
+set(TFM_BL1_DEFAULT_OTP                 ON          CACHE BOOL      "Whether BL1_main will use default OTP memory")
+set(TFM_BL1_SOFTWARE_CRYPTO             OFF          CACHE BOOL      "Whether BL1_main will use software crypto")
+set(TFM_BL1_FIH_ENABLE                  OFF         CACHE BOOL      "Whether BL1_main enables FIH config items from bl1_fih_config.h")
 
 if (TFM_BL1_2_CM_SIGNING_ALG STREQUAL "LMS")
     set(TFM_BL1_2_ENABLE_LMS                ON          CACHE BOOL      "Enable ECDSA crypto for BL2 verification")
@@ -91,7 +91,5 @@ set(TFM_BL1_2_IN_FLASH                  FALSE       CACHE BOOL      "Whether BL1
 set(BL1_2_BUILD_TYPE                    ${CMAKE_BUILD_TYPE} CACHE STRING "Build type of BL1_2")
 
 set(PLATFORM_DEFAULT_BL1_TEST_EXECUTION ON         CACHE BOOL "Whether to use platform-specific mechanism to run BL1 tests")
-set(PLATFORM_DEFAULT_BL1_1_TESTS        ON         CACHE BOOL "Whether to use platform-specific BL1_1 testsuite")
 set(PLATFORM_DEFAULT_BL1_2_TESTS        ON         CACHE BOOL "Whether to use platform-specific BL1_2 testsuite")
-set(EXTRA_BL1_1_TEST_SUITE_PATH         ""         CACHE STRING "path to extra BL1_1 testsuite")
 set(EXTRA_BL1_2_TEST_SUITE_PATH         ""         CACHE STRING "path to extra BL1_2 testsuite")
