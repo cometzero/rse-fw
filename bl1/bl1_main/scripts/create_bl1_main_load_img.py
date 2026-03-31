@@ -162,14 +162,13 @@ def create_bl1_main_load_image(bl1_main_load_image_config : BL1_main_load_image_
         image.header.sigs[i].sig.set_value_from_bytes(sig)
         image.header.sigs[i].sig_len.set_value(len(sig))
 
-        if hasattr(config, "TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE"):
-            if "pub_key_{}".format(i) not in kwargs.keys():
-                pub_key = sign_data.get_pubkey(**sign_args)
-            else:
-                pub_key = kwargs["pub_key_{}".format(i)]
-            # if not hasattr(pub_key:
-            image.header.sigs[i].rotpk.set_value_from_bytes(pub_key)
-            image.header.sigs[i].rotpk_len.set_value(len(pub_key))
+        if "pub_key_{}".format(i) not in kwargs.keys():
+            pub_key = sign_data.get_pubkey(**sign_args)
+        else:
+            pub_key = kwargs["pub_key_{}".format(i)]
+
+        image.header.sigs[i].rotpk.set_value_from_bytes(pub_key)
+        image.header.sigs[i].rotpk_len.set_value(len(pub_key))
 
     image_size = image.get_size()
     image_max_size = int(config.BL1_MAIN_LOAD_IMAGE_CODE_SIZE, 0) + int(config.TFM_BL1_MAIN_HEADER_MAX_SIZE, 0)

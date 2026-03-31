@@ -133,7 +133,6 @@ set(TFM_BL1_MEMORY_MAPPED_FLASH         ON         CACHE BOOL "Whether BL1 can d
 set(TFM_BL1_FIH_ENABLE                  ON         CACHE BOOL "Whether BL1 enables FIH config items from bl1_fih_config.h")
 
 set(TFM_BL1_MAIN_MEASUREMENT_HASH_ALG ${MEASURED_BOOT_HASH_ALG} CACHE STRING "Algorithm to use for measurement")
-set(TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE      ON         CACHE STRING    "Whether to embed ROTPK in image and then verify against stored hash")
 set(TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES     ON         CACHE STRING    "Whether to allow individual key signing policies for the BL1 main image")
 
 set(RSE_DMA_ICS_CONFIG_PATH             ${CMAKE_CURRENT_LIST_DIR}/bl1/scripts/dma_config.yaml CACHE FILEPATH "Path to DMA ICS config")

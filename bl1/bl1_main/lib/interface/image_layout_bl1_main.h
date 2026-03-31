@@ -48,13 +48,11 @@ __PACKED_STRUCT tfm_bl1_image_version_t {
 
 /** \brief Signature record stored in the authenticated image header. */
 __PACKED_STRUCT tfm_bl1_image_signature_t {
-#ifdef TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE
     uint8_t rotpk[TFM_BL1_MAIN_ROTPK_MAX_SIZE]; /*!< Embedded ROTPK material or
                                                   hash, depending on
                                                   configuration. */
     uint32_t rotpk_len; /*!< Length in bytes of the embedded ROTPK
                              material. */
-#endif
     uint8_t sig[TFM_BL1_MAIN_SIG_MAX_SIZE]; /*!< Signature bytes covering the
                                               protected image values. */
     uint32_t sig_len; /*!< Length in bytes of the signature stored in

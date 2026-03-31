@@ -24,12 +24,8 @@
 #error "MCUBOOT_HW_KEY requires RSE_OTP_DM_ROTPK_IS_HASH_NOT_KEY"
 #endif
 
-#if defined(RSE_OTP_CM_ROTPK_IS_HASH_NOT_KEY) != defined(TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE)
-#error "RSE_OTP_CM_ROTPK_IS_HASH_NOT_KEY requires TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE"
-#endif
-
-#if defined(RSE_OTP_DM_ROTPK_IS_HASH_NOT_KEY) != defined(TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE)
-#error "RSE_OTP_DM_ROTPK_IS_HASH_NOT_KEY requires TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE"
+#if defined(RSE_OTP_CM_ROTPK_IS_HASH_NOT_KEY) != defined(RSE_OTP_DM_ROTPK_IS_HASH_NOT_KEY)
+#error "CM and DM ROTPK OTP layouts must agree on storing hashes versus full keys"
 #endif
 
 #if defined(RSE_OTP_HAS_SOC_AREA) && defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)

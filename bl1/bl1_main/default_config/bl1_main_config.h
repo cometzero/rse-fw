@@ -35,7 +35,6 @@
 #endif
 
 /* These are defined by the build system, change them there */
-/* #define TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE */
 /* #define TFM_BL1_MAIN_IMAGE_ENCRYPTION */
 /* #define TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES */
 /* #define TFM_BL1_MAIN_IMAGE_BINDING */

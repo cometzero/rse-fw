@@ -236,14 +236,12 @@ static fih_ret validate_image_signature(bl1_main_image_t *img,
 {
     FIH_DECLARE(fih_rc, FIH_FAILURE);
     uint8_t rotpk[TFM_BL1_MAIN_ROTPK_MAX_SIZE];
-    uint8_t *p_rotpk = rotpk;
+    uint8_t *p_rotpk;
     size_t rotpk_size;
-#if defined(TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE) || defined(TFM_MEASURED_BOOT_API)
     uint8_t rotpk_hash[TFM_BL1_MAIN_ROTPK_HASH_MAX_SIZE];
     enum tfm_bl1_hash_alg_t key_hash_alg;
-#endif /* TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE || TFM_MEASURED_BOOT_API */
     enum tfm_bl1_key_type_t key_type;
-    size_t dummy;
+    size_t rotpk_hash_size;
     psa_status_t status;
 
     if (sig->sig_len > sizeof(sig->sig)) {
@@ -259,7 +257,6 @@ static fih_ret validate_image_signature(bl1_main_image_t *img,
         FIH_RET(fih_rc);
     }
 
-#if defined(TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE) || defined(TFM_MEASURED_BOOT_API)
 #if defined(TFM_BL1_ENABLE_SHA256) && defined(TFM_BL1_ENABLE_SHA384)
     FIH_CALL(bl1_otp_get_key_hash_alg, fih_rc, key_id, &key_hash_alg);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
@@ -273,9 +270,7 @@ static fih_ret validate_image_signature(bl1_main_image_t *img,
 #else
     #error No TFM_BL1_MAIN ROTPK hash algorithms enabled
 #endif /* defined(TFM_BL1_ENABLE_SHA256) && defined(TFM_BL1_ENABLE_SHA384) */
-#endif /* defined(TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE) || defined(TFM_MEASURED_BOOT_API) */
 
-#ifdef TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE
     assert(rotpk_size <= TFM_BL1_MAIN_ROTPK_HASH_MAX_SIZE);
 
     if (sig->rotpk_len > sizeof(sig->rotpk)) {
@@ -285,7 +280,7 @@ static fih_ret validate_image_signature(bl1_main_image_t *img,
 
     status = psa_hash_compute((psa_algorithm_t)key_hash_alg,
                                sig->rotpk, sig->rotpk_len,
-                               rotpk_hash, sizeof(rotpk_hash), &dummy);
+                               rotpk_hash, sizeof(rotpk_hash), &rotpk_hash_size);
     if (status != PSA_SUCCESS) {
         ERROR("Hash function failure\n");
         FIH_RET(fih_ret_encode_zero_equality(status));
@@ -298,7 +293,6 @@ static fih_ret validate_image_signature(bl1_main_image_t *img,
 
     p_rotpk = sig->rotpk;
     rotpk_size = sig->rotpk_len;
-#endif /* TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE */
 
 #if defined(TFM_BL1_MAIN_ENABLE_ECDSA) && defined(TFM_BL1_MAIN_ENABLE_LMS) && defined(TFM_BL1_MAIN_ENABLE_MLDSA)
     FIH_CALL(bl1_otp_get_key_type, fih_rc, key_id, &key_type);
@@ -368,16 +362,7 @@ static fih_ret validate_image_signature(bl1_main_image_t *img,
     /* At this point there is a valid and decrypted BL2 image in the RAM at
      * address BL2_IMAGE_START.
      */
-#if !defined(TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE)
-    status = psa_hash_compute((psa_algorithm_t)key_hash_alg,
-                               p_rotpk, rotpk_size,
-                               rotpk_hash, sizeof(rotpk_hash),
-                               NULL);
-    if (status != PSA_SUCCESS) {
-        FIH_RET(fih_ret_encode_zero_equality(status));
-    }
-#endif
-    FIH_CALL(add_signer_measurement, fih_rc, rotpk_hash, sizeof(rotpk_hash));
+    FIH_CALL(add_signer_measurement, fih_rc, rotpk_hash, rotpk_hash_size);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
         FIH_RET(fih_rc);
     }
