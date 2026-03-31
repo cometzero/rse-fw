@@ -1,0 +1,55 @@
+#-------------------------------------------------------------------------------
+# Copyright (c) 2020-2025, Arm Limited. All rights reserved.
+#
+# SPDX-License-Identifier: BSD-3-Clause
+#
+#-------------------------------------------------------------------------------
+
+if(NOT TEST_S_ATTESTATION)
+    return()
+endif()
+
+add_library(tfm_test_suite_attestation_s STATIC EXCLUDE_FROM_ALL)
+
+target_sources(tfm_test_suite_attestation_s
+    PRIVATE
+        ../attest_token_test.c
+        ../attest_token_decode_common.c
+        ../ext/qcbor_util/qcbor_util.c
+        $<$<BOOL:${SYMMETRIC_INITIAL_ATTESTATION}>:../attest_token_decode_symmetric.c>
+        $<$<BOOL:${SYMMETRIC_INITIAL_ATTESTATION}>:attest_symmetric_s_interface_testsuite.c>
+        $<$<NOT:$<BOOL:${SYMMETRIC_INITIAL_ATTESTATION}>>:../attest_token_decode_asymmetric.c>
+        $<$<NOT:$<BOOL:${SYMMETRIC_INITIAL_ATTESTATION}>>:attest_asymmetric_s_interface_testsuite.c>
+)
+
+target_include_directories(tfm_test_suite_attestation_s
+    PUBLIC
+        .
+        ../ext/qcbor_util
+    PRIVATE
+        ..
+)
+
+target_compile_definitions(tfm_test_suite_attestation_s
+    PRIVATE
+        $<$<BOOL:${SYMMETRIC_INITIAL_ATTESTATION}>:SYMMETRIC_INITIAL_ATTESTATION>
+        $<$<BOOL:${DUMP_TOKEN}>:DUMP_TOKEN>
+    INTERFACE
+        TEST_S_ATTESTATION
+)
+
+target_link_libraries(tfm_test_suite_attestation_s
+    PRIVATE
+        qcbor
+        tfm_t_cose_s
+        tfm_test_framework_s
+        tfm_attestation_defs
+        tfm_boot_status
+        platform_s
+        psa_crypto_config
+)
+
+target_link_libraries(tfm_s_tests
+    PRIVATE
+        tfm_test_suite_attestation_s
+)
