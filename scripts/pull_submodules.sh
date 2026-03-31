@@ -21,6 +21,7 @@ if [ ! -f "${GITMODULES_FILE}" ]; then
 fi
 
 set_default SUBMODULE_STATUS "$(git -C ${SOURCE_DIR} submodule status)"
+set_default SUBMODULE_FETCH_DEPTH 10
 
 git_with_rewrite() {
     # Wraps `git clone` so SSH-style GitLab URLs are rewritten to HTTPS with CI_JOB_TOKEN.
@@ -92,8 +93,8 @@ while IFS= read -r line; do
                   sed -E 's#/\./#/#g; :a; s#([^:]/)[^/]+/\.\./#\1#g; ta')
         fi
 
-        git_with_rewrite -C "${SOURCE_DIR}" clone --filter=blob:none -- "$url" "$path_rel"
-        git_with_rewrite -C "${SOURCE_DIR}/${path_rel}" fetch --depth=1 origin "${version}"
+        git_with_rewrite -C "${SOURCE_DIR}" clone --depth=1 -- "$url" "$path_rel"
+        git_with_rewrite -C "${SOURCE_DIR}/${path_rel}" fetch --depth="${SUBMODULE_FETCH_DEPTH}" origin "${version}"
         git_with_rewrite -C "${SOURCE_DIR}/${path_rel}" checkout --detach "${version}"
         git_with_rewrite -C "${SOURCE_DIR}/${path_rel}" submodule update --init --recursive
     fi
