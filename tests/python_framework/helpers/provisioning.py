@@ -20,7 +20,6 @@ from tfm_tools.crypto_conversion_utils import convert_hash_define
 
 from . import keys as key_helpers
 
-
 @dataclass
 class ProvisioningMessage:
     kind: str
@@ -391,56 +390,45 @@ def get_blob_sign_and_encrypt_kwargs(cmake_cache: dict[str, str], encryption_key
     return kwargs
 
 
-def resign_blob(
+def sign_blob(
     blob,
-    provisioning_message_config: Provisioning_message_config,
-    encryption_key: bytes,
-    sign_and_encrypt_kwargs: dict,
+    signing_key: str,
+    encryption_key: bytes | None = None,
+    *,
     source_encryption_key: bytes | None = None,
 ):
-    if isinstance(blob, bytes):
-        blob = load_provisioning_blob(blob, provisioning_message_config)
+    from .. import framework
 
-    tp_mode = _extract_blob_purpose_field(
-        provisioning_message_config,
-        blob.blob.header.purpose.get_value(),
-        "RSE_PROVISIONING_AUTH_MSG_PURPOSE_TP_MODE",
-        "rse_provisioning_auth_msg_required_tp_mode_config_t",
-    )
-    return retarget_and_resign_blob(
-        blob,
-        provisioning_message_config,
-        encryption_key,
-        sign_and_encrypt_kwargs,
-        tp_mode,
-        source_encryption_key=source_encryption_key,
-    )
+    args = framework.get_args()
+    provisioning_message_config = args.provisioning_message_config
+    cmake_cache = args.provisioning_cmake_cache
 
-
-def retarget_and_resign_blob(
-    blob,
-    provisioning_message_config: Provisioning_message_config,
-    encryption_key: bytes,
-    sign_and_encrypt_kwargs: dict,
-    tp_mode,
-    source_encryption_key: bytes | None = None,
-):
     if isinstance(blob, bytes):
         blob = load_provisioning_blob(blob, provisioning_message_config)
 
     blob_header = blob.blob.header
-    purpose = blob_header.purpose.get_value()
     metadata = blob_header.metadata.get_value()
+    purpose = blob_header.purpose.get_value()
     code, data, secret_values = _split_blob_payload(blob, blob_header)
     code_data_decryption, secret_values_decryption = _extract_details(metadata, provisioning_message_config)
     decrypt_key = encryption_key if source_encryption_key is None else source_encryption_key
 
+    sign_and_encrypt_kwargs = get_blob_sign_and_encrypt_kwargs(
+        cmake_cache,
+        encryption_key,
+        sign_key=signing_key,
+    )
+
     if code_data_decryption == provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_CODE_DATA_DECRYPTION_AES.get_value():
+        if decrypt_key is None:
+            raise ValueError("An encryption key is required to re-sign an encrypted provisioning blob")
         plaintext = _decrypt_aes_ctr(code + data, decrypt_key, blob_header.iv.to_bytes())
         code = plaintext[:len(code)]
         data = plaintext[len(code):]
 
     if secret_values_decryption == provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_SECRET_VALUES_DECRYPTION_AES.get_value():
+        if decrypt_key is None:
+            raise ValueError("An encryption key is required to re-sign an encrypted provisioning blob")
         secret_values = _decrypt_aes_ctr(secret_values, decrypt_key, blob_header.iv.to_bytes())
 
     blob_type = _extract_blob_purpose_field(
@@ -481,6 +469,15 @@ def retarget_and_resign_blob(
         "rse_provisioning_auth_msg_secret_values_decryption_config_t",
     )
     sign_key_cm_rotpk = _extract_sign_key_cm_rotpk_idx(provisioning_message_config, metadata)
+    tp_mode = _extract_blob_purpose_field(
+        provisioning_message_config,
+        purpose,
+        "RSE_PROVISIONING_AUTH_MSG_PURPOSE_TP_MODE",
+        "rse_provisioning_auth_msg_required_tp_mode_config_t",
+    )
+    soc_uid = blob_header.soc_uid.to_bytes()
+    if not any(soc_uid):
+        soc_uid = None
 
     rebuilt_blob = provisioning_message_module.create_blob_message(
         provisioning_message_config=provisioning_message_config,
@@ -491,6 +488,7 @@ def retarget_and_resign_blob(
         signature_config=signature_config,
         non_rom_pk_config=non_rom_pk_config,
         sign_key_cm_rotpk=sign_key_cm_rotpk,
+        soc_uid=soc_uid,
         version=blob_header.version.get_value(),
         code=code,
         data=data,

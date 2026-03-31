@@ -8,6 +8,7 @@
 import logging
 import socket
 import sys
+import threading
 import time
 from datetime import timedelta
 from enum import IntEnum,Enum
@@ -44,6 +45,10 @@ class Backend:
     IRIS_PORT_TIMEOUT_SECONDS = 10
     IRIS_PORT_POLL_INTERVAL_SECONDS = 0.1
 
+    def __init__(self):
+        self._iris_lock = threading.Lock()
+        self._cached_is_running = False
+
     def get_env(self, start_paused : bool, args = None) -> dict[str, str]:
         env = {"IRIS": "1"}
         if start_paused:
@@ -77,6 +82,11 @@ class Backend:
             rse_target = sorted(rse_targets)
             logger.warn("Multiple RSE targets detected, using {} (override using --iris_rse_component_string=<{}>".format(rse_targets[0], rse_targets))
 
+        # AsyncModel.run(False) waits for _run_event, which is set from the
+        # simulation-time callback after iterating self.get_cpus(). Populate the
+        # CPU cache now to avoid re-entering IRIS from the receive thread.
+        self.model.get_cpus()
+
         self.rse_target_name = rse_targets[0]
         self.rse_target = self.model.get_target(self.rse_target_name + ".cpu")
         self._program_memory_space = self._get_program_memory_space(self.rse_target)
@@ -93,7 +103,8 @@ class Backend:
         if not hasattr(self, "model"):
             return
 
-        self.model.release(True)
+        with self._iris_lock:
+            self.model.release(True)
 
     def _get_component_target(self, component: str) -> iris.debug.Target:
         component_target_override = {
@@ -113,22 +124,36 @@ class Backend:
         }
         return (component_reg_prefix[component] if component in component_reg_prefix else "") + register
 
-    def read_register(self, component: str, register: str) -> int:
+    def _read_register_unlocked(self, component: str, register: str) -> int:
         component_target = self._get_component_target(component)
         value = component_target.read_register(self._prefix_register(component, register))
         logger.debug("Read {} from register {}".format(hex(value), register))
         return value
 
+    def _halt_execution_unlocked(self):
+        self.rse_target.set_execution_state(False)
+        self._cached_is_running = False
+
+    def _is_executing_unlocked(self) -> bool:
+        self._cached_is_running = self.rse_target.is_running
+        return self._cached_is_running
+
+    def read_register(self, component: str, register: str) -> int:
+        with self._iris_lock:
+            return self._read_register_unlocked(component, register)
+
     def write_register(self, component: str, register: str, value: int):
-        component_target = self._get_component_target(component)
-        logger.debug("Writing {} to register {}".format(hex(value), register))
-        was_running = self.is_executing()
-        self.halt_execution()
-        component_target.write_register(self._prefix_register(component, register), value)
-        new_value = self.read_register(component, register)
-        if (new_value != value) and (component, register) not in IGNORED_REGISTER_WRITEBACK_WARNINGS:
-            logger.warning("Value of {} is {}, not {} as expected (write ignored?)".format(register, hex(new_value), hex(value)))
-        self.rse_target.set_execution_state(was_running)
+        with self._iris_lock:
+            component_target = self._get_component_target(component)
+            logger.debug("Writing {} to register {}".format(hex(value), register))
+            was_running = self._is_executing_unlocked()
+            self._halt_execution_unlocked()
+            component_target.write_register(self._prefix_register(component, register), value)
+            new_value = self._read_register_unlocked(component, register)
+            if (new_value != value) and (component, register) not in IGNORED_REGISTER_WRITEBACK_WARNINGS:
+                logger.warning("Value of {} is {}, not {} as expected (write ignored?)".format(register, hex(new_value), hex(value)))
+            self.rse_target.set_execution_state(was_running)
+            self._cached_is_running = was_running
 
     def _aligned_iterator(self, b: bytes, addr: int, allowed_alignments=(4, 2, 1)):
         i = 0
@@ -157,8 +182,7 @@ class Backend:
 
         return self.rse_target, address
 
-
-    def read_memory(self, address: int, size: int) -> bytes:
+    def _read_memory_unlocked(self, address: int, size: int) -> bytes:
         value = b""
         for _, a, s, c in self._aligned_iterator(bytes(size), address):
             memory_target, target_address = self._memory_target_and_address(a)
@@ -166,61 +190,73 @@ class Backend:
         logger.debug("Read {} bytes from {} : {}".format(size, address, value.hex()))
         return value
 
+
+    def read_memory(self, address: int, size: int) -> bytes:
+        with self._iris_lock:
+            return self._read_memory_unlocked(address, size)
+
     def write_memory(self, address: int, value: bytes):
-        logger.debug("Writing {} bytes to {} : {}".format(len(value), address, value.hex()))
-        for b, a, s, c in self._aligned_iterator(value, address):
-            memory_target, target_address = self._memory_target_and_address(a)
-            was_running = self.is_executing()
-            self.halt_execution()
-            memory_target.write_memory(target_address, bytearray(b), size=s, count=c);
-            new_b = memory_target.read_memory(target_address, size=s, count=c)
-            if new_b != b:
-                logger.warn("Value of {} is {}, not {} as expected (write ignored?)".format(a, new_b.hex(), b.hex()))
-            self.rse_target.set_execution_state(was_running)
+        with self._iris_lock:
+            logger.debug("Writing {} bytes to {} : {}".format(len(value), address, value.hex()))
+            for b, a, s, c in self._aligned_iterator(value, address):
+                memory_target, target_address = self._memory_target_and_address(a)
+                was_running = self._is_executing_unlocked()
+                self._halt_execution_unlocked()
+                memory_target.write_memory(target_address, bytearray(b), size=s, count=c);
+                new_b = memory_target.read_memory(target_address, size=s, count=c)
+                if new_b != b:
+                    logger.warn("Value of {} is {}, not {} as expected (write ignored?)".format(a, new_b.hex(), b.hex()))
+                self.rse_target.set_execution_state(was_running)
+                self._cached_is_running = was_running
 
     def trigger_interrupt(self, interrupt: IntEnum):
-        ispr_name = "NVIC_ISPR{}".format(interrupt.value // 32)
-        reg = self.rse_target.read_register(ispr_name)
-        print(reg)
-        reg |= 1 << (interrupt.value % 32)
-        print(hex(reg))
-        self.rse_target.write_register(ispr_name, reg)
-        print(hex(self.rse_target.read_register(ispr_name)))
+        with self._iris_lock:
+            ispr_name = "NVIC_ISPR{}".format(interrupt.value // 32)
+            reg = self.rse_target.read_register(ispr_name)
+            print(reg)
+            reg |= 1 << (interrupt.value % 32)
+            print(hex(reg))
+            self.rse_target.write_register(ispr_name, reg)
+            print(hex(self.rse_target.read_register(ispr_name)))
 
     def trigger_reset(self, reset_type: Enum) -> None:
-        was_running = self.rse_target.get_execution_state()
-        self.model.stop()
+        with self._iris_lock:
+            was_running = self.rse_target.get_execution_state()
+            self.model.stop()
+            self._cached_is_running = False
 
-        if reset_type.value == "cold":
-            # Mirror tfm_hal_system_reset(): write SWRESETREQ and optional
-            # syndrome bits directly to the sysctrl SWRESET register. This
-            # register self-clears when reset fires, so readback is not useful.
-            swreset_value = SYSCTRL_SWRESET_SWRESETREQ_MASK
-            self.rse_target.write_memory(
-                RSE_SYSCTRL_BASE_S + SYSCTRL_SWRESET_OFFSET,
-                bytearray(swreset_value.to_bytes(4, "little")),
-                size=4,
-                count=1,
-            )
-            if was_running:
-                self.model.run(False)
-            return
+            if reset_type.value == "cold":
+                # Mirror tfm_hal_system_reset(): write SWRESETREQ and optional
+                # syndrome bits directly to the sysctrl SWRESET register. This
+                # register self-clears when reset fires, so readback is not useful.
+                swreset_value = SYSCTRL_SWRESET_SWRESETREQ_MASK
+                self.rse_target.write_memory(
+                    RSE_SYSCTRL_BASE_S + SYSCTRL_SWRESET_OFFSET,
+                    bytearray(swreset_value.to_bytes(4, "little")),
+                    size=4,
+                    count=1,
+                )
+                if was_running:
+                    self.model.run(False)
+                    self._cached_is_running = True
+                return
 
-        if reset_type.value == "por":
-            # Fixme some of the FVP registers don't reset
-            raise NotImplementedError("IRIS POR reset is not implemented")
-            self.model.reset()
-            if was_running:
-                self.model.run(False)
-            return
+            if reset_type.value == "por":
+                # Fixme some of the FVP registers don't reset
+                raise NotImplementedError("IRIS POR reset is not implemented")
+                self.model.reset()
+                if was_running:
+                    self.model.run(False)
+                return
 
-        if reset_type.value == "warm":
-            self.write_register("cpu", "AIRCR_S", 0x05FA0004)
-            if was_running:
-                self.model.run(False)
-            return
+            if reset_type.value == "warm":
+                self.rse_target.write_register("AIRCR_S", 0x05FA0004)
+                if was_running:
+                    self.model.run(False)
+                    self._cached_is_running = True
+                return
 
-        raise ValueError(f"Unknown reset type: {reset_type}")
+            raise ValueError(f"Unknown reset type: {reset_type}")
 
     def breakpoint(self, pc_addr: int):
         with self._iris_lock:
@@ -234,11 +270,13 @@ class Backend:
             return self.rse_target.add_bpt_program(pc_addr)
 
     def register_watchpoint(self, component: str, register: str, on_read : bool = True, on_write : bool = True):
-        return self._get_component_target(component).add_bpt_reg(self._prefix_register(component, register),
-                                                                 on_read=on_read, on_write=on_write)
+        with self._iris_lock:
+            return self._get_component_target(component).add_bpt_reg(self._prefix_register(component, register),
+                                                                     on_read=on_read, on_write=on_write)
 
     def memory_watchpoint(self, address: int, size: int, on_read : bool = True, on_write : bool = True):
-        return self.rse_target.add_bpt_mem(address, on_read=on_read, on_write=on_write)
+        with self._iris_lock:
+            return self.rse_target.add_bpt_mem(address, on_read=on_read, on_write=on_write)
 
     def remove_breakpoint(self, break_point):
         with self._iris_lock:
@@ -246,15 +284,18 @@ class Backend:
                 self.rse_target.remove_bpt(break_point.number)
 
     def halt_execution(self):
-        self.rse_target.set_execution_state(False)
+        with self._iris_lock:
+            self._halt_execution_unlocked()
 
     def is_executing(self) -> bool:
-        return self.rse_target.is_running
+        if not self._iris_lock.acquire(blocking=False):
+            return self._cached_is_running
+        try:
+            return self._is_executing_unlocked()
+        finally:
+            self._iris_lock.release()
 
     def continue_execution(self, block_until_breakpoint : bool):
-<<<<<<< HEAD
-        return self.model.run(block_until_breakpoint)
-=======
         with self._iris_lock:
             self.model.run(False)
             self._cached_is_running = True

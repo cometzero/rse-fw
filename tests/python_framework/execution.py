@@ -97,6 +97,10 @@ def set_use_gdb_script(enabled: bool):
     use_gdb_script = enabled
 
 
+def is_using_gdb_script() -> bool:
+    return use_gdb_script
+
+
 def set_execution_timeout(execution_context: ExecutionContext, timeout: timedelta):
     execution_context.timeout_remaining = timeout
     execution_context.last_timeout_update = datetime.now()
@@ -125,7 +129,7 @@ def _update_timeout_budget(execution_context: ExecutionContext) -> bool:
 
 
 def start_execution(state: BeforeState,
-                    start_paused : bool = False,
+                    start_paused : bool = True,
                     probe_args = None,
                     timeout: timedelta = timedelta(minutes=10)) -> ExecutionContext:
     global execution_started

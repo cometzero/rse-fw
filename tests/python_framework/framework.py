@@ -135,6 +135,17 @@ def get_probe():
 def get_args():
     return parsed_args
 
+
+def release_target_execution():
+    if execution.is_using_gdb_script():
+        return
+
+    probe = get_probe()
+    if probe is None or probe.is_executing():
+        return
+
+    probe.continue_execution(False)
+
 start_states : dict[LCSState, BeforeState] = {
 }
 parsed_args = None

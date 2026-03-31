@@ -52,6 +52,15 @@ def _set_zero_count(field, data: bytes):
     field.set_value(_count_zero_bits(data))
 
 
+def _pack_zero_bit_counts(*values: int) -> int:
+    packed = 0
+
+    for index, value in enumerate(values):
+        packed |= (value & 0xFF) << (index * 8)
+
+    return packed
+
+
 def _shannon_entropy(data: bytes) -> float:
     if not data:
         return 0.0
@@ -249,6 +258,29 @@ def _format_field_value(field) -> str:
     return field.to_bytes().hex()
 
 
+def _is_incrementing_ones_bit_counter(data: bytes) -> bool:
+    value = int.from_bytes(data, "little")
+    return value == 0 or (value & (value + 1)) == 0
+
+
+def _is_nv_counter_field_path(path: str) -> bool:
+    field_name = path.rsplit(".", 1)[-1]
+
+    if field_name.endswith("zero_count"):
+        return False
+
+    return (
+        field_name in {
+            "krtl_usage_counter",
+            "lft_counter",
+            "cm_reprovisioning",
+            "cm_rotpk_revocation",
+            "dm_rotpk_revocation",
+        }
+        or field_name.startswith("security_version_counters_bank_")
+    )
+
+
 def _source_lcs_for_validation(lcs: LCS) -> tuple[LCS, ...]:
     if lcs == LCS.LCM_LCS_RMA:
         return (LCS.LCM_LCS_CM, LCS.LCM_LCS_DM, LCS.LCM_LCS_SE)
@@ -274,6 +306,15 @@ def _source_reference_states_for_validation(lcs: LCS, tp_mode: TP_MODE) -> list[
 
 def _device_specific_field_paths_for_lcs(otp_state: OTP_config, lcs: LCS) -> set[str]:
     paths = set()
+
+    paths.update(
+        {
+            # The LCM HW does not read these back as ordinary OTP state after
+            # lifecycle-transition trigger writes.
+            "header.lcm_hardware_area.cm_config_1",
+            "header.lcm_hardware_area.dm_config",
+        }
+    )
 
     if lcs in (LCS.LCM_LCS_DM, LCS.LCM_LCS_SE):
         paths.update(
@@ -514,6 +555,14 @@ def _otp_state_validation_errors_against_reference(
             errors.append(f"{path}: missing from reference state")
             continue
 
+        if _is_nv_counter_field_path(path):
+            if not _is_incrementing_ones_bit_counter(actual_field.to_bytes()):
+                errors.append(
+                    f"{path}: expected a valid OTP bit-counter encoding, "
+                    f"got {_format_field_value(actual_field)}"
+                )
+            continue
+
         if actual_field.to_bytes() != expected_field.to_bytes():
             errors.append(
                 f"{path}: expected {_format_field_value(expected_field)}, "
@@ -550,6 +599,14 @@ def _update_cm_transition_zero_counts(otp_state: OTP_config):
         _set_zero_count(otp_state.header.dm_area_info_zero_count, otp_state.header.dm_area_info.to_bytes())
         _set_zero_count(otp_state.header.dynamic_area_info_zero_count, otp_state.header.dynamic_area_info.to_bytes())
 
+    otp_state.header.lcm_hardware_area.cm_config_1.set_value(
+        _pack_zero_bit_counts(
+            _count_zero_bits(otp_state.header.lcm_hardware_area.huk.to_bytes()),
+            _count_zero_bits(otp_state.header.lcm_hardware_area.guk.to_bytes()),
+            _count_zero_bits(otp_state.header.lcm_hardware_area.kp_cm.to_bytes()),
+            _count_zero_bits(otp_state.header.lcm_hardware_area.kce_cm.to_bytes()),
+        )
+    )
     cm_config_2 = otp_state.header.lcm_hardware_area.cm_config_2.get_value()
     cm_config_2 &= 0x00FFFF00
     cm_config_2 |= _count_zero_bits(otp_state.header.lcm_hardware_area.rotpk.to_bytes()) & 0xFF
@@ -564,6 +621,12 @@ def _update_dm_transition_zero_counts(otp_state: OTP_config):
 
     _set_zero_count(otp_state.dm.zero_count, _dm_zero_count_data(otp_state))
     _set_zero_count(otp_state.dm.rotpk_areas[0].zero_count, otp_state.dm.rotpk_areas[0].to_bytes()[4:])
+    otp_state.header.lcm_hardware_area.dm_config.set_value(
+        _pack_zero_bit_counts(
+            _count_zero_bits(otp_state.header.lcm_hardware_area.kp_dm.to_bytes()),
+            _count_zero_bits(otp_state.header.lcm_hardware_area.kce_dm.to_bytes()),
+        )
+    )
 
 
 def apply_provisioning_message(otp_state: OTP_config, provisioning_message: ProvisioningMessage) -> OTP_config:
@@ -761,6 +824,24 @@ def describe_otp_state_validation_errors(otp_state: OTP_config, lcs: LCS, tp_mod
 
 def is_otp_valid_for_state(otp_state: OTP_config, lcs: LCS, tp_mode: TP_MODE) -> bool:
     return not get_otp_state_validation_errors(otp_state, lcs, tp_mode)
+
+
+def describe_before_state(otp_state: OTP_config) -> str:
+    lcm = otp_state.header.lcm_hardware_area
+
+    return (
+        f"tp_mode_config=0x{lcm.tp_mode_config.get_value():08x}, "
+        f"cm_config_1=0x{lcm.cm_config_1.get_value():08x}, "
+        f"cm_config_2=0x{lcm.cm_config_2.get_value():08x}, "
+        f"dm_config=0x{lcm.dm_config.get_value():08x}, "
+        f"cm_rma_flag=0x{lcm.cm_rma_flag.get_value():08x}, "
+        f"dm_rma_flag=0x{lcm.dm_rma_flag.get_value():08x}, "
+        f"lcm_rotpk_nonzero={int(any(lcm.rotpk.to_bytes()))}, "
+        f"cm_area_info=0x{otp_state.header.cm_area_info.raw_data.get_value():08x}, "
+        f"bl1_patch_area_info=0x{otp_state.header.bl1_patch_area_info.raw_data.get_value():08x}, "
+        f"dm_area_info=0x{otp_state.header.dm_area_info.raw_data.get_value():08x}, "
+        f"dynamic_area_info=0x{otp_state.header.dynamic_area_info.raw_data.get_value():08x}"
+    )
 
 
 script_description = """
