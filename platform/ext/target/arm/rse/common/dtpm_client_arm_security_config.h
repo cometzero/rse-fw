@@ -28,7 +28,7 @@ struct arm_rotpk_data {
 
 struct arm_otp_code {
     uint16_t algorithm_id;   /*!< Hash ID (TPM_ALG_ID) implying the size of the digest */
-    uint8_t otp_code_digest[PSA_HASH_LENGTH(MEASURED_BOOT_HASH_ALG)]; /*!< BL1_2 hash read from
+    uint8_t otp_code_digest[PSA_HASH_LENGTH(MEASURED_BOOT_HASH_ALG)]; /*!< BL1_main hash read from
                                                                        *   OTP
                                                                        */
 };

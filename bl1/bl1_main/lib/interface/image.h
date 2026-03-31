@@ -80,7 +80,7 @@ fih_ret bl1_main_get_image_soc_unique_id(uint32_t image_id,
  *
  * @return The active image index in fih_init type
  */
-fih_int bl1_2_select_image(void);
+fih_int bl1_main_select_image(void);
 
 /**
  * @brief Rolls back to the previous BL2 image
@@ -90,7 +90,7 @@ fih_int bl1_2_select_image(void);
  *
  * @return The image index in fih_init type
  */
-fih_int bl1_2_rollback_image(void);
+fih_int bl1_main_rollback_image(void);
 
 #if defined(TFM_BL1_MAIN_IMAGE_BINDING)
 

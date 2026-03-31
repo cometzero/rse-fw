@@ -5,8 +5,8 @@
  *
  */
 
-#ifndef BL1_2_PQ_CRYPTO_H
-#define BL1_2_PQ_CRYPTO_H
+#ifndef __PQ_CRYPTO_H__
+#define __PQ_CRYPTO_H__
 
 #include <stddef.h>
 #include <stdint.h>
@@ -55,4 +55,4 @@ int pq_crypto_get_pub_key_hash(enum tfm_bl1_key_id_t key,
 }
 #endif
 
-#endif /* BL1_2_PQ_CRYPTO_H */
+#endif /* __PQ_CRYPTO_H__ */

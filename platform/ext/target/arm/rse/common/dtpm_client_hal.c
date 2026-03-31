@@ -128,7 +128,7 @@ static enum tfm_plat_err_t get_arm_otp_code(struct security_config *security_con
     struct arm_otp_code arm_otp_code;
 
     const char arm_otp_code_name[] = "ARM_OTP_CODE";
-    /* tfm_plat_otp_read() expects 32bit aligned buffer and we'll read the entire 48 bytes for bl1_2
+    /* tfm_plat_otp_read() expects 32bit aligned buffer and we'll read the entire 48 bytes for bl1_main
      * hash from the OTP.
      */
     uint8_t __ALIGNED(4) otp_read_buffer[PSA_HASH_LENGTH(PSA_ALG_SHA_384)];
@@ -161,7 +161,7 @@ static enum tfm_plat_err_t get_arm_otp_code(struct security_config *security_con
     memcpy(&security_config->security_config_data.name, arm_otp_code_name,
            security_config->security_config_data.name_length);
 
-    /* The size of bl1_2 image hash depends on MEASURED_BOOT_HASH_ALG  */
+    /* The size of bl1_main image hash depends on MEASURED_BOOT_HASH_ALG  */
     assert(sizeof(arm_otp_code.otp_code_digest) >= PSA_HASH_LENGTH(MEASURED_BOOT_HASH_ALG));
 
     memcpy(arm_otp_code.otp_code_digest, otp_read_buffer, PSA_HASH_LENGTH(MEASURED_BOOT_HASH_ALG));

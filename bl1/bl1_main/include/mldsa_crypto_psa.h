@@ -5,8 +5,8 @@
  *
  */
 
-#ifndef BL1_2_MLDSA_CRYPTO_H
-#define BL1_2_MLDSA_CRYPTO_H
+#ifndef __MLDSA_CRYPTO_PSA_H__
+#define __MLDSA_CRYPTO_PSA_H__
 
 #ifdef __cplusplus
 extern "C" {
@@ -36,4 +36,4 @@ fih_ret mldsa_crypto_verify(uint8_t *public_key, uint8_t *signature, size_t sig_
 }
 #endif
 
-#endif /* BL1_2_MLDSA_CRYPTO_H */
+#endif /* __MLDSA_CRYPTO_PSA_H__ */

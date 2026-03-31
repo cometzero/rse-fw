@@ -480,7 +480,7 @@ enum tfm_plat_err_t rse_setup_image_binding_key(void)
 {
     enum tfm_plat_err_t err;
     enum kmu_error_t kmu_err;
-    const uint8_t binding_key_label[] = "BL1_2_IMAGE_BINDING_KEY_DERIVATION";
+    const uint8_t binding_key_label[] = "BL1_MAIN_IMAGE_BINDING_KEY_DERIVATION";
     const boot_state_include_mask_t boot_state_config = RSE_BOOT_STATE_INCLUDE_NONE;
 
     err =  setup_key_from_derivation(KMU_HW_SLOT_HUK, NULL, binding_key_label,
