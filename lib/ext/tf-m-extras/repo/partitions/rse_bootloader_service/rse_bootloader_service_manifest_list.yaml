@@ -1,0 +1,20 @@
+#-------------------------------------------------------------------------------
+# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+#-------------------------------------------------------------------------------
+
+{
+  "manifest_list": [
+    {
+      "description": "TF-M RSE Bootloader Service",
+      "manifest": "tfm_rse_bootloader_service.yaml",
+      "output_path": "secure_fw/partitions/rse_bootloader_service",
+      "conditional": "TFM_PARTITION_RSE_BOOTLOADER_SERVICE",
+      "linker_pattern": {
+          "library_list": [
+            "*tfm_*partition_rse_bootloader_service.*"
+        ]
+      }
+    }
+  ]
+}
