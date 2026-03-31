@@ -9,6 +9,7 @@ import time
 
 import dcsu_protocol
 import test_framework.execution as execution_helpers
+import test_framework.probe as probe_module
 from test_framework.helpers import provisioning as provisioning_helpers
 
 
@@ -28,6 +29,14 @@ def generate_soc_uid() -> tuple[object, bytes | None]:
     status = dcsu_protocol.generate_soc_unique_id()
     if status != dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS:
         return status, None
+
+    probe = probe_module.get_probe()
+    if probe is not None:
+        # The deferred SoC UID generation response arrives after a reset. Issue
+        # a further cold reset so BL1 re-enters provisioning cleanly before the
+        # remaining SoC-ID commands are sent.
+        probe.trigger_reset(probe_module.ResetType.COLD)
+        dcsu_protocol.import_ready()
 
     # FIXME: On the FVP/IRIS path the OTP output image can lag behind a
     # successful DCSU generate_soc_unique_id response for several seconds.

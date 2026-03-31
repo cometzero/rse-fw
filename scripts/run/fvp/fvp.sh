@@ -175,7 +175,7 @@ prepare_rse_otp_image() {
     local otp_output_file="${OTP_OUTPUT_DIR}/${rse_prefix}"
 
     rm -rf "${otp_output_file}"
-    cp "${OTP_INPUT_FILE}" "${otp_output_file}"
+    cp "${OTP_FILE}" "${otp_output_file}"
     printf '%s\n' "${otp_output_file}"
 }
 
@@ -216,14 +216,14 @@ configure_one_rse() {
     fvp_add_param_if_exists "${rse_prefix}.VMADDRWIDTH" "${VMADDRWIDTH}"
 
     # OTP/NVM
-    if test -n "${OTP_INPUT_FILE:-}"; then
+    if test -n "${OTP_FILE:-}"; then
         otp_output_file="$(prepare_rse_otp_image "${rse_prefix}")"
         fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.raw_image"       "${otp_output_file}"
         fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.read_from_file"   "1"
         fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.use_image_file"   "1"
         # FIXME these occasionally cause OTP writes to be ignored
         fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.update_raw_image" "1"
-        echo "Using inital NVM image from $(realpath "${OTP_INPUT_FILE}")"
+        echo "Using inital NVM image from $(realpath "${OTP_FILE}")"
         echo "Output NVM image at $(realpath "${otp_output_file}")"
     else
         fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.use_image_file" "0"
@@ -243,6 +243,11 @@ configure_one_rse() {
         rse_test_sram_offset="$(get_rse_test_sram_offset)" || rse_test_sram_offset="0x400"
         fvp_add_data "${rse_prefix}.sram0" \
                      "${BUILD_DIR}/bin/rse_bl1_tests.bin@${rse_test_sram_offset}"
+    fi
+
+    if test -n "${PERSISTENT_DATA_FILE:-}" && test -n "${PERSISTENT_DATA_SRAM_TARGET:-}" && test -n "${PERSISTENT_DATA_SRAM_OFFSET:-}"; then
+        fvp_add_data "${rse_prefix}.${PERSISTENT_DATA_SRAM_TARGET}" \
+                     "${PERSISTENT_DATA_FILE}@${PERSISTENT_DATA_SRAM_OFFSET}"
     fi
 
     # Common RSE settings (per-instance)
@@ -266,9 +271,16 @@ configure_one_rse() {
     fvp_add_param_if_exists "socket0.board1.rse2rse_mhu0.NUM_CH"          "16"
 
     # Add per-instance bundles + always-needed args
-    if test -z ${NO_PROVISIONING_PRELOAD}
-    then
+    if test -z "${NO_PROVISIONING_PRELOAD:-}"; then
         FVP_ARGS="${FVP_ARGS} ${prov_bundles}"
+    fi
+
+    if test -z "${NO_PROVISIONING_PRELOAD:-}" || test -n "${PERSISTENT_DATA_FILE:-}"; then
+        fvp_add_param_if_exists "${rse_prefix}.RESET_SYNDROME_INIT_VAL"       "0x80000000"
+        fvp_add_param_if_exists "${rse_prefix}.otpw.GP_AON_0_INIT_VAL"        "0x80000000"
+        fvp_add_param_if_exists "${rse_prefix}.GP_AON_0_INIT_VAL"             "0x80000000"
+        fvp_add_param_if_exists "socket0.css0.sysctrl.otpw.GP_AON_0_INIT_VAL" "0x80000000"
+        fvp_add_param_if_exists "${rse_prefix}.GRETREG_RESET"                 "0x2"
     fi
 
     fvp_add_param_if_exists "${FLASHLOADER_COMPONENT}.fname" "${FLASH_IMAGE}"

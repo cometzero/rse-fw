@@ -1,0 +1,395 @@
+#!/usr/bin/env python3
+
+#-------------------------------------------------------------------------------
+# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+#-------------------------------------------------------------------------------
+
+import os
+import sys
+import types
+import logging
+
+from dataclasses import dataclass
+from datetime import timedelta
+
+TESTS_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), ".."))
+DCSU_DIR = os.path.join(TESTS_DIR, "dcsu")
+PYTHON_FRAMEWORK_DIR = os.path.join(TESTS_DIR, "python_framework")
+for path in [TESTS_DIR, DCSU_DIR]:
+    if path not in sys.path:
+        sys.path.append(path)
+
+if "test_framework" not in sys.modules:
+    test_framework_package = types.ModuleType("test_framework")
+    test_framework_package.__path__ = [PYTHON_FRAMEWORK_DIR]
+    sys.modules["test_framework"] = test_framework_package
+
+import dcsu_test_helpers
+import dcsu_protocol
+import test_framework.axf as axf_helpers
+import test_framework.execution as execution_helpers
+import test_framework.framework as framework
+import test_framework.probe as probe_module
+import test_framework.helpers.otp as otp_helpers
+import test_framework.helpers.provisioning as provisioning_helpers
+from test_framework.helpers.output_helpers import test_assert, test_passed
+
+from provisioning import provisioning_test_helpers
+
+logger = logging.getLogger(__name__)
+
+VALID_TP_MODE_STATES = [
+    framework.LCSState(framework.LCS.LCM_LCS_CM, framework.TP_MODE.LCM_TP_MODE_VIRGIN),
+]
+VALID_CM_PROVISIONING_STATES = [
+    framework.LCSState(framework.LCS.LCM_LCS_CM, framework.TP_MODE.LCM_TP_MODE_TCI),
+    framework.LCSState(framework.LCS.LCM_LCS_CM, framework.TP_MODE.LCM_TP_MODE_PCI),
+]
+
+LCM_BASE_S = 0x500A0000
+LCM_OTP_OFFSET = 0x1000
+LCM_TP_MODE_CONFIG_OFFSET = 0xE0
+LCM_TP_MODE_CONFIG_ADDR = LCM_BASE_S + LCM_OTP_OFFSET + LCM_TP_MODE_CONFIG_OFFSET
+
+@dataclass
+class TestState:
+    flash_state: bytes
+    otp_state: object | None = None
+    before_state_lcs: framework.LCS | None = None
+    before_state_tp_mode: framework.TP_MODE | None = None
+    target_tp_mode: framework.TP_MODE | None = None
+    bind_soc_uid: bool = False
+    soc_uid: bytes | None = None
+
+
+def _validate_otp_before_state(
+    expected_otp_state,
+    expected_lcs: framework.LCS,
+    expected_tp_mode: framework.TP_MODE,
+    stage_name: str,
+):
+    current_state = execution_helpers.get_current_state(execution_helpers.execution_ctx)
+    test_assert(
+        current_state.otp_state.to_bytes() == expected_otp_state.to_bytes(),
+        f"{stage_name}: live OTP before DCSU did not match "
+        f"{expected_lcs.name}/{expected_tp_mode.name} start state:"
+        f"{otp_helpers.describe_otp_state_validation_errors(current_state.otp_state, expected_lcs, expected_tp_mode)}",
+    )
+
+
+def set_tp_mode_with_probe(target_tp_mode: framework.TP_MODE):
+    probe = framework.get_probe()
+    test_assert(probe is not None, "Probe was not configured for TP-mode provisioning")
+    # FIXME: IRIS/FVP rejects writes to the LCM TP_MODE register with
+    # E_error_writing_resource, so program the backing OTP field directly
+    # until the model supports the register write path.
+    probe.write_memory(
+        LCM_TP_MODE_CONFIG_ADDR,
+        otp_helpers.lcm_tp_mode_register_value(target_tp_mode).to_bytes(4, "little"),
+    )
+
+
+def run_tp_mode_provisioning(test_state: TestState):
+    test_assert(test_state.target_tp_mode is not None, "Target TP mode was not configured")
+    set_tp_mode_with_probe(test_state.target_tp_mode)
+    probe = framework.get_probe()
+    test_assert(probe is not None, "Probe was not configured for TP-mode provisioning")
+    probe.trigger_reset(probe_module.ResetType.COLD)
+    status = dcsu_protocol.import_ready()
+    test_assert(status == 0, "TP-mode provisioning post-reset IMPORT_READY failed")
+    return test_passed()
+
+
+def validate_tp_mode_provisioning(
+    after_state: framework.AfterState,
+    test_state: TestState,
+):
+    test_assert(test_state.target_tp_mode is not None, "Target TP mode was not configured")
+    test_assert(
+        after_state.flash_state == test_state.flash_state,
+        f"Setting TP mode to {test_state.target_tp_mode.name} changed flash contents unexpectedly",
+    )
+    test_assert(
+        otp_helpers.is_otp_valid_for_state(
+            after_state.otp_state,
+            framework.LCS.LCM_LCS_CM,
+            test_state.target_tp_mode,
+        ),
+        "TP-mode provisioning OTP state did not match "
+        f"CM/{test_state.target_tp_mode.name} start state:"
+        f"{otp_helpers.describe_otp_state_validation_errors(after_state.otp_state, framework.LCS.LCM_LCS_CM, test_state.target_tp_mode)}",
+    )
+    return test_passed()
+
+
+def validate_cm_provisioning(
+    after_state: framework.AfterState,
+    test_state: TestState,
+):
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(
+        otp_helpers.is_otp_valid_for_state(
+            after_state.otp_state,
+            framework.LCS.LCM_LCS_DM,
+            test_state.before_state_tp_mode,
+        ),
+        "CM provisioning OTP state did not match "
+        f"DM/{test_state.before_state_tp_mode.name} start state:"
+        f"{otp_helpers.describe_otp_state_validation_errors(after_state.otp_state, framework.LCS.LCM_LCS_DM, test_state.before_state_tp_mode)}",
+    )
+    return test_passed()
+
+
+def validate_dm_provisioning(
+    after_state: framework.AfterState,
+    test_state: TestState,
+):
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(
+        otp_helpers.is_otp_valid_for_state(
+            after_state.otp_state,
+            framework.LCS.LCM_LCS_SE,
+            test_state.before_state_tp_mode,
+        ),
+        "DM provisioning OTP state did not match "
+        f"SE/{test_state.before_state_tp_mode.name} start state:"
+        f"{otp_helpers.describe_otp_state_validation_errors(after_state.otp_state, framework.LCS.LCM_LCS_SE, test_state.before_state_tp_mode)}",
+    )
+    return test_passed()
+
+
+def _setup_tp_mode_test(target_tp_mode: framework.TP_MODE):
+    def _setup(state: framework.BeforeState):
+        return state, TestState(
+            target_tp_mode=target_tp_mode,
+            flash_state=state.flash_state,
+        )
+
+    return _setup
+
+
+def _make_tp_mode_test(test_id: str, name: str, target_tp_mode: framework.TP_MODE):
+    return framework.Test(
+        id=test_id,
+        name=name,
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_TP_MODE_STATES,
+        setup_test=_setup_tp_mode_test(target_tp_mode),
+        companion_function=run_tp_mode_provisioning,
+        validate_final_state=validate_tp_mode_provisioning,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(minutes=2),
+    )
+
+
+def _setup_provisioning_shared_test(state: framework.BeforeState, bind_soc_uid: bool = False):
+    soc_uid = None
+    if bind_soc_uid:
+        soc_uid = provisioning_test_helpers.get_soc_uid_from_otp_state(state.otp_state)
+
+    return state, TestState(
+        flash_state=state.flash_state,
+        otp_state=state.otp_state,
+        before_state_lcs=state.lcs,
+        before_state_tp_mode=state.tp_mode,
+        bind_soc_uid=bind_soc_uid,
+        soc_uid=soc_uid,
+    )
+
+
+def setup_provisioning_suite():
+    framework.release_target_execution()
+    status = dcsu_protocol.import_ready()
+    test_assert(status == 0, "Provisioning TP-mode initial IMPORT_READY failed")
+    return test_passed()
+
+def setup_provisioning_dcsu_suite():
+    framework.release_target_execution()
+    status = dcsu_protocol.import_ready()
+    test_assert(status == 0, "Provisioning initial IMPORT_READY failed")
+    return test_passed()
+
+
+def run_cm_provisioning(test_state: TestState):
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+
+    _validate_otp_before_state(
+        test_state.otp_state,
+        framework.LCS.LCM_LCS_CM,
+        test_state.before_state_tp_mode,
+        "CM provisioning",
+    )
+
+    status, generated_soc_uid = dcsu_test_helpers.generate_soc_uid()
+    test_assert(
+        status == dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        f"Generate SoC UID failed with {status}",
+    )
+    test_assert(generated_soc_uid is not None and any(generated_soc_uid), "Generated SoC UID remained zero in OTP")
+
+    status = dcsu_test_helpers.write_soc_identity_fields(
+        otp_helpers.SOC_FAMILY_ID_DUMMY,
+        otp_helpers.IEEE_ECID_DUMMY,
+    )
+    test_assert(
+        status == dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        f"Write SoC identity fields failed with {status}",
+    )
+
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    blob = provisioning_test_helpers.get_cm_provisioning_blob(test_state.before_state_tp_mode)
+
+    if test_state.bind_soc_uid:
+        blob.blob.header.soc_uid.set_value_from_bytes(generated_soc_uid)
+        blob = provisioning_helpers.sign_blob(
+            blob,
+            provisioning_test_helpers.get_cm_provisioning_signing_key(),
+            provisioning_test_helpers.get_cm_provisioning_encryption_key(test_state.before_state_tp_mode),
+        )
+
+    status = dcsu_test_helpers.submit_blob(
+        blob,
+        "CM provisioning",
+    )
+    test_assert(
+        status == dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        f"CM provisioning blob submit failed with {status}",
+    )
+
+    status = dcsu_protocol.import_ready()
+    test_assert(status == 0, "CM provisioning post-completion IMPORT_READY failed")
+
+    current_state = execution_helpers.get_current_state(execution_helpers.execution_ctx)
+    status, cod_reply = provisioning_test_helpers.output_cod(current_state.otp_state)
+    test_assert(
+        status == dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        f"CM provisioning output_cod failed with {status}",
+    )
+    cod_errors = provisioning_helpers.validate_chip_output_data(
+        cod_reply,
+        current_state.otp_state,
+        framework.get_args().provisioning_cmake_cache,
+        test_state.before_state_tp_mode.name,
+    )
+    test_assert(
+        not cod_errors,
+        "CM provisioning COD output did not validate:\n" + "\n".join(cod_errors),
+    )
+
+    return test_passed()
+
+
+def run_dm_provisioning(test_state: TestState):
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+
+    _validate_otp_before_state(
+        test_state.otp_state,
+        framework.LCS.LCM_LCS_DM,
+        test_state.before_state_tp_mode,
+        "DM provisioning",
+    )
+
+    soc_uid = test_state.soc_uid if test_state.bind_soc_uid else None
+    if test_state.bind_soc_uid:
+        test_assert(soc_uid is not None, "SoC UID was not captured for personalized DM provisioning")
+
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    blob = provisioning_test_helpers.get_dm_provisioning_blob(test_state.before_state_tp_mode)
+
+    if test_state.bind_soc_uid:
+        blob.blob.header.soc_uid.set_value_from_bytes(soc_uid)
+        blob = provisioning_helpers.sign_blob(
+            blob,
+            provisioning_test_helpers.get_dm_provisioning_signing_key(),
+            provisioning_test_helpers.get_dm_provisioning_encryption_key(test_state.before_state_tp_mode),
+        )
+
+    status = dcsu_test_helpers.submit_blob(
+        blob,
+        "DM provisioning",
+    )
+    test_assert(
+        status == dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        f"DM provisioning blob submit failed with {status}",
+    )
+
+    return test_passed()
+
+
+def add_tests_to_suite():
+    framework.add_test_suite(
+        framework.TestSuite(
+            name="Provisioning TP Mode",
+            setup_function=setup_provisioning_suite,
+            tests=[
+                _make_tp_mode_test("RSE_TEST_PROVISIONING_0001", "Set TP mode to TCI", framework.TP_MODE.LCM_TP_MODE_TCI),
+                _make_tp_mode_test("RSE_TEST_PROVISIONING_0002", "Set TP mode to PCI", framework.TP_MODE.LCM_TP_MODE_PCI),
+            ],
+        )
+    )
+    framework.add_test_suite(
+        framework.TestSuite(
+            name="Provisioning",
+            setup_function=setup_provisioning_dcsu_suite,
+            setup_timeout=timedelta(seconds=30),
+            tests=[
+                framework.Test(
+                    id="RSE_TEST_PROVISIONING_0003",
+                    name="CM provisioning",
+                    is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+                    setup_test=_setup_provisioning_shared_test,
+                    companion_function=run_cm_provisioning,
+                    validate_final_state=validate_cm_provisioning,
+                    reset_on_success=True,
+                    reset_on_failure=True,
+                    timeout=timedelta(seconds=30),
+                ),
+                framework.Test(
+                    id="RSE_TEST_PROVISIONING_0004",
+                    name="CM provisioning with SoC UID binding",
+                    is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+                    setup_test=lambda state: _setup_provisioning_shared_test(state, bind_soc_uid=True),
+                    companion_function=run_cm_provisioning,
+                    validate_final_state=validate_cm_provisioning,
+                    reset_on_success=True,
+                    reset_on_failure=True,
+                    timeout=timedelta(seconds=30),
+                ),
+                framework.Test(
+                    id="RSE_TEST_PROVISIONING_0005",
+                    name="DM provisioning",
+                    is_lcs_state_valid=lambda lcs_state: lcs_state.lcs == framework.LCS.LCM_LCS_DM,
+                    setup_test=_setup_provisioning_shared_test,
+                    companion_function=run_dm_provisioning,
+                    validate_final_state=validate_dm_provisioning,
+                    reset_on_success=True,
+                    reset_on_failure=True,
+                    timeout=timedelta(seconds=30),
+                ),
+                framework.Test(
+                    id="RSE_TEST_PROVISIONING_0006",
+                    name="DM provisioning with SoC UID binding",
+                    is_lcs_state_valid=lambda lcs_state: lcs_state.lcs == framework.LCS.LCM_LCS_DM,
+                    setup_test=lambda state: _setup_provisioning_shared_test(state, bind_soc_uid=True),
+                    companion_function=run_dm_provisioning,
+                    validate_final_state=validate_dm_provisioning,
+                    reset_on_success=True,
+                    reset_on_failure=True,
+                    timeout=timedelta(seconds=30),
+                ),
+            ],
+        )
+    )
+
+
+# Future provisioning coverage is intentionally disabled for now while the
+# reusable provisioning helper module is introduced and the TP-mode path is
+# being established first.
+
+
+if __name__ == "__main__":
+    add_tests_to_suite()
+    sys.exit(framework.main(True))
