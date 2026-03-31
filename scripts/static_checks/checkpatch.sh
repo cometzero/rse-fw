@@ -21,6 +21,9 @@ then
     exit 0
 fi
 
+CHECKPATCH_LOG=$(mktemp)
+trap 'rm -f "${CHECKPATCH_LOG}"' EXIT
+
 set +e
 get_repo_changes full "${GIT_BEFORE_TAG}" "${GIT_TAG}" "${CHECKPATCH_EXCLUDE_DIRS[@]}" | \
     $CHECKPATCH \
@@ -47,10 +50,28 @@ get_repo_changes full "${GIT_BEFORE_TAG}" "${GIT_TAG}" "${CHECKPATCH_EXCLUDE_DIR
         --ignore PREFER_ALIGNED \
         --ignore PREFER_SECTION \
         --show-types \
-        --showfile
-if test $? -eq 2
+        --showfile | tee "${CHECKPATCH_LOG}"
+PIPE_STATUSES=("${PIPESTATUS[@]}")
+set -e
+
+if test "${PIPE_STATUSES[0]}" -ne 0 || test "${PIPE_STATUSES[2]}" -ne 0
 then
     exit 1
-else
+fi
+
+if test "${PIPE_STATUSES[1]}" -eq 0
+then
     exit 0
 fi
+
+if grep -Eq '(^|[[:space:]])ERROR:[A-Z0-9_]+' "${CHECKPATCH_LOG}"
+then
+    exit 1
+fi
+
+if grep -Eq '(^|[[:space:]])WARNING:[A-Z0-9_]+' "${CHECKPATCH_LOG}"
+then
+    exit 0
+fi
+
+exit "${PIPE_STATUSES[1]}"
