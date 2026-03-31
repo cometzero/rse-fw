@@ -593,7 +593,7 @@ static enum tfm_plat_err_t check_areas_for_tampering(enum lcm_lcs_t lcs)
         return TFM_PLAT_ERR_SUCCESS;
     }
 
-#ifdef RSE_OTP_HAS_SOC_AREA
+#if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
     err = rse_zc_region_check_zero_count(ZC_OTP_SOC_AREA_UID, true);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
@@ -607,7 +607,9 @@ static enum tfm_plat_err_t check_areas_for_tampering(enum lcm_lcs_t lcs)
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_SOC_ZERO_COUNT_ERR);
         return TFM_PLAT_ERR_OTP_INIT_SOC_ZERO_COUNT_ERR;
     }
+#endif /* RSE_OTP_HAS_SOC_AREA || RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER */
 
+#ifdef RSE_OTP_HAS_SOC_AREA
     err = rse_zc_region_check_zero_count(ZC_OTP_SOC_CFG_DATA, true);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
