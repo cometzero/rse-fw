@@ -11,7 +11,7 @@ RSE_PREFIXES="$(printf '%s\n' "${FVP_PARAM_NAMES}" \
   | grep -E '(\.rse\.|rseil\.|rseil\.rse\.)' \
   | sed -E -e 's/(.*rseil\.rse)\..*/\1/; t done' -e 's/(.*rseil)\..*/\1/; t done' -e 's/(.*\.rse)\..*/\1/' -e ':done' \
   | sort -u)"
-set_default PRIMARY_RSE_PREFIX $(echo "$RSE_PREFIXES" | head -n 1)
+set_default PRIMARY_RSE_PREFIX $(echo "$RSE_PREFIXES" | grep -v "rseil$" | head -n 1)
 
 # Expand any parameters passed in
 eval "FVP_ARGS=\"$FVP_ARGS\""
