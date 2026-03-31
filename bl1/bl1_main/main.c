@@ -917,11 +917,11 @@ int main(void)
 
     if (provisioning_required) {
         plat_err = tfm_plat_provisioning_perform();
-        fih_rc = fih_ret_encode_zero_equality(plat_err);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        if ((plat_err != TFM_PLAT_ERR_SUCCESS) &&
+            (plat_err != TFM_PLAT_ERR_BL1_MAIN_PROVISIONING_NOT_REQUIRED)) {
             ERROR("BL1 main: provisioning perform failed 0x%08x\r\n", plat_err);
             ERROR("BL1 provisioning failed\n");
-            rse_bl1_main_error_state(fih_rc);
+            rse_bl1_main_error_state(plat_err);
             FIH_PANIC;
         }
     }

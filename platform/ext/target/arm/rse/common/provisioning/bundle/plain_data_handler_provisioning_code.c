@@ -8,12 +8,14 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "fatal_error.h"
 #include "platform_error_codes.h"
 #include "region_defs.h"
 #include "rse_provisioning_message.h"
+#include "rse_provisioning_message_status.h"
 #include "rse_provisioning_message_handler.h"
 #include "rse_provisioning_plain_data_handler.h"
-#include "rse_provisioning_get_message.h"
+#include "rse_provisioning_comms.h"
 #include "tfm_log.h"
 
 #ifdef RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING
@@ -55,10 +57,23 @@ __attribute__((section("DO_PROVISION"))) enum tfm_plat_err_t do_provision(void) 
 
     INFO("Provisioning plain data message\n");
 
-    err = rse_provisioning_get_message(provisioning_message, RSE_PROVISIONING_MESSAGE_MAX_SIZE,
-                                       PROVISIONING_STAGING_STATUS_PLAIN_DATA_MESSAGE);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
+    if (rse_get_provisioning_staging_status() != PROVISIONING_STAGING_STATUS_PLAIN_DATA_MESSAGE) {
+        err = provisioning_comms_init(provisioning_message, RSE_PROVISIONING_MESSAGE_MAX_SIZE);
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            return err;
+        }
+
+        err = provisioning_comms_signal_ready_blocking();
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            return err;
+        }
+
+        err = provisioning_comms_receive_commands_blocking();
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            return err;
+        }
+
+        rse_set_provisioning_staging_status(PROVISIONING_STAGING_STATUS_PLAIN_DATA_MESSAGE);
     }
 
     err = handle_provisioning_message(provisioning_message, RSE_PROVISIONING_MESSAGE_MAX_SIZE,

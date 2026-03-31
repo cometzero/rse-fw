@@ -8,6 +8,8 @@
 #include <string.h>
 #include <stdint.h>
 
+#include "fatal_error.h"
+#include "platform_error_codes.h"
 #include "region_defs.h"
 #include "tfm_plat_defs.h"
 #include "rse_provisioning_message.h"
@@ -20,7 +22,7 @@
 #include "device_definition.h"
 #include "tfm_log.h"
 #include "rse_kmu_keys.h"
-#include "rse_provisioning_get_message.h"
+#include "rse_provisioning_comms.h"
 #include "rse_persistent_data.h"
 
 #ifndef RSE_TP_MODE_IS_TEST
@@ -110,10 +112,23 @@ __attribute__((section("DO_PROVISION"))) enum tfm_plat_err_t do_provision(void) 
 
     INFO("Provisioning next blob\n");
 
-    err = rse_provisioning_get_message(provisioning_message, RSE_PROVISIONING_MESSAGE_MAX_SIZE,
-                                       PROVISIONING_STAGING_STATUS_DM_CHAINED);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
+    if (rse_get_provisioning_staging_status() != PROVISIONING_STAGING_STATUS_DM_CHAINED) {
+        err = provisioning_comms_init(provisioning_message, RSE_PROVISIONING_MESSAGE_MAX_SIZE);
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            return err;
+        }
+
+        err = provisioning_comms_signal_ready_blocking();
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            return err;
+        }
+
+        err = provisioning_comms_receive_commands_blocking();
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            return err;
+        }
+
+        rse_set_provisioning_staging_status(PROVISIONING_STAGING_STATUS_DM_CHAINED);
     }
 
     err = handle_provisioning_message(provisioning_message,

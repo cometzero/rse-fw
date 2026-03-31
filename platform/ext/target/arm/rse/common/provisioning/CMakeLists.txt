@@ -37,7 +37,6 @@ foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
             ./../rse_asn1_encoding.c
             ./rse_provisioning_tci_key.c
             ./rse_provisioning_aes_key.c
-            ./rse_provisioning_get_message.c
             ./bl1_main_provisioning.c
     )
 endforeach()

@@ -38,7 +38,10 @@ enum tfm_plat_err_t provisioning_comms_signal_ready_non_blocking(void)
     return (enum tfm_plat_err_t)dcsu_import_ready_non_blocking(&DCSU_DEV_S);
 }
 
-    return TFM_PLAT_ERR_SUCCESS;
+enum tfm_plat_err_t provisioning_comms_signal_ready_blocking(void)
+{
+    INFO("Signal DCSU ready\n");
+    return (enum tfm_plat_err_t)dcsu_import_ready(&DCSU_DEV_S);
 }
 
 enum tfm_plat_err_t
@@ -110,9 +113,6 @@ enum tfm_plat_err_t provisioning_comms_receive_commands_blocking(void)
     enum dcsu_error_t err;
     bool got_complete = false;
     enum dcsu_rx_command command;
-
-    INFO("Signal DCSU ready\n");
-    dcsu_import_ready(&DCSU_DEV_S);
 
     while (!got_complete) {
         if (dcsu_wait_for_rx_command(&DCSU_DEV_S, DCSU_RX_COMMAND_COMPLETE_IMPORT_DATA) ==

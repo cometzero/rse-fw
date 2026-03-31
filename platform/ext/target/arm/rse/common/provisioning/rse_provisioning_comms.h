@@ -48,6 +48,16 @@ enum tfm_plat_err_t provisioning_comms_init(const struct rse_provisioning_messag
                                             size_t msg_len);
 
 /**
+ * @brief Signal that the provisioning interface is ready (blocking).
+ *
+ * This function notifies the other side that the device is ready to proceed
+ * with the provisioning process and blocks until the command is acknowledged.
+ *
+ * @return Returns a tfm_plat_err_t indicating success or failure.
+ */
+enum tfm_plat_err_t provisioning_comms_signal_ready_blocking(void);
+
+/**
   * @brief Signal that the provisioning interface is ready (non-blocking).
   *
   * This function notifies the other side that the device is ready to proceed

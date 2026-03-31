@@ -14,12 +14,14 @@
 #include "rse_provisioning_message_status.h"
 #include "rse_provisioning_auth_message_handler.h"
 #include "device_definition.h"
+#include "fatal_error.h"
 #include "tfm_log.h"
 #include "tfm_hal_platform.h"
 #include "rse_provisioning_aes_key.h"
 #include "rse_provisioning_rotpk.h"
-#include "rse_provisioning_get_message.h"
 #include "rse_persistent_data.h"
+#include "rse_bl1_main_helpers.h"
+#include "rse_provisioning_comms.h"
 
 #include <assert.h>
 #include <string.h>
@@ -32,19 +34,15 @@ static inline bool blob_is_in_sram(const struct rse_provisioning_message_t *mess
            ((message_ptr + size) <= (VM0_BASE_S + VM0_SIZE + VM1_SIZE));
 }
 
-static inline bool runtime_provisioning_message_available(void)
-{
-    return rse_get_provisioning_staging_status() == PROVISIONING_STAGING_STATUS_RUNTIME_MESSAGE;
-}
-
 void tfm_plat_provisioning_check_for_dummy_keys(void)
 {
     /* FixMe: Check for dummy key must be implemented */
 }
 
+#ifdef RSE_ENABLE_DCSU_PROVISIONING_COMMS
 static bool provisioning_required_from_runtime(enum lcm_lcs_t lcs)
 {
-    if (!runtime_provisioning_message_available()) {
+    if (rse_get_provisioning_staging_status() != PROVISIONING_STAGING_STATUS_RUNTIME_MESSAGE) {
         return false;
     }
 
@@ -81,6 +79,99 @@ static bool provisioning_required_without_flash(enum lcm_lcs_t lcs)
         return false;
     }
 }
+#endif /* RSE_ENABLE_DCSU_PROVISIONING_COMMS */
+
+static bool provisioning_required_from_bl1_main(enum lcm_lcs_t lcs)
+{
+    bool provisioning_required;
+
+    provisioning_required = (lcs == LCM_LCS_CM) || !rse_bl1_main_is_flash_ready();
+#ifndef RSE_BOOT_IN_DM_LCS
+    provisioning_required = provisioning_required || (lcs == LCM_LCS_DM);
+#endif
+
+    return provisioning_required;
+}
+
+static enum tfm_plat_err_t
+get_provisioning_message(enum lcm_lcs_t lcs,
+                         const struct rse_provisioning_message_t **provisioning_message,
+                         size_t *provisioning_message_size)
+{
+    if (rse_get_provisioning_staging_status() == PROVISIONING_STAGING_STATUS_BL1_MAIN_MESSAGE) {
+        return TFM_PLAT_ERR_SUCCESS;
+    }
+
+#ifdef RSE_ENABLE_DCSU_PROVISIONING_COMMS
+    enum tfm_plat_err_t err;
+    bool got_tx_response = false;
+
+    if (provisioning_required_from_runtime(lcs)) {
+        const struct rse_provisioning_message_t
+            *message = (const struct rse_provisioning_message_t *)
+                           RSE_PERSISTENT_DATA->bl1_data.provisioning_blob_buf;
+        size_t size = RSE_PERSISTENT_DATA->bl1_data.provisioning_blob_buf_size;
+
+        /* Blob must be in SRAM. */
+        if (!blob_is_in_sram(message, size)) {
+            return TFM_PLAT_ERR_PROVISIONING_MESSAGE_INVALID_LOCATION;
+        }
+
+        *provisioning_message = message;
+        *provisioning_message_size = size;
+        return TFM_PLAT_ERR_SUCCESS;
+    }
+
+    err = provisioning_comms_init(*provisioning_message, *provisioning_message_size);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    err = provisioning_comms_signal_ready_non_blocking();
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    /* Poll DCSU for message, while continually checking that we are in a state
+     * where provisioning is required
+     */
+    while (provisioning_required_from_bl1_main(lcs) || provisioning_required_without_flash(lcs)) {
+        enum tx_response_type_handled tx_response;
+        enum rx_command_type_handled rx_handled;
+
+        err = provisioning_comms_receive_command_non_blocking(&tx_response, &rx_handled);
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            return err;
+        }
+
+        if (tx_response == TX_RESPONSE_TYPE_HANDLED_SUCCESS) {
+            got_tx_response = true;
+        }
+
+        /* The READY_FOR_IMPORT response must be observed before the host
+         * starts sending provisioning RX commands
+         */
+        if (!got_tx_response && (rx_handled != RX_COMMAND_TYPE_HANDLED_NONE)) {
+            return TFM_PLAT_ERR_BL1_MAIN_PROVISIONING_INVALID_MESSAGE;
+        }
+
+        if (rx_handled == RX_COMMAND_TYPE_HANDLED_DATA_COMPLETE) {
+            rse_set_provisioning_staging_status(PROVISIONING_STAGING_STATUS_BL1_MAIN_MESSAGE);
+            return TFM_PLAT_ERR_SUCCESS;
+        }
+    }
+
+    return TFM_PLAT_ERR_BL1_MAIN_PROVISIONING_NOT_REQUIRED;
+#else  /* !RSE_ENABLE_DCSU_PROVISIONING_COMMS */
+    if (!rse_provisioning_message_is_valid(*provisioning_message)) {
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_MESSAGE_NOT_FOUND);
+        return TFM_PLAT_ERR_PROVISIONING_MESSAGE_NOT_FOUND;
+    }
+
+    rse_set_provisioning_staging_status(PROVISIONING_STAGING_STATUS_BL1_MAIN_MESSAGE);
+    return TFM_PLAT_ERR_SUCCESS;
+#endif /* RSE_ENABLE_DCSU_PROVISIONING_COMMS */
+}
 
 enum tfm_plat_err_t tfm_plat_provisioning_is_required(bool *provisioning_required)
 {
@@ -93,25 +184,14 @@ enum tfm_plat_err_t tfm_plat_provisioning_is_required(bool *provisioning_require
 
     err = lcm_get_lcs(&LCM_DEV_S, &lcs);
     if (err != LCM_ERROR_NONE) {
-        return err;
+        return (enum tfm_plat_err_t)err;
     }
 
-    /* In CM/DM LCS, provisioning must run and will block until a blob is staged. */
-    *provisioning_required = (lcs == LCM_LCS_CM);
-#ifndef RSE_BOOT_IN_DM_LCS
-    *provisioning_required = *provisioning_required || (lcs == LCM_LCS_DM);
+    *provisioning_required = provisioning_required_from_bl1_main(lcs);
+
+#ifdef RSE_ENABLE_DCSU_PROVISIONING_COMMS
+    *provisioning_required = *provisioning_required || provisioning_required_from_runtime(lcs);
 #endif
-    if (*provisioning_required) {
-        return TFM_PLAT_ERR_SUCCESS;
-    }
-
-    /*
-     * Only return true from this function when we have a blob ready from the runtime
-     * to be provisioned. In the case that the flash is not attached, then we
-     * call tfm_plat_provisioning_perform unconditionally and will determine if
-     * we need to provisioning from there
-     */
-    *provisioning_required = provisioning_required_from_runtime(lcs);
 
     return TFM_PLAT_ERR_SUCCESS;
 }
@@ -127,13 +207,9 @@ enum tfm_plat_err_t tfm_plat_provisioning_perform(void)
     size_t provisioning_message_size = RSE_PROVISIONING_MESSAGE_MAX_SIZE;
 
     struct provisioning_message_handler_config config = {
+        .blob_handler = &default_blob_handler,
 #ifdef RSE_ROTPK_REVOCATION
         .authenticated_plain_data_handler = &default_authenticated_plain_data_handler,
-#endif
-#if defined(RSE_BOOT_IN_DM_LCS) || \
-    defined(RSE_NON_ENDORSED_DM_PROVISIONING) || \
-    defined(RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING)
-        .blob_handler = &default_blob_handler,
 #endif
     };
 
@@ -150,48 +226,9 @@ enum tfm_plat_err_t tfm_plat_provisioning_perform(void)
         return (enum tfm_plat_err_t)lcm_err;
     }
 
-    if (lcs == LCM_LCS_CM || lcs == LCM_LCS_DM) {
-        config.blob_handler = &default_blob_handler;
-    }
-
-    /*
-    * If a blob is present in the SRAM persistent data because it has been
-    * stashed there by runtime provisioning comms handling and therefore it
-    * should be handled first
-    */
-    if (provisioning_required_from_runtime(lcs)) {
-        const struct rse_provisioning_message_t *message =
-            (const struct rse_provisioning_message_t *)
-                RSE_PERSISTENT_DATA->bl1_data.provisioning_blob_buf;
-        size_t size = RSE_PERSISTENT_DATA->bl1_data.provisioning_blob_buf_size;
-
-        /* Blob must be in SRAM */
-        if (!blob_is_in_sram(message, size)) {
-            return TFM_PLAT_ERR_PROVISIONING_MESSAGE_INVALID_LOCATION;
-        }
-
-        provisioning_message = message;
-        provisioning_message_size = size;
-    } else if (lcs == LCM_LCS_CM) {
-        err = rse_provisioning_get_message(provisioning_message, provisioning_message_size,
-                                           PROVISIONING_STAGING_STATUS_BL1_MAIN_MESSAGE);
-        if (err != TFM_PLAT_ERR_SUCCESS) {
-            return err;
-        }
-    } else if (lcs == LCM_LCS_DM) {
-        err = rse_provisioning_get_message(provisioning_message, provisioning_message_size,
-                                           PROVISIONING_STAGING_STATUS_BL1_MAIN_MESSAGE);
-        if (err != TFM_PLAT_ERR_SUCCESS) {
-            return err;
-        }
-    } else if (provisioning_required_without_flash(lcs)) {
-        err = rse_provisioning_get_message(provisioning_message, provisioning_message_size,
-                                           PROVISIONING_STAGING_STATUS_BL1_MAIN_MESSAGE);
-        if (err != TFM_PLAT_ERR_SUCCESS) {
-            return err;
-        }
-    } else {
-        return TFM_PLAT_ERR_BL1_MAIN_PROVISIONING_NOT_REQUIRED;
+    err = get_provisioning_message(lcs, &provisioning_message, &provisioning_message_size);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
     }
 
     err = handle_provisioning_message(provisioning_message, provisioning_message_size, &config,
