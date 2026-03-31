@@ -39,7 +39,9 @@ static struct test_t tfm_measured_boot_s_tests[] = {
     {&tfm_measured_boot_test_common_013, "TFM_S_MEASURED_BOOT_TEST_1013",
      "Extend Measurement - different signer id"},
     {&tfm_measured_boot_test_common_014, "TFM_S_MEASURED_BOOT_TEST_1014",
-     "Extend Measurement - different measurement algorithm"}
+     "Extend Measurement - different measurement algorithm"},
+    {&tfm_measured_boot_test_common_015, "TFM_S_MEASURED_BOOT_TEST_1015",
+     "Extend Measurement - different software type"}
 };
 
 void register_testsuite_extra_s_interface(struct test_suite_t *p_test_suite)

@@ -481,3 +481,41 @@ void tfm_measured_boot_test_common_014(struct test_result_t *ret)
     }
 }
 
+/*
+ * Public function. See measured_boot_tests_common.h
+ */
+void tfm_measured_boot_test_common_015(struct test_result_t *ret)
+{
+    psa_status_t status;
+    struct measurement_t measurement;
+    uint8_t slot_index = TEST_1015_SLOT_INDEX;
+    uint8_t temp_valid_data;
+
+    /* Load test measurement and metadata values */
+    load_default_valid_test_data(&measurement);
+
+    status = extend_measurement(slot_index, &measurement, false);
+    if (status != PSA_SUCCESS) {
+        TEST_FAIL("Extend measurement should not fail");
+        return;
+    }
+
+    /* Try to extend using different value of sw_type for same slot */
+    temp_valid_data = measurement.metadata.sw_type[0];
+    measurement.metadata.sw_type[0] = (uint8_t)(temp_valid_data ^ 0xFF);
+    status = extend_measurement(slot_index, &measurement, false);
+    if (status != PSA_ERROR_NOT_PERMITTED) {
+        TEST_FAIL("Extend measurement should fail with different sw_type");
+        return;
+    }
+
+    /* Revert back to valid data and test for side effects */
+    measurement.metadata.sw_type[0] = temp_valid_data;
+    status = extend_measurement(slot_index, &measurement, false);
+    if (status != PSA_SUCCESS) {
+        TEST_FAIL("Extend measurement should not fail");
+        return;
+    }
+
+    ret->val = TEST_PASSED;
+}

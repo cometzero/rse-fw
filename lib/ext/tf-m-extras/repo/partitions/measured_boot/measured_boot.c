@@ -67,39 +67,68 @@ struct measured_boot_slot_t {
 
 static struct measured_boot_slot_t measurement_slot[NUM_OF_MEASUREMENT_SLOTS];
 
-static bool is_signer_id_different(uint8_t index, const uint8_t *signer_id)
+static bool is_signer_id_different(uint8_t index,
+                                   const uint8_t *signer_id,
+                                   size_t signer_id_size)
 {
     uint8_t *stored_signer_id =
                      &measurement_slot[index].measurement.metadata.signer_id[0];
     uint8_t stored_signer_id_size =
                     measurement_slot[index].measurement.metadata.signer_id_size;
 
+    if (signer_id_size != stored_signer_id_size) {
+        return true;
+    }
+
     if (memcmp(signer_id, stored_signer_id, stored_signer_id_size) != 0) {
         return true;
     }
+
     return false;
 }
+
+static bool is_sw_type_different(uint8_t index,
+                                 const uint8_t *sw_type,
+                                 size_t sw_type_size)
+{
+    uint8_t *stored_sw_type =
+                     &measurement_slot[index].measurement.metadata.sw_type[0];
+    uint8_t stored_sw_type_size =
+                    measurement_slot[index].measurement.metadata.sw_type_size;
+
+    if (sw_type_size != stored_sw_type_size) {
+        return true;
+    }
+
+    if (memcmp(sw_type, stored_sw_type, stored_sw_type_size) != 0) {
+        return true;
+    }
+
+    return false;
+}
+
 
 /* TODO: Access control strategy to be updated */
 static bool is_slot_access_prohibited(uint8_t slot_index,
                                       const uint8_t *signer_id,
-                                      uint32_t measurement_algo)
+                                      size_t signer_id_size,
+                                      uint32_t measurement_algo,
+                                      const uint8_t *sw_type,
+                                      size_t sw_type_size)
 {
     if (measurement_algo != measurement_slot[slot_index].measurement.metadata.measurement_algo) {
         /* The client hash algorithm is different from the current slot hash algorithm */
         return true;
     }
 
-    if (is_signer_id_different(slot_index, signer_id)) {
-        /* The client signer id is different from the current slot signer id */
-        if (!measurement_slot[slot_index].is_common) {
-            /* This slot does NOT hold common measurements */
-            return true;
-        }
+    if (is_signer_id_different(slot_index, signer_id, signer_id_size) ||
+        is_sw_type_different(slot_index, sw_type, sw_type_size)) {
+        /* The signer-id or sw-type is different from the current value of the slot */
+        return true;
     }
 
-    /* The client signer id and hash algo is same as the current slot signer id
-     * and hash algo respectively; hence it must be allowed full access
+    /* The client signer-id, sw-type and hash algo is same as the current value
+     * in the slot; hence it must be allowed full access
      */
     return false;
 }
@@ -197,18 +226,18 @@ static void update_metadata(const uint8_t index,
     memcpy(dest_metadata->sw_type, sw_type, sw_type_size);
 }
 
-static void extend_metadata(const uint8_t index)
+static void extend_metadata(const uint8_t index,
+                            const uint8_t *version,
+                            const size_t version_size)
 {
     struct measurement_metadata_t *dest_metadata =
         &measurement_slot[index].measurement.metadata;
 
     /* Do not update Signer ID as it should be the same */
     /* Do not update Measurement algo as it should be the same */
-    /* Clear Version info and Software component description */
-    dest_metadata->version_size = 0;
-    dest_metadata->sw_type_size = 0;
-    (void)memset(dest_metadata->version, 0, VERSION_MAX_SIZE);
-    (void)memset(dest_metadata->sw_type, 0, SW_TYPE_MAX_SIZE);
+    /* Do not update SW-type as it should be the same */
+    /* Update version info to the latest value */
+    memcpy(dest_metadata->version, version, version_size);
 }
 
 static void store_measurement_value(const uint8_t index,
@@ -302,13 +331,18 @@ psa_status_t measured_boot_extend_measurement(uint8_t index,
 
     /* Check how metadata needs updating for the requested slot */
     if (is_measurement_slot_populated(index)) {
-        if (is_slot_access_prohibited(index, signer_id, measurement_algo)) {
+        if (is_slot_access_prohibited(index,
+                                      signer_id,
+                                      signer_id_size,
+                                      measurement_algo,
+                                      sw_type,
+                                      sw_type_size)) {
             status = PSA_ERROR_NOT_PERMITTED;
             goto error;
         }
 
         /* Extend metadata */
-        extend_metadata(index);
+        extend_metadata(index, version, version_size);
     } else {
         /* Store the corresponding metadata */
         update_metadata(index,

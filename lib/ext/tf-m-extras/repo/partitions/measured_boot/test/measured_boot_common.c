@@ -13,6 +13,7 @@
 
 const uint8_t sw_type_desc[] = { SW_TYPE_DESC_TEST_0 };
 const uint8_t sw_version[]   = { SW_VERSION_TEST_0 };
+const uint8_t sw_version_1[] = { SW_VERSION_TEST_1 };
 const uint8_t signer_id[]    = { SIGNER_ID_TEST_0 };
 
 #define TEST_VALUE_SW_TYPE_DESC  \
@@ -25,6 +26,12 @@ const uint8_t signer_id[]    = { SIGNER_ID_TEST_0 };
     (struct test_buf_t) {        \
         sw_version,              \
         sizeof(sw_version)       \
+    }
+
+#define TEST_VALUE_SW_VERSION_1  \
+    (struct test_buf_t) {        \
+        sw_version_1,            \
+        sizeof(sw_version_1)     \
     }
 
 #define TEST_VALUE_SIGNER_ID     \
@@ -46,7 +53,7 @@ const struct test_measurement_data_t input_test_data[TEST_DATA_COUNT] = {
     .slot_index = TEST_1001_SLOT_INDEX,
     .measurement_algo = PSA_ALG_SHA_256,
     .signer_id = TEST_VALUE_SIGNER_ID,
-    .version = TEST_VALUE_SW_VERSION,
+    .version = TEST_VALUE_SW_VERSION_1,
     .sw_type = TEST_VALUE_SW_TYPE_DESC,
     .hash_buf = {(uint8_t[]){SW_SHA256_VAL_TEST_1}, SHA256_SIZE},
     },
@@ -62,7 +69,7 @@ const struct test_measurement_data_t input_test_data[TEST_DATA_COUNT] = {
     .slot_index = TEST_1002_SLOT_INDEX,
     .measurement_algo = PSA_ALG_SHA_512,
     .signer_id = TEST_VALUE_SIGNER_ID,
-    .version = TEST_VALUE_SW_VERSION,
+    .version = TEST_VALUE_SW_VERSION_1,
     .sw_type = TEST_VALUE_SW_TYPE_DESC,
     .hash_buf = {(uint8_t[]){SW_SHA512_VAL_TEST_3}, SHA512_SIZE},
     },
@@ -83,8 +90,8 @@ const struct test_measurement_data_t expected_test_data[TEST_DATA_COUNT] = {
     .slot_index = TEST_1001_SLOT_INDEX,
     .measurement_algo = PSA_ALG_SHA_256,
     .signer_id = TEST_VALUE_SIGNER_ID,
-    .version = TEST_VALUE_ZERO,
-    .sw_type = TEST_VALUE_ZERO,
+    .version = TEST_VALUE_SW_VERSION_1,
+    .sw_type = TEST_VALUE_SW_TYPE_DESC,
     .hash_buf = {(uint8_t[]){EXPECTED_SHA256_MEASUREMENT_VAL_TEST_1},
                  SHA256_SIZE},
     },
@@ -101,8 +108,8 @@ const struct test_measurement_data_t expected_test_data[TEST_DATA_COUNT] = {
     .slot_index = TEST_1002_SLOT_INDEX,
     .measurement_algo = PSA_ALG_SHA_512,
     .signer_id = TEST_VALUE_SIGNER_ID,
-    .version = TEST_VALUE_ZERO,
-    .sw_type = TEST_VALUE_ZERO,
+    .version = TEST_VALUE_SW_VERSION_1,
+    .sw_type = TEST_VALUE_SW_TYPE_DESC,
     .hash_buf = {(uint8_t[]){EXPECTED_SHA256_MEASUREMENT_VAL_TEST_3},
                  SHA256_SIZE},
     },
@@ -122,8 +129,8 @@ const struct test_measurement_data_t expected_test_data[TEST_DATA_COUNT] = {
     .slot_index = TEST_1001_SLOT_INDEX,
     .measurement_algo = PSA_ALG_SHA_256,
     .signer_id = TEST_VALUE_SIGNER_ID,
-    .version = TEST_VALUE_ZERO,
-    .sw_type = TEST_VALUE_ZERO,
+    .version = TEST_VALUE_SW_VERSION_1,
+    .sw_type = TEST_VALUE_SW_TYPE_DESC,
     .hash_buf = {(uint8_t[]){EXPECTED_SHA512_MEASUREMENT_VAL_TEST_1},
                  SHA512_SIZE},
     },
@@ -140,8 +147,8 @@ const struct test_measurement_data_t expected_test_data[TEST_DATA_COUNT] = {
     .slot_index = TEST_1002_SLOT_INDEX,
     .measurement_algo = PSA_ALG_SHA_512,
     .signer_id = TEST_VALUE_SIGNER_ID,
-    .version = TEST_VALUE_ZERO,
-    .sw_type = TEST_VALUE_ZERO,
+    .version = TEST_VALUE_SW_VERSION_1,
+    .sw_type = TEST_VALUE_SW_TYPE_DESC,
     .hash_buf = {(uint8_t[]){EXPECTED_SHA512_MEASUREMENT_VAL_TEST_3},
                  SHA512_SIZE},
     },

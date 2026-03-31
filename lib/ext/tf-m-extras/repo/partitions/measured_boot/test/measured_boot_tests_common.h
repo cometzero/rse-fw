@@ -142,6 +142,15 @@ void tfm_measured_boot_test_common_013(struct test_result_t *ret);
  */
 void tfm_measured_boot_test_common_014(struct test_result_t *ret);
 
+/**
+ * \brief Interface test: Test Extend Measurement API with different software
+ *                        type and it should return
+ *                        PSA_ERROR_NOT_PERMITTED.
+ *
+ * \param[out] ret        Test result
+ */
+void tfm_measured_boot_test_common_015(struct test_result_t *ret);
+
 #ifdef __cplusplus
 }
 #endif
