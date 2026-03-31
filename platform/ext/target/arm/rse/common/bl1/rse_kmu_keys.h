@@ -87,9 +87,12 @@ enum tfm_plat_err_t rse_setup_rot_cdi(void);
 /**
  * \brief                     setup the image binding key, and lock in a KMU slot.
  *
+ * \param[in]  context        Derivation context tied to the verified image signer set.
+ * \param[in]  context_len    Size in bytes of \p context.
+ *
  * \return                    TFM_PLAT_ERR_SUCCESS on success, non-zero on error.
  */
-enum tfm_plat_err_t rse_setup_image_binding_key(void);
+enum tfm_plat_err_t rse_setup_image_binding_key(const uint8_t *context, size_t context_len);
 
 /**
  * \brief                     setup the VHUK, and lock in a KMU slot.

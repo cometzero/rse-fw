@@ -60,6 +60,101 @@ __asm("  .global __ARM_use_no_argv\n");
 
 uint8_t computed_bl1_main_hash[32];
 
+#ifdef TFM_BL1_MAIN_IMAGE_BINDING
+static fih_ret bl1_main_record_binding_signer(uint8_t *binding_context,
+                                              size_t *binding_context_size,
+                                              size_t *successful_signer_count,
+                                              uint32_t signer_idx,
+                                              const uint8_t *rotpk_hash,
+                                              size_t rotpk_hash_size)
+{
+    psa_hash_operation_t hash_op = PSA_HASH_OPERATION_INIT;
+    psa_status_t status;
+
+    status = psa_hash_setup(&hash_op, (psa_algorithm_t)TFM_BL1_MAIN_MEASUREMENT_HASH_ALG);
+    if (status != PSA_SUCCESS) {
+        FIH_RET(fih_ret_encode_zero_equality(status));
+    }
+
+    if (*successful_signer_count != 0U) {
+        status = psa_hash_update(&hash_op, binding_context, *binding_context_size);
+    }
+    if (status == PSA_SUCCESS) {
+        status = psa_hash_update(&hash_op, (const uint8_t *)&signer_idx, sizeof(signer_idx));
+    }
+    if (status == PSA_SUCCESS) {
+        status = psa_hash_update(&hash_op, rotpk_hash, rotpk_hash_size);
+    }
+    if (status != PSA_SUCCESS) {
+        (void)psa_hash_abort(&hash_op);
+        FIH_RET(fih_ret_encode_zero_equality(status));
+    }
+
+    status = psa_hash_finish(&hash_op, binding_context,
+                             TFM_BL1_MAIN_MEASUREMENT_HASH_MAX_SIZE,
+                             binding_context_size);
+    if (status != PSA_SUCCESS) {
+        (void)psa_hash_abort(&hash_op);
+        FIH_RET(fih_ret_encode_zero_equality(status));
+    }
+
+    (*successful_signer_count)++;
+
+    FIH_RET(FIH_SUCCESS);
+}
+
+static fih_ret bl1_main_setup_binding_key(void)
+{
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    enum tfm_plat_err_t plat_err;
+    uint8_t binding_context[TFM_BL1_MAIN_MEASUREMENT_HASH_MAX_SIZE];
+    uint8_t rotpk_hash[TFM_BL1_MAIN_ROTPK_HASH_MAX_SIZE];
+    size_t binding_context_size = 0;
+    size_t successful_signer_count = 0;
+    size_t rotpk_hash_size;
+    uint32_t idx;
+#ifdef TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES
+    enum tfm_bl1_key_policy_t policy;
+#endif
+
+    memset(binding_context, 0, sizeof(binding_context));
+
+    for (idx = 0; idx < TFM_BL1_MAIN_SIGNER_AMOUNT; idx++) {
+#ifdef TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES
+        FIH_CALL(bl1_otp_get_key_policy, fih_rc, TFM_BL1_KEY_ROTPK_0 + idx, &policy);
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            FIH_RET(fih_rc);
+        }
+#endif
+
+        FIH_CALL(bl1_otp_read_key, fih_rc, TFM_BL1_KEY_ROTPK_0 + idx,
+                 rotpk_hash, sizeof(rotpk_hash), &rotpk_hash_size);
+#ifdef TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS) && FIH_EQ(policy, TFM_BL1_KEY_MIGHT_SIGN)) {
+            continue;
+        }
+#endif
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            FIH_RET(fih_rc);
+        }
+
+        FIH_CALL(bl1_main_record_binding_signer, fih_rc,
+                 binding_context, &binding_context_size, &successful_signer_count,
+                 idx, rotpk_hash, rotpk_hash_size);
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            FIH_RET(fih_rc);
+        }
+    }
+
+    if (successful_signer_count == 0U) {
+        FIH_RET(FIH_FAILURE);
+    }
+
+    plat_err = rse_setup_image_binding_key(binding_context, binding_context_size);
+    FIH_RET(fih_ret_encode_zero_equality(plat_err));
+}
+#endif /* TFM_BL1_MAIN_IMAGE_BINDING */
+
 fih_int bl1_main_select_image(void)
 {
     FIH_RET(0);
@@ -441,6 +536,38 @@ fih_ret bl1_main_validate_image_at_addr(bl1_main_image_t *image)
     FIH_RET(FIH_SUCCESS);
 }
 
+#ifdef TFM_BL1_MAIN_IMAGE_BINDING
+static fih_ret bl1_main_finish_first_verified_boot(uint32_t image_id,
+                                                   bl1_main_image_t *image)
+{
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
+
+    FIH_CALL(bl1_main_setup_binding_key, fih_rc);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        ERROR("BL2 image binding key derivation failed\n");
+        FIH_RET(fih_rc);
+    }
+
+    FIH_CALL(bl1_main_do_image_binding, fih_rc, image, image_id);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        ERROR("BL2 image binding failed\n");
+        FIH_RET(fih_rc);
+    }
+    INFO("BL2 image binding completed successfully\n");
+
+#ifdef TFM_MEASURED_BOOT_API
+    FIH_CALL(submit_boot_measurement, fih_rc, image);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        ERROR("BL2 boot measurement submission failure\n");
+        FIH_RET(fih_rc);
+    }
+    INFO("BL2 boot measurement submitted successfully\n");
+#endif /* TFM_MEASURED_BOOT_API */
+
+    FIH_RET(FIH_SUCCESS);
+}
+#endif /* TFM_BL1_MAIN_IMAGE_BINDING */
+
 fih_ret copy_image(uint32_t image_id, bl1_main_image_t *image)
 {
 #ifdef TFM_BL1_MEMORY_MAPPED_FLASH
@@ -718,6 +845,11 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
     if (FIH_EQ(fih_rc, FIH_SUCCESS)) {
         /* Subsequent boot */
         INFO("BL2 image binding tag present; Validate image binding\n");
+        FIH_CALL(bl1_main_setup_binding_key, fih_rc);
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            ERROR("BL2 image binding key derivation failed\n");
+            FIH_RET(fih_rc);
+        }
         FIH_CALL(bl1_main_validate_image_binding, fih_rc, image);
         if (FIH_EQ(fih_rc, FIH_SUCCESS)) {
 
@@ -735,15 +867,10 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
                 ERROR("BL2 image failed to validate\n");
                 FIH_RET(fih_rc);
             }
-
-#ifdef TFM_MEASURED_BOOT_API
-            FIH_CALL(submit_boot_measurement, fih_rc, image);
+            FIH_CALL(bl1_main_finish_first_verified_boot, fih_rc, image_id, image);
             if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-                ERROR("BL2 boot measurement submission failure\n");
                 FIH_RET(fih_rc);
             }
-            INFO("BL2 boot measurement submitted successfully\n");
-#endif /* TFM_MEASURED_BOOT_API */
         }
     } else {
         /* First boot */
@@ -755,21 +882,10 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
             FIH_RET(fih_rc);
         }
         INFO("BL2 image signature validated; Bind the image \n");
-        FIH_CALL(bl1_main_do_image_binding, fih_rc, image, image_id);
+        FIH_CALL(bl1_main_finish_first_verified_boot, fih_rc, image_id, image);
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-            ERROR("BL2 image binding failed\n");
             FIH_RET(fih_rc);
         }
-        INFO("BL2 image binding completed successfully\n");
-
-#ifdef TFM_MEASURED_BOOT_API
-        FIH_CALL(submit_boot_measurement, fih_rc, image);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-            ERROR("BL2 boot measurement submission failure\n");
-            FIH_RET(fih_rc);
-        }
-        INFO("BL2 boot measurement submitted successfully\n");
-#endif /* TFM_MEASURED_BOOT_API */
     }
 
     FIH_RET(FIH_SUCCESS);
@@ -823,6 +939,11 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
             ERROR("BL2 image failed to copy\n");
             FIH_RET(fih_rc);
         }
+        FIH_CALL(bl1_main_setup_binding_key, fih_rc);
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            ERROR("BL2 image binding key derivation failed\n");
+            FIH_RET(fih_rc);
+        }
         FIH_CALL(bl1_main_validate_image_binding, fih_rc, image);
         if (FIH_EQ(fih_rc, FIH_SUCCESS)) {
 
@@ -858,21 +979,10 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
         }
         INFO("BL2 image decrypted successfully\n");
 
-        FIH_CALL(bl1_main_do_image_binding, fih_rc, image, image_id);
+        FIH_CALL(bl1_main_finish_first_verified_boot, fih_rc, image_id, image);
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-            ERROR("BL2 image binding failed\n");
             FIH_RET(fih_rc);
         }
-        INFO("BL2 image binding completed successfully\n");
-
-#ifdef TFM_MEASURED_BOOT_API
-        FIH_CALL(submit_boot_measurement, fih_rc, image);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-            ERROR("BL2 boot measurement submission failure\n");
-            FIH_RET(fih_rc);
-        }
-        INFO("BL2 boot measurement submitted successfully\n");
-#endif /* TFM_MEASURED_BOOT_API */
     }
 
     FIH_RET(FIH_SUCCESS);
