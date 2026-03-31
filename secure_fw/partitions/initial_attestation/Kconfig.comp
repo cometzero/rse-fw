@@ -29,8 +29,8 @@ choice ATTEST_TOKEN_PROFILE
         bool "PSA_IOT_1"
     config ATTEST_TOKEN_PROFILE_PSA_2_0_0
         bool "PSA_2_0_0"
-    config ATTEST_TOKEN_PROFILE_ARM_CCA
-        bool "ARM_CCA"
+    config ATTEST_TOKEN_PROFILE_ARM_PLATFORM
+        bool "ARM_PLATFORM"
 endchoice
 
 config ATTEST_STACK_SIZE

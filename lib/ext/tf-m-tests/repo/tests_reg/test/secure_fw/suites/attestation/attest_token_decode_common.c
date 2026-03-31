@@ -273,7 +273,7 @@ attest_token_decode_get_iat_simple(const struct attest_token_decode_context *me,
     list[SECURITY_LIFECYCLE_FLAG].label   = IAT_SECURITY_LIFECYCLE;
     list[PROFILE_DEFINITION_FLAG].label   = IAT_PROFILE_DEFINITION;
     list[VERIFICATION_SERVICE_FLAG].label = IAT_VERIFICATION_SERVICE;
-#if ATTEST_TOKEN_PROFILE_ARM_CCA
+#if ATTEST_TOKEN_PROFILE_ARM_PLATFORM
     list[PLAT_HASH_ALGO_ID].label         = IAT_PLATFORM_HASH_ALGO_ID;
     list[PLAT_CONFIG].label               = IAT_PLATFORM_CONFIG;
 #endif

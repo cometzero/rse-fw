@@ -90,12 +90,12 @@ extern "C" {
  */
 
 /**
- * These claims are not defined in case of ATTEST_TOKEN_PROFILE_ARM_CCA. Adding
+ * These claims are not defined in case of ATTEST_TOKEN_PROFILE_ARM_PLATFORM. Adding
  * them here to avoid ifdefs in the test code.
  * Original defines are here:
  *     <TF-M>/interface/include/tfm_attest_iat_defs.h
  */
-#if ATTEST_TOKEN_PROFILE_ARM_CCA
+#if ATTEST_TOKEN_PROFILE_ARM_PLATFORM
 #define IAT_CLIENT_ID                      (IAT_ARM_RANGE_BASE + 1)
 #define IAT_BOOT_SEED                      (IAT_ARM_RANGE_BASE + 4)
 #define IAT_CERTIFICATION_REFERENCE        (IAT_ARM_RANGE_BASE + 5)

@@ -126,7 +126,7 @@
     #define TOKEN_TEST_REQUIRE_PROFILE_DEFINITION   false /* Optional  claim */
     #define TOKEN_TEST_REQUIRE_PLAT_HASH_ALGO_ID    false /* Not required    */
     #define TOKEN_TEST_REQUIRE_PLAT_CONFIG          false /* Not required    */
-#elif ATTEST_TOKEN_PROFILE_ARM_CCA
+#elif ATTEST_TOKEN_PROFILE_ARM_PLATFORM
     #define TOKEN_TEST_REQUIRE_BOOT_SEED            false /* Not required    */
     #define TOKEN_TEST_REQUIRE_CLIENT_ID            false /* Not required    */
     #define TOKEN_TEST_REQUIRE_CERT_REF             false /* Not required    */
@@ -186,7 +186,7 @@
 #define TOKEN_TEST_VALUE_PROFILE_DEFINITION  "PSA_IOT_PROFILE_1"
 #elif ATTEST_TOKEN_PROFILE_PSA_2_0_0
 #define TOKEN_TEST_VALUE_PROFILE_DEFINITION  "tag:psacertified.org,2023:psa#tfm"
-#elif ATTEST_TOKEN_PROFILE_ARM_CCA
+#elif ATTEST_TOKEN_PROFILE_ARM_PLATFORM
 #define TOKEN_TEST_VALUE_PROFILE_DEFINITION  "tag:arm.com,2023:cca_platform#1.0.0"
 #else
     #error "Attestation token profile is incorrect"

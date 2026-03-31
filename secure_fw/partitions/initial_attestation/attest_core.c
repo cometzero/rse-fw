@@ -32,7 +32,7 @@
 
 #if ATTEST_TOKEN_PROFILE_PSA_IOT_1
 #define ATTEST_TOKEN_PROFILE_DEFINITION_STRING "PSA_IOT_PROFILE_1"
-#elif ATTEST_TOKEN_PROFILE_ARM_CCA
+#elif ATTEST_TOKEN_PROFILE_ARM_PLATFORM
 #define ATTEST_TOKEN_PROFILE_DEFINITION_STRING "tag:arm.com,2023:cca_platform#1.0.0"
 #elif ATTEST_TOKEN_PROFILE_PSA_2_0_0
 #define ATTEST_TOKEN_PROFILE_DEFINITION_STRING "tag:psacertified.org,2023:psa#tfm"
@@ -422,7 +422,7 @@ static enum psa_attest_err_t attest_add_cert_ref_claim(struct attest_token_encod
 #endif /* ATTEST_INCLUDE_OPTIONAL_CLAIMS */
 #endif /* ATTEST_TOKEN_PROFILE_PSA_IOT_1 || ATTEST_TOKEN_PROFILE_PSA_2_0_0 */
 
-#if ATTEST_TOKEN_PROFILE_ARM_CCA
+#if ATTEST_TOKEN_PROFILE_ARM_PLATFORM
 /*!
  * \brief Static function to add the platform hash algorithm identifier
  *        claim to the attestation token. This hash algo is used for extending
@@ -591,7 +591,7 @@ static enum psa_attest_err_t attest_add_arm_rotpk(struct attest_token_encode_ctx
 
     return PSA_ATTEST_ERR_SUCCESS;
 }
-#endif /* ATTEST_TOKEN_PROFILE_ARM_CCA */
+#endif /* ATTEST_TOKEN_PROFILE_ARM_PLATFORM */
 
 /*!
  * \brief Static function to verify the input challenge size
@@ -689,7 +689,7 @@ static enum psa_attest_err_t (*claim_query_funcs[])(struct attest_token_encode_c
     &attest_add_cert_ref_claim
 #endif
 };
-#elif ATTEST_TOKEN_PROFILE_ARM_CCA
+#elif ATTEST_TOKEN_PROFILE_ARM_PLATFORM
 
 static enum psa_attest_err_t (*claim_query_funcs[])(struct attest_token_encode_ctx *) = {
     &attest_add_instance_id_claim,        &attest_add_implementation_id_claim,

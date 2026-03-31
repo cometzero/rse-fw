@@ -52,9 +52,9 @@ extern "C" {
 #define IAT_SW_COMPONENTS                  (IAT_ARM_RANGE_BASE + 6)
 #define IAT_VERIFICATION_SERVICE           (IAT_ARM_RANGE_BASE + 7)
 
-#elif ATTEST_TOKEN_PROFILE_ARM_CCA
+#elif ATTEST_TOKEN_PROFILE_ARM_PLATFORM
 
-/* In case of  ARM_CCA profile */
+/* In case of  ARM_PLATFORM profile */
 #define IAT_NONCE                          10  /* EAT nonce*/
 #define IAT_INSTANCE_ID                    256 /* EAT ueid */
 #define IAT_PROFILE_DEFINITION             265 /* EAT eat_profile */

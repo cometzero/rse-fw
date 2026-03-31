@@ -161,7 +161,7 @@
 /* Set the initial attestation token profile */
 #if (!ATTEST_TOKEN_PROFILE_PSA_IOT_1) && \
     (!ATTEST_TOKEN_PROFILE_PSA_2_0_0) && \
-    (!ATTEST_TOKEN_PROFILE_ARM_CCA)
+    (!ATTEST_TOKEN_PROFILE_ARM_PLATFORM)
 #define ATTEST_TOKEN_PROFILE_PSA_IOT_1         1
 #endif
 

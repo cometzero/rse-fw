@@ -203,7 +203,7 @@ enum tfm_plat_err_t tfm_plat_get_cert_ref(uint32_t *size, uint8_t *buf)
     return TFM_PLAT_ERR_UNSUPPORTED;
 }
 
-#if ATTEST_TOKEN_PROFILE_ARM_CCA
+#if ATTEST_TOKEN_PROFILE_ARM_PLATFORM
 enum tfm_plat_err_t tfm_attest_hal_get_platform_config(uint32_t *size, uint8_t *buf)
 {
     enum lcm_error_t lcm_err;
@@ -244,7 +244,7 @@ enum tfm_plat_err_t tfm_attest_hal_get_platform_config(uint32_t *size, uint8_t *
 
     return TFM_PLAT_ERR_SUCCESS;
 }
-#endif /* ATTEST_TOKEN_PROFILE_ARM_CCA */
+#endif /* ATTEST_TOKEN_PROFILE_ARM_PLATFORM */
 
 enum tfm_plat_err_t tfm_attest_hal_get_platform_hash_algo(uint32_t *size, const char **buf)
 {
