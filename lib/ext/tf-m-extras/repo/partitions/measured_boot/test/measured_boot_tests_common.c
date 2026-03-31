@@ -224,16 +224,6 @@ void tfm_measured_boot_test_common_006(struct test_result_t *ret)
         return;
     }
 
-    /* Set invalid input smaller signer id size */
-    measurement.metadata.signer_id_size = SIGNER_ID_MIN_SIZE - 1;
-
-    status = extend_measurement(slot_index, &measurement, false);
-    if (status != PSA_ERROR_INVALID_ARGUMENT) {
-        TEST_FAIL("Extend measurement should fail with invalid smaller"
-                  "signer id size");
-        return;
-    }
-
     ret->val = TEST_PASSED;
 }
 

@@ -87,6 +87,14 @@ psa_status_t tfm_measured_boot_extend_measurement(
         .sw_type_size = sw_type_size,
     };
 
+    if (signer_id_size > SIGNER_ID_MAX_SIZE) {
+        return PSA_ERROR_INVALID_ARGUMENT;
+    }
+
+    if (measurement_value_size > MEASUREMENT_VALUE_MAX_SIZE) {
+        return PSA_ERROR_INVALID_ARGUMENT;
+    }
+
     if (version_size > VERSION_MAX_SIZE) {
        return PSA_ERROR_INVALID_ARGUMENT;
     }
@@ -96,8 +104,7 @@ psa_status_t tfm_measured_boot_extend_measurement(
     }
 
     psa_invec in_vec[] = {
-        {.base = &extend_iov,
-                            .len = sizeof(struct measured_boot_extend_iovec_t)},
+        {.base = &extend_iov, .len = sizeof(struct measured_boot_extend_iovec_t)},
         {.base = signer_id, .len = signer_id_size},
         {.base = version, .len = version_size},
         {.base = measurement_value, .len = measurement_value_size}
