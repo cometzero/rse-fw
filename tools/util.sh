@@ -79,8 +79,14 @@ is_valid_port() {
 #   get_repo_changes full        "$GIT_BEFORE_TAG" "$GIT_TAG" [EXCLUDE_PATH ...]
 #
 # Output:
-#   - name-only: newline-separated paths (repo-relative), with submodule paths expanded
-#   - full: unified diff, including submodule diffs with headers/prefixes adjusted
+#   - name-only: newline-separated paths (repo-relative), with updated submodule
+#                paths expanded
+#   - full: unified diff, including diffs for updated submodules with
+#           headers/prefixes adjusted
+#
+# Notes:
+#   - Newly added or removed submodules are not expanded to their full contents.
+#     Only updates to an existing submodule in both refs are expanded.
 get_repo_changes() {
   local mode="${1:?mode must be 'name-only' or 'full'}"
   local before_ref="${2:?before ref required}"
@@ -136,8 +142,10 @@ get_repo_changes() {
     a="$(_sub_sha_at_ref "$before_ref" "$path_rel")"
     b="$(_sub_sha_at_ref "$after_ref"  "$path_rel")"
 
-    a="${a:-$empty_tree}"
-    b="${b:-$empty_tree}"
+    # Only expand updates to an existing submodule. Initial adds/removals should
+    # not cause all submodule files to be treated as changed.
+    [ -n "$a" ] || return 0
+    [ -n "$b" ] || return 0
     [ "$a" = "$b" ] && return 0
 
     [ -e "${subdir}/.git" ] || return 0
@@ -156,8 +164,10 @@ get_repo_changes() {
     a="$(_sub_sha_at_ref "$before_ref" "$path_rel")"
     b="$(_sub_sha_at_ref "$after_ref"  "$path_rel")"
 
-    a="${a:-$empty_tree}"
-    b="${b:-$empty_tree}"
+    # Only expand updates to an existing submodule. Initial adds/removals should
+    # not cause all submodule files to be treated as changed.
+    [ -n "$a" ] || return 0
+    [ -n "$b" ] || return 0
     [ "$a" = "$b" ] && return 0
 
     [ -e "${subdir}/.git" ] || return 0
