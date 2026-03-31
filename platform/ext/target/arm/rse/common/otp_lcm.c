@@ -108,8 +108,8 @@ struct otp_mapping_t{
     [PLAT_OTP_ID_CM_ROTPK_POLICIES] = ROTPK_AREA_MAPPING(cm, cm_rotpk_policies),
     [PLAT_OTP_ID_DM_ROTPK_POLICIES] = ROTPK_AREA_MAPPING(dm, dm_rotpk_policies),
 
-    [PLAT_OTP_ID_BL1_2_IMAGE] = USER_AREA_MAPPING(bl1_patch, patch_data),
-    [PLAT_OTP_ID_BL1_2_IMAGE_LEN] = USER_AREA_MAPPING(bl1_patch, patch_size),
+    [PLAT_OTP_ID_BL1_PATCH_DATA] = USER_AREA_MAPPING(bl1_patch, patch_data),
+    [PLAT_OTP_ID_BL1_PATCH_SIZE] = USER_AREA_MAPPING(bl1_patch, patch_size),
     [PLAT_OTP_ID_BL1_MAIN_IMAGE_HASH] = USER_AREA_MAPPING(bl1_patch, bl1_main_hash),
 
     [PLAT_OTP_ID_REPROVISIONING_BITS] = USER_AREA_MAPPING(dynamic, cm_reprovisioning),
