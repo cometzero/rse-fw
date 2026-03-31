@@ -118,6 +118,38 @@ static void clear_debug_request(void)
            sizeof(RSE_PERSISTENT_DATA->bl1_data.debug_request));
 }
 
+static enum tfm_plat_err_t should_skip_debug_request_handling(bool *skip_handling)
+{
+    enum lcm_lcs_t lcs;
+    enum lcm_bool_t sp_enabled;
+    enum lcm_error_t lcm_err;
+
+    lcm_err = lcm_get_lcs(&LCM_DEV_S, &lcs);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    lcm_err = lcm_get_sp_enabled(&LCM_DEV_S, &sp_enabled);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    /*
+     * In CM and RMA state debug is always open so no need to open further
+     * If SP Mode is Enabled then debug is always closed and shouldn't be opened
+     *
+     * This is to prevent debug being closed in these states so is not part of
+     * the secure path so does not need glitch protection.
+     */
+    if ((lcs == LCM_LCS_CM) || (lcs == LCM_LCS_RMA) || (sp_enabled == LCM_TRUE)) {
+        *skip_handling = true;
+    } else {
+        *skip_handling = false;
+    }
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
 /**
  * @brief Combine two DCU debug vectors by OR-ing them element-wise.
  *
@@ -141,8 +173,20 @@ enum tfm_plat_err_t handle_early_rse_debug_req(void)
     uint32_t high_value_mask[4] = RSE_DEBUG_CONFIG_HIGH_VALUE_DEBUG_MASK;
     enum lcm_error_t lcm_err;
     enum kmu_error_t kmu_err;
+    enum tfm_plat_err_t err;
+    bool skip_handling = false;
 
     if (RSE_PERSISTENT_DATA->bl1_data.debug_request.cookie != RSE_DEBUG_REQUEST_COOKIE) {
+        return TFM_PLAT_ERR_SUCCESS;
+    }
+
+    err = should_skip_debug_request_handling(&skip_handling);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    if (skip_handling) {
+        clear_debug_request();
         return TFM_PLAT_ERR_SUCCESS;
     }
 
@@ -195,8 +239,20 @@ enum tfm_plat_err_t handle_debug_request_from_runtime(void)
     uint32_t high_value_mask[4] = RSE_DEBUG_CONFIG_HIGH_VALUE_DEBUG_MASK;
     uint32_t lock_mask[4] = RSE_DEBUG_CONFIG_RESET_REQUIRED_MASK;
     enum lcm_error_t lcm_err;
+    enum tfm_plat_err_t err;
+    bool skip_handling = false;
 
     if (RSE_PERSISTENT_DATA->bl1_data.debug_request.cookie != RSE_DEBUG_REQUEST_COOKIE) {
+        return TFM_PLAT_ERR_SUCCESS;
+    }
+
+    err = should_skip_debug_request_handling(&skip_handling);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    if (skip_handling) {
+        clear_debug_request();
         return TFM_PLAT_ERR_SUCCESS;
     }
 
