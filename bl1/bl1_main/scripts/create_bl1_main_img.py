@@ -7,10 +7,7 @@
 
 import argparse
 import hashlib
-import os
-import sys
 from bl2.macro_parser import evaluate_macro
-import struct
 from tfm_tools.struct_pack import struct_pack
 
 
@@ -35,13 +32,13 @@ def main():
     args = parser.parse_args()
 
     with open(args.input_file, "rb") as in_file:
-        bl1_2_code = in_file.read()
+        bl1_main_code = in_file.read()
 
-    bl1_2_partition_size = evaluate_macro(args.signing_layout_file,
-                                          ".*(RE_BL1_2_BIN_SIZE) = *(.*)",
-                                          1, 2, True)['RE_BL1_2_BIN_SIZE']
+    bl1_main_partition_size = evaluate_macro(args.signing_layout_file,
+                                             ".*(RE_BL1_MAIN_BIN_SIZE) = *(.*)",
+                                             1, 2, True)['RE_BL1_MAIN_BIN_SIZE']
 
-    image = struct_pack([bl1_2_code], pad_to=bl1_2_partition_size)
+    image = struct_pack([bl1_main_code], pad_to=bl1_main_partition_size)
     hash = hash_binary_blob(image, args.hash_alg)
 
     with open(args.img_output_file, "wb") as img_out_file:

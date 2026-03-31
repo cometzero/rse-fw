@@ -22,9 +22,6 @@ tfm_invalid_config(TFM_HYBRID_PLATFORM_API_BROKER AND NOT TFM_MULTI_CORE_TOPOLOG
 tfm_invalid_config(TFM_ISOLATION_LEVEL EQUAL 3 AND CONFIG_TFM_STACK_WATERMARKS)
 
 ########################## BL1 #################################################
-
-tfm_invalid_config(TFM_BL1_MAIN_IN_OTP AND TFM_BL1_MAIN_IN_FLASH)
-
 # MLDSA requires big amount of RAM not available on compute platforms
 tfm_invalid_config(TFM_BL1_MAIN_ENABLE_MLDSA AND RSE_XIP)
 

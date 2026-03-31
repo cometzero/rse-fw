@@ -87,14 +87,6 @@ config TFM_BL1_IMAGE_SECURITY_COUNTER_BL2
     int "Security counter value to include with BL2 image"
     default 1
 
-config TFM_BL1_MAIN_IN_OTP
-    bool "Whether BL1 main is stored in OTP"
-    default y
-
-config TFM_BL1_MAIN_IN_FLASH
-    bool "Whether BL1 main is stored in FLASH"
-    default n
-
 config BL1_MAIN_BUILD_TYPE
     string "BL1 main build type"
     default "$(CMAKE_BUILD_TYPE)"

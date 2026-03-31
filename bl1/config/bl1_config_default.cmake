@@ -85,9 +85,6 @@ endif()
 set(TFM_BL1_IMAGE_VERSION_BL2           "1.9.0+0"   CACHE STRING    "Image version of BL2 image")
 set(TFM_BL1_IMAGE_SECURITY_COUNTER_BL2  1           CACHE STRING    "Security counter value to include with BL2 image")
 
-set(TFM_BL1_MAIN_IN_OTP                    TRUE        CACHE BOOL      "Whether BL1 main is stored in OTP")
-set(TFM_BL1_MAIN_IN_FLASH                  FALSE       CACHE BOOL      "Whether BL1 main is stored in FLASH")
-
 set(BL1_MAIN_BUILD_TYPE                    ${CMAKE_BUILD_TYPE} CACHE STRING "Build type of BL1 main")
 
 set(PLATFORM_DEFAULT_BL1_TEST_EXECUTION    ON         CACHE BOOL "Whether to use platform-specific mechanism to run BL1 tests")
