@@ -118,9 +118,26 @@ static void clear_debug_request(void)
            sizeof(RSE_PERSISTENT_DATA->bl1_data.debug_request));
 }
 
+/**
+ * @brief Combine two DCU debug vectors by OR-ing them element-wise.
+ *
+ * Merges the bits from @p vec1 into @p vec2 across the full DCU vector width.
+ * Any debug domain enabled in either input remains enabled in the output.
+ *
+ * @param[in] vec1 Pointer to the source debug vector to merge from.
+ * @param[in,out] vec2 Pointer to the destination debug vector to update.
+ */
+static void combine_debug_vectors(const uint32_t *vec1, uint32_t *vec2)
+{
+    for (size_t idx = 0; idx < LCM_DCU_WIDTH_IN_BYTES / sizeof(uint32_t); idx++) {
+        vec2[idx] |= vec1[idx];
+    }
+}
+
 enum tfm_plat_err_t handle_early_rse_debug_req(void)
 {
     const uint32_t *req = RSE_PERSISTENT_DATA->bl1_data.debug_request.certified_debug_vector;
+    uint32_t debug_vector[LCM_DCU_WIDTH_IN_BYTES / sizeof(uint32_t)];
     uint32_t high_value_mask[4] = RSE_DEBUG_CONFIG_HIGH_VALUE_DEBUG_MASK;
     enum lcm_error_t lcm_err;
     enum kmu_error_t kmu_err;
@@ -150,7 +167,18 @@ enum tfm_plat_err_t handle_early_rse_debug_req(void)
         return (enum tfm_plat_err_t)lcm_err;
     }
 
-    lcm_err = lcm_dcu_set_enabled(&LCM_DEV_S, (uint8_t *)req);
+    /* Start from LCM DCU baseline */
+    lcm_err = lcm_dcu_get_enabled(&LCM_DEV_S, (uint8_t *)debug_vector);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    /* Combine the LCM DCU baseline with the debug request */
+    combine_debug_vectors(req, debug_vector);
+
+    INFO("Enabling DCUs from merged vector %08X_%08X_%08X_%08X\n",
+         debug_vector[3], debug_vector[2], debug_vector[1], debug_vector[0]);
+    lcm_err = lcm_dcu_set_enabled(&LCM_DEV_S, (uint8_t *)debug_vector);
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }
@@ -163,6 +191,7 @@ enum tfm_plat_err_t handle_early_rse_debug_req(void)
 enum tfm_plat_err_t handle_debug_request_from_runtime(void)
 {
     const uint32_t *req = RSE_PERSISTENT_DATA->bl1_data.debug_request.certified_debug_vector;
+    uint32_t debug_vector[LCM_DCU_WIDTH_IN_BYTES / sizeof(uint32_t)];
     uint32_t high_value_mask[4] = RSE_DEBUG_CONFIG_HIGH_VALUE_DEBUG_MASK;
     uint32_t lock_mask[4] = RSE_DEBUG_CONFIG_RESET_REQUIRED_MASK;
     enum lcm_error_t lcm_err;
@@ -188,8 +217,18 @@ enum tfm_plat_err_t handle_debug_request_from_runtime(void)
     }
 #endif /* RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION */
 
-    INFO("Setting DCUs from request %08X%08X%08X%08X\n", req[3], req[2], req[1], req[0]);
-    lcm_err = lcm_dcu_set_enabled(&LCM_DEV_S, (uint8_t *)req);
+    /* Start from LCM DCU baseline */
+    lcm_err = lcm_dcu_get_enabled(&LCM_DEV_S, (uint8_t *)debug_vector);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    /* Combine the LCM DCU baseline with the debug request */
+    combine_debug_vectors(req, debug_vector);
+
+    INFO("Enabling DCUs from merged vector %08X_%08X_%08X_%08X\n",
+         debug_vector[3], debug_vector[2], debug_vector[1], debug_vector[0]);
+    lcm_err = lcm_dcu_set_enabled(&LCM_DEV_S, (uint8_t *)debug_vector);
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }
@@ -228,7 +267,7 @@ enum tfm_plat_err_t make_debug_request_and_reset(uint32_t *request)
 
     RSE_PERSISTENT_DATA->bl1_data.debug_request.cookie = RSE_DEBUG_REQUEST_COOKIE;
 
-    INFO("Debug requested %08X%08X%08X%08X\n", request[3], request[2], request[1], request[0]);
+    INFO("Debug requested %08X_%08X_%08X_%08X\n", request[3], request[2], request[1], request[0]);
 
     tfm_hal_system_reset(0);
 }
