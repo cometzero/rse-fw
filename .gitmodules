@@ -1,13 +1,3 @@
-# Internal trusted-firmware repos
-[submodule "lib/ext/tf-m-extras/repo"]
-	path = lib/ext/tf-m-extras/repo
-	url = ../tf-m-extras
-	branch = main
-[submodule "lib/ext/tf-m-tests/repo"]
-	path = lib/ext/tf-m-tests/repo
-	url = ../tf-m-tests
-	branch = main
-
 # External trusted-firmware-tools
 [submodule "lib/ext/tf-m-tools/repo"]
 	path = lib/ext/tf-m-tools/repo
