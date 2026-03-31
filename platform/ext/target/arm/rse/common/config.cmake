@@ -44,6 +44,7 @@ else()
 endif()
 
 set(RSE_SUBPLATFORM_BOOT_HAL_HOOKS      OFF        CACHE BOOL      "Call subplatform-specific Boot HAL hooks from the common RSE platform Boot HAL hooks")
+set(RSE_SUBPLATFORM_FLASH_READY_HOOK    OFF        CACHE BOOL      "Provide a subplatform-specific BL1 flash-ready hook implementation")
 
 set(LCM_VERSION                         0          CACHE STRING    "The version of the LCM driver to use [0 (RSE100/RSE1.5), 1 (RSE1.6)]")
 

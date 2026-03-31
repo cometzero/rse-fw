@@ -80,6 +80,7 @@ target_compile_definitions(platform_region_defs
         $<$<BOOL:${RSE_PROVISION_RSE_ID}>:RSE_PROVISION_RSE_ID>
         $<$<BOOL:${RSE_HAS_LSIO_ATU}>:RSE_HAS_LSIO_ATU>
         $<$<BOOL:${RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION}>:RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION>
+        $<$<BOOL:${RSE_SUBPLATFORM_FLASH_READY_HOOK}>:RSE_SUBPLATFORM_FLASH_READY_HOOK>
 )
 
 target_link_options(platform_region_defs

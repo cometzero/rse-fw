@@ -452,10 +452,12 @@ int32_t rse_bl1_main_platform_post_init(void)
     return 0;
 }
 
+#ifndef RSE_SUBPLATFORM_FLASH_READY_HOOK
 bool rse_bl1_main_is_flash_ready(void)
 {
     return true;
 }
+#endif /* RSE_SUBPLATFORM_FLASH_READY_HOOK */
 
 /* Directly program the MPU registers without calling the driver
  * as that won't be runnable from ROM once we disable the ROM
