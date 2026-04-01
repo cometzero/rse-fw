@@ -168,7 +168,7 @@ dpe_derive_context_with_test_param(int    context_handle,
                    uint8_t               *exported_cdi_buf,
                    size_t                 exported_cdi_buf_size,
                    size_t                *exported_cdi_actual_size,
-                   struct dpe_derive_context_test_params_t *test_params);
+                   const struct dpe_derive_context_test_params_t *test_params);
 
 dpe_error_t dpe_certify_key_with_test_param(int context_handle,
                     bool                    retain_context,
@@ -183,7 +183,7 @@ dpe_error_t dpe_certify_key_with_test_param(int context_handle,
                     size_t                  derived_public_key_buf_size,
                     size_t                 *derived_public_key_actual_size,
                     int                    *new_context_handle,
-                    struct dpe_certify_key_test_params_t *test_params);
+                    const struct dpe_certify_key_test_params_t *test_params);
 
 #ifdef __cplusplus
 }

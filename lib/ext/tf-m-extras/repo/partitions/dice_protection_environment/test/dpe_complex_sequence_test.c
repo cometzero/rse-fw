@@ -165,11 +165,9 @@ add_to_certificate_chain(int idx,
                          const DiceInputValues *dice_inputs,
                          struct certificate_chain *expected_cert_chain)
 {
-    unsigned int *cnt;
+    const unsigned int *cnt = &expected_cert_chain->cert_arr[idx].component_cnt;
 
     /* Figure out where to copy data */
-    cnt = &expected_cert_chain->cert_arr[idx].component_cnt;
-
     /* Code hash */
     expected_cert_chain->cert_arr[idx].component_arr[*cnt].code_hash.ptr =
         dice_inputs->code_hash;

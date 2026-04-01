@@ -410,7 +410,7 @@ int compare_certificate_chains(struct certificate_chain *decoded_chain_1,
 {
     int i, j;
     struct certificate *chain_1_cert, *chain_2_cert;
-    struct component *chain_1_comp, *chain_2_comp;
+    const struct component *chain_1_comp, *chain_2_comp;
 
     if (decoded_chain_1->cert_cnt != decoded_chain_2->cert_cnt) {
         TEST_LOG("Certificate chains diverge: Certificate count does not match");
@@ -526,7 +526,7 @@ int compare_certificate_chains_light(struct certificate_chain *decoded_chain_1,
 {
     int i, j;
     struct certificate *chain_1_cert, *chain_2_cert;
-    struct component *chain_1_comp, *chain_2_comp;
+    const struct component *chain_1_comp, *chain_2_comp;
 
     if (decoded_chain_1->cert_cnt != decoded_chain_2->cert_cnt) {
         TEST_LOG("Certificate chains diverge: Certificate count does not match");

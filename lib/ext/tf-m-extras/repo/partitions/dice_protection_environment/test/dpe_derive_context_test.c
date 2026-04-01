@@ -478,12 +478,12 @@ static int verify_cdi_encoding(UsefulBufC cdi_buf)
         return -1;
     }
 
-    qcbor_err = QCBORDecode_GetNext(&decode_ctx, &item);
+    QCBORDecode_GetNext(&decode_ctx, &item);
     if ((item.label.int64 != DPE_LABEL_CDI_ATTEST) || (item.val.string.len != 32)) {
         return -1;
     }
 
-    qcbor_err = QCBORDecode_GetNext(&decode_ctx, &item);
+    QCBORDecode_GetNext(&decode_ctx, &item);
     if ((item.label.int64 != DPE_LABEL_CDI_SEAL) || (item.val.string.len != 32)) {
         return -1;
     }
