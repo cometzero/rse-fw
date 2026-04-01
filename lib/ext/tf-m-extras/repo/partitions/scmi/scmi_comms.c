@@ -89,7 +89,7 @@ static scmi_comms_err_t transport_receive(
     struct scmi_message_t *msg,
     enum scmi_entity_direction_t dir)
 {
-    struct transport_buffer_t *sh_mem;
+    const struct transport_buffer_t *sh_mem;
     scmi_comms_err_t err;
     uint32_t msg_length;
 
@@ -229,8 +229,8 @@ static void scmi_handle_sys_power_state_set(struct scmi_message_t *msg)
         return;
     }
 
-    struct scmi_sys_power_state_set_t *pwr_set =
-        (struct scmi_sys_power_state_set_t *)msg->payload;
+    const struct scmi_sys_power_state_set_t *pwr_set =
+        (const struct scmi_sys_power_state_set_t *)msg->payload;
 
     int32_t status = scmi_hal_sys_power_state(0, pwr_set->flags, pwr_set->system_state);
 
@@ -253,8 +253,8 @@ static void scmi_handle_sys_power_state_notifier(struct scmi_message_t *msg)
         return;
     }
 
-    struct scmi_sys_power_state_notifier_t *sys_pwr_notif =
-        (struct scmi_sys_power_state_notifier_t *)msg->payload;
+    const struct scmi_sys_power_state_notifier_t *sys_pwr_notif =
+        (const struct scmi_sys_power_state_notifier_t *)msg->payload;
 
     scmi_hal_sys_power_state(
         sys_pwr_notif->agent_id,
@@ -401,7 +401,7 @@ void scmi_comms_main(void)
         psa_irq_enable(SCP_DOORBELL_SIGNAL);
     }
 
-    do {
+    while (true) {
         err = scmi_hal_init_sequence_hook(&hook_done);
         if (err != SCMI_COMMS_SUCCESS) {
             psa_panic();
@@ -414,7 +414,7 @@ void scmi_comms_main(void)
         if ((init_flags & SCMI_INIT_SEQ_FLAG_IRQ_WAIT) > 0) {
             (void)psa_wait(SCP_DOORBELL_SIGNAL, PSA_BLOCK);
         }
-    } while (!hook_done);
+    }
 
     if ((init_flags & SCMI_INIT_SEQ_FLAG_IRQ_WAIT) > 0) {
         psa_eoi(SCP_DOORBELL_SIGNAL);
