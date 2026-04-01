@@ -68,6 +68,12 @@ enum tfm_plat_err_t rse_lock_soc_uid(void)
     uint32_t zero_count;
     bool soc_uid_generated;
 
+#ifdef RSE_OTP_HAS_SOC_AREA
+    if (!P_RSE_OTP_SOC_IS_VALID) {
+        return TFM_PLAT_ERR_COD_SOC_AREA_NOT_VALID;
+    }
+#endif /* RSE_OTP_HAS_SOC_AREA */
+
     err = rse_soc_uid_is_generated(&soc_uid_generated);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
