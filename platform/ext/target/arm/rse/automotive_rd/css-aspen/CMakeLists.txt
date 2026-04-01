@@ -153,6 +153,36 @@ target_sources(bootutil
         $<$<NOT:$<BOOL:${PLATFORM_DEFAULT_BL2_ENC_KEY_SELECT}>>:${CMAKE_CURRENT_LIST_DIR}/bl2/rse_bl2_rotkw.c>
 )
 
+#========================= Aspen runtime image loader =========================#
+
+add_library(runtime_image_loader STATIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/bootloader/rse_image_loader/src/rse_image_load_util.c
+    ${CMAKE_SOURCE_DIR}/bl2/src/flash_map.c
+    $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_hal_bl2.c>
+    $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_private_metadata.c>
+)
+
+target_include_directories(runtime_image_loader
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/fwu
+        $<TARGET_PROPERTY:platform_bl2,INCLUDE_DIRECTORIES>
+        $<TARGET_PROPERTY:bootutil,INCLUDE_DIRECTORIES>
+        ${CMAKE_SOURCE_DIR}/interface/include
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/bootloader/rse_image_loader/include
+)
+
+target_link_libraries(runtime_image_loader
+    PRIVATE
+        bootutil
+        bl2_crypto
+)
+
+target_compile_definitions(runtime_image_loader
+    PRIVATE
+        $<$<BOOL:${PLATFORM_RSE_HAS_ATU_OWNERSHIP}>:PLATFORM_RSE_HAS_ATU_OWNERSHIP>
+)
+
 #========================= Platform Secure ====================================#
 
 target_include_directories(platform_s
@@ -187,6 +217,7 @@ target_compile_definitions(platform_s
     PUBLIC
         SFCP_ATU_REGION_SIZE=${SFCP_ATU_REGION_SIZE}
         SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS
+        $<$<BOOL:${PLATFORM_RSE_HAS_ATU_OWNERSHIP}>:PLATFORM_RSE_HAS_ATU_OWNERSHIP>
 )
 
 #========================= SCMI Hardware Abstraction Layer ====================#
@@ -203,5 +234,10 @@ if (TFM_PARTITION_SCMI_COMMS)
 
     set_property(TARGET scmi_hal PROPERTY INTERFACE_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/scmi/scmi_hal.c"
+    )
+
+    target_link_libraries(scmi_hal
+        INTERFACE
+            runtime_image_loader
     )
 endif()
