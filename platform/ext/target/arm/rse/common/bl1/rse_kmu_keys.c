@@ -1040,6 +1040,21 @@ enum tfm_plat_err_t rse_setup_cm_image_encryption_keys(bool use_zero_key)
         return (enum tfm_plat_err_t)kmu_err;
     }
 
+#ifdef TFM_RUNTIME_DECRYPTION
+    if (use_zero_key) {
+        plat_err = setup_key_from_buf(RSE_KMU_SLOT_RUNTIME_KEK,
+                                      zero_key, sizeof(zero_key),
+                                      &aes_key0_export_config, NULL, false);
+    } else {
+        plat_err = setup_key_from_otp(RSE_KMU_SLOT_RUNTIME_KEK,
+                                      PLAT_OTP_ID_CM_IMAGE_ENCRYPTION_KEY,
+                                      &aes_key0_export_config, NULL, false);
+    }
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
+#endif /* TFM_RUNTIME_DECRYPTION */
+
 #ifdef RSE_XIP
     if (use_zero_key) {
         plat_err = setup_key_from_buf(RSE_KMU_SLOT_SECURE_SIC_ENCRYPTION_KEY,
