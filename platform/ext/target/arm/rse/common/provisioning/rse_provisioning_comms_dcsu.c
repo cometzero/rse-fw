@@ -35,7 +35,8 @@ enum tfm_plat_err_t provisioning_comms_init(const struct rse_provisioning_messag
 enum tfm_plat_err_t provisioning_comms_signal_ready_non_blocking(void)
 {
     INFO("Signal DCSU ready\n");
-    dcsu_import_ready_non_blocking(&DCSU_DEV_S);
+    return (enum tfm_plat_err_t)dcsu_import_ready_non_blocking(&DCSU_DEV_S);
+}
 
     return TFM_PLAT_ERR_SUCCESS;
 }
