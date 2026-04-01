@@ -402,7 +402,7 @@ static void ipc_service_connection_refused(void)
 /* Test thread */
 void ipc_service_test_main(void *param)
 {
-    uint32_t signals = 0;
+    uint32_t signals;
 
     while (1) {
         signals = psa_wait(PSA_WAIT_ANY, PSA_BLOCK);
