@@ -3,16 +3,15 @@
  * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  */
 
-#include "rse_soc_uid.h"
+#include <string.h>
 
+#include "rse_soc_uid.h"
 #include "platform_error_codes.h"
 #include "rse_zero_count.h"
 #include "rse_otp_dev.h"
-#include "cc3xx_rng.h"
+#include "psa/crypto.h"
 #include "device_definition.h"
 #include "fatal_error.h"
-
-#include <string.h>
 
 #if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
 static enum tfm_plat_err_t rse_lock_soc_uid(void)
@@ -71,7 +70,7 @@ enum tfm_plat_err_t rse_generate_soc_uid(void)
 {
     enum tfm_plat_err_t plat_err;
     uint8_t soc_uid[sizeof(P_RSE_OTP_SOC_ID->unique_id)];
-    cc3xx_err_t cc_err;
+    psa_status_t status;
     enum lcm_error_t lcm_err;
     bool soc_uid_generated;
 
@@ -84,11 +83,9 @@ enum tfm_plat_err_t rse_generate_soc_uid(void)
         return TFM_PLAT_ERR_SOC_UID_ALREADY_GENERATED;
     }
 
-    /* FixMe: By moving to PSA Crypto APIs here we could be using a unified HAL */
-    cc_err = cc3xx_lowlevel_rng_get_random(soc_uid, sizeof(soc_uid),
-                                           CC3XX_RNG_DRBG);
-    if (cc_err != CC3XX_ERR_SUCCESS) {
-        return (enum tfm_plat_err_t)cc_err;
+    status = psa_generate_random(soc_uid, sizeof(soc_uid));
+    if (status != PSA_SUCCESS) {
+        return (enum tfm_plat_err_t)status;
     }
 
     lcm_err = lcm_otp_write(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_SOC_ID->unique_id),
