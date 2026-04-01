@@ -9,6 +9,21 @@ set(RSE_COMMON_SOURCE_DIR    ${CMAKE_CURRENT_LIST_DIR}/../../common)
 
 add_subdirectory(${RSE_COMMON_SOURCE_DIR} common)
 
+target_compile_definitions(platform_common_interface
+                           INTERFACE
+                               CSS_ASPEN_VARIANT_FVP=0
+                               CSS_ASPEN_VARIANT_RTL=1)
+
+if (TFM_PLATFORM_VARIANT STREQUAL "fvp")
+      target_compile_definitions(platform_common_interface
+                                 INTERFACE TFM_PLATFORM_VARIANT=0)
+elseif (TFM_PLATFORM_VARIANT STREQUAL "rtl")
+      target_compile_definitions(platform_common_interface
+                                 INTERFACE TFM_PLATFORM_VARIANT=1)
+else()
+      message(FATAL_ERROR "Please set TFM_PLATFORM_VARIANT\n")
+endif()
+
 #========================= Platform Region Defs ===============================#
 
 target_include_directories(platform_region_defs
@@ -29,13 +44,22 @@ target_include_directories(tfm_config
 foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
     target_sources(${bl1_main_target}
         PRIVATE
-            cmsis_drivers/Driver_Flash.c
+            $<IF:$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>,
+                cmsis_drivers/Driver_Flash.c,
+                cmsis_drivers/Driver_Simple_Memory_Flash.c>
             device/rse_expansion_device_definition.c
             device/host_device_definition.c
-            ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi/cfi_drv.c
-            ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c
             $<$<AND:$<BOOL:${RSE_ROM_BL1_LOGGING}>,$<BOOL:${RSE_USE_HOST_UART}>>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c>
             $<$<AND:$<BOOL:${RSE_ROM_BL1_LOGGING}>,$<BOOL:${RSE_USE_HOST_UART}>>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_pl011.c>
+            $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi/cfi_drv.c>
+            $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c>
+            $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c>
+            $<$<BOOL:${RSE_USE_HOST_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_pl011.c>
+    )
+
+    target_compile_definitions(${bl1_main_target}
+        PRIVATE
+            $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:PLATFORM_HAS_STRATA_FLASH>
     )
 endforeach()
 
@@ -43,9 +67,9 @@ target_include_directories(platform_bl1_main_interface
     INTERFACE
         cmsis_drivers
         device
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/common
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata
+        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi>
+        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/common>
+        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata>
         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011>
 )
 
@@ -60,9 +84,9 @@ foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
         PUBLIC
             cmsis_drivers
             device
-            ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi
-            ${PLATFORM_DIR}/ext/target/arm/drivers/flash/common
-            ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata
+            $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi>
+            $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/common>
+            $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata>
             $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011>
     )
 
@@ -85,9 +109,9 @@ target_include_directories(bl1_loader
     PRIVATE
         cmsis_drivers
         device
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/common
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata
+        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi>
+        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/common>
+        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata>
         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011>
         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/common>
 )
@@ -99,7 +123,9 @@ target_sources(platform_bl2
         bl2/boot_hal_bl2.c
         bl2/flash_map_bl2.c
         bl2/security_cnt.c
-        cmsis_drivers/Driver_Flash.c
+        $<IF:$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>,
+            cmsis_drivers/Driver_Flash.c,
+            cmsis_drivers/Driver_Simple_Memory_Flash.c>
         device/host_device_definition.c
         device/rse_expansion_device_definition.c
         device/tfm_plat_boot_measurement.c
@@ -110,8 +136,8 @@ target_sources(platform_bl2
         scmi/scmi_power_domain_ext.c
         ${PLATFORM_DIR}/ext/common/scmi/scmi_common.c
         ${PLATFORM_DIR}/ext/common/scmi/protocols/scmi_power_domain.c
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi/cfi_drv.c
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c
+        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi/cfi_drv.c>
+        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c>
         ${PLATFORM_DIR}/ext/target/arm/rse/common/fip_parser/fip_parser.c
         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c>
         $<$<BOOL:${RSE_USE_HOST_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_pl011.c>
@@ -133,9 +159,9 @@ target_include_directories(platform_bl2
         ${PLATFORM_DIR}/ext/common/scmi
         ${PLATFORM_DIR}/ext/common/scmi/protocols
         ${TFM_EXTRAS_REPO_PATH}/partitions/scmi
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/common
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata
+        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi>
+        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/common>
+        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata>
         ${PLATFORM_DIR}/ext/target/arm/rse/common/fip_parser
         ${PLATFORM_DIR}/ext/target/arm/rse/common/soft_crc
         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011>
@@ -146,6 +172,7 @@ target_compile_definitions(platform_bl2
         $<$<BOOL:${PLATFORM_HOST_HAS_SI_CL}>:PLATFORM_HOST_HAS_SI_CL>
         $<$<BOOL:${PLATFORM_RSE_HAS_ATU_OWNERSHIP}>:PLATFORM_RSE_HAS_ATU_OWNERSHIP>
         SCMI_COMMS_FOR_BL2_POLLING_MODE
+        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:PLATFORM_HAS_STRATA_FLASH>
 )
 
 target_sources(bootutil
@@ -190,9 +217,9 @@ target_include_directories(platform_s
         cmsis_drivers
         device
         scmi
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/common
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata
+        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi>
+        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/common>
+        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata>
         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011>
         ${PLATFORM_DIR}/ext/common/scmi
         ${PLATFORM_DIR}/ext/common/scmi/protocols
@@ -200,13 +227,15 @@ target_include_directories(platform_s
 
 target_sources(platform_s
     PRIVATE
-        cmsis_drivers/Driver_Flash.c
+        $<IF:$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>,
+            cmsis_drivers/Driver_Flash.c,
+            cmsis_drivers/Driver_Simple_Memory_Flash.c>
         device/host_device_definition.c
         device/rse_expansion_device_definition.c
         $<$<BOOL:${TFM_MULTI_CORE_TOPOLOGY}>:${CMAKE_CURRENT_SOURCE_DIR}/sfcp/sfcp_platform.c>
         $<$<BOOL:${TFM_MULTI_CORE_TOPOLOGY}>:${CMAKE_CURRENT_SOURCE_DIR}/sfcp/sfcp_permissions_hal.c>
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi/cfi_drv.c
-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c
+        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi/cfi_drv.c>
+        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c>
         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c>
         $<$<BOOL:${RSE_USE_HOST_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_pl011.c>
         ${PLATFORM_DIR}/ext/common/scmi/scmi_common.c
@@ -218,6 +247,11 @@ target_compile_definitions(platform_s
         SFCP_ATU_REGION_SIZE=${SFCP_ATU_REGION_SIZE}
         SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS
         $<$<BOOL:${PLATFORM_RSE_HAS_ATU_OWNERSHIP}>:PLATFORM_RSE_HAS_ATU_OWNERSHIP>
+)
+
+target_compile_definitions(platform_s
+    PRIVATE
+        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:PLATFORM_HAS_STRATA_FLASH>
 )
 
 #========================= SCMI Hardware Abstraction Layer ====================#

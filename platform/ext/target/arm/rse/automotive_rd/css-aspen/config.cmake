@@ -58,6 +58,12 @@ set(FWU_SUPPORT_TRIAL_STATE             ON       CACHE BOOL    "Device support T
 set(TFM_CONFIG_FWU_MAX_WRITE_SIZE       4096     CACHE STRING  "The maximum permitted size for block in psa_fwu_write, in bytes.")
 set(FWU_DEVICE_IMPL_INFO_DEF_FILE       "${CMAKE_CURRENT_LIST_DIR}/fwu/tfm_fwu_impl_info.h"    CACHE STRING    "The platform specific header file defining psa_fwu_impl_info_t structure")
 
+if (TFM_PLATFORM_VARIANT STREQUAL "fvp")
+    set(PLATFORM_HAS_STRATA_FLASH        ON       CACHE BOOL    "Whether the platform has a Strata flash or a simple memory model flash")
+else()
+    set(PLATFORM_HAS_STRATA_FLASH        OFF      CACHE BOOL    "Whether the platform has a Strata flash or a simple memory model flash")
+endif()
+
 # Once all cache options are set, set common options as fallback
 include(${CMAKE_CURRENT_LIST_DIR}/../../common/config.cmake)
 
