@@ -29,15 +29,11 @@ static const __ALIGNED(4) struct rse_otp_area_info_t header_area_info = {
     .size = sizeof(struct rse_otp_header_area_t)
 };
 
-#ifdef RSE_OTP_HAS_CM_AREA
 struct __ALIGNED(4) rse_otp_area_info_t cm_area_info = {0};
 struct __ALIGNED(4) rse_otp_area_info_t cm_rotpk_area_info = {0};
-#endif
 struct __ALIGNED(4) rse_otp_area_info_t bl1_patch_area_info = {0};
-#ifdef RSE_OTP_HAS_DM_AREA
 struct __ALIGNED(4) rse_otp_area_info_t dm_area_info = {0};
 struct __ALIGNED(4) rse_otp_area_info_t dm_rotpk_area_info = {0};
-#endif
 #ifdef RSE_OTP_HAS_DYNAMIC_AREA
 struct __ALIGNED(4) rse_otp_area_info_t dynamic_area_info = {0};
 #endif
@@ -358,19 +354,15 @@ static enum tfm_plat_err_t load_area_info(enum lcm_lcs_t lcs)
     case LCM_LCS_RMA:
     {
         bool has_invalid_pointers = false;
-#ifdef RSE_OTP_HAS_CM_AREA
         cm_area_info = P_RSE_OTP_HEADER->cm_area_info;
         has_invalid_pointers =
             !P_RSE_OTP_CM_IS_VALID ? true : has_invalid_pointers;
-#endif
         bl1_patch_area_info = P_RSE_OTP_HEADER->bl1_patch_area_info;
         has_invalid_pointers =
             !P_RSE_OTP_BL1_PATCH_IS_VALID ? true : has_invalid_pointers;
-#ifdef RSE_OTP_HAS_DM_AREA
         dm_area_info = P_RSE_OTP_HEADER->dm_area_info;
         has_invalid_pointers =
             !P_RSE_OTP_DM_IS_VALID ? true : has_invalid_pointers;
-#endif
 #ifdef RSE_OTP_HAS_DYNAMIC_AREA
         dynamic_area_info = P_RSE_OTP_HEADER->dynamic_area_info;
         has_invalid_pointers =
@@ -388,9 +380,7 @@ static enum tfm_plat_err_t load_area_info(enum lcm_lcs_t lcs)
         break;
     }
 
-#ifdef RSE_OTP_HAS_CM_AREA
     cm_area_info = P_RSE_OTP_HEADER->cm_area_info;
-
     err = rse_count_zero_bits((uint8_t *)&cm_area_info, sizeof(cm_area_info), &zero_count);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
@@ -400,7 +390,6 @@ static enum tfm_plat_err_t load_area_info(enum lcm_lcs_t lcs)
         rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
         return TFM_PLAT_ERR_OTP_INIT_CM_ZERO_COUNT_ERR;
     }
-#endif /* RSE_OTP_HAS_CM_AREA */
 
     bl1_patch_area_info = P_RSE_OTP_HEADER->bl1_patch_area_info;
 
@@ -436,9 +425,7 @@ static enum tfm_plat_err_t load_area_info(enum lcm_lcs_t lcs)
     }
 #endif /* DM_SETS_DM_AND_DYNAMIC_AREA_SIZE */
 
-#ifdef RSE_OTP_HAS_DM_AREA
     dm_area_info = P_RSE_OTP_HEADER->dm_area_info;
-
     err = rse_count_zero_bits((uint8_t *)&dm_area_info, sizeof(dm_area_info), &zero_count);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
@@ -448,7 +435,6 @@ static enum tfm_plat_err_t load_area_info(enum lcm_lcs_t lcs)
         rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
         return TFM_PLAT_ERR_OTP_INIT_DM_ZERO_COUNT_ERR;
     }
-#endif /* RSE_OTP_HAS_DM_AREA */
 
 #ifdef RSE_OTP_HAS_DYNAMIC_AREA
     dynamic_area_info = P_RSE_OTP_HEADER->dynamic_area_info;
@@ -484,7 +470,6 @@ static enum tfm_plat_err_t setup_rotpk_info(enum lcm_lcs_t lcs) {
 
     assert(IS_RSE_OTP_AREA_VALID(DYNAMIC));
 
-#ifdef RSE_OTP_HAS_CM_AREA
 #if RSE_OTP_CM_ROTPK_MAX_REVOCATIONS > 0
     err = get_bit_counter_counter_value((uint32_t *)P_RSE_OTP_DYNAMIC->cm_rotpk_revocation,
                                         sizeof(P_RSE_OTP_DYNAMIC->cm_rotpk_revocation),
@@ -519,9 +504,6 @@ static enum tfm_plat_err_t setup_rotpk_info(enum lcm_lcs_t lcs) {
             otp_mapping[PLAT_OTP_ID_CM_ROTPK + idx] = mapping;
         }
     }
-#endif /* RSE_OTP_HAS_CM_AREA */
-
-#ifdef RSE_OTP_HAS_DM_AREA
 
 #if RSE_OTP_DM_ROTPK_MAX_REVOCATIONS > 0
     err = get_bit_counter_counter_value((uint32_t *)P_RSE_OTP_DYNAMIC->dm_rotpk_revocation,
@@ -556,7 +538,6 @@ static enum tfm_plat_err_t setup_rotpk_info(enum lcm_lcs_t lcs) {
             otp_mapping[PLAT_OTP_ID_DM_ROTPK + idx] = mapping;
         }
     }
-#endif /* RSE_OTP_HAS_DM_AREA */
 
     return TFM_PLAT_ERR_SUCCESS;
 }
@@ -629,14 +610,12 @@ static enum tfm_plat_err_t check_areas_for_tampering(enum lcm_lcs_t lcs)
         return TFM_PLAT_ERR_SUCCESS;
     }
 
-#ifdef RSE_OTP_HAS_CM_AREA
     err = rse_zc_region_check_zero_count(ZC_OTP_CM_AREA, false);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_CM_ZERO_COUNT_ERR);
         return TFM_PLAT_ERR_OTP_INIT_CM_ZERO_COUNT_ERR;
     }
-#endif /* RSE_OTP_HAS_CM_AREA */
 
     err = rse_zc_region_check_zero_count(ZC_OTP_BL1_PATCH_AREA, false);
     if (err != TFM_PLAT_ERR_SUCCESS) {
@@ -650,14 +629,12 @@ static enum tfm_plat_err_t check_areas_for_tampering(enum lcm_lcs_t lcs)
         return TFM_PLAT_ERR_SUCCESS;
     }
 
-#ifdef RSE_OTP_HAS_DM_AREA
     err = rse_zc_region_check_zero_count(ZC_OTP_DM_AREA, true);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_DM_ZERO_COUNT_ERR);
         return TFM_PLAT_ERR_OTP_INIT_DM_ZERO_COUNT_ERR;
     }
-#endif /* RSE_OTP_HAS_DM_AREA */
 
     return TFM_PLAT_ERR_SUCCESS;
 }
@@ -721,7 +698,6 @@ static enum tfm_plat_err_t write_zero_counts(enum lcm_lcs_t new_lcs)
     enum lcm_lcs_t dm_dynamic_area_lcs;
 
     if (new_lcs == LCM_LCS_DM) {
-#if defined(RSE_OTP_HAS_CM_AREA)
         err = rse_zc_region_write_zero_count(ZC_OTP_HEADER_CM_AREA);
         if (err != TFM_PLAT_ERR_SUCCESS) {
             return err;
@@ -740,7 +716,6 @@ static enum tfm_plat_err_t write_zero_counts(enum lcm_lcs_t new_lcs)
         if (err != TFM_PLAT_ERR_SUCCESS) {
             return err;
         }
-#endif /* RSE_OTP_HAS_CM_AREA */
 
         err = rse_zc_region_write_zero_count(ZC_OTP_HEADER_BL1_PATCH_AREA);
         if (err != TFM_PLAT_ERR_SUCCESS) {
@@ -772,12 +747,10 @@ static enum tfm_plat_err_t write_zero_counts(enum lcm_lcs_t new_lcs)
 #endif /* DM_SETS_DM_AND_DYNAMIC_AREA_SIZE */
 
     if (new_lcs == dm_dynamic_area_lcs) {
-#if defined(RSE_OTP_HAS_DM_AREA)
         err = rse_zc_region_write_zero_count(ZC_OTP_HEADER_DM_AREA);
         if (err != TFM_PLAT_ERR_SUCCESS) {
             return err;
         }
-#endif /* RSE_OTP_HAS_DM_AREA */
 
 #if defined(RSE_OTP_HAS_DYNAMIC_AREA)
         err = rse_zc_region_write_zero_count(ZC_OTP_HEADER_DYNAMIC_AREA);
@@ -790,7 +763,6 @@ static enum tfm_plat_err_t write_zero_counts(enum lcm_lcs_t new_lcs)
     }
 
     if (new_lcs == LCM_LCS_SE) {
-#if defined(RSE_OTP_HAS_DM_AREA)
         dm_area_info.raw_data = P_RSE_OTP_HEADER->dm_area_info.raw_data;
         err = rse_zc_region_write_zero_count(ZC_OTP_DM_AREA);
         if (err != TFM_PLAT_ERR_SUCCESS) {
@@ -807,7 +779,6 @@ static enum tfm_plat_err_t write_zero_counts(enum lcm_lcs_t new_lcs)
             return err;
         }
 #endif /* RSE_NON_ENDORSED_DM_PROVISIONING */
-#endif /* RSE_OTP_HAS_DM_AREA */
     }
 
     return err;

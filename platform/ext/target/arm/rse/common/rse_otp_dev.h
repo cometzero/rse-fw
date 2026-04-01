@@ -16,15 +16,11 @@
 extern "C" {
 #endif
 
-#ifdef RSE_OTP_HAS_CM_AREA
 extern struct rse_otp_area_info_t cm_area_info;
 extern struct rse_otp_area_info_t cm_rotpk_area_info;
-#endif
 extern struct rse_otp_area_info_t bl1_patch_area_info;
-#ifdef RSE_OTP_HAS_DM_AREA
 extern struct rse_otp_area_info_t dm_area_info;
 extern struct rse_otp_area_info_t dm_rotpk_area_info;
-#endif
 #ifdef RSE_OTP_HAS_DYNAMIC_AREA
 extern struct rse_otp_area_info_t dynamic_area_info;
 #endif
