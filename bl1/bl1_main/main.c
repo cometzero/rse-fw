@@ -910,7 +910,7 @@ int main(void)
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         ERROR("BL1 main: provisioning check failed 0x%08x\r\n", plat_err);
         ERROR("BL1 provision necessity check failed\n");
-        rse_bl1_main_error_state(fih_rc);
+        rse_bl1_main_error_state(plat_err);
         FIH_PANIC;
     }
     EXTRA_BL1_LOG_INFO("BL1 main: provisioning required=%u\n", provisioning_required ? 1u : 0u);
