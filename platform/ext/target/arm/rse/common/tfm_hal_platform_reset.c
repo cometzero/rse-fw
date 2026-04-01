@@ -89,7 +89,7 @@ __NO_RETURN void tfm_hal_system_reset(uint32_t sw_reset_syn_value)
     struct rse_sysctrl_t *rse_sysctrl = (struct rse_sysctrl_t *)RSE_SYSCTRL_BASE_S;
 
     sw_reset_syn_value |=
-        (0b1 << RSE_PERSISTENT_DATA_FLAGS_PERSISTENT_DATA_INITIALIZED_BITFIELD_POS);
+        (0b11 << 29);
 
     /* Write persistent data back from the dcache prior to reset to avoid data loss.*/
     SCB_CleanDCache_by_Addr((void *)RSE_PERSISTENT_DATA, sizeof(*RSE_PERSISTENT_DATA));
