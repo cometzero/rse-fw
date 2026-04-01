@@ -104,6 +104,12 @@ target_link_libraries(tfm_psa_rot_partition_crypto
         tfm_log_headers
 )
 
+target_compile_definitions(tfm_psa_rot_partition_crypto
+    PRIVATE
+        $<$<STREQUAL:${CRYPTO_HW_ACCELERATOR_TYPE},cc312>:CRYPTO_HW_ACCELERATOR_CC312>
+        $<$<BOOL:${TFM_RUNTIME_DECRYPTION}>:TFM_RUNTIME_DECRYPTION>
+)
+
 ############################ Partition Defs ####################################
 
 target_link_libraries(tfm_partitions

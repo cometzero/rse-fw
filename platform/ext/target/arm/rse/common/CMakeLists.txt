@@ -587,6 +587,7 @@ if (TFM_PARTITION_CRYPTO)
     target_compile_definitions(platform_crypto_keys
         PRIVATE
             $<$<BOOL:${TEST_S_RSE_IMAGE_VERIFICATION}>:TEST_S_RSE_IMAGE_VERIFICATION>
+            $<$<BOOL:${TFM_RUNTIME_DECRYPTION}>:TFM_RUNTIME_DECRYPTION>
     )
 endif()
 

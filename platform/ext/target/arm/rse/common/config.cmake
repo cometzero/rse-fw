@@ -157,6 +157,9 @@ endif()
 set(ATTEST_KEY_BITS                     384        CACHE STRING   "The size of the initial attestation key in bits")
 set(PSA_INITIAL_ATTEST_MAX_TOKEN_SIZE   0x1050     CACHE STRING   "The maximum possible size of a token")
 
+################# Decryption ###################################################
+set(TFM_RUNTIME_DECRYPTION              ON         CACHE BOOL     "Enable runtime decryption")
+
 ######################### BL1 ##################################################
 
 set(RSE_OTP_HAS_BL1_MAIN_HASH       ON         CACHE BOOL   "OTP layout has BL1 main hash area")
