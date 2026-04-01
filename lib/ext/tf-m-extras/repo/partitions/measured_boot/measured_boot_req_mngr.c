@@ -112,6 +112,7 @@ static psa_status_t extend_measurement(const psa_msg_t *msg)
     }
 
     /* Validate size limits of input parameters */
+    /* cppcheck-suppress unsignedLessThanZero */
     if ((signer_id_size < SIGNER_ID_MIN_SIZE)                 ||
         (signer_id_size > SIGNER_ID_MAX_SIZE)                 ||
         (version_size > VERSION_MAX_SIZE)                     ||
