@@ -119,8 +119,8 @@ psa_status_t dtpm_startup()
     return PSA_SUCCESS;
 }
 
-psa_status_t dtpm_client_extend(uint8_t pcr_index, uint8_t *value, uint16_t hash_alg,
-                                size_t hash_size)
+psa_status_t dtpm_client_extend(uint8_t pcr_index, const uint8_t *value,
+                                uint16_t hash_alg, size_t hash_size)
 {
     int status;
 
@@ -160,7 +160,7 @@ static size_t get_event_log_size()
      return event_log_get_cur_size(event_log_buf);
 }
 
-static psa_status_t serialize_security_config_data(struct security_config_data *config_data,
+static psa_status_t serialize_security_config_data(const struct security_config_data *config_data,
                                                    uint8_t *serialized_data_buf,
                                                    size_t *serialized_data_len,
                                                    size_t serialized_data_buf_len)
@@ -255,7 +255,7 @@ static psa_status_t get_dtpm_alg_allocation_for_pcr(uint16_t alg, bool *alg_allo
     return PSA_SUCCESS;
 }
 
-static psa_status_t hash_platform_config_data(uint8_t *serialized_config_data,
+static psa_status_t hash_platform_config_data(const uint8_t *serialized_config_data,
                                               size_t serialized_config_data_len,
                                               psa_algorithm_t hash_algo, uint8_t *digest_buf,
                                               size_t digest_buf_size, size_t *digest_len)
