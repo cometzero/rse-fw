@@ -310,6 +310,7 @@ if(BL1 AND PLATFORM_DEFAULT_BL1)
                 ${TFM_EXTRAS_REPO_PATH}/partitions/measured_boot/interface/include
             PUBLIC
                 ${CMAKE_SOURCE_DIR}/bl1/bl1_main/include
+                ${CMAKE_SOURCE_DIR}/bl1/bl1_main/lib/interface
                 ${CMAKE_SOURCE_DIR}/interface/include
                 ${CMAKE_SOURCE_DIR}/interface/include/psa
                 ${CMAKE_SOURCE_DIR}/platform/include
@@ -346,6 +347,7 @@ if(BL1 AND PLATFORM_DEFAULT_BL1)
                 $<$<BOOL:${RSE_ROM_BL1_LOGGING}>:ext/common/uart_stdout.c>
                 $<$<BOOL:${RSE_ROM_BL1_LOGGING}>:ext/common/tfm_fatal_error.c>
                 ext/common/tfm_assert.c
+                $<$<BOOL:${PLATFORM_DEFAULT_BL1_MAIN_IMAGE_SELECT}>:ext/common/boot_hal_bl1_main_image_select.c>
                 $<$<BOOL:${PLATFORM_DEFAULT_NV_COUNTERS}>:ext/common/template/nv_counters.c>
                 $<$<OR:$<BOOL:${PLATFORM_DEFAULT_NV_COUNTERS}>,$<BOOL:${PLATFORM_DEFAULT_OTP}>>:ext/common/template/flash_otp_nv_counters_backend.c>
                 $<$<BOOL:${PLATFORM_DEFAULT_OTP}>:ext/common/template/otp_flash.c>

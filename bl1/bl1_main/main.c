@@ -183,16 +183,6 @@ static int bl1_main_setup_binding_key(uint32_t verified_signer_bitmap)
 }
 #endif /* TFM_BL1_MAIN_IMAGE_BINDING */
 
-uint32_t bl1_main_select_image(void)
-{
-    return 0;
-}
-
-uint32_t bl1_main_rollback_image(void)
-{
-    return 1;
-}
-
 static int32_t bl1_main_crypto_init(void)
 {
     enum kmu_error_t kmu_err;
