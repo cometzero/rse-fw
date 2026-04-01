@@ -53,6 +53,8 @@ target_include_directories(platform_bl1_main_interface
 
 foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
     target_include_directories(${bl1_main_target}
+        PRIVATE
+            $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu>
         PUBLIC
             cmsis_drivers
             device
@@ -60,6 +62,12 @@ foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
             ${PLATFORM_DIR}/ext/target/arm/drivers/flash/common
             ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata
             $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011>
+    )
+
+    target_sources(${bl1_main_target}
+        PRIVATE
+            $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_hal_bl1_main.c>
+            $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_private_metadata.c>
     )
 endforeach()
 
@@ -103,9 +111,13 @@ target_sources(platform_bl2
         ${PLATFORM_DIR}/ext/target/arm/rse/common/fip_parser/fip_parser.c
         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c>
         $<$<BOOL:${RSE_USE_HOST_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_pl011.c>
+        $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_hal_bl2.c>
+        $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_private_metadata.c>
 )
 
 target_include_directories(platform_bl2
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/fwu
     PUBLIC
         bl2
         cmsis_drivers
