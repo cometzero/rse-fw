@@ -18,8 +18,10 @@
 #include "rse_zero_count_regions.h"
 #include "rse_kmu_slot_ids.h"
 #include "psa/crypto.h"
+#include "test_rotpk_stubs.h"
 #include "cc3xx_opaque_keys.h"
 #include "rse_persistent_data.h"
+#include "rse_security_state.h"
 
 static const __ALIGNED(4) struct rse_otp_area_info_t lcm_hardware_area_info = {
     .offset = offsetof(struct rse_otp_header_area_t, lcm_hardware_area),
@@ -459,6 +461,7 @@ static enum tfm_plat_err_t setup_rotpk_info(enum lcm_lcs_t lcs) {
     enum tfm_plat_err_t err;
     uint32_t cm_rotpk_area_index;
     uint32_t dm_rotpk_area_index;
+    bool use_test_rotpks;
 
     if (lcs == LCM_LCS_CM || lcs == LCM_LCS_RMA) {
         return TFM_PLAT_ERR_SUCCESS;
@@ -471,6 +474,11 @@ static enum tfm_plat_err_t setup_rotpk_info(enum lcm_lcs_t lcs) {
 #endif /* RSE_OTP_DM_SETS_DM_AND_DYNAMIC_AREA_SIZE */
 
     assert(IS_RSE_OTP_AREA_VALID(DYNAMIC));
+
+    err = rse_should_use_test_rotpks(&use_test_rotpks);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
 
 #if RSE_OTP_CM_ROTPK_MAX_REVOCATIONS > 0
     err = get_bit_counter_counter_value((uint32_t *)P_RSE_OTP_DYNAMIC->cm_rotpk_revocation,
@@ -501,7 +509,9 @@ static enum tfm_plat_err_t setup_rotpk_info(enum lcm_lcs_t lcs) {
         return TFM_PLAT_ERR_OTP_INIT_CM_ROTPK_ZERO_COUNT_ERR;
     } else {
         memcpy(&RSE_PERSISTENT_DATA->rotpk_data.cm_rotpk_area,
-                (const void *)(cm_rotpk_area_info.offset + OTP_BASE_S), sizeof(struct rse_otp_cm_rotpk_area_t));
+               use_test_rotpks ? &test_rotpk_cm_area
+                               : (const void *)(cm_rotpk_area_info.offset + OTP_BASE_S),
+               sizeof(struct rse_otp_cm_rotpk_area_t));
     }
 
 #if RSE_OTP_DM_ROTPK_MAX_REVOCATIONS > 0
@@ -532,7 +542,9 @@ static enum tfm_plat_err_t setup_rotpk_info(enum lcm_lcs_t lcs) {
         NONFATAL_ERR(TFM_PLAT_ERR_OTP_INIT_DM_ROTPK_ZERO_COUNT_ERR);
     } else {
         memcpy(&RSE_PERSISTENT_DATA->rotpk_data.dm_rotpk_area,
-                (const void *)(dm_rotpk_area_info.offset + OTP_BASE_S), sizeof(struct rse_otp_dm_rotpk_area_t));
+               use_test_rotpks ? &test_rotpk_dm_area
+                               : (const void *)(dm_rotpk_area_info.offset + OTP_BASE_S),
+               sizeof(struct rse_otp_dm_rotpk_area_t));
     }
 
     return TFM_PLAT_ERR_SUCCESS;

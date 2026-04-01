@@ -33,6 +33,7 @@
 #include "rse_bl1_random.h"
 #include "rse_rom_config.h"
 #include "rse_persistent_data.h"
+#include "rse_security_state.h"
 #include "rse_otp_dev.h"
 #include "rse_soc_uid.h"
 #include "tfm_plat_shared_measurement_data.h"
@@ -62,6 +63,11 @@ __asm("  .global __ARM_use_no_argv\n");
 uint8_t computed_bl1_main_hash[32];
 
 static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image);
+
+static inline bool bl1_main_image_is_insecure(const bl1_main_image_t *image)
+{
+    return (image->protected_values.flags & TFM_BL1_MAIN_IMAGE_FLAG_INSECURE_ZERO_KEY) != 0U;
+}
 
 #ifdef TFM_BL1_MAIN_IMAGE_BINDING
 static fih_ret bl1_main_record_binding_signer(uint8_t *binding_context,
@@ -637,6 +643,29 @@ static fih_ret check_image_soc_unique_id(uint32_t image_id)
 
     FIH_RET(FIH_SUCCESS);
 }
+static fih_ret bl1_main_check_insecure_image_soc_unique_id(uint32_t image_id,
+                                                           const bl1_main_image_t *image)
+{
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
+
+    if (!bl1_main_image_is_insecure(image)) {
+        FIH_RET(FIH_SUCCESS);
+    }
+
+    FIH_CALL(check_image_soc_unique_id, fih_rc, image_id);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        ERROR("BL2 insecure image is not SoC UID bound\n");
+        FIH_RET(fih_rc);
+    }
+
+    FIH_RET(FIH_SUCCESS);
+}
+#else
+static fih_ret bl1_main_check_insecure_image_soc_unique_id(uint32_t image_id,
+                                                           const bl1_main_image_t *image)
+{
+    FIH_RET(FIH_SUCCESS);
+}
 #endif /* defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER) */
 
 static fih_ret check_image_protected_values(uint32_t image_id,
@@ -813,6 +842,18 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
     }
     INFO("BL2 image validated successfully\n");
 
+    FIH_CALL(bl1_main_check_insecure_image_soc_unique_id, fih_rc, image_id, image);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        ERROR("BL2 image insecure-state transition failed\n");
+        FIH_RET(fih_rc);
+    }
+
+    FIH_CALL(bl1_prepare_insecure_image_boot, fih_rc, image, false);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        ERROR("BL2 image insecure-state transition failed\n");
+        FIH_RET(fih_rc);
+    }
+
 #ifdef TFM_MEASURED_BOOT_API
     FIH_CALL(submit_boot_measurement, fih_rc, image);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
@@ -843,9 +884,15 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
     }
     INFO("BL2 image validated successfully\n");
 
-    FIH_CALL(bl1_invalidate_auth_setup_enc, fih_rc, image);
+    FIH_CALL(bl1_main_check_insecure_image_soc_unique_id, fih_rc, image_id, image);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        ERROR("BL2 image decryption key preparation failed\n");
+        ERROR("BL2 image insecure-state transition failed\n");
+        FIH_RET(fih_rc);
+    }
+
+    FIH_CALL(bl1_prepare_insecure_image_boot, fih_rc, image, true);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        ERROR("BL2 image insecure-state transition failed\n");
         FIH_RET(fih_rc);
     }
 
@@ -872,6 +919,7 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
 /* Binding - ON, Encryption - OFF */
 static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
 {
+    enum tfm_plat_err_t plat_err;
     FIH_DECLARE(fih_rc, FIH_FAILURE);
 
     FIH_CALL(copy_image, fih_rc, image_id, image);
@@ -885,6 +933,16 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
     if (FIH_EQ(fih_rc, FIH_SUCCESS)) {
         /* Subsequent boot */
         INFO("BL2 image binding tag present; Validate image binding\n");
+        FIH_CALL(bl1_main_check_insecure_image_soc_unique_id, fih_rc, image_id, image);
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            ERROR("BL2 image insecure-state transition failed\n");
+            FIH_RET(fih_rc);
+        }
+        FIH_CALL(bl1_prepare_insecure_image_boot, fih_rc, image, false);
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            ERROR("BL2 image insecure-state transition failed\n");
+            FIH_RET(fih_rc);
+        }
         FIH_CALL(bl1_main_setup_binding_key, fih_rc);
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
             ERROR("BL2 image binding key derivation failed\n");
@@ -902,10 +960,27 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
 
         } else {
             ERROR("BL2 image binding verification failed\n");
+
+            plat_err = bl1_invalidate_binding_key();
+            if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+                ERROR("BL2 image binding key invalidation failed\n");
+                FIH_RET(fih_ret_encode_zero_equality(plat_err));
+            }
+
             /* Continue with asymmetric verification */
             FIH_CALL(bl1_main_validate_image_at_addr, fih_rc, image);
             if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
                 ERROR("BL2 image failed to validate\n");
+                FIH_RET(fih_rc);
+            }
+            FIH_CALL(bl1_main_check_insecure_image_soc_unique_id, fih_rc, image_id, image);
+            if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+                ERROR("BL2 image insecure-state transition failed\n");
+                FIH_RET(fih_rc);
+            }
+            FIH_CALL(bl1_prepare_insecure_image_boot, fih_rc, image, false);
+            if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+                ERROR("BL2 image insecure-state transition failed\n");
                 FIH_RET(fih_rc);
             }
             FIH_CALL(bl1_main_finish_first_verified_boot, fih_rc, image_id, image);
@@ -920,6 +995,17 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
         FIH_CALL(bl1_main_validate_image_at_addr, fih_rc, image);
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
             ERROR("BL2 image failed to validate\n");
+            FIH_RET(fih_rc);
+        }
+
+        FIH_CALL(bl1_main_check_insecure_image_soc_unique_id, fih_rc, image_id, image);
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            ERROR("BL2 image insecure-state transition failed\n");
+            FIH_RET(fih_rc);
+        }
+        FIH_CALL(bl1_prepare_insecure_image_boot, fih_rc, image, false);
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            ERROR("BL2 image insecure-state transition failed\n");
             FIH_RET(fih_rc);
         }
 
@@ -982,6 +1068,16 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
             ERROR("BL2 image failed to copy\n");
             FIH_RET(fih_rc);
         }
+        FIH_CALL(bl1_main_check_insecure_image_soc_unique_id, fih_rc, image_id, image);
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            ERROR("BL2 image insecure-state transition failed\n");
+            FIH_RET(fih_rc);
+        }
+        FIH_CALL(bl1_prepare_insecure_image_boot, fih_rc, image, false);
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            ERROR("BL2 image insecure-state transition failed\n");
+            FIH_RET(fih_rc);
+        }
         FIH_CALL(bl1_main_setup_binding_key, fih_rc);
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
             ERROR("BL2 image binding key derivation failed\n");
@@ -1015,9 +1111,14 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
             FIH_RET(fih_rc);
         }
 
-        FIH_CALL(bl1_invalidate_auth_setup_enc, fih_rc, image);
+        FIH_CALL(bl1_main_check_insecure_image_soc_unique_id, fih_rc, image_id, image);
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-            ERROR("BL2 image decryption key preparation failed\n");
+            ERROR("BL2 image insecure-state transition failed\n");
+            FIH_RET(fih_rc);
+        }
+        FIH_CALL(bl1_prepare_insecure_image_boot, fih_rc, image, true);
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            ERROR("BL2 image insecure-state transition failed\n");
             FIH_RET(fih_rc);
         }
 
@@ -1115,18 +1216,33 @@ int main(void)
     }
     EXTRA_BL1_LOG_INFO("BL1 main: post init done\n");
 
+    FIH_CALL(bl1_setup_initial_keys, fih_rc);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        ERROR("BL2 initial image key setup failed\n");
+        rse_bl1_main_error_state(fih_rc);
+        FIH_PANIC;
+    }
+
     do {
         FIH_CALL(bl1_main_select_image, image_id);
         FIH_CALL(attempt_image_boot, fih_rc, image_id, &image_load_addr);
 
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
             FIH_CALL(bl1_main_rollback_image, image_id);
-            fih_rc = fih_ret_encode_zero_equality(
-                bl1_invalidate_decryption_keys());
-            if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-                ERROR("BL2 image decryption key invalidation failed\n");
-            } else {
-                FIH_CALL(attempt_image_boot, fih_rc, image_id, &image_load_addr);
+            plat_err = TFM_PLAT_ERR_SUCCESS;
+#ifdef TFM_BL1_MAIN_IMAGE_BINDING
+            plat_err = bl1_invalidate_binding_key();
+            if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+                ERROR("BL2 image binding key invalidation failed\n");
+            }
+#endif /* TFM_BL1_MAIN_IMAGE_BINDING */
+            if (plat_err == TFM_PLAT_ERR_SUCCESS) {
+                fih_rc = fih_ret_encode_zero_equality(bl1_invalidate_decryption_keys());
+                if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+                    ERROR("BL2 image decryption key invalidation failed\n");
+                } else {
+                    FIH_CALL(attempt_image_boot, fih_rc, image_id, &image_load_addr);
+                }
             }
         }
 
@@ -1141,6 +1257,15 @@ int main(void)
     } while (FIH_NOT_EQ(fih_rc, FIH_SUCCESS));
 
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_HASH_CHECK_COMPLETE);
+
+#ifdef TFM_BL1_MAIN_IMAGE_BINDING
+    plat_err = bl1_invalidate_binding_key();
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        ERROR("BL2 image binding key invalidation failed\n");
+        rse_bl1_main_error_state(plat_err);
+        FIH_PANIC;
+    }
+#endif /* TFM_BL1_MAIN_IMAGE_BINDING */
 
     FIH_CALL(bl1_setup_remaining_keys, fih_rc, (bl1_main_image_t *)image_load_addr);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {

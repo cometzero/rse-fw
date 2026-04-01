@@ -87,6 +87,10 @@ __PACKED_STRUCT rse_otp_header_area_t {
 
     uint32_t device_status;
 
+#ifdef RSE_OTP_HAS_SECURE_BOOT_PROPERTIES
+    uint32_t secure_boot_properties;
+#endif /* RSE_OTP_HAS_SECURE_BOOT_PROPERTIES */
+
 #ifdef RSE_OTP_HEADER_SUBPLATFORM_ITEMS
     struct rse_otp_subplatform_header_area_t subplatform;
 #endif

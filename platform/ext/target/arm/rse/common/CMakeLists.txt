@@ -10,6 +10,77 @@ set(CMAKE_CURRENT_SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR})
 
 find_package(Python3)
 
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/generated)
+set(TEST_ROTPK_STUBS_SRC ${CMAKE_CURRENT_BINARY_DIR}/generated/test_rotpk_stubs.c)
+
+STRING(REGEX REPLACE "-.*$" "" MCUBOOT_ROTPK_TYPE ${MCUBOOT_SIGNATURE_TYPE})
+STRING(REGEX REPLACE "EC" "ECDSA" MCUBOOT_ROTPK_TYPE ${MCUBOOT_ROTPK_TYPE})
+
+set(TEST_CM_ROTPK_STUB_ARGS
+    --cm-sign-key 0 ${TFM_BL1_MAIN_CM_SIGNING_KEY_PATH} ${TFM_BL1_MAIN_CM_SIGNING_ALG}
+                  ${TFM_BL1_MAIN_ROTPK_HASH_ALG} SIG_REQUIRED
+    --cm-sign-key 1 ${MCUBOOT_KEY_S} ${MCUBOOT_ROTPK_TYPE}
+                  ${MCUBOOT_ROTPK_HASH_ALG} SIG_REQUIRED
+)
+set(TEST_CM_ROTPK_STUB_DEPS
+    ${TFM_BL1_MAIN_CM_SIGNING_KEY_PATH}
+    ${MCUBOOT_KEY_S}
+)
+
+if (DEFINED TFA_ROTPK_HASH_PATH)
+    list(APPEND TEST_CM_ROTPK_STUB_ARGS
+        --cm-hash-file 2 ${TFA_ROTPK_HASH_PATH} ECDSA ${MCUBOOT_ROTPK_HASH_ALG} SIG_REQUIRED
+    )
+    list(APPEND TEST_CM_ROTPK_STUB_DEPS
+        ${TFA_ROTPK_HASH_PATH}
+    )
+endif()
+
+if (${RSE_PROVISIONING_DM_SIGNATURE_CONFIG} STREQUAL "ROTPK_NOT_IN_ROM"
+    OR RSE_NON_ENDORSED_DM_PROVISIONING OR RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING)
+    list(APPEND TEST_CM_ROTPK_STUB_ARGS
+        --cm-sign-key ${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX}
+                      ${RSE_CM_PROVISIONING_SIGNING_KEY} ${RSE_PROVISIONING_SIGN_ALG}
+                      ${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_HASH_ALG} SIG_REQUIRED
+    )
+    list(APPEND TEST_CM_ROTPK_STUB_DEPS
+        ${RSE_CM_PROVISIONING_SIGNING_KEY}
+    )
+endif()
+
+set(TEST_DM_ROTPK_STUB_ARGS
+    --dm-sign-key 1 ${MCUBOOT_KEY_NS} ${MCUBOOT_ROTPK_TYPE}
+                  ${MCUBOOT_ROTPK_HASH_ALG} SIG_REQUIRED
+)
+set(TEST_DM_ROTPK_STUB_DEPS
+    ${MCUBOOT_KEY_NS}
+)
+
+if (TFM_BL1_MAIN_SIGNER_AMOUNT EQUAL 2)
+    list(PREPEND TEST_DM_ROTPK_STUB_ARGS
+        --dm-sign-key 0 ${TFM_BL1_MAIN_DM_SIGNING_KEY_PATH} ${TFM_BL1_MAIN_DM_SIGNING_ALG}
+                      ${TFM_BL1_MAIN_ROTPK_HASH_ALG} SIG_OPTIONAL
+    )
+    list(APPEND TEST_DM_ROTPK_STUB_DEPS
+        ${TFM_BL1_MAIN_DM_SIGNING_KEY_PATH}
+    )
+endif()
+
+add_custom_command(OUTPUT ${TEST_ROTPK_STUBS_SRC}
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_test_rotpk_stubs.py
+    DEPENDS $<$<BOOL:${TFM_GENERATE_BL1_MAIN_CM_SIGNING_KEY}>:bl1_generated_cm_signing_key>
+    DEPENDS $<$<AND:$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>,$<BOOL:${TFM_GENERATE_BL1_MAIN_DM_SIGNING_KEY}>>:bl1_generated_dm_signing_key>
+    DEPENDS ${TEST_CM_ROTPK_STUB_DEPS}
+    DEPENDS ${TEST_DM_ROTPK_STUB_DEPS}
+    COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${CMAKE_SOURCE_DIR}/tools/modules
+            ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_test_rotpk_stubs.py
+                --output-file ${TEST_ROTPK_STUBS_SRC}
+                ${TEST_CM_ROTPK_STUB_ARGS}
+                ${TEST_DM_ROTPK_STUB_ARGS}
+)
+set_source_files_properties(${TEST_ROTPK_STUBS_SRC} PROPERTIES GENERATED TRUE)
+add_custom_target(test_rotpk_stubs_gen DEPENDS ${TEST_ROTPK_STUBS_SRC})
+
 #========================= Platform region defs ===============================#
 
 target_include_directories(platform_region_defs
@@ -248,6 +319,7 @@ target_include_directories(platform_s
 
 target_sources(platform_s
     PRIVATE
+        ${TEST_ROTPK_STUBS_SRC}
         cmsis_drivers/Driver_MPC.c
         device/source/device_definition.c
         $<$<BOOL:${RSE_DEFAULT_CLOCK_CONFIG}>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/rse_clocks.c>
@@ -463,6 +535,7 @@ endif()
 if (BL2)
     target_sources(platform_bl2
         PRIVATE
+            ${TEST_ROTPK_STUBS_SRC}
             tfm_hal_platform_reset.c
             device/source/device_definition.c
             $<$<BOOL:${RSE_GPT_SUPPORT}>:${CMAKE_CURRENT_SOURCE_DIR}/fip_parser/gpt.c>
@@ -602,6 +675,7 @@ endif()
 #========================= Platform BL1 =======================================#
 
 set(RSE_BL1_PLATFORM_COMMON_SOURCES
+    ${TEST_ROTPK_STUBS_SRC}
     ./device/source/device_definition.c
     $<$<BOOL:${RSE_DEFAULT_CLOCK_CONFIG}>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/rse_clocks.c>
     ./device/source/system_core_init.c
@@ -660,6 +734,14 @@ set(RSE_BL1_PLATFORM_COMMON_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/bl1/sku_se_dev.c
     $<$<BOOL:${RSE_PROVISION_RSE_ID}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_get_rse_id.c>
 )
+
+add_dependencies(platform_s test_rotpk_stubs_gen)
+if (BL2)
+    add_dependencies(platform_bl2 test_rotpk_stubs_gen)
+endif()
+foreach(rse_bl1_target ${RSE_PLATFORM_BL1_MAIN_TARGETS})
+    add_dependencies(${rse_bl1_target} test_rotpk_stubs_gen)
+endforeach()
 
 target_include_directories(bl1_loader
     PRIVATE

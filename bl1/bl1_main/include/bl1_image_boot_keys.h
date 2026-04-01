@@ -13,6 +13,17 @@
 #include "tfm_plat_defs.h"
 
 /**
+ * @brief Set up the initial BL1 boot key state.
+ *
+ * In non-secure lifecycle states, invalidates the hardware keys before any
+ * image-specific boot key setup is performed so later boot stages use the
+ * zero-key path.
+ *
+ * @return fih_ret Status code indicating success or failure.
+ */
+fih_ret bl1_setup_initial_keys(void);
+
+/**
  * @brief Invalidate BL2 decryption keys left behind by a failed boot attempt.
  *
  * Invalidates any pre-decrypt image-encryption KMU slots that may have been
@@ -24,18 +35,30 @@
 enum tfm_plat_err_t bl1_invalidate_decryption_keys(void);
 
 /**
- * @brief Invalidate authentication keys if needed and set up the BL2 decryption key.
+ * @brief Invalidate the BL2 image binding key after it has been used.
  *
- * For insecure zero-key images, this invalidates the authentication-related
- * keys and hardware key state once, then programs the CM image encryption key
- * used by BL1 decryption for the supplied image.
+ * Invalidates the KMU slots holding the derived image binding key so it does
+ * not remain programmed after BL1 has finished the binding validation or
+ * binding update flow.
  *
- * @param[in] image Pointer to the BL2 image metadata used to determine whether
- *                  pre-decryption key preparation is required.
+ * @return enum tfm_plat_err_t Platform status code indicating success or failure.
+ */
+enum tfm_plat_err_t bl1_invalidate_binding_key(void);
+
+/**
+ * @brief Transition into insecure state for an image if validation requires it.
+ *
+ * Invalidates hardware-backed keys when the verified image requires the
+ * zero-key path and, when requested, prepares the pre-decrypt image
+ * encryption key for the selected key domain.
+ *
+ * @param[in] image Pointer to the BL2 image metadata.
+ * @param[in] setup_decryption_key Whether to set up the CM image decryption
+ *                                 key for a following decrypt step.
  *
  * @return fih_ret Status code indicating success or failure.
  */
-fih_ret bl1_invalidate_auth_setup_enc(const bl1_main_image_t *image);
+fih_ret bl1_prepare_insecure_image_boot(const bl1_main_image_t *image, bool setup_decryption_key);
 
 /**
  * @brief Set up the remaining BL2 image boot keys for the supplied image.

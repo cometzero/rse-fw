@@ -164,11 +164,12 @@ set(MCUBOOT_IMAGE_MULTI_SIG_SUPPORT     OFF        CACHE BOOL     "Whether to en
 set(MCUBOOT_IMAGE_BINDING               OFF        CACHE BOOL     "Whether to enable image binding support in MCUBoot")
 set(PLATFORM_DEFAULT_IMAGE_ENCRYPTION        OFF         CACHE BOOL "Whether to use platform-specific code encryption keys")
 
+set(RSE_BL1_LOAD_IMAGE_USE_INSECURE_KEY ON          CACHE BOOL      "Use the insecure zero-key to encrypt the BL2 image")
 set(RSE_BL1_LOAD_IMAGE_INSECURE         OFF         CACHE BOOL      "Enable the insecure zero-key image flag for BL2")
 
 set(RSE_INSECURE_IMAGE_ENCRYPTION_KEY_PATH "${CMAKE_CURRENT_LIST_DIR}/development_keys/zero_image_enc_key.bin" CACHE FILEPATH "Key to encrypt insecure CM and DM images with")
 
-if (RSE_BL1_LOAD_IMAGE_INSECURE)
+if (RSE_BL1_LOAD_IMAGE_INSECURE OR RSE_BL1_LOAD_IMAGE_USE_INSECURE_KEY)
     set(RSE_CM_IMAGE_ENCRYPTION_KEY_PATH "${RSE_INSECURE_IMAGE_ENCRYPTION_KEY_PATH}" CACHE FILEPATH "Key to encrypt CM images with")
     set(RSE_DM_IMAGE_ENCRYPTION_KEY_PATH "${RSE_INSECURE_IMAGE_ENCRYPTION_KEY_PATH}" CACHE FILEPATH "Key to encrypt DM images with")
 else()
