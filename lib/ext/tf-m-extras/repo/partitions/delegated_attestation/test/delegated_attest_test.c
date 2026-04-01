@@ -101,8 +101,8 @@ encode_pub_key_to_cose_key(psa_key_id_t            key_id,
     struct q_useful_buf_c   x_coord;
     struct q_useful_buf_c   y_coord;
     size_t                  key_coord_len;
-    uint8_t                 *x_coord_ptr;
-    uint8_t                 *y_coord_ptr;
+    const uint8_t           *x_coord_ptr;
+    const uint8_t           *y_coord_ptr;
     UsefulBuf_MAKE_STACK_UB(x_coord_buf, ECC_COORD_SIZE);
     UsefulBuf_MAKE_STACK_UB(y_coord_buf, ECC_COORD_SIZE);
     UsefulBuf_MAKE_STACK_UB(pub_key_buf, PSA_KEY_EXPORT_ECC_PUBLIC_KEY_MAX_SIZE(521));
@@ -399,7 +399,7 @@ void tfm_delegated_attest_test_1002(struct test_result_t *ret)
                                     PSA_ALG_SHA_384,
                                     PSA_ALG_SHA_512};
     int i;
-    psa_status_t err = PSA_SUCCESS;
+    psa_status_t err;
 
     for (i = 0; i < (sizeof(key_bits) / sizeof(key_bits[0])); i++) {
         err = tfm_delegated_attest_get_delegated_key(
