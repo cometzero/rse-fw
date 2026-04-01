@@ -68,6 +68,7 @@ extern "C" {
 #define IAT_VERIFICATION_SERVICE           (IAT_ARM_RANGE_BASE + 7)
 #define IAT_PLATFORM_CONFIG                (IAT_ARM_RANGE_BASE + 8)
 #define IAT_PLATFORM_HASH_ALGO_ID          (IAT_ARM_RANGE_BASE + 9)
+#define IAT_PLATFORM_ARM_ROTPK             (IAT_ARM_RANGE_BASE + 12)
 
 #define IAT_PLATFORM_CONFIG_DCU            1 /* Key for platform config map */
 
@@ -81,6 +82,11 @@ extern "C" {
 #define IAT_SW_COMPONENT_VERSION           (4)
 #define IAT_SW_COMPONENT_SIGNER_ID         (5)
 #define IAT_SW_COMPONENT_MEASUREMENT_DESC  (6)
+
+#define IAT_ARM_ROTPK_HASH_ORIGIN                   (1)
+#define IAT_ARM_ROTPK_ACTIVE_ROTPK_ARR              (2)
+#define IAT_ARM_ROTPK_IDX_IN_ACTIVE_ROTPK_ARR       (3)
+#define IAT_ARM_ROTPK_HASH                          (4)
 
 #ifdef __cplusplus
 }

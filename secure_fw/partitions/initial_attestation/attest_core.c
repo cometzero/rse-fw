@@ -8,12 +8,14 @@
 #include <stdint.h>
 #include <string.h>
 #include <stddef.h>
-#include "psa/client.h"
+#include <assert.h>
 #include "attest.h"
+#include "psa/client.h"
 #include "attest_boot_data.h"
 #include "attest_key.h"
 #include "attest_token.h"
 #include "config_tfm.h"
+#include "tfm_boot_measurement.h"
 #include "tfm_plat_defs.h"
 #include "tfm_plat_device_id.h"
 #include "tfm_plat_boot_seed.h"
@@ -22,8 +24,10 @@
 #include "t_cose/t_cose_common.h"
 #include "tfm_crypto_defs.h"
 #include "tfm_log.h"
+#include "tfm_plat_nv_counters.h"
 #include "tfm_string.h"
 #include "tfm_utils.h"
+#include "rse_rotpk_mapping.h"
 
 #if ATTEST_TOKEN_PROFILE_PSA_IOT_1
 #define ATTEST_TOKEN_PROFILE_DEFINITION_STRING "PSA_IOT_PROFILE_1"
@@ -490,6 +494,109 @@ attest_add_platform_config_claim(struct attest_token_encode_ctx *token_ctx)
 
     return PSA_ATTEST_ERR_SUCCESS;
 }
+
+static enum psa_attest_err_t get_arm_rotpk_data(bool is_cm,
+                                                struct attest_token_encode_ctx *token_ctx)
+{
+    enum tfm_plat_err_t status;
+    enum tfm_nv_counter_t counter_id;
+    enum tfm_otp_element_id_t id;
+    enum tfm_otp_element_id_t id_max;
+    QCBOREncodeContext *encode_ctx;
+    struct q_useful_buf_c rotpk_origin, rotpk_claim;
+    uint8_t active_idx[4];
+    uint8_t rotpk_slot_idx;
+    uint8_t rotpk_buf[RSE_ROTPK_MAX_SIZE];
+    size_t rotpk_len;
+
+    if (token_ctx == NULL) {
+        return PSA_ATTEST_ERR_INVALID_INPUT;
+    }
+
+    encode_ctx = attest_token_encode_borrow_cbor_cntxt(token_ctx);
+    if (encode_ctx == NULL) {
+        return PSA_ATTEST_ERR_INVALID_INPUT;
+    }
+
+    if (is_cm) {
+        id = PLAT_OTP_ID_CM_ROTPK;
+        id_max = PLAT_OTP_ID_CM_ROTPK_MAX;
+        counter_id = PLAT_NV_COUNTER_CM_ROTPK_REPROVISIONING;
+    } else {
+        id = PLAT_OTP_ID_DM_ROTPK;
+        id_max = PLAT_OTP_ID_DM_ROTPK_MAX;
+        counter_id = PLAT_NV_COUNTER_DM_ROTPK_REPROVISIONING;
+    }
+
+    status = tfm_plat_read_nv_counter(counter_id, sizeof(active_idx), active_idx);
+    if (status != TFM_PLAT_ERR_SUCCESS) {
+        return PSA_ATTEST_ERR_GENERAL;
+    }
+
+    rotpk_origin.ptr = is_cm ? "CM" : "DM";
+    rotpk_origin.len = sizeof("CM") - 1;
+
+    for (rotpk_slot_idx = 0; id < id_max; id++, rotpk_slot_idx++) {
+        status = tfm_plat_otp_get_size(id, &rotpk_len);
+        if (status != TFM_PLAT_ERR_SUCCESS) {
+            return PSA_ATTEST_ERR_GENERAL;
+        }
+
+        assert(rotpk_len <= sizeof(rotpk_buf));
+
+        status = tfm_plat_otp_read(id, rotpk_len, rotpk_buf);
+        if (status != TFM_PLAT_ERR_SUCCESS) {
+            return PSA_ATTEST_ERR_GENERAL;
+        }
+
+        rotpk_claim.ptr = rotpk_buf;
+        rotpk_claim.len = rotpk_len;
+
+        QCBOREncode_OpenMap(encode_ctx);
+
+        QCBOREncode_AddTextToMapN(encode_ctx, IAT_ARM_ROTPK_HASH_ORIGIN, rotpk_origin);
+        QCBOREncode_AddInt64ToMapN(encode_ctx, IAT_ARM_ROTPK_ACTIVE_ROTPK_ARR,
+                                   (int64_t)active_idx[0]);
+        QCBOREncode_AddInt64ToMapN(encode_ctx, IAT_ARM_ROTPK_IDX_IN_ACTIVE_ROTPK_ARR,
+                                   (int64_t)rotpk_slot_idx);
+        QCBOREncode_AddBytesToMapN(encode_ctx, IAT_ARM_ROTPK_HASH, rotpk_claim);
+
+        QCBOREncode_CloseMap(encode_ctx);
+    }
+
+    return PSA_ATTEST_ERR_SUCCESS;
+}
+
+static enum psa_attest_err_t attest_add_arm_rotpk(struct attest_token_encode_ctx *token_ctx)
+{
+    QCBOREncodeContext *encode_ctx;
+    int32_t result;
+
+    if (token_ctx == NULL) {
+        return PSA_ATTEST_ERR_INVALID_INPUT;
+    }
+
+    encode_ctx = attest_token_encode_borrow_cbor_cntxt(token_ctx);
+    if (encode_ctx == NULL) {
+        return PSA_ATTEST_ERR_INVALID_INPUT;
+    }
+
+    QCBOREncode_OpenArrayInMapN(encode_ctx, IAT_PLATFORM_ARM_ROTPK);
+
+    result = get_arm_rotpk_data(true, token_ctx); /* CM */
+    if (result != TFM_PLAT_ERR_SUCCESS) {
+        QCBOREncode_CloseArray(encode_ctx);
+        return PSA_ATTEST_ERR_GENERAL;
+    }
+
+    result = get_arm_rotpk_data(false, token_ctx); /* DM */
+    QCBOREncode_CloseArray(encode_ctx);
+    if (result != TFM_PLAT_ERR_SUCCESS) {
+        return PSA_ATTEST_ERR_GENERAL;
+    }
+
+    return PSA_ATTEST_ERR_SUCCESS;
+}
 #endif /* ATTEST_TOKEN_PROFILE_ARM_CCA */
 
 /*!
@@ -594,7 +701,7 @@ static enum psa_attest_err_t (*claim_query_funcs[])(struct attest_token_encode_c
     &attest_add_instance_id_claim,        &attest_add_implementation_id_claim,
     &attest_add_security_lifecycle_claim, &attest_add_all_sw_components,
     &attest_add_profile_definition,       &attest_add_hash_algo_claim,
-    &attest_add_platform_config_claim,
+    &attest_add_platform_config_claim,    &attest_add_arm_rotpk,
 #if ATTEST_INCLUDE_OPTIONAL_CLAIMS
     &attest_add_verification_service,
 #endif
