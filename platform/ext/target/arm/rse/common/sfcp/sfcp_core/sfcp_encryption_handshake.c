@@ -218,8 +218,10 @@ re_key_initiator_server(struct sfcp_trusted_subnet_config_t *trusted_subnet,
 {
     enum sfcp_error_t sfcp_err;
     __ALIGNED(4) uint8_t send_ivs_buf[SFCP_SEND_IVS_MSG_SIZE(1)];
-    struct sfcp_handshake_send_ivs_msg_payload_t *send_ivs_msg =
-        (struct sfcp_handshake_send_ivs_msg_payload_t *)send_ivs_buf;
+    struct sfcp_handshake_msg_header_t *header =
+        (struct sfcp_handshake_msg_header_t *)send_ivs_buf;
+    uint8_t *iv_amount = send_ivs_buf + sizeof(*header);
+    uint8_t (*ivs)[32] = (uint8_t (*)[32])(iv_amount + sizeof(*iv_amount));
 
     /* Generate IV for server */
     sfcp_err = sfcp_encryption_hal_generate_random(
@@ -229,12 +231,12 @@ re_key_initiator_server(struct sfcp_trusted_subnet_config_t *trusted_subnet,
         return sfcp_err;
     }
 
-    memcpy(send_ivs_msg->ivs[0], handshake_data[trusted_subnet->id].node_ivs[my_node_id],
-           sizeof(handshake_data[trusted_subnet->id].node_ivs[my_node_id]));
+    memcpy(ivs[0], handshake_data[trusted_subnet->id].node_ivs[my_node_id],
+                sizeof(handshake_data[trusted_subnet->id].node_ivs[my_node_id]));
 
-    send_ivs_msg->header.type = SFCP_HANDSHAKE_PAYLOAD_SERVER_RE_KEY_SEND_IVS_MSG;
-    send_ivs_msg->header.trusted_subnet_id = trusted_subnet->id;
-    send_ivs_msg->iv_amount = 1;
+    header->type = SFCP_HANDSHAKE_PAYLOAD_SERVER_RE_KEY_SEND_IVS_MSG;
+    header->trusted_subnet_id = trusted_subnet->id;
+    *iv_amount = 1;
 
     /* Send a 'send IVs' message to the other nodes with only a single generated IV */
     for (uint8_t i = 0; i < trusted_subnet->node_amount; i++) {
@@ -249,7 +251,7 @@ re_key_initiator_server(struct sfcp_trusted_subnet_config_t *trusted_subnet,
 
         handshake_data[trusted_subnet->id].received_node_replies[node] = false;
 
-        sfcp_err = construct_send_handshake_msg(node, trusted_subnet->id, (uint8_t *)send_ivs_msg,
+        sfcp_err = construct_send_handshake_msg(node, trusted_subnet->id, send_ivs_buf,
                                                 sizeof(send_ivs_buf), &reply_metadata);
         if (sfcp_err != SFCP_ERROR_SUCCESS) {
             return sfcp_err;
