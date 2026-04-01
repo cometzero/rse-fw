@@ -17,16 +17,6 @@ extern "C" {
 #endif
 
 /**
- * @brief Generate random bytes of cryptographic quality, for example using DRBGs
- *
- * @param[out] output      Output buffer containing the random bytes
- * @param[in]  output_size Size in bytes of the \p output buffer to generate
- *
- * @return int32_t 0 on success
- */
-int32_t bl1_random_generate_secure(uint8_t *output, size_t output_size);
-
-/**
  * @brief Generate random bytes fast, for example using LFSRs (Linear Feedback
  *        Shift Registers), which are not of cryptographic quality, but are fast
  *
