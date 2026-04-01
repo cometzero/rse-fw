@@ -13,6 +13,8 @@ set_default CHECKPATCH "/opt/checkpatch/checkpatch.pl"
 # run
 CHECKPATCH_EXCLUDE_DIRS=(   \
     "lib/ext/tf-m-tools"    \
+    "lib/ext/tf-m-extras"   \
+    "lib/ext/tf-m-tests"    \
 )
 
 if ! test -e ${CHECKPATCH}
