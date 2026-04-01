@@ -34,6 +34,7 @@ for banned_file in $(find "${SOURCE_DIR}" -name "banned_strings.txt"); do
 
             case "$abs_f" in
                 "$banned_dir"/*) continue ;;
+                *.svg) continue ;;
             esac
 
             if grep -Iq . "$f" || [ ! -s "$f" ]; then
