@@ -5,7 +5,7 @@
 #
 #-------------------------------------------------------------------------------
 
-set(T_COSE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/repo CACHE PATH "Path to t_cose")
+set(T_COSE_PATH ${CONFIG_TFM_SOURCE_PATH}/lib/ext/t_cose/repo CACHE PATH "Path to t_cose")
 
 ############################ Non Secure t_cose defs ############################
 add_library(tfm_t_cose_ns_defs INTERFACE)

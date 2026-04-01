@@ -5,7 +5,7 @@
 #
 #-------------------------------------------------------------------------------
 
-set(QCBOR_PATH ${CMAKE_CURRENT_SOURCE_DIR}/repo CACHE PATH "Path to qcbor")
+set(QCBOR_PATH ${CONFIG_TFM_SOURCE_PATH}/lib/ext/qcbor/repo CACHE PATH "Path to qcbor")
 
 ####################### Non Secure qcbor library ###############################
 

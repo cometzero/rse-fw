@@ -45,14 +45,6 @@
 	branch = main
 
 # Nested submodules retained within imported tf-m-tests history
-[submodule "lib/ext/tf-m-tests/repo/lib/ext/qcbor/repo"]
-	path = lib/ext/tf-m-tests/repo/lib/ext/qcbor/repo
-	url = ../ext/qcbor
-	branch = main
-[submodule "lib/ext/tf-m-tests/repo/lib/ext/t_cose/repo"]
-	path = lib/ext/tf-m-tests/repo/lib/ext/t_cose/repo
-	url = ../ext/t_cose
-	branch = main
 [submodule "lib/ext/tf-m-tests/repo/lib/ext/erpc/repo"]
 	path = lib/ext/tf-m-tests/repo/lib/ext/erpc/repo
 	url = https://github.com/EmbeddedRPC/erpc.git
