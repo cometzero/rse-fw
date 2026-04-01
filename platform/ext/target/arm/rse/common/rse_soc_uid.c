@@ -15,6 +15,44 @@
 #include <string.h>
 
 #if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
+static enum tfm_plat_err_t rse_lock_soc_uid(void)
+{
+    enum tfm_plat_err_t err;
+    uint32_t zero_count;
+    bool soc_uid_generated;
+
+#ifdef RSE_OTP_HAS_SOC_AREA
+    if (!P_RSE_OTP_SOC_IS_VALID) {
+        return TFM_PLAT_ERR_COD_SOC_AREA_NOT_VALID;
+    }
+#endif /* RSE_OTP_HAS_SOC_AREA */
+
+    err = rse_soc_uid_is_generated(&soc_uid_generated);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    if (!soc_uid_generated) {
+        FATAL_ERR(TFM_PLAT_ERR_SOC_UID_NOT_GENERATED);
+        return TFM_PLAT_ERR_SOC_UID_NOT_GENERATED;
+    }
+
+    if (P_RSE_OTP_SOC_ID->zero_count_unique_id == 0) {
+        err = rse_count_zero_bits((uint8_t *)&P_RSE_OTP_SOC_ID->unique_id,
+                                  sizeof(P_RSE_OTP_SOC_ID->unique_id), &zero_count);
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            return err;
+        }
+
+        return (enum tfm_plat_err_t)lcm_otp_write(
+            &LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_SOC_ID->zero_count_unique_id), sizeof(zero_count),
+            (uint8_t *)&zero_count);
+    } else {
+        return rse_check_zero_bit_count((uint8_t *)&P_RSE_OTP_SOC_ID->unique_id,
+                                        sizeof(P_RSE_OTP_SOC_ID->unique_id),
+                                        P_RSE_OTP_SOC_ID->zero_count_unique_id);
+    }
+}
 
 enum tfm_plat_err_t rse_soc_uid_is_generated(bool *generated)
 {
@@ -61,48 +99,7 @@ enum tfm_plat_err_t rse_generate_soc_uid(void)
 
     return rse_lock_soc_uid();
 }
-
-enum tfm_plat_err_t rse_lock_soc_uid(void)
-{
-    enum tfm_plat_err_t err;
-    uint32_t zero_count;
-    bool soc_uid_generated;
-
-#ifdef RSE_OTP_HAS_SOC_AREA
-    if (!P_RSE_OTP_SOC_IS_VALID) {
-        return TFM_PLAT_ERR_COD_SOC_AREA_NOT_VALID;
-    }
-#endif /* RSE_OTP_HAS_SOC_AREA */
-
-    err = rse_soc_uid_is_generated(&soc_uid_generated);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
-    }
-
-    if (!soc_uid_generated) {
-        FATAL_ERR(TFM_PLAT_ERR_SOC_UID_NOT_GENERATED);
-        return TFM_PLAT_ERR_SOC_UID_NOT_GENERATED;
-    }
-
-    if (P_RSE_OTP_SOC_ID->zero_count_unique_id == 0) {
-        err = rse_count_zero_bits((uint8_t *)&P_RSE_OTP_SOC_ID->unique_id,
-                                  sizeof(P_RSE_OTP_SOC_ID->unique_id), &zero_count);
-        if (err != TFM_PLAT_ERR_SUCCESS) {
-            return err;
-        }
-
-        return (enum tfm_plat_err_t)lcm_otp_write(
-            &LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_SOC_ID->zero_count_unique_id), sizeof(zero_count),
-            (uint8_t *)&zero_count);
-    } else {
-        return rse_check_zero_bit_count((uint8_t *)&P_RSE_OTP_SOC_ID->unique_id,
-                                        sizeof(P_RSE_OTP_SOC_ID->unique_id),
-                                        P_RSE_OTP_SOC_ID->zero_count_unique_id);
-    }
-}
-
 #else /* !(RSE_OTP_HAS_SOC_AREA || RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER) */
-
 enum tfm_plat_err_t rse_soc_uid_is_generated(bool *generated)
 {
     *generated = false;
@@ -113,10 +110,4 @@ enum tfm_plat_err_t rse_generate_soc_uid(void)
 {
     return TFM_PLAT_ERR_SOC_UID_NOT_SUPPORTED;
 }
-
-enum tfm_plat_err_t rse_lock_soc_uid(void)
-{
-    return TFM_PLAT_ERR_SOC_UID_NOT_SUPPORTED;
-}
-
 #endif /* RSE_OTP_HAS_SOC_AREA || RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER */

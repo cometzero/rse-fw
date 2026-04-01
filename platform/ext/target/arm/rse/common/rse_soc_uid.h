@@ -40,16 +40,6 @@ enum tfm_plat_err_t rse_soc_uid_is_generated(bool *generated);
  */
 enum tfm_plat_err_t rse_generate_soc_uid(void);
 
-/**
- * \brief Locks the SoC UID to prevent further modifications.
- *
- * After the UID is generated and stored, this function can be used to
- * permanently lock it, by writing the SoC UID zero count to the OTP.
- *
- * \return TFM_PLAT_ERR_SUCCESS on success, non-zero on error.
- */
-enum tfm_plat_err_t rse_lock_soc_uid(void);
-
 #ifdef __cplusplus
 }
 #endif
