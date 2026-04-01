@@ -241,37 +241,80 @@ add_dependencies(${BL1_MAIN_SIGNING_TARGET_NAME}_hash_bin
     ${BL1_MAIN_SIGNING_TARGET_NAME}_signed_bin
 )
 
-add_custom_command(OUTPUT ${BL1_MAIN_OUTPUT_SIGNED_BIN}
-    OUTPUT ${bin_dir}/${BL1_MAIN_OUTPUT_SIGNED_BIN}
-    ${BL1_MAIN_OUTPUT_HASH_BIN}
-    ${bin_dir}/${BL1_MAIN_OUTPUT_HASH_BIN}
+set(bl1_main_signing_args
+    --bl1_main_load_image_config ${CMAKE_CURRENT_BINARY_DIR}/config/bl1_main_load_image_config.pickle
+    --bl1_main_load_image_bin ${bin_dir}/${BL1_MAIN_INPUT_BIN}
+    --signer_0:sign_alg ${TFM_BL1_MAIN_CM_SIGNING_ALG}
+    --signer_0:sign_key ${TFM_BL1_MAIN_CM_SIGNING_KEY_PATH}
+    --signer_0:sign_hash_alg ${TFM_BL1_MAIN_MEASUREMENT_HASH_ALG}
+    $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--signer_1:sign_alg=${TFM_BL1_MAIN_DM_SIGNING_ALG}>
+    $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--signer_1:sign_key=${TFM_BL1_MAIN_DM_SIGNING_KEY_PATH}>
+    $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--signer_1:sign_hash_alg=${TFM_BL1_MAIN_MEASUREMENT_HASH_ALG}>
+    $<$<BOOL:${TFM_BL1_MAIN_IMAGE_ENCRYPTION}>:--encrypt_key=${TFM_BL2_ENCRYPTION_KEY_PATH}>
+    $<$<BOOL:${TFM_BL1_MAIN_IMAGE_ENCRYPTION}>:--encrypt_alg=AES_CTR>
+    $<$<BOOL:${TFM_BL1_MAIN_IMAGE_ENCRYPTION}>:--kdf_alg=sp800-108_cmac>
+)
+
+set(bl1_main_signing_depends
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_bl1_main_load_img.py
     DEPENDS bl1_main_load_image_config
     DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/config/bl1_main_load_image_config.pickle
     DEPENDS $<$<BOOL:${TFM_GENERATE_BL1_MAIN_CM_SIGNING_KEY}>:bl1_generated_cm_signing_key>
     DEPENDS $<$<AND:$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>,$<BOOL:${TFM_GENERATE_BL1_MAIN_DM_SIGNING_KEY}>>:bl1_generated_dm_signing_key>
     DEPENDS ${bin_dir}/${BL1_MAIN_INPUT_BIN} ${BL1_MAIN_SIGNING_TARGET_NAME}_bin
+)
+
+add_custom_command(OUTPUT ${BL1_MAIN_OUTPUT_SIGNED_BIN}
+    OUTPUT ${bin_dir}/${BL1_MAIN_OUTPUT_SIGNED_BIN}
+    ${BL1_MAIN_OUTPUT_HASH_BIN}
+    ${bin_dir}/${BL1_MAIN_OUTPUT_HASH_BIN}
+    ${bl1_main_signing_depends}
     COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${CMAKE_SOURCE_DIR}/tools/modules
             ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_bl1_main_load_img.py
-                    --bl1_main_load_image_config ${CMAKE_CURRENT_BINARY_DIR}/config/bl1_main_load_image_config.pickle
-                    --bl1_main_load_image_bin ${bin_dir}/${BL1_MAIN_INPUT_BIN}
+                    ${bl1_main_signing_args}
                     --image_output_file ${BL1_MAIN_OUTPUT_SIGNED_BIN}
                     --hash_output_file=${BL1_MAIN_OUTPUT_HASH_BIN}
-                    --signer_0:sign_alg ${TFM_BL1_MAIN_CM_SIGNING_ALG}
-                    --signer_0:sign_key ${TFM_BL1_MAIN_CM_SIGNING_KEY_PATH}
-                    --signer_0:sign_hash_alg ${TFM_BL1_MAIN_MEASUREMENT_HASH_ALG}
-                    $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--signer_1:sign_alg=${TFM_BL1_MAIN_DM_SIGNING_ALG}>
-                    $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--signer_1:sign_key=${TFM_BL1_MAIN_DM_SIGNING_KEY_PATH}>
-                    $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--signer_1:sign_hash_alg=${TFM_BL1_MAIN_MEASUREMENT_HASH_ALG}>
                     --image_version ${TFM_BL1_IMAGE_VERSION_BL2}
                     --image_security_counter ${TFM_BL1_IMAGE_SECURITY_COUNTER_BL2}
                     --image_flags ${BL1_MAIN_IMAGE_FLAGS}
-                    $<$<BOOL:${TFM_BL1_MAIN_IMAGE_ENCRYPTION}>:--encrypt_key=${TFM_BL2_ENCRYPTION_KEY_PATH}>
-                    $<$<BOOL:${TFM_BL1_MAIN_IMAGE_ENCRYPTION}>:--encrypt_alg=AES_CTR>
-                    $<$<BOOL:${TFM_BL1_MAIN_IMAGE_ENCRYPTION}>:--kdf_alg=sp800-108_cmac>
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/${BL1_MAIN_OUTPUT_SIGNED_BIN} ${bin_dir}
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/${BL1_MAIN_OUTPUT_HASH_BIN} ${bin_dir}
 )
+
+if (BL2 AND CONFIG_TFM_FWU_GEN_TEST_IMAGES)
+    string(REGEX MATCH "^([0-9]+)\\.([0-9]+)(\\.[0-9]+)?(\\+.*)?$" _
+           "${TFM_BL1_IMAGE_VERSION_BL2}")
+    math(EXPR _NEW_MINOR "${CMAKE_MATCH_2} + 1")
+    set(FAKE_NEW_BL2_IMAGE_VERSION
+        "${CMAKE_MATCH_1}.${_NEW_MINOR}${CMAKE_MATCH_3}${CMAKE_MATCH_4}")
+
+    if (CONFIG_TFM_FWU_INC_TEST_SEC_CNT)
+        math(EXPR FAKE_BL2_SECURITY_COUNTER "${TFM_BL1_IMAGE_SECURITY_COUNTER_BL2} + 1")
+    else()
+        set(FAKE_BL2_SECURITY_COUNTER ${TFM_BL1_IMAGE_SECURITY_COUNTER_BL2})
+    endif()
+
+    set(BL1_MAIN_TEST_OUTPUT_SIGNED_BIN
+        "${CONFIG_TFM_FWU_TEST_IMAGE_PREFIX}_${BL1_MAIN_OUTPUT_SIGNED_BIN}")
+
+    set_property(TARGET ${BL1_MAIN_SIGNING_TARGET_NAME}_signed_bin APPEND PROPERTY
+        SOURCES ${bin_dir}/${BL1_MAIN_TEST_OUTPUT_SIGNED_BIN}
+    )
+
+    add_custom_command(OUTPUT ${BL1_MAIN_TEST_OUTPUT_SIGNED_BIN}
+        OUTPUT ${bin_dir}/${BL1_MAIN_TEST_OUTPUT_SIGNED_BIN}
+        ${bl1_main_signing_depends}
+        COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${CMAKE_SOURCE_DIR}/tools/modules
+                ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_bl1_main_load_img.py
+                        ${bl1_main_signing_args}
+                        --image_output_file ${BL1_MAIN_TEST_OUTPUT_SIGNED_BIN}
+                        --image_version ${FAKE_NEW_BL2_IMAGE_VERSION}
+                        --image_security_counter ${FAKE_BL2_SECURITY_COUNTER}
+                        --image_flags ${BL1_MAIN_IMAGE_FLAGS}
+        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/${BL1_MAIN_TEST_OUTPUT_SIGNED_BIN}
+                                         ${bin_dir}
+    )
+endif()
 
 if (BL2)
     add_convert_to_offset_hex_target(bl2_signed
