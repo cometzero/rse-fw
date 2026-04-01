@@ -28,6 +28,8 @@
         THIN_CRYPTO_FUNCTION_NAME(psa_get_key_attributes)
 #define psa_export_key \
         THIN_CRYPTO_FUNCTION_NAME(psa_export_key)
+#define psa_unwrap_key \
+        THIN_CRYPTO_FUNCTION_NAME(psa_unwrap_key)
 #define psa_hash_setup \
         THIN_CRYPTO_FUNCTION_NAME(psa_hash_setup)
 #define psa_hash_update \

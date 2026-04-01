@@ -39,6 +39,7 @@ psa_status_t tfm_crypto_key_management_interface(psa_invec in_vec[],
     case TFM_CRYPTO_IMPORT_KEY_SID:
     case TFM_CRYPTO_COPY_KEY_SID:
     case TFM_CRYPTO_GENERATE_KEY_SID:
+    case TFM_CRYPTO_UNWRAP_KEY_SID:
         if ((in_vec[1].base == NULL) ||
             (in_vec[1].len != (sizeof(srv_key_attr) - TFM_CRYPTO_KEY_ATTR_OFFSET_CLIENT_SERVER))) {
             return PSA_ERROR_PROGRAMMER_ERROR;
@@ -109,6 +110,20 @@ psa_status_t tfm_crypto_key_management_interface(psa_invec in_vec[],
         if (status != PSA_SUCCESS) {
             out_vec[0].len = 0;
         }
+    }
+    break;
+    case TFM_CRYPTO_UNWRAP_KEY_SID:
+    {
+        const uint8_t *data = in_vec[2].base;
+        size_t data_size = in_vec[2].len;
+        psa_key_id_t *key_id = out_vec[0].base;
+
+        if ((out_vec[0].base == NULL) || (out_vec[0].len < sizeof(psa_key_id_t))) {
+            return PSA_ERROR_PROGRAMMER_ERROR;
+        }
+
+        status = psa_unwrap_key(&srv_key_attr, iov->key_id, iov->alg,
+                                data, data_size, key_id);
     }
     break;
     case TFM_CRYPTO_EXPORT_PUBLIC_KEY_SID:

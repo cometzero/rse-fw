@@ -601,4 +601,6 @@
 
 #endif /* !TFM_PSA_CRYPTO_CLIENT_ONLY */
 
+#define MBEDTLS_NIST_KW_C
+
 #endif /* PSA_CRYPTO_CONFIG_H */
