@@ -16,7 +16,11 @@
 #include "fwu_hal_bl2.h"
 #include "host_base_address.h"
 #include "mbedtls/memory_buffer_alloc.h"
+#include "mbedtls/asn1.h"
 #include "rse_image_load_util.h"
+#include "rse_otp_dev.h"
+#include "rse_rotpk_mapping.h"
+#include "rse_rotpk_policy.h"
 #include "tfm_builtin_key_ids.h"
 #include "tfm_plat_defs.h"
 #include "tlv.h"
@@ -27,9 +31,27 @@
 #define BL2_MBEDTLS_MEM_BUF_LEN 0x2000
 #endif
 
-#define IMAGE_RAM_BASE ((uintptr_t)0)
-#define EXPECTED_ENC_LEN (24)
-#define MAX_CHUNK 1024U
+#define DER_TAG_SEQUENCE              (0x30U)
+#define DER_TAG_INTEGER               (0x02U)
+#define DER_TAG_BIT_STRING            (0x03U)
+#define DER_UNUSED_BITS_ZERO          (0x00U)
+#define EC_POINT_UNCOMPRESSED         (0x04U)
+#define DER_MIN_ECDSA_SIG_LEN         (8U)
+#define IMAGE_RAM_BASE                ((uintptr_t)0)
+#define EXPECTED_ENC_LEN              (24U)
+#define MAX_CHUNK                     (1024U)
+
+#define RSE_AP_BL2_HASH_ALG           PSA_ALG_SHA_256
+#define RSE_AP_BL2_HASH_TLV_TYPE      IMAGE_TLV_SHA256
+#define RSE_AP_BL2_HASH_LEN           (32U)
+
+#define RSE_AP_BL2_KEY_TLV_TYPE       IMAGE_TLV_PUBKEY
+#define RSE_AP_BL2_ROTPK_HASH_MAX_LEN (64U)
+
+#define RSE_AP_BL2_SIG_TLV_TYPE       IMAGE_TLV_ECDSA_SIG
+#define RSE_AP_BL2_KEY_TYPE           PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_SECP_R1)
+#define RSE_AP_BL2_SIG_ALG            PSA_ALG_ECDSA(RSE_AP_BL2_HASH_ALG)
+#define RSE_AP_BL2_KEY_BITS           (256U)
 
 extern ARM_DRIVER_FLASH AP_FLASH_DEV_NAME;
 extern struct flash_area flash_map[];
@@ -77,10 +99,8 @@ static int wipe_ap_shared_sram(void)
 {
     enum atu_error_t atu_err;
 
-    uint64_t phys_base  = HOST_AP_SHARED_SRAM_PHYS_BASE;
-    uint64_t phys_limit = HOST_AP_SHARED_SRAM_PHYS_LIMIT;
-    uint64_t phys_size  = phys_limit - phys_base + 1U;
-
+    uint64_t phys_base = HOST_AP_BL2_PHYS_BASE;
+    uint64_t phys_size = HOST_AP_BL2_ATU_SIZE;
     uint64_t wipe_size = ALIGN_UP(phys_size, RSE_ATU_PAGE_SIZE);
     uint32_t log_addr;
     uint32_t avail_size;
@@ -444,9 +464,9 @@ static int rse_ap_bl2_load_and_decrypt(const struct flash_area *fa,
     }
 
 #ifdef TFM_RUNTIME_DECRYPTION
-    rc = rse_find_tlv(hdr, ram_dst, false, &off, &len);
+    rc = rse_find_tlv_by_type(hdr, ram_dst, false, IMAGE_TLV_ENC_KW, &off, &len);
     if (rc != 0) {
-        BOOT_LOG_INF("AP_BL2: rse_find_tlv failed rc:%d\r\n", rc);
+        BOOT_LOG_INF("AP_BL2: rse_find_tlv_by_type failed rc:%d\r\n", rc);
         return rc;
     }
 
@@ -498,9 +518,483 @@ static int rse_ap_bl2_load_and_decrypt(const struct flash_area *fa,
     return 0;
 }
 
+static int rse_hash_compute_chunked(psa_algorithm_t alg,
+                                    const uint8_t *buf,
+                                    uint32_t len,
+                                    uint8_t *hash,
+                                    size_t hash_size,
+                                    size_t *hash_len)
+{
+    uint32_t done = 0;
+    uint32_t chunk;
+    psa_hash_operation_t hash_op;
+    psa_status_t status = PSA_ERROR_INVALID_ARGUMENT;
+
+    if ((buf == NULL) || (hash == NULL) || (hash_len == NULL)) {
+        BOOT_LOG_ERR("AP_BL2: hash input invalid");
+        return -1;
+    }
+
+    hash_op = psa_hash_operation_init();
+
+    status = psa_hash_setup(&hash_op, alg);
+    if (status != PSA_SUCCESS) {
+        BOOT_LOG_ERR("AP_BL2: psa_hash_setup failed: %d", status);
+        goto out;
+    }
+
+    while (done < len) {
+        chunk = len - done;
+        if (chunk > MAX_CHUNK) {
+            chunk = MAX_CHUNK;
+        }
+
+        status = psa_hash_update(&hash_op, buf + done, chunk);
+        if (status != PSA_SUCCESS) {
+            BOOT_LOG_ERR("AP_BL2: psa_hash_update failed at %u: %d",
+                         (unsigned)done, status);
+            goto out;
+        }
+
+        done += chunk;
+    }
+
+    status = psa_hash_finish(&hash_op, hash, hash_size, hash_len);
+    if (status != PSA_SUCCESS) {
+        BOOT_LOG_ERR("AP_BL2: psa_hash_finish failed: %d", status);
+    }
+
+out:
+    (void)psa_hash_abort(&hash_op);
+    return (status == PSA_SUCCESS) ? 0 : -1;
+}
+
+static int rse_get_rotpk_hash_from_otp(uint8_t image_id,
+                                       uint8_t *rotpk_hash,
+                                       uint32_t *rotpk_hash_len)
+{
+    enum rse_rotpk_cm_mapping_t cm_idx;
+    enum rse_rotpk_dm_mapping_t dm_idx;
+    enum rse_rotpk_hash_alg hash_alg;
+    enum tfm_plat_err_t plat_err;
+    uint32_t rotpk_idx;
+    size_t hash_size;
+    bool is_cm;
+
+    if ((rotpk_hash == NULL) || (rotpk_hash_len == NULL)) {
+        BOOT_LOG_ERR("AP_BL2: RoTPK hash buffers NULL");
+        return -1;
+    }
+
+    cm_idx = rse_cm_get_bl2_rotpk(image_id);
+    dm_idx = rse_dm_get_bl2_rotpk(image_id);
+
+    if (cm_idx != CM_ROTPK_INVALID) {
+        is_cm = true;
+        rotpk_idx = cm_idx;
+    } else if (dm_idx != DM_ROTPK_INVALID) {
+        is_cm = false;
+        rotpk_idx = dm_idx;
+    } else {
+        BOOT_LOG_ERR("AP_BL2: no RoTPK mapped for image %u",
+                     (unsigned)image_id);
+        return -1;
+    }
+
+    plat_err = rse_rotpk_get_hash_alg(is_cm, rotpk_idx, &hash_alg);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        BOOT_LOG_ERR("AP_BL2: RoTPK hash alg read failed: %d",
+                     (int)plat_err);
+        return -1;
+    }
+
+    hash_size = RSE_ROTPK_SIZE_FROM_ALG(hash_alg);
+    if (hash_size == 0U) {
+        BOOT_LOG_ERR("AP_BL2: unsupported RoTPK hash alg %u",
+                     (unsigned)hash_alg);
+        return -1;
+    }
+
+    if (*rotpk_hash_len < hash_size) {
+        BOOT_LOG_ERR("AP_BL2: RoTPK hash buffer too small %u < %u",
+                     (unsigned)*rotpk_hash_len, (unsigned)hash_size);
+        return -1;
+    }
+
+    memcpy(rotpk_hash, is_cm ?
+           (const uint8_t *)P_RSE_OTP_CM_ROTPK->rotpk[rotpk_idx] :
+           (const uint8_t *)P_RSE_OTP_DM_ROTPK->rotpk[rotpk_idx],
+           hash_size);
+    *rotpk_hash_len = (uint32_t)hash_size;
+
+    return 0;
+}
+
+static int rse_ap_bl2_verify_pubkey_trust(const uint8_t *pubkey,
+                                          uint16_t pubkey_len)
+{
+    uint8_t pubkey_hash[RSE_AP_BL2_ROTPK_HASH_MAX_LEN];
+    uint8_t rotpk_hash[RSE_AP_BL2_ROTPK_HASH_MAX_LEN];
+    size_t pubkey_hash_len = 0;
+    uint32_t rotpk_hash_len = sizeof(rotpk_hash);
+    psa_algorithm_t hash_alg;
+
+    if ((pubkey == NULL) || (pubkey_len == 0U)) {
+        return -1;
+    }
+
+    if (rse_get_rotpk_hash_from_otp((uint8_t)RSE_FIRMWARE_AP_BL2_ID,
+                                    rotpk_hash, &rotpk_hash_len) != 0) {
+        BOOT_LOG_ERR("AP_BL2: RoTPK hash OTP read failed");
+        return -1;
+    }
+
+    if (rotpk_hash_len == RSE_AP_BL2_HASH_LEN) {
+        hash_alg = PSA_ALG_SHA_256;
+    } else {
+        BOOT_LOG_ERR("AP_BL2: unsupported RoTPK hash len %u",
+                     (unsigned)rotpk_hash_len);
+        return -1;
+    }
+
+    if (rse_hash_compute_chunked(hash_alg, pubkey, pubkey_len,
+                                 pubkey_hash, sizeof(pubkey_hash),
+                                 &pubkey_hash_len) != 0) {
+        BOOT_LOG_ERR("AP_BL2: pubkey hash compute failed");
+        return -1;
+    }
+
+    if ((pubkey_hash_len != rotpk_hash_len) ||
+        (memcmp(pubkey_hash, rotpk_hash, rotpk_hash_len) != 0)) {
+        BOOT_LOG_ERR("AP_BL2: pubkey trust check failed");
+        return -1;
+    }
+
+    return 0;
+}
+
+static int rse_ecdsa_extract_pubkey_from_spki(const uint8_t *spki,
+                                              size_t spki_len,
+                                              uint8_t *raw_key,
+                                              size_t raw_key_size,
+                                              size_t *raw_key_len)
+{
+    const uint8_t *p;
+    const uint8_t *end;
+    const uint8_t *seq_end;
+    unsigned char *pos;
+    size_t len;
+    size_t ec_bytes = (RSE_AP_BL2_KEY_BITS / 8U);
+    size_t expected = 1U + (2U * ec_bytes);
+
+    if ((spki == NULL) || (raw_key == NULL) || (raw_key_len == NULL) ||
+        (raw_key_size < expected)) {
+        BOOT_LOG_ERR("AP_BL2: invalid SPKI parse input");
+        return -1;
+    }
+
+    p = spki;
+    end = spki + spki_len;
+
+    if ((p >= end) || (*p++ != DER_TAG_SEQUENCE)) {
+        return -1;
+    }
+    pos = (unsigned char *)p;
+    if (mbedtls_asn1_get_len(&pos, (const unsigned char *)end, &len) != 0) {
+        return -1;
+    }
+    p = (const uint8_t *)pos;
+    if ((size_t)(end - p) < len) {
+        return -1;
+    }
+    seq_end = p + len;
+
+    if ((p >= seq_end) || (*p++ != DER_TAG_SEQUENCE)) {
+        return -1;
+    }
+    pos = (unsigned char *)p;
+    if (mbedtls_asn1_get_len(&pos, (const unsigned char *)seq_end, &len) != 0) {
+        return -1;
+    }
+    p = (const uint8_t *)pos;
+    if ((size_t)(seq_end - p) < len) {
+        return -1;
+    }
+    p += len;
+
+    if ((p >= seq_end) || (*p++ != DER_TAG_BIT_STRING)) {
+        return -1;
+    }
+    pos = (unsigned char *)p;
+    if (mbedtls_asn1_get_len(&pos, (const unsigned char *)seq_end, &len) != 0) {
+        return -1;
+    }
+    p = (const uint8_t *)pos;
+    if (((size_t)(seq_end - p) < len) || (len < 2U)) {
+        return -1;
+    }
+
+    if (*p++ != DER_UNUSED_BITS_ZERO) {
+        return -1;
+    }
+    len--;
+
+    if ((len != expected) || (p[0] != EC_POINT_UNCOMPRESSED)) {
+        return -1;
+    }
+
+    memcpy(raw_key, p, len);
+    *raw_key_len = len;
+    return 0;
+}
+
+static int rse_der_read_tlv_one_byte_len(const uint8_t **p,
+                                         const uint8_t *end,
+                                         uint8_t expected_tag,
+                                         const uint8_t **val,
+                                         size_t *val_len)
+{
+    uint8_t len_byte;
+
+    if ((p == NULL) || (*p == NULL) || (val == NULL) || (val_len == NULL) ||
+        ((size_t)(end - *p) < 2U)) {
+        BOOT_LOG_ERR("AP_BL2: invalid DER TLV input");
+        return -1;
+    }
+
+    if (*(*p)++ != expected_tag) {
+        return -1;
+    }
+
+    len_byte = *(*p)++;
+    if ((size_t)(end - *p) < (size_t)len_byte) {
+        return -1;
+    }
+
+    *val = *p;
+    *val_len = (size_t)len_byte;
+    *p += len_byte;
+    return 0;
+}
+
+static int rse_ecdsa_scalar_to_fixed(const uint8_t *scalar,
+                                     size_t scalar_len,
+                                     uint8_t *dst,
+                                     size_t dst_len)
+{
+    if ((scalar == NULL) || (dst == NULL) || (scalar_len == 0U)) {
+        BOOT_LOG_ERR("AP_BL2: invalid ECDSA scalar input");
+        return -1;
+    }
+
+    if (scalar_len > dst_len) {
+        if ((scalar_len != (dst_len + 1U)) || (scalar[0] != 0x00U)) {
+            BOOT_LOG_ERR("AP_BL2: ECDSA scalar length invalid");
+            return -1;
+        }
+        scalar++;
+        scalar_len--;
+    }
+
+    memset(dst, 0, dst_len);
+    memcpy(dst + (dst_len - scalar_len), scalar, scalar_len);
+    return 0;
+}
+
+static int rse_ecdsa_der_sig_to_raw(const uint8_t *der, uint16_t der_len,
+                                    uint8_t *raw, size_t raw_len)
+{
+    size_t ec_bytes = (size_t)(RSE_AP_BL2_KEY_BITS / 8U);
+    const uint8_t *p;
+    const uint8_t *end;
+    const uint8_t *seq_val;
+    const uint8_t *r_val;
+    const uint8_t *s_val;
+    size_t seq_len;
+    size_t r_len;
+    size_t s_len;
+
+    if ((der == NULL) || (raw == NULL) ||
+        (raw_len != (2U * ec_bytes)) || (der_len < DER_MIN_ECDSA_SIG_LEN)) {
+        BOOT_LOG_ERR("AP_BL2: invalid DER signature input");
+        return -1;
+    }
+
+    p = der;
+    end = der + der_len;
+
+    if (rse_der_read_tlv_one_byte_len(&p, end, DER_TAG_SEQUENCE, &seq_val, &seq_len) != 0) {
+        return -1;
+    }
+    if ((seq_val != (p - seq_len)) || (p != end)) {
+        BOOT_LOG_ERR("AP_BL2: DER signature sequence invalid");
+        return -1;
+    }
+
+    p = seq_val;
+    if (rse_der_read_tlv_one_byte_len(&p, end, DER_TAG_INTEGER, &r_val, &r_len) != 0) {
+        return -1;
+    }
+    if (rse_der_read_tlv_one_byte_len(&p, end, DER_TAG_INTEGER, &s_val, &s_len) != 0) {
+        return -1;
+    }
+    if (p != end) {
+        return -1;
+    }
+
+    if (rse_ecdsa_scalar_to_fixed(r_val, r_len, raw, ec_bytes) != 0) {
+        return -1;
+    }
+    if (rse_ecdsa_scalar_to_fixed(s_val, s_len, raw + ec_bytes, ec_bytes) != 0) {
+        return -1;
+    }
+
+    return 0;
+}
+
+static int rse_ap_bl2_verify_signature(const uint8_t *pubkey,
+                                       uint16_t pubkey_len,
+                                       const uint8_t *sig,
+                                       uint16_t sig_len,
+                                       const uint8_t *hash,
+                                       size_t hash_len)
+{
+    psa_key_id_t pubkey_id = PSA_KEY_ID_NULL;
+    psa_key_attributes_t key_attr = psa_key_attributes_init();
+    psa_status_t status;
+    psa_status_t destroy_status;
+    uint8_t sig_raw[(RSE_AP_BL2_KEY_BITS / 8U) * 2U];
+    uint8_t pubkey_raw[1U + ((RSE_AP_BL2_KEY_BITS / 8U) * 2U)];
+    const uint8_t *sig_ptr = sig;
+    const uint8_t *pubkey_ptr = pubkey;
+    size_t sig_len_used = sig_len;
+    size_t pubkey_len_used = pubkey_len;
+
+    if ((pubkey == NULL) || (sig == NULL) || (hash == NULL)) {
+        BOOT_LOG_ERR("AP_BL2: signature verify input invalid");
+        return -1;
+    }
+
+    psa_set_key_type(&key_attr, RSE_AP_BL2_KEY_TYPE);
+    psa_set_key_usage_flags(&key_attr, PSA_KEY_USAGE_VERIFY_HASH);
+    psa_set_key_algorithm(&key_attr, RSE_AP_BL2_SIG_ALG);
+    psa_set_key_bits(&key_attr, RSE_AP_BL2_KEY_BITS);
+
+    if (rse_ecdsa_extract_pubkey_from_spki(pubkey, pubkey_len,
+                                           pubkey_raw, sizeof(pubkey_raw),
+                                           &pubkey_len_used) != 0) {
+        BOOT_LOG_ERR("AP_BL2: ECDSA pubkey SPKI parse failed");
+        return -1;
+    }
+    pubkey_ptr = pubkey_raw;
+
+    if (rse_ecdsa_der_sig_to_raw(sig, sig_len, sig_raw, sizeof(sig_raw)) != 0) {
+        BOOT_LOG_ERR("AP_BL2: ECDSA signature DER parse failed");
+        return -1;
+    }
+    sig_ptr = sig_raw;
+    sig_len_used = sizeof(sig_raw);
+
+    status = psa_import_key(&key_attr, pubkey_ptr, pubkey_len_used, &pubkey_id);
+    if (status != PSA_SUCCESS) {
+        BOOT_LOG_ERR("AP_BL2: pubkey import failed: %d", status);
+        return -1;
+    }
+
+    status = psa_verify_hash(pubkey_id, RSE_AP_BL2_SIG_ALG,
+                             hash, hash_len, sig_ptr, sig_len_used);
+    destroy_status = psa_destroy_key(pubkey_id);
+    if (destroy_status != PSA_SUCCESS) {
+        BOOT_LOG_ERR("AP_BL2: key destroy failed: %d", destroy_status);
+        if (status == PSA_SUCCESS) {
+            return -1;
+        }
+    }
+    if (status != PSA_SUCCESS) {
+        BOOT_LOG_ERR("AP_BL2: signature verify failed: %d", status);
+        return -1;
+    }
+
+    return 0;
+}
+
+static int rse_ap_bl2_validate_loaded_image(const struct image_header *hdr)
+{
+    uint8_t computed_hash[RSE_AP_BL2_HASH_LEN];
+    size_t computed_hash_len = 0;
+    uint32_t hash_input_len;
+    uint32_t tlv_off = 0;
+    const uint8_t *img_base;
+    const uint8_t *tlv_hash = NULL;
+    const uint8_t *tlv_pubkey = NULL;
+    const uint8_t *tlv_sig = NULL;
+    uint16_t tlv_hash_len = 0;
+    uint16_t tlv_pubkey_len = 0;
+    uint16_t tlv_sig_len = 0;
+
+    if (hdr == NULL) {
+        BOOT_LOG_ERR("AP_BL2: image header is NULL");
+        return -1;
+    }
+
+    hash_input_len = hdr->ih_hdr_size + hdr->ih_img_size + hdr->ih_protect_tlv_size;
+    img_base = (const uint8_t *)(IMAGE_RAM_BASE + hdr->ih_load_addr);
+
+    if (rse_hash_compute_chunked(RSE_AP_BL2_HASH_ALG,
+                                 img_base, hash_input_len,
+                                 computed_hash, sizeof(computed_hash),
+                                 &computed_hash_len) != 0) {
+        BOOT_LOG_ERR("AP_BL2: image hash compute failed");
+        return -1;
+    }
+    if (computed_hash_len != sizeof(computed_hash)) {
+        BOOT_LOG_ERR("AP_BL2: image hash len mismatch");
+        return -1;
+    }
+
+    if ((rse_find_tlv_by_type(hdr, img_base, false, RSE_AP_BL2_HASH_TLV_TYPE,
+                              &tlv_off, &tlv_hash_len) != RSE_TLV_FOUND) ||
+        (tlv_hash_len != RSE_AP_BL2_HASH_LEN)) {
+        BOOT_LOG_ERR("AP_BL2: hash TLV missing/invalid");
+        return -1;
+    }
+    tlv_hash = img_base + tlv_off;
+    if (memcmp(computed_hash, tlv_hash, sizeof(computed_hash)) != 0) {
+        BOOT_LOG_ERR("AP_BL2: hash validation failed");
+        return -1;
+    }
+
+    if ((rse_find_tlv_by_type(hdr, img_base, false, RSE_AP_BL2_KEY_TLV_TYPE,
+                              &tlv_off, &tlv_pubkey_len) != RSE_TLV_FOUND) ||
+        (tlv_pubkey_len == 0U)) {
+        BOOT_LOG_ERR("AP_BL2: pubkey TLV missing");
+        return -1;
+    }
+    tlv_pubkey = img_base + tlv_off;
+    if (rse_ap_bl2_verify_pubkey_trust(tlv_pubkey, tlv_pubkey_len) != 0) {
+        return -1;
+    }
+
+    if ((rse_find_tlv_by_type(hdr, img_base, false, RSE_AP_BL2_SIG_TLV_TYPE,
+                              &tlv_off, &tlv_sig_len) != RSE_TLV_FOUND) ||
+        (tlv_sig_len == 0U)) {
+        BOOT_LOG_ERR("AP_BL2: signature TLV missing");
+        return -1;
+    }
+    tlv_sig = img_base + tlv_off;
+    if (rse_ap_bl2_verify_signature(tlv_pubkey, tlv_pubkey_len,
+                                    tlv_sig, tlv_sig_len,
+                                    computed_hash, computed_hash_len) != 0) {
+        return -1;
+    }
+
+    BOOT_LOG_INF("AP_BL2: hash + signature validation passed");
+    return 0;
+}
+
 /*
  * Helper: load primary slot for AP BL2 from flash into AP_BL2_RAM_BASE and
- * verify hash from TLV using Mbed TLS SHA-256.
+ * validate hash + signature TLVs after runtime load/decrypt.
  */
 static int rse_ap_bl2_load_and_validate(void)
 {
@@ -541,12 +1035,20 @@ static int rse_ap_bl2_load_and_validate(void)
     }
 
     rc = rse_ap_bl2_load_and_decrypt(fa, &hdr);
-    flash_area_close(fa);
     if (rc != 0) {
         BOOT_LOG_INF("AP_BL2: load and decrypt failed");
+        flash_area_close(fa);
         return rc;
     }
 
+    rc = rse_ap_bl2_validate_loaded_image(&hdr);
+    if (rc != 0) {
+        BOOT_LOG_INF("AP_BL2: validation failed");
+        flash_area_close(fa);
+        return rc;
+    }
+
+    flash_area_close(fa);
     return 0;
 }
 

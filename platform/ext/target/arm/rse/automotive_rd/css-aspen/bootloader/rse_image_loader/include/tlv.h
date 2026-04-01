@@ -23,10 +23,11 @@ enum rse_tlv_status {
     RSE_TLV_ERR_TRUNC_PAYLOAD = -6,
 };
 
-int rse_find_tlv(const struct image_header *hdr,
-                 const uint8_t *img_base,
-                 bool prot,
-                 uint32_t *enc_kw_off,
-                 uint16_t *enc_kw_len);
+int rse_find_tlv_by_type(const struct image_header *hdr,
+                         const uint8_t *img_base,
+                         bool prot,
+                         uint16_t tlv_type,
+                         uint32_t *tlv_off,
+                         uint16_t *tlv_len);
 
 #endif /* TLV_H */

@@ -203,6 +203,7 @@ add_library(runtime_image_loader STATIC
     ${CMAKE_SOURCE_DIR}/bl2/src/flash_map.c
     ${CMAKE_CURRENT_SOURCE_DIR}/bl2/flash_map_bl2.c
     ${CMAKE_SOURCE_DIR}/platform/ext/common/boot_hal_bl2.c
+    ${RSE_COMMON_SOURCE_DIR}/rse_rotpk_mapping.c
     $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_hal_bl2.c>
     $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_private_metadata.c>
 )
@@ -210,6 +211,7 @@ add_library(runtime_image_loader STATIC
 target_include_directories(runtime_image_loader
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/fwu
+        ${CMAKE_SOURCE_DIR}/platform/include
         $<TARGET_PROPERTY:platform_bl2,INCLUDE_DIRECTORIES>
         $<TARGET_PROPERTY:bootutil,INCLUDE_DIRECTORIES>
         ${CMAKE_SOURCE_DIR}/interface/include
