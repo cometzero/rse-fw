@@ -327,7 +327,7 @@ get_platform_boot_state(uint8_t *boot_state, size_t *boot_state_len)
  */
 static psa_status_t
 derive_delegated_attestation_key(psa_ecc_family_t ecc_curve, uint32_t key_bits,
-                                 uint8_t *salt, size_t salt_len,
+                                 const uint8_t *salt, size_t salt_len,
                                  uint8_t *key_buf, size_t *key_buf_len)
 {
     psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
