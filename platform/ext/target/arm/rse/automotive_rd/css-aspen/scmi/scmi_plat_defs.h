@@ -31,6 +31,8 @@ extern "C" {
 
 #define SI_MHU_NOTIFIER_PBX_FLAG (1UL << 2U) /* 2nd bit, value == 4 */
 #define SI_MHU_NOTIFIER_MBX_FLAG (1UL << 2U)
+#define SI_MHU_WARM_ACK_PBX_FLAG (1UL << 3U)
+#define SI_MHU_WARM_ACK_MBX_FLAG (1UL << 3U)
 
 /*
  * There are two shared memory with SCP, one for A2P(agent to platform)
