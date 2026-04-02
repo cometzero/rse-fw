@@ -290,6 +290,25 @@ static void test_common_otp_read_invalid_mapping(struct test_result_t *ret)
     ret->val = TEST_PASSED;
 }
 
+static void test_common_otp_read_uninitialized_backing_area(struct test_result_t *ret)
+{
+    enum tfm_plat_err_t err;
+    const uint32_t saved_bl1_patch_area_info = bl1_patch_area_info.raw_data;
+    uint32_t output;
+
+    bl1_patch_area_info.raw_data = 0;
+
+    err = tfm_plat_otp_read(PLAT_OTP_ID_BL1_PATCH_SIZE,
+                            sizeof(output), (uint8_t *)&output);
+
+    bl1_patch_area_info.raw_data = saved_bl1_patch_area_info;
+
+    TEST_ASSERT(err == TFM_PLAT_ERR_OTP_READ_AREA_INFO_NOT_SET_UP,
+                "Failed uninitialized backing area check on otp read");
+
+    ret->val = TEST_PASSED;
+}
+
 static void test_common_otp_read_encrypted(struct test_result_t *ret)
 {
     enum tfm_plat_err_t err = TFM_PLAT_ERR_FORCE_UINT_SIZE;
@@ -531,6 +550,16 @@ static struct conditional_test_t tests[] = {
             &test_common_otp_read_invalid_mapping,
             "OTP_LCM_TEST_04",
             "Verify OTP read invalid mapping"
+        },
+    },
+    {
+        .any_tp_mode  = true,
+        .any_sp_state = true,
+        .any_lcs      = true,
+        .test         = {
+            &test_common_otp_read_uninitialized_backing_area,
+            "OTP_LCM_TEST_04_1",
+            "Verify OTP read uninitialized backing area"
         },
     },
     {

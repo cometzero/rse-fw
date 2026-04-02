@@ -1023,6 +1023,11 @@ static inline bool otp_mapping_is_valid(enum tfm_otp_element_id_t id)
     return otp_mapping[id].size != 0;
 }
 
+static inline bool otp_mapping_backing_area_is_valid(enum tfm_otp_element_id_t id)
+{
+    return (otp_mapping[id].info != NULL) && (otp_mapping[id].info->size != 0);
+}
+
 static inline uint32_t otp_offset_from_mapping(enum tfm_otp_element_id_t id)
 {
     struct otp_mapping_t mapping = otp_mapping[id];
@@ -1051,6 +1056,11 @@ enum tfm_plat_err_t tfm_plat_otp_read(enum tfm_otp_element_id_t id,
         if (!otp_mapping_is_valid(id)) {
             FATAL_ERR(TFM_PLAT_ERR_OTP_ID_NOT_SET_UP);
             return TFM_PLAT_ERR_OTP_ID_NOT_SET_UP;
+        }
+
+        if (!otp_mapping_backing_area_is_valid(id)) {
+            FATAL_ERR(TFM_PLAT_ERR_OTP_READ_AREA_INFO_NOT_SET_UP);
+            return TFM_PLAT_ERR_OTP_READ_AREA_INFO_NOT_SET_UP;
         }
 
         if (otp_mapping[id].is_encrypted) {
