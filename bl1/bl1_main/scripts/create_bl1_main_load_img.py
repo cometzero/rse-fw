@@ -138,9 +138,6 @@ def create_bl1_main_load_image(bl1_main_load_image_config : BL1_main_load_image_
         image.protected_values.ctr_iv.set_value_from_bytes(iv)
         image.protected_values.encrypted_data.set_value_from_bytes(encrypted_data)
 
-        image.protected_values.ctr_iv.set_value_from_bytes(iv)
-        image.protected_values.encrypted_data.set_value_from_bytes(encrypted_data)
-
     # Signing the data
     for i in range(int(config.TFM_BL1_MAIN_SIGNER_AMOUNT)):
         if not kwargs["signer_{}_args".format(i)]:
