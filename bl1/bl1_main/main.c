@@ -20,6 +20,7 @@
 #include "bl1_main_image.h"
 #include "region_defs.h"
 #include "pq_crypto.h"
+#include "mldsa_crypto_psa.h"
 #include "tfm_plat_nv_counters.h"
 #include "tfm_plat_otp.h"
 #include "tfm_plat_provisioning.h"
@@ -299,7 +300,7 @@ static fih_ret validate_image_signature(bl1_main_image_t *img,
     rotpk_size = sig->rotpk_len;
 #endif /* TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE */
 
-#if defined(TFM_BL1_MAIN_ENABLE_ECDSA) && defined(TFM_BL1_MAIN_ENABLE_LMS)
+#if defined(TFM_BL1_MAIN_ENABLE_ECDSA) && defined(TFM_BL1_MAIN_ENABLE_LMS) && defined(TFM_BL1_MAIN_ENABLE_MLDSA)
     FIH_CALL(bl1_otp_get_key_type, fih_rc, key_id, &key_type);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
         ERROR("Key type lookup failure\n");
@@ -309,6 +310,8 @@ static fih_ret validate_image_signature(bl1_main_image_t *img,
     key_type = TFM_BL1_KEY_TYPE_ECDSA;
 #elif defined(TFM_BL1_MAIN_ENABLE_LMS)
     key_type = TFM_BL1_KEY_TYPE_LMS;
+#elif defined(TFM_BL1_MAIN_ENABLE_MLDSA)
+    key_type = TFM_BL1_KEY_TYPE_MLDSA;
 #else
     #error No TFM_BL1_MAIN authenication methods enabled
 #endif
@@ -337,6 +340,18 @@ static fih_ret validate_image_signature(bl1_main_image_t *img,
         break;
 #else
         ERROR("LMS key type but LMS support not enabled\n");
+        FIH_RET(FIH_FAILURE);
+#endif
+    case TFM_BL1_KEY_TYPE_MLDSA:
+#ifdef TFM_BL1_MAIN_ENABLE_MLDSA
+        INFO("Starting ML-DSA verification\n");
+        FIH_CALL(mldsa_crypto_verify, fih_rc, p_rotpk,
+                sig->sig, sig->sig_len,
+                (uint8_t *)&img->protected_values,
+                sizeof(img->protected_values), 0);
+        break;
+#else
+        ERROR("MLDSA key type but MLDSA support not enabled\n");
         FIH_RET(FIH_FAILURE);
 #endif
     default:
