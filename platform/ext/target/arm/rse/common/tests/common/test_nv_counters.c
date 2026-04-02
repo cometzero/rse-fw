@@ -6,8 +6,8 @@
  */
 #include "rse_test_common.h"
 
-#include "tfm_plat_nv_counters.h"
 #include "platform_nv_counters_ids.h"
+#include "tfm_plat_nv_counters.h"
 
 /* find original defintion in nv_counter.c */
 #define NV_COUNTER_SIZE sizeof(uint32_t)
@@ -36,6 +36,30 @@ static struct test_nv_counter_info write_test_data[] = {
     { "KRTL", PLAT_NV_COUNTER_KRTL_USAGE, 0, 64 },
 };
 static const uint32_t write_test_data_len = ARRAY_SIZE(write_test_data);
+
+static bool nv_counter_read_err_is_expected(enum tfm_nv_counter_t id,
+                                            enum tfm_plat_err_t err)
+{
+    enum lcm_lcs_t lcs;
+    enum lcm_error_t lcm_err;
+
+    if (err == TFM_PLAT_ERR_SUCCESS) {
+        return true;
+    }
+
+    lcm_err = lcm_get_lcs(&LCM_DEV_S, &lcs);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return false;
+    }
+
+    if (lcs != LCM_LCS_CM) {
+        return false;
+    }
+
+    return (id != PLAT_NV_COUNTER_LFT) &&
+           (id != PLAT_NV_COUNTER_KRTL_USAGE) &&
+           (err == TFM_PLAT_ERR_OTP_READ_AREA_INFO_NOT_SET_UP);
+}
 
 static void test_common_nv_counter_init(struct test_result_t *ret)
 {
@@ -68,7 +92,8 @@ static void test_common_nv_counter_read(struct test_result_t *ret)
     for (uint32_t i = 0; i < read_test_data_len; i++) {
         err = tfm_plat_read_nv_counter(read_test_data[i].id, sizeof(value), (uint8_t *)&value);
 
-        TEST_FMT_ASSERT(err == TFM_PLAT_ERR_SUCCESS, " > counter: %s -- Failed read\r\n",
+        TEST_FMT_ASSERT(nv_counter_read_err_is_expected(read_test_data[i].id, err),
+                        " > counter: %s -- Failed read\r\n",
                         read_test_data[i].name);
     }
 

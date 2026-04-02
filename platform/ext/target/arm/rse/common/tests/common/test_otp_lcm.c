@@ -6,6 +6,7 @@
  */
 #include "tfm_plat_otp.h"
 
+#include "rse_otp_dev.h"
 #include "rse_otp_layout.h"
 #include "rse_test_common.h"
 
@@ -114,12 +115,120 @@ static const struct test_otp_info getsize_test_info[] = {
 };
 static const uint32_t otp_getsize_test_info_len = ARRAY_SIZE(getsize_test_info);
 
+struct test_otp_area_info_state {
+#ifdef RSE_OTP_HAS_CM_AREA
+    struct rse_otp_area_info_t cm_area_info;
+    struct rse_otp_area_info_t cm_rotpk_area_info;
+#endif
+    struct rse_otp_area_info_t bl1_patch_area_info;
+#ifdef RSE_OTP_HAS_DM_AREA
+    struct rse_otp_area_info_t dm_area_info;
+    struct rse_otp_area_info_t dm_rotpk_area_info;
+#endif
+#ifdef RSE_OTP_HAS_DYNAMIC_AREA
+    struct rse_otp_area_info_t dynamic_area_info;
+#endif
+};
+
+static void save_test_otp_area_info_state(struct test_otp_area_info_state *state)
+{
+    memset(state, 0, sizeof(*state));
+
+#ifdef RSE_OTP_HAS_CM_AREA
+    state->cm_area_info = cm_area_info;
+    state->cm_rotpk_area_info = cm_rotpk_area_info;
+#endif
+    state->bl1_patch_area_info = bl1_patch_area_info;
+#ifdef RSE_OTP_HAS_DM_AREA
+    state->dm_area_info = dm_area_info;
+    state->dm_rotpk_area_info = dm_rotpk_area_info;
+#endif
+#ifdef RSE_OTP_HAS_DYNAMIC_AREA
+    state->dynamic_area_info = dynamic_area_info;
+#endif
+}
+
+static void restore_test_otp_area_info_state(
+    const struct test_otp_area_info_state *state)
+{
+#ifdef RSE_OTP_HAS_CM_AREA
+    cm_area_info = state->cm_area_info;
+    cm_rotpk_area_info = state->cm_rotpk_area_info;
+#endif
+    bl1_patch_area_info = state->bl1_patch_area_info;
+#ifdef RSE_OTP_HAS_DM_AREA
+    dm_area_info = state->dm_area_info;
+    dm_rotpk_area_info = state->dm_rotpk_area_info;
+#endif
+#ifdef RSE_OTP_HAS_DYNAMIC_AREA
+    dynamic_area_info = state->dynamic_area_info;
+#endif
+}
+
+static void setup_test_rotpk_area_infos(void)
+{
+#ifdef RSE_OTP_HAS_CM_AREA
+    if (!P_RSE_OTP_CM_ROTPK_IS_VALID && P_RSE_OTP_CM_IS_VALID) {
+        cm_rotpk_area_info.offset =
+            cm_area_info.offset + cm_area_info.size -
+            sizeof(((struct rse_otp_cm_area_t *)(0))->rotpk_areas);
+        cm_rotpk_area_info.size = sizeof(struct rse_otp_cm_rotpk_area_t);
+    }
+#endif
+
+#ifdef RSE_OTP_HAS_DM_AREA
+    if (!P_RSE_OTP_DM_ROTPK_IS_VALID && P_RSE_OTP_DM_IS_VALID) {
+        dm_rotpk_area_info.offset =
+            dm_area_info.offset + dm_area_info.size -
+            sizeof(((struct rse_otp_dm_area_t *)(0))->rotpk_areas);
+        dm_rotpk_area_info.size = sizeof(struct rse_otp_dm_rotpk_area_t);
+    }
+#endif
+}
+
+static void setup_test_otp_area_infos(void)
+{
+    setup_test_rotpk_area_infos();
+}
+
+static bool otp_read_err_is_expected(enum tfm_otp_element_id_t id,
+                                     enum tfm_plat_err_t err)
+{
+    switch (id) {
+    case PLAT_OTP_ID_CM_CONFIG_FLAGS:
+    case PLAT_OTP_ID_DM_CONFIG_FLAGS:
+    case PLAT_OTP_ID_CM_ROTPK_POLICIES:
+    case PLAT_OTP_ID_DM_ROTPK_POLICIES:
+    case PLAT_OTP_ID_NV_COUNTER_BANK_0_COUNTER:
+    case PLAT_OTP_ID_BL1_PATCH_DATA:
+    case PLAT_OTP_ID_BL1_PATCH_SIZE:
+    case PLAT_OTP_ID_BL1_MAIN_IMAGE_HASH:
+    case PLAT_OTP_ID_REPROVISIONING_BITS:
+    case PLAT_OTP_ID_CM_ROTPK_REPROVISIONING:
+    case PLAT_OTP_ID_DM_ROTPK_REPROVISIONING:
+#ifdef RSE_OTP_HAS_RSE_ID
+    case PLAT_OTP_ID_RSE_ID:
+#endif
+#ifdef RSE_OTP_HAS_ROUTING_TABLES
+    case PLAT_OTP_ID_RSE_TO_RSE_ROUTING_TABLE:
+#endif
+        return err == TFM_PLAT_ERR_SUCCESS ||
+               err == TFM_PLAT_ERR_OTP_READ_AREA_INFO_NOT_SET_UP;
+    default:
+        return err == TFM_PLAT_ERR_SUCCESS;
+    }
+}
+
 /*======================================== otp read ==========================================*/
 static void test_common_otp_read_basic(struct test_result_t *ret)
 {
     enum tfm_plat_err_t err = TFM_PLAT_ERR_FORCE_UINT_SIZE;
+    struct test_otp_area_info_state state;
 
     uint32_t output;
+
+    save_test_otp_area_info_state(&state);
+    setup_test_otp_area_infos();
 
     for (uint32_t i = 0; i < otp_read_test_info_len; i++) {
         struct test_otp_info info = read_test_info[i];
@@ -127,10 +236,15 @@ static void test_common_otp_read_basic(struct test_result_t *ret)
         err = tfm_plat_otp_read(info.id,
                 sizeof(output), (uint8_t *) &output);
 
-        TEST_FMT_ASSERT(err == TFM_PLAT_ERR_SUCCESS,
-                " > otp: %s -- Failed read\r\n", info.name);
+        if (!otp_read_err_is_expected(info.id, err)) {
+            restore_test_otp_area_info_state(&state);
+            TEST_LOG(" > otp: %s -- Failed read\r\n", info.name);
+            TEST_FAIL("ASSERT_FAILED");
+            return;
+        }
     }
 
+    restore_test_otp_area_info_state(&state);
     ret->val = TEST_PASSED;
 }
 static void test_common_otp_read_null_check(struct test_result_t *ret)

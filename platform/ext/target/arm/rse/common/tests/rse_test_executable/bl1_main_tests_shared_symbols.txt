@@ -61,7 +61,13 @@ setup_provisioning_aes_key
 dcsu_wait_for_rx_command
 dcsu_handle_tx_response
 dcsu_import_ready
+cm_area_info
+cm_rotpk_area_info
 soc_area_info
+bl1_patch_area_info
+dm_area_info
+dm_rotpk_area_info
+dynamic_area_info
 rse_soc_uid_is_generated
 message_needs_secret_decryption
 message_needs_code_data_decryption
@@ -125,7 +131,6 @@ LCM_DEV_S
 stdio_output_string
 __assert_func
 default_authenticated_plain_data_handler
-dm_area_info
 fih_delay_platform
 ATU_DEV_S
 ATU_LIB_S
