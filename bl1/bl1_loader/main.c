@@ -114,10 +114,6 @@ void boot_platform_start_next_image(struct boot_arm_vector_table *vt)
     /* Clang at O0 stores variables on the stack with SP-relative addressing. */
     static struct boot_arm_vector_table *vt_cpy;
 
-#if (LOG_LEVEL > LOG_LEVEL_NONE)
-    stdio_uninit();
-#endif
-
     vt_cpy = vt;
 #if defined(__ARM_ARCH_8M_MAIN__) || defined(__ARM_ARCH_8M_BASE__) \
  || defined(__ARM_ARCH_8_1M_MAIN__)
@@ -498,7 +494,7 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
         return TFM_PLAT_ERR_BL1_LOADER_SAM_INIT_FAILED;
     }
 
-#if defined(RSE_USE_LOCAL_UART) || defined(RSE_HAS_EXPANSION_PERIPHERALS)
+#ifdef BL1_LOADER_INIT_STDIO
     stdio_init();
     INFO("BL1_loader: Platform init done\n");
 #endif
