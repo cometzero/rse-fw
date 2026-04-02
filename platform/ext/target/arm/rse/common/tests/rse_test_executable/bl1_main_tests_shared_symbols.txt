@@ -143,6 +143,7 @@ atu_rse_set_physical_region_offset
 atu_rse_set_start_logical_address
 atu_rse_uninitialize_region
 pq_crypto_verify
+mldsa_crypto_verify
 rse_apply_sku_se_dev_overrides
 sku_ps_fc_called
 rse_check_zero_bit_count

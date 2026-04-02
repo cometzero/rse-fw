@@ -26,6 +26,7 @@ MEMORY
 {
     FLASH  (rx)  : ORIGIN = BL1_MAIN_CODE_START, LENGTH = BL1_MAIN_CODE_SIZE
     RAM    (rwx) : ORIGIN = BL1_MAIN_DATA_START, LENGTH = BL1_MAIN_DATA_SIZE
+    MLDSA_RAM   (rwx) : ORIGIN = MLDSA_DATA_START, LENGTH = MLDSA_DATA_SIZE
 }
 
 __heap_size__  = BL1_HEAP_SIZE;
@@ -35,6 +36,27 @@ ENTRY(Reset_Handler)
 
 SECTIONS
 {
+#ifdef TFM_BL1_MAIN_ENABLE_MLDSA
+
+    /* MLDSA data: copied from FLASH to MLDSA_RAM at startup */
+    .mldsa_data : ALIGN(4)
+    {
+        __mldsa_data_start__ = .;
+        *libmldsa_native.a:*(.data*)
+        __mldsa_data_end__ = .;
+    } > MLDSA_RAM AT> FLASH
+    __mldsa_data_load__ = LOADADDR(.mldsa_data);
+
+    /* MLDSA BSS: zeroed at startup */
+    .mldsa_bss (NOLOAD) :
+    {
+        __mldsa_bss_start__ = .;
+        *libmldsa_native.a:*(.bss*)
+        *libmldsa_native.a:*(COMMON)
+        __mldsa_bss_end__ = .;
+    } > MLDSA_RAM
+
+#endif
     .text (READONLY) :
     {
         KEEP(*(.vectors))
@@ -76,6 +98,14 @@ SECTIONS
         LONG (DEFINED(__etext2) ? __etext2 : 0)
         LONG (DEFINED(__data2_start__) ? __data2_start__ : 0)
         LONG (DEFINED(__data2_start__) ? ((__data2_end__ - __data2_start__) / 4) : 0)
+
+#ifdef TFM_BL1_MAIN_ENABLE_MLDSA
+        /* MLDSA data */
+        LONG (__mldsa_data_load__)
+        LONG (__mldsa_data_start__)
+        LONG ((__mldsa_data_end__ - __mldsa_data_start__) / 4)
+#endif
+
         __copy_table_end__ = .;
 
         /* .zero.table
@@ -88,6 +118,12 @@ SECTIONS
         LONG ((__bss_end__ - __bss_start__) / 4)
         LONG (DEFINED(__bss2_start__) ? __bss2_start__ : 0)
         LONG (DEFINED(__bss2_start__) ? ((__bss2_end__ - __bss2_start__) / 4) : 0)
+
+#ifdef TFM_BL1_MAIN_ENABLE_MLDSA
+        /* MLDSA BSS */
+        LONG (__mldsa_bss_start__)
+        LONG ((__mldsa_bss_end__ - __mldsa_bss_start__) / 4)
+#endif
         __zero_table_end__ = .;
 
         KEEP(*(.init))

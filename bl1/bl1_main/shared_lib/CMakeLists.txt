@@ -24,6 +24,7 @@ target_link_libraries(bl1_main_shared_lib_interface
         tfm_fih_headers
         tfm_log_headers
         bl1_main_psa_crypto_interface
+        $<$<BOOL:${TFM_BL1_MAIN_ENABLE_MLDSA}>:mldsa_native>
 )
 
 target_sources(bl1_main_shared_lib
@@ -45,6 +46,7 @@ target_compile_definitions(bl1_main_shared_lib_interface
         $<$<BOOL:${TFM_BL1_FIH_ENABLE}>:TFM_FIH_PROFILE_ON>
         $<$<BOOL:${TFM_BL1_FIH_ENABLE}>:TFM_FIH_PROFILE_CUSTOM_FILE="bl1_fih_config.h">
         $<$<BOOL:${TFM_BL1_MAIN_ENABLE_LMS}>:TFM_BL1_MAIN_ENABLE_LMS>
+        $<$<BOOL:${TFM_BL1_MAIN_ENABLE_MLDSA}>:TFM_BL1_MAIN_ENABLE_MLDSA>
 )
 
 target_link_libraries(bl1_main_shared_lib
@@ -89,8 +91,8 @@ target_sources(bl1_main_psa_crypto
         $<$<BOOL:${TFM_BL1_MAIN_ENABLE_LMS}>:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/lmots.c>
         $<$<BOOL:${TFM_BL1_MAIN_ENABLE_LMS}>:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/lms.c>
 
-        # MLDSA-specefic
-        $<$<BOOL:${TFM_BL1_MAIN_ENABLE_MLDSA}>:${CMAKE_CURRENT_SOURCE_DIR}/pq_crypto/mldsa_crypto_psa.c>
+        # MLDSA-specific
+        $<$<BOOL:${TFM_BL1_MAIN_ENABLE_MLDSA}>:${CMAKE_SOURCE_DIR}/bl1/bl1_main/pq_crypto/mldsa_crypto_psa.c>
 
 )
 
