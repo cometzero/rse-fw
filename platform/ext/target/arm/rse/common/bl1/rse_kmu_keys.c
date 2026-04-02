@@ -379,7 +379,7 @@ enum tfm_plat_err_t rse_setup_iak_seed(uint32_t *huk_buf, size_t huk_size)
     const uint32_t *key_buf;
 
     const boot_state_include_mask_t boot_state_config =
-        RSE_BOOT_STATE_INCLUDE_REPROVISIONING_BITS;
+        RSE_BOOT_STATE_INCLUDE_NONE;
 
     if (huk_buf) {
         assert(huk_size == 32);
