@@ -70,29 +70,30 @@ enum tfm_plat_err_t provisioning_comms_receive_command_non_blocking(enum rx_comm
 
         /* Command-specific steps */
         switch (rx_command) {
-            case DCSU_RX_COMMAND_IMPORT_DATA_NO_CHECKSUM:
-            case DCSU_RX_COMMAND_IMPORT_DATA_CHECKSUM:
-                *rx_command_type = RX_COMMAND_TYPE_HANDLED_DATA;
-                break;
-            case DCSU_RX_COMMAND_COMPLETE_IMPORT_DATA:
-                *rx_command_type = RX_COMMAND_TYPE_HANDLED_DATA_COMPLETE;
-                /*
-                 * After the DCSU transfer completes, flush the CPU D-cache to ensure the
-                 * received blob is fully written back to SRAM. This guarantees that the
-                 * blob is preserved correctly across any subsequent resets that may occur
-                 * after the host has finished transferring the data via the DCSU.
-                 */
-                SCB_CleanDCache_by_Addr((uint32_t *)DCSU_DEV_S.rx_buf,
-                                        (int32_t)DCSU_DEV_S.rx_buf_len);
-                break;
-            case DCSU_RX_COMMAND_SET_PS_FC:
-            case DCSU_RX_COMMAND_SET_FEATURE_CTRL:
-            case DCSU_RX_COMMAND_SET_SE_DEV:
-                *rx_command_type = RX_COMMAND_TYPE_HANDLED_SINGLE_CMD_REQUIRES_RESET;
-                break;
-            default:
-                *rx_command_type = RX_COMMAND_TYPE_HANDLED_SINGLE_CMD;
-                break;
+        case DCSU_RX_COMMAND_NOP:
+            break;
+        case DCSU_RX_COMMAND_IMPORT_DATA_NO_CHECKSUM:
+        case DCSU_RX_COMMAND_IMPORT_DATA_CHECKSUM:
+            *rx_command_type = RX_COMMAND_TYPE_HANDLED_DATA;
+            break;
+        case DCSU_RX_COMMAND_COMPLETE_IMPORT_DATA:
+            *rx_command_type = RX_COMMAND_TYPE_HANDLED_DATA_COMPLETE;
+            /*
+             * After the DCSU transfer completes, flush the CPU D-cache to ensure the
+             * received blob is fully written back to SRAM. This guarantees that the
+             * blob is preserved correctly across any subsequent resets that may occur
+             * after the host has finished transferring the data via the DCSU.
+             */
+            SCB_CleanDCache_by_Addr((uint32_t *)DCSU_DEV_S.rx_buf, (int32_t)DCSU_DEV_S.rx_buf_len);
+            break;
+        case DCSU_RX_COMMAND_SET_PS_FC:
+        case DCSU_RX_COMMAND_SET_FEATURE_CTRL:
+        case DCSU_RX_COMMAND_SET_SE_DEV:
+            *rx_command_type = RX_COMMAND_TYPE_HANDLED_SINGLE_CMD_REQUIRES_RESET;
+            break;
+        default:
+            *rx_command_type = RX_COMMAND_TYPE_HANDLED_SINGLE_CMD;
+            break;
         }
     }
 
