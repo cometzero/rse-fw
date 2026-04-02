@@ -82,6 +82,11 @@ struct rse_persistent_data {
                                  sizeof(uint32_t)];
     } shared_data;
 
+    struct rse_persistent_rotpk_data {
+        struct rse_otp_cm_rotpk_area_t cm_rotpk_area;
+        struct rse_otp_dm_rotpk_area_t dm_rotpk_area;
+    } rotpk_data;
+
 #ifndef RSE_PERSISTENT_DATA_FLAG_REG_ADDR
     /*
      * Persistent data flags if register not available

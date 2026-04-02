@@ -7,9 +7,11 @@
 
 #include <assert.h>
 #include <stdint.h>
+#include <string.h>
 #include "tfm_plat_otp.h"
 
 #include <bootutil/sign_key.h>
+#include "rse_otp_dev.h"
 #include "rse_rotpk_mapping.h"
 #include "rse_rotpk_policy.h"
 #include "tfm_plat_crypto_keys.h"
@@ -19,24 +21,33 @@
 #endif /* MCUBOOT_IMAGE_MULTI_SIG_SUPPORT */
 
 #ifdef MCUBOOT_HW_KEY
-static enum tfm_plat_err_t get_rotpk_hash(enum tfm_otp_element_id_t id,
+static enum tfm_plat_err_t get_rotpk_hash(bool is_cm, uint32_t rotpk_idx,
                                           uint8_t *rotpk_hash,
                                           size_t *rotpk_hash_size)
 {
     enum tfm_plat_err_t err;
     enum rse_rotpk_hash_alg alg;
+    size_t hash_size;
 
-    err = tfm_plat_otp_read(id, *rotpk_hash_size, rotpk_hash);
+    if (rotpk_idx == (uint32_t)CM_ROTPK_INVALID) {
+        return TFM_PLAT_ERR_OTP_READ_INVALID_ID;
+    }
+
+    err = rse_rotpk_get_hash_alg(is_cm, rotpk_idx, &alg);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
 
-    err = rse_rotpk_get_hash_alg(id, &alg);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
+    hash_size = RSE_ROTPK_SIZE_FROM_ALG(alg);
+    if (*rotpk_hash_size < hash_size) {
+        return TFM_PLAT_ERR_BL2_ROTPK_HASH_BUFFER_TOO_SMALL;
     }
 
-    *rotpk_hash_size = RSE_ROTPK_SIZE_FROM_ALG(alg);
+    memcpy(rotpk_hash, is_cm ? (const uint8_t *)P_RSE_OTP_CM_ROTPK->rotpk[rotpk_idx]
+                             : (const uint8_t *)P_RSE_OTP_DM_ROTPK->rotpk[rotpk_idx],
+           hash_size);
+
+    *rotpk_hash_size = hash_size;
 
     return TFM_PLAT_ERR_SUCCESS;
 }
@@ -59,19 +70,22 @@ const int bootutil_key_cnt = 1;
 
 #ifndef MCUBOOT_IMAGE_MULTI_SIG_SUPPORT
 
-static enum tfm_plat_err_t get_otp_id(uint32_t image_index,
-                                      enum tfm_otp_element_id_t *otp_id)
+static enum tfm_plat_err_t get_rotpk(uint32_t image_index,
+                                     bool *is_cm, uint32_t *rotpk_idx)
 {
-    const enum tfm_otp_element_id_t cm_id = rse_cm_get_bl2_rotpk(image_index);
-    const enum tfm_otp_element_id_t dm_id = rse_dm_get_bl2_rotpk(image_index);
+    const enum rse_rotpk_cm_mapping_t cm_idx = rse_cm_get_bl2_rotpk(image_index);
+    const enum rse_rotpk_dm_mapping_t dm_idx = rse_dm_get_bl2_rotpk(image_index);
 
-    if ((cm_id != PLAT_OTP_ID_INVALID) && (dm_id != PLAT_OTP_ID_INVALID)) {
+    if ((cm_idx != CM_ROTPK_INVALID) && (dm_idx != DM_ROTPK_INVALID)) {
         /* TODO FIXME in this case we should check both keys */
-        *otp_id = cm_id;
-    } else if ((cm_id != PLAT_OTP_ID_INVALID) && (dm_id == PLAT_OTP_ID_INVALID)) {
-        *otp_id = cm_id;
-    } else if ((cm_id == PLAT_OTP_ID_INVALID) && (dm_id != PLAT_OTP_ID_INVALID)) {
-        *otp_id = dm_id;
+        *is_cm = true;
+        *rotpk_idx = cm_idx;
+    } else if ((cm_idx != CM_ROTPK_INVALID) && (dm_idx == DM_ROTPK_INVALID)) {
+        *is_cm = true;
+        *rotpk_idx = cm_idx;
+    } else if ((cm_idx == CM_ROTPK_INVALID) && (dm_idx != DM_ROTPK_INVALID)) {
+        *is_cm = false;
+        *rotpk_idx = dm_idx;
     } else {
         return TFM_PLAT_ERR_IMAGE_HAS_NO_ROTPK_MAPPED;
     }
@@ -85,15 +99,16 @@ int boot_retrieve_public_key_hash(uint8_t image_index,
                                   size_t *key_hash_size)
 {
     (void)key_index;
-    enum tfm_otp_element_id_t otp_id;
+    bool is_cm;
+    uint32_t rotpk_idx;
     enum tfm_plat_err_t err;
 
-    err = get_otp_id(image_index, &otp_id);
+    err = get_rotpk(image_index, &is_cm, &rotpk_idx);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
 
-    return get_rotpk_hash(otp_id, public_key_hash, key_hash_size);
+    return get_rotpk_hash(is_cm, rotpk_idx, public_key_hash, key_hash_size);
 }
 
 #else
@@ -116,13 +131,13 @@ static enum tfm_bl2_key_policy_t rse_policy_to_bl2_policy(enum rse_rotpk_policy 
  */
 static enum tfm_bl2_key_policy_t key_policy;
 
-int bl2_otp_get_key_policy(enum tfm_otp_element_id_t otp_id,
+int bl2_otp_get_key_policy(bool is_cm, uint32_t rotpk_idx,
                            enum tfm_bl2_key_policy_t *key_policy)
 {
     enum tfm_plat_err_t err;
     enum rse_rotpk_policy rse_policy;
 
-    err = rse_rotpk_get_policy(otp_id, &rse_policy);
+    err = rse_rotpk_get_policy(is_cm, rotpk_idx, &rse_policy);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return -1;
     }
@@ -138,30 +153,33 @@ int boot_retrieve_public_key_hash(uint8_t image_index,
                                   size_t *key_hash_size)
 {
     int rc;
-    enum tfm_otp_element_id_t otp_id;
+    bool is_cm;
+    uint32_t rotpk_idx;
 
     switch (key_index) {
     case 0:
         /* Check CM key */
-        otp_id = rse_cm_get_bl2_rotpk(image_index);
+        is_cm = true;
+        rotpk_idx = rse_cm_get_bl2_rotpk(image_index);
         break;
     case 1:
         /* Check DM key */
-        otp_id = rse_dm_get_bl2_rotpk(image_index);
+        is_cm = false;
+        rotpk_idx = rse_dm_get_bl2_rotpk(image_index);
         break;
     default:
         /* Invalid key_index: only two keys are supported */
         return -1;
     }
 
-    if (otp_id != PLAT_OTP_ID_INVALID) {
-        rc = get_rotpk_hash(otp_id, public_key_hash, key_hash_size);
+    if (rotpk_idx != (uint32_t)CM_ROTPK_INVALID) {
+        rc = get_rotpk_hash(is_cm, rotpk_idx, public_key_hash, key_hash_size);
         if (rc != TFM_PLAT_ERR_SUCCESS) {
             return -1;
         }
 
         /* Get the key policy */
-        rc = bl2_otp_get_key_policy(otp_id, &key_policy);
+        rc = bl2_otp_get_key_policy(is_cm, rotpk_idx, &key_policy);
         if (rc != 0) {
             return -1;
         }
@@ -188,25 +206,25 @@ fih_ret boot_plat_check_key_policy(uint8_t image_index,
 {
     bool cm_must = false, dm_must = false;
     enum tfm_bl2_key_policy_t policy;
-    enum tfm_otp_element_id_t cm_id = rse_cm_get_bl2_rotpk(image_index);
-    enum tfm_otp_element_id_t dm_id = rse_dm_get_bl2_rotpk(image_index);
+    enum rse_rotpk_cm_mapping_t cm_idx = rse_cm_get_bl2_rotpk(image_index);
+    enum rse_rotpk_dm_mapping_t dm_idx = rse_dm_get_bl2_rotpk(image_index);
 
-    if (cm_id != PLAT_OTP_ID_INVALID) {
-        if (bl2_otp_get_key_policy(cm_id, &policy) != 0) {
+    if (cm_idx != CM_ROTPK_INVALID) {
+        if (bl2_otp_get_key_policy(true, cm_idx, &policy) != 0) {
             INFO("Image=%u CM policy read FAILED", image_index);
             FIH_RET(FIH_FAILURE);
         }
         cm_must = (policy == TFM_BL2_KEY_MUST_SIGN);
-        INFO("cm_otp_id=0x%08x,\t policy: %s\n", cm_id,
+        INFO("cm_rotpk_idx=%u,\t policy: %s\n", cm_idx,
                  cm_must ? "MUST SIGN" : "MIGHT SIGN");
     }
-    if (dm_id != PLAT_OTP_ID_INVALID) {
-        if (bl2_otp_get_key_policy(dm_id, &policy) != 0) {
+    if (dm_idx != DM_ROTPK_INVALID) {
+        if (bl2_otp_get_key_policy(false, dm_idx, &policy) != 0) {
             INFO("Image=%u DM policy read FAILED", image_index);
             FIH_RET(FIH_FAILURE);
         }
         dm_must = (policy == TFM_BL2_KEY_MUST_SIGN);
-        INFO("dm otp id=0x%08x,\t policy: %s\n", dm_id,
+        INFO("dm_rotpk_idx=%u,\t policy: %s\n", dm_idx,
                  dm_must ? "MUST SIGN" : "MIGHT SIGN");
     }
 
@@ -261,27 +279,29 @@ static enum tfm_plat_err_t tfm_plat_get_bl2_rotpk(void *ctx,
     tfm_plat_builtin_key_descriptor_t *descriptor =
         (tfm_plat_builtin_key_descriptor_t *)ctx;
     uint32_t image_idx = descriptor->key_id - 1;
-    enum tfm_otp_element_id_t otp_id;
+    bool is_cm;
+    uint32_t rotpk_idx;
+    size_t rotpk_size;
 
-    err = get_otp_id(image_idx, &otp_id);
+    err = get_rotpk(image_idx, &is_cm, &rotpk_idx);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
 
-    err = tfm_plat_otp_read(otp_id, buf_len, buf);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
+    rotpk_size = is_cm ? RSE_OTP_CM_ROTPK_SIZE : RSE_OTP_DM_ROTPK_SIZE;
+    if (buf_len < rotpk_size) {
+        return TFM_PLAT_ERR_BL2_ROTPK_BUFFER_TOO_SMALL;
     }
+    memcpy(buf, is_cm ? (const uint8_t *)P_RSE_OTP_CM_ROTPK->rotpk[rotpk_idx]
+                      : (const uint8_t *)P_RSE_OTP_DM_ROTPK->rotpk[rotpk_idx],
+           rotpk_size);
 
     /* We read the size of the key material in byts, but that is not strictly
      * related to the properties of the key itself, i.e. its key_bits, due to
      * encoding of the key (RSA) or alignment requirements of the stored key
      * material, which in OTP must be 4-bytes aligned
      */
-    err = tfm_plat_otp_get_size(otp_id, key_len);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
-    }
+    *key_len = rotpk_size;
 
     /* Metadata is not provisioned, so we just determine that on the
      * assumption that it matches the build time configuration

@@ -7,12 +7,15 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <string.h>
 #include "psa/error.h"
 #include "psa/service.h"
 #include "psa_manifest/pid.h"
 #include "psa_manifest/tfm_adac.h"
 
 #include "target_cfg.h"
+#include "rse_otp_dev.h"
+#include "rse_rotpk_mapping.h"
 #include "tfm_plat_otp.h"
 #include "tfm_peripherals_def.h"
 #include "psa_adac_platform.h"
@@ -43,12 +46,14 @@ psa_status_t adac_sp_init(bool *is_service_enabled)
          */
 
     } else {
-        err = tfm_plat_otp_read(SECURE_DEBUG_ROTPK_ID, ROTPK_SIZE,
-                                secure_debug_rotpk);
-        if (err != TFM_PLAT_ERR_SUCCESS) {
+        const enum rse_rotpk_cm_mapping_t rotpk_idx = rse_cm_get_secure_debug_rotpk();
+
+        if (rotpk_idx == CM_ROTPK_INVALID) {
             ERROR_RAW("ADAC: Failed to secure debug key \n");
             return PSA_ERROR_SERVICE_FAILURE;
         }
+        memcpy(secure_debug_rotpk, (const uint8_t *)P_RSE_OTP_CM_ROTPK->rotpk[rotpk_idx],
+               ROTPK_SIZE < RSE_OTP_CM_ROTPK_SIZE ? ROTPK_SIZE : RSE_OTP_CM_ROTPK_SIZE);
 
         *is_service_enabled = true;
     }

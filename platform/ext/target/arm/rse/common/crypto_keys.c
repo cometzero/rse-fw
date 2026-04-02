@@ -17,6 +17,7 @@
 #include "kmu_drv.h"
 #include "device_definition.h"
 #include "tfm_plat_otp.h"
+#include "rse_otp_dev.h"
 #include "rse_kmu_slot_ids.h"
 #include "rse_rotpk_mapping.h"
 #include "cc3xx_opaque_keys.h"
@@ -258,13 +259,13 @@ static inline psa_algorithm_t get_key_algorithm_from_size(size_t key_size)
 }
 
 #ifdef TFM_PARTITION_RSE_BOOTLOADER_SERVICE
-static inline enum tfm_plat_err_t get_load_key_hash_alg(enum tfm_otp_element_id_t otp_id,
+static inline enum tfm_plat_err_t get_load_key_hash_alg(bool is_cm, uint32_t rotpk_idx,
                                                         psa_algorithm_t *alg)
 {
     enum tfm_plat_err_t err;
     enum rse_rotpk_hash_alg rotpk_hash_alg;
 
-    err = rse_rotpk_get_hash_alg(otp_id, &rotpk_hash_alg);
+    err = rse_rotpk_get_hash_alg(is_cm, rotpk_idx, &rotpk_hash_alg);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
@@ -290,20 +291,19 @@ static enum tfm_plat_err_t tfm_plat_get_image_load_key_cm(const void *ctx, uint8
                                                           psa_key_type_t *type)
 {
     /* TODO: Refactor OTP get functions once BL2 has been removed */
-    enum tfm_otp_element_id_t otp_id = rse_cm_get_bl2_rotpk(0);
-    size_t key_size;
+    enum rse_rotpk_cm_mapping_t rotpk_idx = rse_cm_get_bl2_rotpk(0);
+    size_t key_size = RSE_OTP_CM_ROTPK_SIZE;
     enum tfm_plat_err_t err;
 
-    err = tfm_plat_otp_get_size(otp_id, &key_size);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
+    if (rotpk_idx == CM_ROTPK_INVALID) {
+        return TFM_PLAT_ERR_PLAT_OTP_GET_SIZE_INVALID_ID;
     }
 
     *key_len = key_size;
     *key_bits = key_size * 8;
 
 #ifdef RSE_OTP_CM_ROTPK_IS_HASH_NOT_KEY
-    err = get_load_key_hash_alg(otp_id, algorithm);
+    err = get_load_key_hash_alg(true, rotpk_idx, algorithm);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
@@ -318,7 +318,12 @@ static enum tfm_plat_err_t tfm_plat_get_image_load_key_cm(const void *ctx, uint8
     *type = PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_SECP_R1);
 #endif
 
-    return tfm_plat_otp_read(otp_id, buf_len, buf);
+    if (buf_len < key_size) {
+        return TFM_PLAT_ERR_IMAGE_LOAD_CM_ROTPK_BUFFER_TOO_SMALL;
+    }
+
+    memcpy(buf, (const uint8_t *)P_RSE_OTP_CM_ROTPK->rotpk[rotpk_idx], key_size);
+    return TFM_PLAT_ERR_SUCCESS;
 }
 
 static enum tfm_plat_err_t tfm_plat_get_image_load_key_dm(const void *ctx, uint8_t *buf,
@@ -328,20 +333,19 @@ static enum tfm_plat_err_t tfm_plat_get_image_load_key_dm(const void *ctx, uint8
                                                           psa_key_type_t *type)
 {
     /* TODO: Refactor OTP get functions once BL2 has been removed */
-    enum tfm_otp_element_id_t otp_id = rse_dm_get_bl2_rotpk(0);
-    size_t key_size;
+    enum rse_rotpk_dm_mapping_t rotpk_idx = rse_dm_get_bl2_rotpk(0);
+    size_t key_size = RSE_OTP_DM_ROTPK_SIZE;
     enum tfm_plat_err_t err;
 
-    err = tfm_plat_otp_get_size(otp_id, &key_size);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
+    if (rotpk_idx == DM_ROTPK_INVALID) {
+        return TFM_PLAT_ERR_PLAT_OTP_GET_SIZE_INVALID_ID;
     }
 
     *key_len = key_size;
     *key_bits = key_size * 8;
 
 #ifdef RSE_OTP_CM_ROTPK_IS_HASH_NOT_KEY
-    err = get_load_key_hash_alg(otp_id, algorithm);
+    err = get_load_key_hash_alg(false, rotpk_idx, algorithm);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
@@ -356,7 +360,12 @@ static enum tfm_plat_err_t tfm_plat_get_image_load_key_dm(const void *ctx, uint8
     *type = PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_SECP_R1);
 #endif
 
-    return tfm_plat_otp_read(otp_id, buf_len, buf);
+    if (buf_len < key_size) {
+        return TFM_PLAT_ERR_IMAGE_LOAD_DM_ROTPK_BUFFER_TOO_SMALL;
+    }
+
+    memcpy(buf, (const uint8_t *)P_RSE_OTP_DM_ROTPK->rotpk[rotpk_idx], key_size);
+    return TFM_PLAT_ERR_SUCCESS;
 }
 #endif /* TFM_PARTITION_RSE_BOOTLOADER_SERVICE */
 static enum tfm_plat_err_t tfm_plat_load_cm_host_key(const void *ctx,
@@ -368,14 +377,12 @@ static enum tfm_plat_err_t tfm_plat_load_cm_host_key(const void *ctx,
 {
     tfm_plat_builtin_key_descriptor_t *descriptor =
         (tfm_plat_builtin_key_descriptor_t *)ctx;
-    enum tfm_otp_element_id_t otp_id =
-        rse_cm_get_host_rotpk(descriptor->key_id - TFM_BUILTIN_KEY_HOST_CM_MIN);
-    size_t key_size;
-    enum tfm_plat_err_t err;
+    enum rse_rotpk_cm_mapping_t rotpk_idx = rse_cm_get_host_rotpk(
+        descriptor->key_id - TFM_BUILTIN_KEY_HOST_CM_MIN);
+    size_t key_size = RSE_OTP_CM_ROTPK_SIZE;
 
-    err = tfm_plat_otp_get_size(otp_id, &key_size);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
+    if (rotpk_idx == CM_ROTPK_INVALID) {
+        return TFM_PLAT_ERR_PLAT_OTP_GET_SIZE_INVALID_ID;
     }
 
     *key_len = key_size;
@@ -394,7 +401,12 @@ static enum tfm_plat_err_t tfm_plat_load_cm_host_key(const void *ctx,
     *type = PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_SECP_R1);
 #endif
 
-    return tfm_plat_otp_read(otp_id, buf_len, buf);
+    if (buf_len < key_size) {
+        return TFM_PLAT_ERR_HOST_CM_ROTPK_BUFFER_TOO_SMALL;
+    }
+
+    memcpy(buf, (const uint8_t *)P_RSE_OTP_CM_ROTPK->rotpk[rotpk_idx], key_size);
+    return TFM_PLAT_ERR_SUCCESS;
 }
 
 static enum tfm_plat_err_t tfm_plat_load_dm_host_key(const void *ctx,
@@ -406,14 +418,12 @@ static enum tfm_plat_err_t tfm_plat_load_dm_host_key(const void *ctx,
 {
     tfm_plat_builtin_key_descriptor_t *descriptor =
         (tfm_plat_builtin_key_descriptor_t *)ctx;
-    enum tfm_otp_element_id_t otp_id =
-        rse_dm_get_host_rotpk(descriptor->key_id - TFM_BUILTIN_KEY_HOST_DM_MIN);
-    size_t key_size;
-    enum tfm_plat_err_t err;
+    enum rse_rotpk_dm_mapping_t rotpk_idx = rse_dm_get_host_rotpk(
+        descriptor->key_id - TFM_BUILTIN_KEY_HOST_DM_MIN);
+    size_t key_size = RSE_OTP_DM_ROTPK_SIZE;
 
-    err = tfm_plat_otp_get_size(otp_id, &key_size);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
+    if (rotpk_idx == DM_ROTPK_INVALID) {
+        return TFM_PLAT_ERR_PLAT_OTP_GET_SIZE_INVALID_ID;
     }
 
     *key_len = key_size;
@@ -432,7 +442,12 @@ static enum tfm_plat_err_t tfm_plat_load_dm_host_key(const void *ctx,
     *type = PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_SECP_R1);
 #endif
 
-    return tfm_plat_otp_read(otp_id, buf_len, buf);
+    if (buf_len < key_size) {
+        return TFM_PLAT_ERR_HOST_DM_ROTPK_BUFFER_TOO_SMALL;
+    }
+
+    memcpy(buf, (const uint8_t *)P_RSE_OTP_DM_ROTPK->rotpk[rotpk_idx], key_size);
+    return TFM_PLAT_ERR_SUCCESS;
 }
 
 /**

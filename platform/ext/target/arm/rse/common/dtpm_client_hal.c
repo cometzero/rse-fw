@@ -17,6 +17,7 @@
 #include "tfm_plat_defs.h"
 #include "tfm_boot_measurement.h"
 #include "boot_hal.h"
+#include "rse_otp_dev.h"
 #include "rse_rotpk_mapping.h"
 #include "tfm_plat_nv_counters.h"
 #include "tfm_log.h"
@@ -228,18 +229,15 @@ static enum tfm_plat_err_t get_arm_rotpk_data_array(bool is_cm,
     enum rse_rotpk_hash_alg rse_hash_alg;
     uint32_t active_idx;
     enum tfm_nv_counter_t counter_id;
-    enum tfm_otp_element_id_t id;
-    enum tfm_otp_element_id_t id_max;
+    uint32_t rotpk_amount;
 
     uint8_t rotpk_cnt = 0;
 
     if (is_cm) {
-        id = PLAT_OTP_ID_CM_ROTPK;
-        id_max = PLAT_OTP_ID_CM_ROTPK_MAX;
+        rotpk_amount = RSE_OTP_CM_ROTPK_AMOUNT;
         counter_id = PLAT_NV_COUNTER_CM_ROTPK_REPROVISIONING;
     } else {
-        id = PLAT_OTP_ID_DM_ROTPK;
-        id_max = PLAT_OTP_ID_DM_ROTPK_MAX;
+        rotpk_amount = RSE_OTP_DM_ROTPK_AMOUNT;
         counter_id = PLAT_NV_COUNTER_DM_ROTPK_REPROVISIONING;
     }
 
@@ -248,25 +246,21 @@ static enum tfm_plat_err_t get_arm_rotpk_data_array(bool is_cm,
         return status;
     }
 
-    for (; id < id_max; id++, rotpk_cnt++) {
+    for (; rotpk_cnt < rotpk_amount; rotpk_cnt++) {
 
-        status = tfm_plat_otp_get_size(id, &rotpk_len);
-        if (status != TFM_PLAT_ERR_SUCCESS) {
-            return status;
-        }
+        rotpk_len = is_cm ? RSE_OTP_CM_ROTPK_SIZE : RSE_OTP_DM_ROTPK_SIZE;
 
         assert(rotpk_len <= RSE_ROTPK_MAX_SIZE);
 
-        status = tfm_plat_otp_read(id, rotpk_len, rotpk_buf);
-        if (status != TFM_PLAT_ERR_SUCCESS) {
-            return status;
-        }
+        memcpy(rotpk_buf, is_cm ? (const uint8_t *)P_RSE_OTP_CM_ROTPK->rotpk[rotpk_cnt]
+                                : (const uint8_t *)P_RSE_OTP_DM_ROTPK->rotpk[rotpk_cnt],
+               rotpk_len);
 
         if (rotpk_len > RSE_OTP_CONFIG_MCUBOOT_ROTPK_HASH_ALG_SIZE) {
             return TFM_PLAT_ERR_MAX_VALUE;
         }
 
-        status = rse_rotpk_get_hash_alg(id, &rse_hash_alg);
+        status = rse_rotpk_get_hash_alg(is_cm, rotpk_cnt, &rse_hash_alg);
         if (status != TFM_PLAT_ERR_SUCCESS) {
             return status;
         }

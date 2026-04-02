@@ -10,6 +10,7 @@
 
 #include "device_definition.h"
 #include "rse_otp_layout.h"
+#include "rse_persistent_data.h"
 #include <assert.h>
 
 #ifdef __cplusplus
@@ -148,8 +149,10 @@ static inline bool rse_bl1_main_hash_area_is_valid(void)
 #define P_RSE_OTP_SOC_ID            (&(P_RSE_OTP_HEADER->soc_id_area))
 #endif /* RSE_OTP_HAS_SOC_AREA */
 
-#define P_RSE_OTP_CM_ROTPK          AREA_PTR(cm_rotpk)
-#define P_RSE_OTP_DM_ROTPK          AREA_PTR(dm_rotpk)
+#define P_RSE_OTP_CM_ROTPK \
+    ((volatile const struct rse_otp_cm_rotpk_area_t *)&RSE_PERSISTENT_DATA->rotpk_data.cm_rotpk_area)
+#define P_RSE_OTP_DM_ROTPK \
+    ((volatile const struct rse_otp_dm_rotpk_area_t *)&RSE_PERSISTENT_DATA->rotpk_data.dm_rotpk_area)
 
 #ifdef __cplusplus
 }

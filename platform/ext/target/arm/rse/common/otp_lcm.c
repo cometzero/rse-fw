@@ -5,6 +5,7 @@
  *
  */
 
+#include <string.h>
 #include <assert.h>
 
 #include "device_definition.h"
@@ -18,6 +19,7 @@
 #include "rse_kmu_slot_ids.h"
 #include "psa/crypto.h"
 #include "cc3xx_opaque_keys.h"
+#include "rse_persistent_data.h"
 
 static const __ALIGNED(4) struct rse_otp_area_info_t lcm_hardware_area_info = {
     .offset = offsetof(struct rse_otp_header_area_t, lcm_hardware_area),
@@ -498,11 +500,8 @@ static enum tfm_plat_err_t setup_rotpk_info(enum lcm_lcs_t lcs) {
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_CM_ROTPK_ZERO_COUNT_ERR);
         return TFM_PLAT_ERR_OTP_INIT_CM_ROTPK_ZERO_COUNT_ERR;
     } else {
-        for (uint32_t idx = 0; idx < RSE_OTP_CM_ROTPK_AMOUNT; idx++) {
-            struct otp_mapping_t mapping = ROTPK_AREA_MAPPING(cm, rotpk[idx]);
-
-            otp_mapping[PLAT_OTP_ID_CM_ROTPK + idx] = mapping;
-        }
+        memcpy(&RSE_PERSISTENT_DATA->rotpk_data.cm_rotpk_area,
+                (const void *)(cm_rotpk_area_info.offset + OTP_BASE_S), sizeof(struct rse_otp_cm_rotpk_area_t));
     }
 
 #if RSE_OTP_DM_ROTPK_MAX_REVOCATIONS > 0
@@ -532,11 +531,8 @@ static enum tfm_plat_err_t setup_rotpk_info(enum lcm_lcs_t lcs) {
         dm_rotpk_area_info.raw_data = 0;
         NONFATAL_ERR(TFM_PLAT_ERR_OTP_INIT_DM_ROTPK_ZERO_COUNT_ERR);
     } else {
-        for (uint32_t idx = 0; idx < RSE_OTP_DM_ROTPK_AMOUNT; idx++) {
-            struct otp_mapping_t mapping = ROTPK_AREA_MAPPING(dm, rotpk[idx]);
-
-            otp_mapping[PLAT_OTP_ID_DM_ROTPK + idx] = mapping;
-        }
+        memcpy(&RSE_PERSISTENT_DATA->rotpk_data.dm_rotpk_area,
+                (const void *)(dm_rotpk_area_info.offset + OTP_BASE_S), sizeof(struct rse_otp_dm_rotpk_area_t));
     }
 
     return TFM_PLAT_ERR_SUCCESS;

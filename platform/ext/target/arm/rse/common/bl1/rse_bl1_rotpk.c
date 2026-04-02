@@ -5,11 +5,14 @@
  *
  */
 
+#include <string.h>
+
 #include "otp.h"
 
 #include "region_defs.h"
 #include "tfm_plat_otp.h"
 #include "tfm_plat_nv_counters.h"
+#include "rse_otp_dev.h"
 #include "rse_rotpk_mapping.h"
 #include "fatal_error.h"
 #include "bl1_crypto.h"
@@ -22,17 +25,22 @@ extern uint8_t tfm_bl1_key_test_1_buf[];
 extern uint8_t tfm_bl1_key_test_2_buf[];
 #endif /* TEST_BL1_MAIN */
 
-static enum tfm_otp_element_id_t bl1_key_id_to_otp_id(enum tfm_bl1_key_id_t key_id)
+static bool bl1_key_id_to_rotpk(enum tfm_bl1_key_id_t key_id, bool *is_cm,
+                                uint32_t *rotpk_idx)
 {
     switch (key_id) {
     case TFM_BL1_KEY_ROTPK_0:
-        return rse_cm_get_bl1_rotpk();
+        *is_cm = true;
+        *rotpk_idx = rse_cm_get_bl1_rotpk();
+        return true;
 #if TFM_BL1_MAIN_SIGNER_AMOUNT == 2
     case TFM_BL1_KEY_ROTPK_0 + 1:
-        return rse_dm_get_bl1_rotpk();
+        *is_cm = false;
+        *rotpk_idx = rse_dm_get_bl1_rotpk();
+        return true;
 #endif
     default:
-        return PLAT_OTP_ID_INVALID;
+        return false;
     }
 }
 
@@ -40,16 +48,28 @@ fih_ret bl1_otp_read_key(enum tfm_bl1_key_id_t key_id, uint8_t *key_buf,
                          size_t key_buf_len, size_t *key_size)
 {
     enum tfm_plat_err_t err;
-    enum tfm_otp_element_id_t otp_id = bl1_key_id_to_otp_id(key_id);
+    bool is_cm;
+    uint32_t rotpk_idx;
+    size_t rotpk_size;
 
-    if (key_size != NULL) {
-        err = tfm_plat_otp_get_size(otp_id, key_size);
-        if (err != TFM_PLAT_ERR_SUCCESS) {
-            FIH_RET(fih_ret_encode_zero_equality(err));
-        }
+    if (!bl1_key_id_to_rotpk(key_id, &is_cm, &rotpk_idx) ||
+        rotpk_idx == (uint32_t)CM_ROTPK_INVALID) {
+        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_OTP_READ_INVALID_ID));
     }
 
-    err = tfm_plat_otp_read(otp_id, key_buf_len, key_buf);
+    if (key_size != NULL) {
+        rotpk_size = is_cm ? RSE_OTP_CM_ROTPK_SIZE : RSE_OTP_DM_ROTPK_SIZE;
+        *key_size = rotpk_size;
+    }
+
+    rotpk_size = is_cm ? RSE_OTP_CM_ROTPK_SIZE : RSE_OTP_DM_ROTPK_SIZE;
+    if (key_buf_len < rotpk_size) {
+        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_ROTPK_READ_BUFFER_TOO_SMALL));
+    }
+    memcpy(key_buf, is_cm ? (const uint8_t *)P_RSE_OTP_CM_ROTPK->rotpk[rotpk_idx]
+                          : (const uint8_t *)P_RSE_OTP_DM_ROTPK->rotpk[rotpk_idx],
+           rotpk_size);
+    err = TFM_PLAT_ERR_SUCCESS;
 
     FIH_RET(fih_ret_encode_zero_equality(err));
 }
@@ -72,10 +92,16 @@ fih_ret bl1_otp_get_key_type(enum tfm_bl1_key_id_t key_id,
                              enum tfm_bl1_key_type_t *key_type)
 {
     enum tfm_plat_err_t err;
-    enum tfm_otp_element_id_t otp_id = bl1_key_id_to_otp_id(key_id);
+    bool is_cm;
+    uint32_t rotpk_idx;
     enum rse_rotpk_type rse_type;
 
-    err = rse_rotpk_get_type(otp_id, &rse_type);
+    if (!bl1_key_id_to_rotpk(key_id, &is_cm, &rotpk_idx) ||
+        rotpk_idx == (uint32_t)CM_ROTPK_INVALID) {
+        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_ROTPK_GET_TYPE_INVALID_ID));
+    }
+
+    err = rse_rotpk_get_type(is_cm, rotpk_idx, &rse_type);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         FIH_RET(fih_ret_encode_zero_equality(err));
     }
@@ -101,10 +127,16 @@ fih_ret bl1_otp_get_key_policy(enum tfm_bl1_key_id_t key_id,
                              enum tfm_bl1_key_policy_t *key_policy)
 {
     enum tfm_plat_err_t err;
-    enum tfm_otp_element_id_t otp_id = bl1_key_id_to_otp_id(key_id);
+    bool is_cm;
+    uint32_t rotpk_idx;
     enum rse_rotpk_policy rse_policy;
 
-    err = rse_rotpk_get_policy(otp_id, &rse_policy);
+    if (!bl1_key_id_to_rotpk(key_id, &is_cm, &rotpk_idx) ||
+        rotpk_idx == (uint32_t)CM_ROTPK_INVALID) {
+        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_ROTPK_GET_POLICY_INVALID_ID));
+    }
+
+    err = rse_rotpk_get_policy(is_cm, rotpk_idx, &rse_policy);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         FIH_RET(fih_ret_encode_zero_equality(err));
     }
@@ -130,10 +162,16 @@ fih_ret bl1_otp_get_key_hash_alg(enum tfm_bl1_key_id_t key_id,
                              enum tfm_bl1_hash_alg_t *key_hash_alg)
 {
     enum tfm_plat_err_t err;
-    enum tfm_otp_element_id_t otp_id = bl1_key_id_to_otp_id(key_id);
+    bool is_cm;
+    uint32_t rotpk_idx;
     enum rse_rotpk_hash_alg rse_hash_alg;
 
-    err = rse_rotpk_get_hash_alg(otp_id, &rse_hash_alg);
+    if (!bl1_key_id_to_rotpk(key_id, &is_cm, &rotpk_idx) ||
+        rotpk_idx == (uint32_t)CM_ROTPK_INVALID) {
+        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_ROTPK_GET_HASH_ALG_INVALID_ID));
+    }
+
+    err = rse_rotpk_get_hash_alg(is_cm, rotpk_idx, &rse_hash_alg);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         FIH_RET(fih_ret_encode_zero_equality(err));
     }

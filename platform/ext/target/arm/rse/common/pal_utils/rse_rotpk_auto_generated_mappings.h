@@ -8,8 +8,8 @@
 #ifndef __RSE_ROTPK_AUTO_GENERATED_MAPPINGS_H__
 #define __RSE_ROTPK_AUTO_GENERATED_MAPPINGS_H__
 
-#include <stdint.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -31,7 +31,8 @@ enum rse_rotpk_cm_mapping_t {
     CM_ROTPK_SUBPLATFORM_0 = CM_ROTPK_SECURE_DEBUG_MAX,
     CM_ROTPK_SUBPLATFORM_MAX = CM_ROTPK_SUBPLATFORM_0 + RSE_ROTPK_CM_SUBPLATFORM_AMOUNT,
 
-    CM_ROTPK_CNT = CM_ROTPK_SUBPLATFORM_MAX
+    CM_ROTPK_CNT = CM_ROTPK_SUBPLATFORM_MAX,
+    CM_ROTPK_INVALID = UINT32_MAX
 };
 
 enum rse_rotpk_dm_mapping_t {
@@ -50,7 +51,8 @@ enum rse_rotpk_dm_mapping_t {
     DM_ROTPK_SUBPLATFORM_0 = DM_ROTPK_SECURE_DEBUG_MAX,
     DM_ROTPK_SUBPLATFORM_MAX = DM_ROTPK_SUBPLATFORM_0 + RSE_ROTPK_DM_SUBPLATFORM_AMOUNT,
 
-    DM_ROTPK_CNT = DM_ROTPK_SUBPLATFORM_MAX
+    DM_ROTPK_CNT = DM_ROTPK_SUBPLATFORM_MAX,
+    DM_ROTPK_INVALID = UINT32_MAX
 };
 
 #ifdef __cplusplus

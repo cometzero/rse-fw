@@ -32,6 +32,7 @@
 #include "cc3xx_drv.h"
 #include "lcm_drv.h"
 #include "psa/crypto.h"
+#include "tfm_plat_nv_counters.h"
 #include "tfm_utils.h"
 #include "fih.h"
 #include "mldsa_crypto_psa.h"
@@ -1385,6 +1386,14 @@ ecdsa_key_write_otp(const struct rse_provisioning_gen_key_data_t *data, uint32_t
     }
     if ((cm && cm_dm_rotpk_area.cm.cm_rotpk_policies == rotpk_policies) ||
         (!cm && cm_dm_rotpk_area.dm.dm_rotpk_policies == rotpk_policies)) {
+        if (cm) {
+            memcpy(&RSE_PERSISTENT_DATA->rotpk_data.cm_rotpk_area, &cm_dm_rotpk_area.cm,
+                   sizeof(RSE_PERSISTENT_DATA->rotpk_data.cm_rotpk_area));
+        } else {
+            memcpy(&RSE_PERSISTENT_DATA->rotpk_data.dm_rotpk_area, &cm_dm_rotpk_area.dm,
+                   sizeof(RSE_PERSISTENT_DATA->rotpk_data.dm_rotpk_area));
+        }
+
         return TFM_PLAT_ERR_SUCCESS;
     }
 #ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
@@ -1422,6 +1431,14 @@ ecdsa_key_write_otp(const struct rse_provisioning_gen_key_data_t *data, uint32_t
     lcm_err = lcm_otp_write(&LCM_DEV_S, offset, rotpk_area_size, (uint8_t *)&cm_dm_rotpk_area);
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    if (cm) {
+        memcpy(&RSE_PERSISTENT_DATA->rotpk_data.cm_rotpk_area, &cm_dm_rotpk_area.cm,
+               sizeof(RSE_PERSISTENT_DATA->rotpk_data.cm_rotpk_area));
+    } else {
+        memcpy(&RSE_PERSISTENT_DATA->rotpk_data.dm_rotpk_area, &cm_dm_rotpk_area.dm,
+               sizeof(RSE_PERSISTENT_DATA->rotpk_data.dm_rotpk_area));
     }
 
     return TFM_PLAT_ERR_SUCCESS;
@@ -1486,6 +1503,8 @@ static void provisioning_test_public_key_in_blob(struct test_result_t *ret,
     enum rse_provisioning_auth_msg_signature_config_t signature_config[] = {
         RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_NOT_IN_ROM,
     };
+    TEST_SETUP(ecdsa_key_write_otp(&cm_key_in_blob_data, 0, true));
+
     provisioning_test_complete_valid_blob(ret, tp_mode, &cm_key_in_blob_data,
                                           signature_config, ARRAY_SIZE(signature_config));
 }
@@ -1506,6 +1525,8 @@ static void provisioning_test_invalid_public_key_in_blob(struct test_result_t *r
     enum tfm_plat_err_t plat_err;
 
     enum lcm_lcs_t valid_lcs[] = { LCM_LCS_CM, LCM_LCS_DM, LCM_LCS_SE, LCM_LCS_RMA };
+
+    TEST_SETUP(ecdsa_key_write_otp(&cm_key_in_blob_data, 0, true));
 
     /* Use different key from what is written to OTP */
     TEST_SETUP(initialise_key_data(&public_key_data));
@@ -1666,6 +1687,8 @@ static void initialise_provision_rotpk_revocation(
         return;
     }
 
+    TEST_SETUP(ecdsa_key_write_otp(key_data, 0, key_data == &cm_key_in_blob_data));
+
     TEST_SETUP(create_complete_signed_auth_message(
         auth_plain, data_size, valid_lcs, ARRAY_SIZE(valid_lcs), non_rom_pk_config, key_data));
 
@@ -1756,9 +1779,12 @@ void rse_bl1_provisioning_test_0611(struct test_result_t *ret)
 {
     __ALIGNED(4) uint8_t rotpk[48];
 
+    TEST_SETUP(ecdsa_key_write_otp(&dm_key_in_blob_data, 0, false));
+
     /* Revoke with the same valid key so that we can use it to sign another
      * authenticated plain data revocation message */
-    TEST_SETUP(tfm_plat_otp_read(PLAT_OTP_ID_DM_ROTPK, sizeof(rotpk), rotpk));
+    memcpy(rotpk, (const uint8_t *)P_RSE_OTP_DM_ROTPK->rotpk[0],
+           sizeof(rotpk) < RSE_OTP_DM_ROTPK_SIZE ? sizeof(rotpk) : RSE_OTP_DM_ROTPK_SIZE);
     memcpy(dm_rotpk, rotpk, RSE_OTP_DM_ROTPK_SIZE);
 
     initialise_provision_rotpk_revocation(ret, test_auth_plain, 0, RSE_OTP_DM_ROTPK_AMOUNT, 0,
@@ -1800,6 +1826,8 @@ static void provision_non_endorsed_plain_data(struct test_result_t *ret, uint32_
 
     rotpk_values_size =
         sizeof(*dm_revocation_values) - sizeof(dm_revocation_values->rotpk) + rotpks_size;
+
+    TEST_SETUP(ecdsa_key_write_otp(&dm_key_in_blob_data, 0, false));
 
     header->type = RSE_PROVISIONING_MESSAGE_TYPE_PLAIN_DATA;
     header->data_length =

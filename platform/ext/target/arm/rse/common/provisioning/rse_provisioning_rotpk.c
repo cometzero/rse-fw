@@ -5,10 +5,12 @@
  *
  */
 
+#include <string.h>
 
 #include "rse_provisioning_rotpk.h"
 
 #include "device_definition.h"
+#include "rse_otp_dev.h"
 #include "rse_provisioning_config.h"
 #include "rse_provisioning_tci_key.h"
 #include "bl1_crypto.h"
@@ -68,17 +70,20 @@ static bool message_check_dm_rotpk_lcs(enum lcm_lcs_t lcs)
     }
 }
 
-static enum tfm_plat_err_t get_key_hash_from_otp(enum tfm_otp_element_id_t id, uint8_t *rotpk_hash,
+static enum tfm_plat_err_t get_key_hash_from_otp(bool is_cm, uint32_t rotpk_idx,
+                                                 uint8_t *rotpk_hash,
                                                  enum rse_rotpk_hash_alg *alg)
 {
     enum tfm_plat_err_t err;
 
-    err = tfm_plat_otp_read(id, RSE_ROTPK_MAX_SIZE, rotpk_hash);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
+    if (rotpk_idx == (uint32_t)CM_ROTPK_INVALID) {
+        return TFM_PLAT_ERR_OTP_READ_INVALID_ID;
     }
+    memcpy(rotpk_hash, is_cm ? (const uint8_t *)P_RSE_OTP_CM_ROTPK->rotpk[rotpk_idx]
+                             : (const uint8_t *)P_RSE_OTP_DM_ROTPK->rotpk[rotpk_idx],
+           is_cm ? RSE_OTP_CM_ROTPK_SIZE : RSE_OTP_DM_ROTPK_SIZE);
 
-    err = rse_rotpk_get_hash_alg(id, alg);
+    err = rse_rotpk_get_hash_alg(is_cm, rotpk_idx, alg);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
@@ -195,7 +200,7 @@ get_check_hash_cm_dm_rotpk(const struct rse_provisioning_authentication_header_t
                            struct rse_provisioning_public_key_t *public_key, bool cm_rotpk)
 {
     uint16_t rotpk_num;
-    enum tfm_otp_element_id_t id;
+    uint32_t rotpk_idx;
     enum tfm_plat_err_t err;
     uint8_t key_hash_from_otp[RSE_ROTPK_MAX_SIZE];
     uint8_t key_hash_from_blob[RSE_ROTPK_MAX_SIZE];
@@ -204,9 +209,8 @@ get_check_hash_cm_dm_rotpk(const struct rse_provisioning_authentication_header_t
 
     rotpk_num = (header->metadata >> RSE_PROVISIONING_AUTH_MSG_DETAILS_CM_ROTPK_NUMBER_OFFSET) &
                 RSE_PROVISIONING_AUTH_MSG_DETAILS_CM_ROTPK_NUMBER_MASK;
-    id = (cm_rotpk ? PLAT_OTP_ID_CM_ROTPK : PLAT_OTP_ID_DM_ROTPK) + rotpk_num;
-
-    if (id >= (cm_rotpk ? PLAT_OTP_ID_CM_ROTPK_MAX : PLAT_OTP_ID_DM_ROTPK_MAX)) {
+    rotpk_idx = rotpk_num;
+    if (rotpk_idx >= (cm_rotpk ? RSE_OTP_CM_ROTPK_AMOUNT : RSE_OTP_DM_ROTPK_AMOUNT)) {
         return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_CM_ROTPK;
     }
 
@@ -214,7 +218,7 @@ get_check_hash_cm_dm_rotpk(const struct rse_provisioning_authentication_header_t
     point_size = cc3xx_lowlevel_ec_get_modulus_size_from_curve(
                             bl1_curve_to_cc3xx_curve(RSE_PROVISIONING_CURVE));
 #endif
-    err = get_key_hash_from_otp(id, key_hash_from_otp, &hash_alg);
+    err = get_key_hash_from_otp(cm_rotpk, rotpk_idx, key_hash_from_otp, &hash_alg);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }

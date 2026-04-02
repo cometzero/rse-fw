@@ -67,6 +67,7 @@ then
         --suppress=unmatchedSuppression
         --suppress=missingInclude:*/tfm_core.h:11
         --suppress=missingInclude:*/tfm_secure_api.h:11
+        --suppress=missingInclude:*/bootutil/sign_key.h:29
         --suppress=unusedFunction
         --suppress=redundantInitialization:*/security_cnt.c
         --suppress=unreadVariable:*/tfm_crypto_func_api.c
