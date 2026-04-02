@@ -130,10 +130,16 @@ static enum tfm_plat_err_t handle_full_message(void)
 enum runtime_provisioning_error_t runtime_provisioning_hal_process_message(void)
 {
     enum tfm_plat_err_t err;
+    enum tx_response_type_handled tx_response_type;
     enum rx_command_type_handled rx_command_type;
 
-    err = provisioning_comms_receive_command_non_blocking(&rx_command_type);
+    err = provisioning_comms_receive_command_non_blocking(&tx_response_type, &rx_command_type);
     if (err != TFM_PLAT_ERR_SUCCESS) {
+        return RUNTIME_PROVISIONING_GENERIC_ERROR;
+    }
+
+    if ((tx_response_type == TX_RESPONSE_TYPE_HANDLED_NONE) &&
+        (rx_command_type == RX_COMMAND_TYPE_HANDLED_NONE)) {
         return RUNTIME_PROVISIONING_NO_INTERRUPT;
     }
 

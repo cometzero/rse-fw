@@ -41,12 +41,15 @@ enum tfm_plat_err_t provisioning_comms_signal_ready_non_blocking(void)
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-enum tfm_plat_err_t provisioning_comms_receive_command_non_blocking(enum rx_command_type_handled *rx_command_type)
+enum tfm_plat_err_t
+provisioning_comms_receive_command_non_blocking(enum tx_response_type_handled *tx_command_type,
+                                                enum rx_command_type_handled *rx_command_type)
 {
     enum dcsu_error_t err;
     bool tx_pending, rx_pending;
     enum dcsu_rx_command rx_command;
 
+    *tx_command_type = TX_RESPONSE_TYPE_HANDLED_NONE;
     *rx_command_type = RX_COMMAND_TYPE_HANDLED_NONE;
 
     tx_pending = dcsu_poll_for_tx_response(&DCSU_DEV_S) == DCSU_ERROR_NONE;
@@ -55,6 +58,8 @@ enum tfm_plat_err_t provisioning_comms_receive_command_non_blocking(enum rx_comm
         if (err != DCSU_ERROR_NONE) {
             return (enum tfm_plat_err_t)err;
         }
+
+        *tx_command_type = TX_RESPONSE_TYPE_HANDLED_SUCCESS;
     }
 
     /*
@@ -97,8 +102,7 @@ enum tfm_plat_err_t provisioning_comms_receive_command_non_blocking(enum rx_comm
         }
     }
 
-    return (tx_pending || rx_pending) ? TFM_PLAT_ERR_SUCCESS :
-                                        (enum tfm_plat_err_t)DCSU_ERROR_POLL_NO_COMMAND_PENDING;
+    return TFM_PLAT_ERR_SUCCESS;
 }
 
 enum tfm_plat_err_t provisioning_comms_receive_commands_blocking(void)

@@ -20,6 +20,11 @@
 extern "C" {
 #endif
 
+enum tx_response_type_handled {
+    TX_RESPONSE_TYPE_HANDLED_NONE,
+    TX_RESPONSE_TYPE_HANDLED_SUCCESS,
+};
+
 enum rx_command_type_handled {
     RX_COMMAND_TYPE_HANDLED_NONE,
     RX_COMMAND_TYPE_HANDLED_DATA,
@@ -53,17 +58,20 @@ enum tfm_plat_err_t provisioning_comms_init(const struct rse_provisioning_messag
 enum tfm_plat_err_t provisioning_comms_signal_ready_non_blocking(void);
 
 /**
-  * @brief Receive a provisioning command (non-blocking).
-  *
-  * This function attempts to receive a command message as part of the provisioning
-  * process. The function is expected to be called when an interrupt has
-  * been received and will process it.
-  *
-  * @param rx_command_type  The received rx command type
-  *
-  * @return Returns a tfm_plat_err_t indicating success or failure.
-  */
-enum tfm_plat_err_t provisioning_comms_receive_command_non_blocking(enum rx_command_type_handled *rx_command_type);
+ * @brief Receive a provisioning command (non-blocking).
+ *
+ * This function attempts to receive a command message as part of the provisioning
+ * process. The function is expected to be called when an interrupt has
+ * been received and will process it.
+ *
+ * @param tx_command_type  The received rx command type
+ * @param rx_command_type  The received rx command type
+ *
+ * @return Returns a tfm_plat_err_t indicating success or failure.
+ */
+enum tfm_plat_err_t
+provisioning_comms_receive_command_non_blocking(enum tx_response_type_handled *tx_command_type,
+                                                enum rx_command_type_handled *rx_command_type);
 
 /**
   * @brief Receive multiple provisioning commands (blocking).
