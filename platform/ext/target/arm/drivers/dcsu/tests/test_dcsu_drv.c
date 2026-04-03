@@ -174,6 +174,10 @@ static void dcsu_drv_test_0103(struct test_result_t *ret)
     TEST_ASSERT(wait_run_command(DCSU_RX_COMMAND_COMPUTE_ZC_SOC_IDS) == DCSU_ERROR_NONE,
                 "Failed to handle compute SoC ID zero count command");
 
+#if defined(RSE_OTP_HAS_SOC_AREA)
+    TEST_ASSERT(P_RSE_OTP_SOC_IS_VALID, "P_RSE_OTP_SOC_IS_VALID must be true");
+#endif
+
     TEST_ASSERT(rse_check_zero_bit_count((uint8_t *)&P_RSE_OTP_SOC_ID->family_id,
                                          sizeof(P_RSE_OTP_SOC_ID->family_id) +
                                              sizeof(P_RSE_OTP_SOC_ID->ieee_ecid),
@@ -187,8 +191,11 @@ static void dcsu_drv_test_0104(struct test_result_t *ret)
     TEST_ASSERT(process_multiple_commands(DCSU_RX_COMMAND_READ_SOC_CONFIG_DATA) == DCSU_ERROR_NONE,
                 "Command processing should have succeeded!");
 
+    TEST_ASSERT(P_RSE_OTP_SOC_IS_VALID, "P_RSE_OTP_SOC_IS_VALID must be true");
+
     /* Host should have called the write zero count command, ensure that the
-     * value written is correct here */
+     * value written is correct here
+     */
     TEST_ASSERT(rse_check_zero_bit_count(
                     (uint8_t *)((uintptr_t)&P_RSE_OTP_SOC->soc_cfg_area.soc_cfg_data_zc +
                                 sizeof(P_RSE_OTP_SOC->soc_cfg_area.soc_cfg_data_zc)),
@@ -269,7 +276,7 @@ void add_dcsu_drv_tests_to_testsuite(struct test_suite_t *p_ts, uint32_t ts_size
      * if so */
     plat_err = rse_soc_uid_is_generated(&soc_uid_generated);
     assert(plat_err == TFM_PLAT_ERR_SUCCESS);
-    if (soc_uid_generated) {
+    if ((plat_err != TFM_PLAT_ERR_SUCCESS) || soc_uid_generated) {
         return;
     }
 
