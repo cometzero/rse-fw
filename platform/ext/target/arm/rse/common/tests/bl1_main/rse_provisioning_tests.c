@@ -1608,6 +1608,7 @@ static void initialise_provision_rotpk_revocation(
         non_rom_pk_config = RSE_PROVISIONING_AUTH_MSG_DETAILS_NON_ROM_PK_TYPE_DM_ROTPK;
     } else {
         assert(false);
+        return;
     }
 
     TEST_SETUP(create_complete_signed_auth_message(
