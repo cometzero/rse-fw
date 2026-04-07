@@ -15,4 +15,4 @@ set(TFM_SYSTEM_PROCESSOR cortex-m55)
 set(TFM_SYSTEM_ARCHITECTURE armv8.1-m.main)
 
 # RSE has a CryptoCell-312 as an accelerator.
-set(CRYPTO_HW_ACCELERATOR_TYPE cc312)
+set(CRYPTO_HW_ACCELERATOR_TYPE cc3xx)

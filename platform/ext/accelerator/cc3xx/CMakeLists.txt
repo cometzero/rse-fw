@@ -5,10 +5,6 @@
 #
 #-------------------------------------------------------------------------------
 
-if(NOT DEFINED CC312_PATH)
-    set(CC312_PATH ../../../../lib/ext/cryptocell-312-runtime CACHE PATH "Path to CC312 lib")
-endif()
-
 if(BL2)
     target_compile_definitions(platform_bl2
         PRIVATE
@@ -21,19 +17,9 @@ target_include_directories(psa_crypto_library_config
         ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
-# CC log level is controlled indirectly through the SP log level. When SP log is
-# disabled we can assume that the CC log should also be turned off. Otherwise,
-# enable only if debugging information may be needed.
-if(${TFM_PARTITION_LOG_LEVEL} STREQUAL LOG_LEVEL_NONE)
-    set(CC_LOG_ENABLED OFF)
-else()
-    set(CC_LOG_ENABLED $<CONFIG:Debug,relwithdebinfo>)
-endif()
-
 ################################ BL2 ###########################################
 
 if (BL2)
-
     target_compile_definitions(bl2_crypto_config
         INTERFACE
             TF_PSA_CRYPTO_ACCELERATOR_CONFIG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/tf_psa_crypto_accelerator_config_bl2.h"
@@ -62,8 +48,6 @@ if (BL2)
         PUBLIC
             bl2_crypto_config
     )
-
-
 endif()
 
 ############################ Crypto Service ####################################
@@ -71,7 +55,7 @@ endif()
 if (TFM_PARTITION_CRYPTO)
     target_sources(crypto_service_crypto_hw
         PRIVATE
-            cc312_rom_crypto_hw.c
+            cc3xx_rom_crypto_hw.c
     )
 
     target_link_libraries(crypto_service_crypto_hw
@@ -80,7 +64,7 @@ if (TFM_PARTITION_CRYPTO)
     )
 
     set(CC3XX_TARGET_PREFIX crypto_service_)
-    set(CC312_DRIVER_API_TARGET ${CC3XX_TARGET_PREFIX}cc3xx_psa_driver_api)
+    set(CC3XX_DRIVER_API_TARGET ${CC3XX_TARGET_PREFIX}cc3xx_psa_driver_api)
 
     set(CC3XX_TARGET_PREFIX crypto_service_)
     set(CC3XX_PLATFORM_INTERFACE platform_s)
@@ -88,15 +72,16 @@ if (TFM_PARTITION_CRYPTO)
 
     # Adding two targets as link-time dependencies of each other seems bad, but
     # in reality it just means that they'll share headers and compile defs.
-    target_link_libraries(${CC312_DRIVER_API_TARGET}
+    target_link_libraries(${CC3XX_DRIVER_API_TARGET}
         PRIVATE
             crypto_service_tfpsacrypto
         PUBLIC
             platform_s
     )
+
     target_link_libraries(crypto_service_tfpsacrypto
         PUBLIC
-            ${CC312_DRIVER_API_TARGET}
+            ${CC3XX_DRIVER_API_TARGET}
             crypto_service_crypto_hw
     )
 
@@ -134,7 +119,4 @@ if (TFM_PARTITION_CRYPTO)
             )
         endif()
     endif()
-
-    unset(CC312_LIB_PREFIX)
-    unset(CC312_PLATFORM_DEPENDENCY)
 endif()
