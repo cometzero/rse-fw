@@ -25,6 +25,7 @@
 #include "rse_otp_dev.h"
 #include "rse_kmu_keys.h"
 #include "cc3xx_aes.h"
+#include "cc3xx_opaque_keys.h"
 #include "device_definition.h"
 #include "tfm_plat_provisioning.h"
 #include "bl1_crypto.h"
@@ -289,11 +290,10 @@ static enum tfm_plat_err_t setup_correct_key(bool is_cm)
     return rse_setup_provisioning_key(label, label_len, NULL, 0);
 }
 
-static enum tfm_plat_err_t aes_encrypt_sign_test_image(cc3xx_aes_mode_t mode,
+static enum tfm_plat_err_t aes_encrypt_sign_test_image(psa_algorithm_t alg,
                                                        enum rse_kmu_slot_id_t key,
                                                        struct rse_provisioning_message_blob_t *blob)
 {
-    enum cc3xx_error cc_err;
     size_t data_size_to_encrypt = 0;
     size_t data_size_to_auth = 0;
     uint8_t iv[AES_IV_LEN] = { 0 };
@@ -304,6 +304,9 @@ static enum tfm_plat_err_t aes_encrypt_sign_test_image(cc3xx_aes_mode_t mode,
         authed_header_offset;
     const size_t actual_blob_size = get_blob_size(blob);
     bool encrypt_code_data = false, encrypt_secret = false;
+    psa_status_t status;
+    psa_key_id_t psa_key_id;
+    psa_aead_operation_t operation = psa_aead_operation_init();
 
     /* All sizes must be multiples of 16 bytes */
     assert(((blob->header.code_size % 16) == 0) && ((blob->header.data_size % 16) == 0) &&
@@ -322,69 +325,109 @@ static enum tfm_plat_err_t aes_encrypt_sign_test_image(cc3xx_aes_mode_t mode,
         encrypt_secret = true;
     }
 
-    if ((mode == CC3XX_AES_MODE_CCM) || (data_size_to_encrypt != 0)) {
-        cc_err = cc3xx_lowlevel_aes_init(CC3XX_AES_DIRECTION_ENCRYPT, mode, (cc3xx_aes_key_id_t)key,
-                                         NULL, CC3XX_AES_KEYSIZE_256, (uint32_t *)iv,
-                                         mode == CC3XX_AES_MODE_CCM ? 8 : AES_IV_LEN);
-        if (cc_err != CC3XX_ERR_SUCCESS) {
-            return (enum tfm_plat_err_t)cc_err;
-        }
+    if (encrypt_code_data && !encrypt_secret) {
+        return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_DECRYPTION_CONFIG;
     }
 
     data_size_to_auth = actual_blob_size - data_size_to_encrypt - authed_header_offset;
 
-    cc3xx_lowlevel_aes_set_tag_len(AES_TAG_MAX_LEN);
-    cc3xx_lowlevel_aes_set_data_len(data_size_to_encrypt, data_size_to_auth);
+    if ((alg == PSA_ALG_CCM) || (data_size_to_encrypt != 0)) {
+        psa_key_id = cc3xx_get_opaque_key(key);
+        if (CC3XX_IS_OPAQUE_KEY_INVALID(psa_key_id)) {
+            return TFM_PLAT_ERR_INVALID_INPUT;
+        }
 
-    cc3xx_lowlevel_aes_update_authed_data(((uint8_t *)blob) + authed_header_offset,
-                                          authed_header_size);
+        status = psa_aead_encrypt_setup(&operation, psa_key_id, alg);
+        if (status != PSA_SUCCESS) {
+            goto psa_abort;
+        }
+
+        status = psa_aead_set_lengths(&operation, data_size_to_auth, data_size_to_encrypt);
+        if (status != PSA_SUCCESS) {
+            goto psa_abort;
+        }
+
+        status = psa_aead_set_nonce(&operation, iv,
+                                    (alg == PSA_ALG_CCM) ? 8 : AES_IV_LEN);
+        if (status != PSA_SUCCESS) {
+            goto psa_abort;
+        }
+
+        status = psa_aead_update_ad(&operation, ((uint8_t *)blob) + authed_header_offset,
+                                    authed_header_size);
+        if (status != PSA_SUCCESS) {
+            goto psa_abort;
+        }
+    }
 
     if (encrypt_code_data && encrypt_secret) {
-        cc3xx_lowlevel_aes_set_output_buffer(blob->code_and_data_and_secret_values,
-                                             blob->header.code_size + blob->header.data_size +
-                                                 blob->header.secret_values_size);
+        size_t plaintext_size = blob->header.code_size + blob->header.data_size +
+                                blob->header.secret_values_size;
+        size_t output_length = 0;
 
-        cc_err = cc3xx_lowlevel_aes_update(blob->code_and_data_and_secret_values,
-                                           blob->header.code_size + blob->header.data_size +
-                                               blob->header.secret_values_size);
-        if (cc_err != CC3XX_ERR_SUCCESS) {
-            return (enum tfm_plat_err_t)cc_err;
+        status = psa_aead_update(&operation, blob->code_and_data_and_secret_values,
+                                 plaintext_size, blob->code_and_data_and_secret_values,
+                                 plaintext_size, &output_length);
+        if (status != PSA_SUCCESS) {
+            goto psa_abort;
         }
+
+        (void)output_length;
     } else if (!encrypt_code_data && encrypt_secret) {
-        cc3xx_lowlevel_aes_update_authed_data(blob->code_and_data_and_secret_values,
-                                              blob->header.code_size + blob->header.data_size);
+        uint8_t *secret_values = blob->code_and_data_and_secret_values + blob->header.code_size +
+                                 blob->header.data_size;
+        size_t output_length = 0;
 
-        cc3xx_lowlevel_aes_set_output_buffer(blob->code_and_data_and_secret_values +
-                                                 blob->header.code_size + blob->header.data_size,
-                                             blob->header.secret_values_size);
-
-        cc_err = cc3xx_lowlevel_aes_update(blob->code_and_data_and_secret_values +
-                                               blob->header.code_size + blob->header.data_size,
-                                           blob->header.secret_values_size);
-        if (cc_err != CC3XX_ERR_SUCCESS) {
-            return (enum tfm_plat_err_t)cc_err;
+        status = psa_aead_update_ad(&operation, blob->code_and_data_and_secret_values,
+                                    blob->header.code_size + blob->header.data_size);
+        if (status != PSA_SUCCESS) {
+            goto psa_abort;
         }
+
+        status = psa_aead_update(&operation, secret_values, blob->header.secret_values_size,
+                                 secret_values, blob->header.secret_values_size,
+                                 &output_length);
+        if (status != PSA_SUCCESS) {
+            goto psa_abort;
+        }
+
+        (void)output_length;
     } else if (!encrypt_code_data && !encrypt_secret) {
-        cc3xx_lowlevel_aes_update_authed_data(blob->code_and_data_and_secret_values,
-                                              blob->header.code_size + blob->header.data_size +
-                                                  blob->header.secret_values_size);
-    } else {
-        return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_DECRYPTION_CONFIG;
-    }
-
-    if ((mode == CC3XX_AES_MODE_CCM) || (data_size_to_encrypt != 0)) {
-        uint32_t *ptr = __builtin_assume_aligned(blob->header.signature, sizeof(uint32_t));
-        cc_err = cc3xx_lowlevel_aes_finish(ptr, NULL);
-        if (cc_err != CC3XX_ERR_SUCCESS) {
-            return (enum tfm_plat_err_t)cc_err;
+        if (alg == PSA_ALG_CCM) {
+            status = psa_aead_update_ad(&operation, blob->code_and_data_and_secret_values,
+                                        blob->header.code_size + blob->header.data_size +
+                                        blob->header.secret_values_size);
+            if (status != PSA_SUCCESS) {
+                goto psa_abort;
+            }
         }
     }
 
-    if (mode == CC3XX_AES_MODE_CCM) {
-        blob->header.signature_size = AES_TAG_MAX_LEN;
+    if ((alg == PSA_ALG_CCM) || (data_size_to_encrypt != 0)) {
+        size_t dummy = 0;
+        size_t tag_length = 0;
+
+        status = psa_aead_finish(&operation, NULL, 0, &dummy,
+                                 blob->header.signature, sizeof(blob->header.signature),
+                                 &tag_length);
+        if (status != PSA_SUCCESS) {
+            goto psa_abort;
+        }
+
+        if (alg == PSA_ALG_CCM) {
+            if (tag_length != AES_TAG_MAX_LEN) {
+                return TFM_PLAT_ERR_SYSTEM_ERR;
+            }
+
+            blob->header.signature_size = tag_length;
+        }
     }
 
     return TFM_PLAT_ERR_SUCCESS;
+
+psa_abort:
+    (void)psa_aead_abort(&operation);
+    return (enum tfm_plat_err_t)status;
 }
 
 static enum tfm_plat_err_t hash_test_image(struct rse_provisioning_authentication_header_t *header,
@@ -477,7 +520,7 @@ ecdsa_encrypt_then_sign_test_image(const uint32_t *private_key, size_t private_k
 {
     enum tfm_plat_err_t err;
 
-    err = aes_encrypt_sign_test_image(CC3XX_AES_MODE_CTR, key, blob);
+    err = aes_encrypt_sign_test_image(PSA_ALG_CTR, key, blob);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
@@ -622,7 +665,7 @@ init_test_image_sign_random_key(struct rse_provisioning_message_blob_t *blob,
 
     switch (signature_config) {
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_KRTL_DERIVATIVE:
-        return aes_encrypt_sign_test_image(CC3XX_AES_MODE_CCM, RSE_KMU_SLOT_PROVISIONING_KEY, blob);
+        return aes_encrypt_sign_test_image(PSA_ALG_CCM, RSE_KMU_SLOT_PROVISIONING_KEY, blob);
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_IN_ROM:
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_NOT_IN_ROM:
         return ecdsa_encrypt_then_sign_test_image(ecdsa_data->private_key,
@@ -1165,7 +1208,7 @@ create_complete_signed_blob(struct rse_provisioning_message_blob_t *blob,
 
     switch (signature_config) {
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_KRTL_DERIVATIVE:
-        return aes_encrypt_sign_test_image(CC3XX_AES_MODE_CCM, RSE_KMU_SLOT_PROVISIONING_KEY, blob);
+        return aes_encrypt_sign_test_image(PSA_ALG_CCM, RSE_KMU_SLOT_PROVISIONING_KEY, blob);
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_NOT_IN_ROM:
         memcpy(blob->header.public_key, key_data->public_key_x, key_data->public_key_x_len);
         memcpy(blob->header.public_key + key_data->public_key_x_len, key_data->public_key_y,
