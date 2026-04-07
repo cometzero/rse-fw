@@ -1726,24 +1726,36 @@ static void provision_non_endorsed_plain_data(struct test_result_t *ret, uint32_
         uint8_t message_with_data[sizeof(((struct rse_provisioning_message_t *)0)->header) +
                                   sizeof(struct rse_provisioning_message_plain_t) +
                                   sizeof(struct rse_rotpk_revocation_dm_provisioning_values_t)];
+
     struct default_plain_data_handler_ctx_s plain_data_handler_ctx;
     struct provisioning_message_handler_config config;
-    struct rse_provisioning_message_t *message =
-        (struct rse_provisioning_message_t *)message_with_data;
+
+    __PACKED_STRUCT {
+        enum rse_provisioning_message_type_t type;
+        uint32_t data_length;
+    } *header = (void *)message_with_data;
+
+    struct rse_provisioning_message_plain_t *plain =
+        (struct rse_provisioning_message_plain_t *)(message_with_data + sizeof(*header));
+
     struct rse_rotpk_revocation_dm_provisioning_values_t *dm_revocation_values =
-        (struct rse_rotpk_revocation_dm_provisioning_values_t *)message->plain.data;
+        (struct rse_rotpk_revocation_dm_provisioning_values_t *)plain->data;
+
     size_t rotpk_values_size;
 
     rotpk_values_size =
         sizeof(*dm_revocation_values) - sizeof(dm_revocation_values->rotpk) + rotpks_size;
-    message->header.type = RSE_PROVISIONING_MESSAGE_TYPE_PLAIN_DATA;
-    message->header.data_length =
+
+    header->type = RSE_PROVISIONING_MESSAGE_TYPE_PLAIN_DATA;
+    header->data_length =
         sizeof(struct rse_provisioning_message_plain_t) + rotpk_values_size;
 
-    message->plain.plain_metadata = RSE_PROVISIONING_PLAIN_DATA_TYPE_NON_ENDORSED_DM_ROTPKS;
+    plain->plain_metadata = RSE_PROVISIONING_PLAIN_DATA_TYPE_NON_ENDORSED_DM_ROTPKS;
+
     dm_revocation_values->num_rotpks = num_rotpks;
     dm_revocation_values->rotpk_revocation_dm_rotpk_policies = policies;
     dm_revocation_values->index = index;
+
     if (rotpks_size != 0) {
         assert(rotpks_size <= sizeof(dm_revocation_values->rotpk));
         memcpy(dm_revocation_values->rotpk, rotpks, rotpks_size);
@@ -1754,13 +1766,13 @@ static void provision_non_endorsed_plain_data(struct test_result_t *ret, uint32_
 
     config.plain_data_handler = default_plain_data_handler;
 
-    TEST_ASSERT(handle_provisioning_message(message,
-                                            sizeof(message->header) + message->header.data_length,
-                                            &config, &plain_data_handler_ctx) == expected_plat_err,
+    TEST_ASSERT(handle_provisioning_message(
+                    (struct rse_provisioning_message_t *)message_with_data,
+                    sizeof(*header) + header->data_length,
+                    &config, &plain_data_handler_ctx) == expected_plat_err,
                 "Incorrect plat_err returned");
 
     ret->val = TEST_PASSED;
-    return;
 }
 
 void rse_bl1_provisioning_test_0700(struct test_result_t *ret)
