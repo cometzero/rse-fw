@@ -52,11 +52,6 @@
  */
 static char tfpsacrypto_version_full[20];
 
-/**
- * \brief Static buffer to be used by Mbed Crypto for memory allocations
- *
- */
-#include "config_engine_buf.h"
 static uint8_t mbedtls_mem_buf[CRYPTO_ENGINE_BUF_SIZE] = {0};
 
 /* Make sure the library won't print anything through mbedtls_printf */

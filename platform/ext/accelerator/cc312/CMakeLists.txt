@@ -69,11 +69,6 @@ endif()
 ############################ Crypto Service ####################################
 
 if (TFM_PARTITION_CRYPTO)
-
-    option(CC3XX_RUNTIME_ENABLED
-           "EXPERIMENTAL: This variable controls whether the cc3xx driver is being used in runtime FW. \
-           Enable it only for testing purposes." OFF)
-
     target_sources(crypto_service_crypto_hw
         PRIVATE
             cc312_rom_crypto_hw.c
@@ -108,7 +103,6 @@ if (TFM_PARTITION_CRYPTO)
     target_compile_definitions(crypto_service_tfpsacrypto
         PUBLIC
             MBEDTLS_ECDH_LEGACY_CONTEXT
-            CC3XX_RUNTIME_ENABLED
             PSA_CRYPTO_DRIVER_CC3XX
     )
 
@@ -124,7 +118,7 @@ if (TFM_PARTITION_CRYPTO)
     )
 
     if (${PLATFORM_PSA_ADAC_SECURE_DEBUG} AND TARGET trusted-firmware-m-psa-adac)
-        if (${CC3XX_RUNTIME_ENABLED} AND TARGET crypto_service_cc3xx)
+        if (TARGET crypto_service_cc3xx)
             target_sources(trusted-firmware-m-psa-adac
                 PRIVATE
                     crypto_hw.c

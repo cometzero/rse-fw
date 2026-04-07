@@ -267,8 +267,6 @@ if (RSE_XIP)
     set(MCUBOOT_NS_IMAGE_FLASH_AREA_NUM     11         CACHE STRING   "ID of the flash area containing the primary Non-Secure image")
 endif()
 
-set(CC3XX_RUNTIME_ENABLED               ON         CACHE BOOL     "Whether the CC3XX driver is used at runtime")
-
 set(PLATFORM_DEFAULT_OTP                OFF        CACHE BOOL     "Use trusted on-chip flash to implement OTP memory")
 set(PLATFORM_DEFAULT_MEASUREMENT_SLOTS  OFF        CACHE BOOL     "Use default Measured Boot slots")
 set(RSE_SUBPLATFORM_BOOT_MEASUREMENTS   OFF        CACHE BOOL     "Use RSE subplatform boot measurement slot definition")
