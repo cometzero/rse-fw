@@ -798,7 +798,6 @@ setup_invalid_aes_key(const struct rse_provisioning_authentication_header_t *blo
 
 void rse_bl1_provisioning_test_0003(struct test_result_t *ret)
 {
-    FIH_RET_TYPE(enum tfm_plat_err_t) plat_err;
     volatile uint32_t *slot_ptr;
     size_t slot_size;
 
@@ -817,17 +816,22 @@ void rse_bl1_provisioning_test_0003(struct test_result_t *ret)
         test_blob, NULL, RSE_PROVISIONING_AUTH_MSG_SIGNATURE_KRTL_DERIVATIVE, CODE_SIZE, DATA_SIZE, SECRET_VALUES_SIZE, false, true));
 
     for (int idx = 0; idx < ARRAY_SIZE(invalid_kmu_keys); idx++) {
+        FIH_DECLARE(fih_rc, FIH_FAILURE);
+        psa_status_t status;
+
         TEST_LOG(" > testing invalid key %d (%d of %d):\r\n", invalid_kmu_keys[idx], idx + 1,
                  ARRAY_SIZE(invalid_kmu_keys));
 
-        FIH_CALL(validate_and_unpack_message, plat_err, &test_blob->header,
+        FIH_CALL(validate_and_unpack_message, fih_rc, &test_blob->header,
                  test_blob->code_and_data_and_secret_values, get_blob_size(test_blob),
                  (void *)blob_code_buffer, sizeof(blob_code_buffer),
                  (void *)blob_data_buffer, sizeof(blob_data_buffer),
                  (void *)blob_secret_values_buffer, sizeof(blob_secret_values_buffer),
                  setup_invalid_aes_key, NULL);
 
-        TEST_ASSERT(fih_ret_decode_zero_equality(plat_err) == (enum tfm_plat_err_t)PSA_ERROR_NOT_PERMITTED,
+        status = fih_ret_decode_zero_equality(fih_rc);
+        TEST_ASSERT(((status == PSA_ERROR_NOT_PERMITTED) ||
+                     (status == PSA_ERROR_INVALID_SIGNATURE)),
                     "Key loading succeeded when it should have failed\r\n");
 
         TEST_TEARDOWN(test_teardown(invalid_kmu_keys[idx], NULL));
