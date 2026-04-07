@@ -11,6 +11,18 @@
 #include "region_defs.h"
 #include "device_definition.h"
 
+
+/* Persistent data size must be 1 KiB aligned due to it
+ * changing the address of runtime regions which are configured
+ * by the MPC
+ */
+_Static_assert((PERSISTENT_DATA_SIZE % 0x400) == 0,
+                "Persistent data size alignment incorrect");
+_Static_assert(sizeof(struct rse_persistent_data) <= PERSISTENT_DATA_SIZE,
+               "Persistent data SRAM reservation too small");
+_Static_assert((uintptr_t)RSE_PERSISTENT_DATA % __alignof__(struct rse_persistent_data) == 0,
+               "Persistent data address not aligned to structure");
+
 static bool is_persistent_data_initialized(struct rse_persistent_data *persistent_data)
 {
     return RSE_GET_PERSISTENT_DATA_INITIALIZED_FLAG();
@@ -27,9 +39,6 @@ static void initialize_rse_persistent_data(struct rse_persistent_data *persisten
 
 void rse_setup_persistent_data(void)
 {
-    assert(sizeof(struct rse_persistent_data) <= PERSISTENT_DATA_SIZE);
-    assert((uintptr_t)RSE_PERSISTENT_DATA % __alignof__(struct rse_persistent_data) == 0);
-
     /*
      * If initialization magic is wrong then assume the persistent data is not
      * initialized or corrupted so initialize the persistent data to 0.
