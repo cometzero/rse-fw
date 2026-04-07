@@ -98,8 +98,6 @@ list(APPEND BL2_CRYPTO_SRC
     $<$<AND:${is_ec_signature},${build_p256m}>:${TF_PSA_CRYPTO_PATH}/drivers/p256-m/p256-m/p256-m.c>
     $<$<BOOL:${MCUBOOT_ENCRYPT_KW}>:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/nist_kw.c>
     $<$<BOOL:${MCUBOOT_ENCRYPT_KW}>:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/constant_time.c>
-    # Include __weak stub implementation, serving as a fallback for random number generation in case no other RNG is provided.
-    $<$<NOT:$<BOOL:${CRYPTO_HW_ACCELERATOR}>>:src/psa_stub_rng.c>
 )
 
 add_library(bl2_crypto STATIC ${BL2_CRYPTO_SRC})

@@ -18,10 +18,8 @@
 #include "kmu_drv.h"
 #include "platform_regs.h"
 #include "tfm_log.h"
-#ifdef CRYPTO_HW_ACCELERATOR
 #include "fih.h"
 #include "cc3xx_drv.h"
-#endif /* CRYPTO_HW_ACCELERATOR */
 #include "cmsis_compiler.h"
 #ifdef RSE_USE_HOST_FLASH
 #include "fip_parser.h"
@@ -521,12 +519,7 @@ void rse_bl1_main_start_next_image(struct boot_arm_vector_table *vt)
     static struct boot_arm_vector_table *vt_cpy;
     int32_t result;
 
-#ifdef CRYPTO_HW_ACCELERATOR
-    result = cc3xx_lowlevel_uninit();
-    if (result) {
-        while (1);
-    }
-#endif /* CRYPTO_HW_ACCELERATOR */
+    mbedtls_psa_crypto_free();
 
     rse_sam_finish();
 

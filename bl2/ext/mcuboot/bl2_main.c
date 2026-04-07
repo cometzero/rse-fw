@@ -254,7 +254,7 @@ int main(void)
 
 /* The PSA Crypto core acts as an Hardware Abstraction Layer which replaces
  * functionalities offered by crypto_hw_accelerator_* functions called by the
- * boot_hal_bl2 in the legacy solution when CRYPTO_HW_ACCELERATOR is present.
+ * boot_hal_bl2 in the legacy solution.
  * Hence we can just stub them here to avoid breaking compatibility with the
  * boot_hal_bl2. Note that by not supporting the _ALT interfaces anymore, these
  * APIs won't do anything in case the define MCUBOOT_USE_PSA_CRYPTO is not enabled

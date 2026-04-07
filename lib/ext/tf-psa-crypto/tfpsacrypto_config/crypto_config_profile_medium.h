@@ -662,11 +662,7 @@
 #include "crypto_config_extra_nv_seed.h"
 #endif /* CRYPTO_NV_SEED */
 
-#ifdef CRYPTO_HW_ACCELERATOR
 #include "tf_psa_crypto_accelerator_config.h"
-#elif defined(MBEDTLS_ENTROPY_NV_SEED)
-#include "mbedtls_entropy_nv_seed_config.h"
-#endif
 
 #else /* !TFM_PSA_CRYPTO_CLIENT_ONLY */
 

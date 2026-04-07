@@ -182,11 +182,6 @@ target_include_directories(${TF_PSA_CRYPTO_TARGET_PREFIX}tfpsacrypto
 # Fix platform_s and crypto_service_tfpsacrypto libraries cyclic linking
 set_target_properties(${TF_PSA_CRYPTO_TARGET_PREFIX}tfpsacrypto PROPERTIES LINK_INTERFACE_MULTIPLICITY 3)
 
-target_sources(${TF_PSA_CRYPTO_TARGET_PREFIX}tfpsacrypto
-    PRIVATE
-        $<$<NOT:$<BOOL:${CRYPTO_HW_ACCELERATOR}>>:${CMAKE_CURRENT_SOURCE_DIR}/tfm_mbedcrypto_alt.c>
-)
-
 add_library(psa_crypto_library_flags INTERFACE)
 target_compile_options(psa_crypto_library_flags
     INTERFACE

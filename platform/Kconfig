@@ -23,11 +23,6 @@ config TFM_DUMMY_PROVISIONING
 
 ################################# Crypto dependencies ##########################
 
-config CRYPTO_HW_ACCELERATOR
-    bool "Enable the crypto hardware accelerator"
-    depends on CRYPTO_HW_ACCELERATOR_TYPE != ""
-    default n
-
 rsource "Kconfig.fpu"
 rsource "Kconfig.platform"
 

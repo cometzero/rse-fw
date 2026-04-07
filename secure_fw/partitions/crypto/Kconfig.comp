@@ -83,7 +83,7 @@ config CRYPTO_KEY_DERIVATION_MODULE_ENABLED
 
 config CRYPTO_NV_SEED
     bool
-    default n if CRYPTO_HW_ACCELERATOR
+    default n
     help
       Use stored NV seed to provide entropy
 

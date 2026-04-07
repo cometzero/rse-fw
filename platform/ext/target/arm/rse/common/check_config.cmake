@@ -23,9 +23,6 @@ tfm_invalid_config(RSE_XIP AND NOT BL2)
 # RSE requires one of either RBS or BL2
 tfm_invalid_config(NOT BL2 AND NOT TFM_PARTITION_RSE_BOOTLOADER_SERVICE)
 
-# RSE requires crypto accelerator
-tfm_invalid_config(NOT CRYPTO_HW_ACCELERATOR)
-
 # RSE uses MCUBOOT_BUILTIN_KEY to enable having full keys in OTP.
 tfm_invalid_config(NOT MCUBOOT_HW_KEY AND NOT MCUBOOT_BUILTIN_KEY)
 tfm_invalid_config(MCUBOOT_BUILTIN_KEY AND TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE)

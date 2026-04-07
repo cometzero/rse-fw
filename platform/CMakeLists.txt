@@ -63,7 +63,7 @@ target_include_directories(platform_common_interface
 
 target_include_directories(platform_s
     PUBLIC
-        $<$<BOOL:${CRYPTO_HW_ACCELERATOR}>:${CMAKE_CURRENT_SOURCE_DIR}/ext/accelerator/interface>
+        ${CMAKE_CURRENT_SOURCE_DIR}/ext/accelerator/interface
 )
 
 target_sources(platform_s
@@ -197,7 +197,7 @@ if(BL2)
     #TODO import policy
     target_include_directories(platform_bl2
         PUBLIC
-            $<$<BOOL:${CRYPTO_HW_ACCELERATOR}>:${CMAKE_CURRENT_SOURCE_DIR}/ext/accelerator/interface>
+            ${CMAKE_CURRENT_SOURCE_DIR}/ext/accelerator/interface
             ${MCUBOOT_PATH}/boot/bootutil/include
             ${CMAKE_SOURCE_DIR}/bl2/ext/mcuboot/include
     )
@@ -290,7 +290,6 @@ if(BL1 AND PLATFORM_DEFAULT_BL1)
 
     target_compile_definitions(platform_bl1_main_interface
         INTERFACE
-            $<$<BOOL:${CRYPTO_HW_ACCELERATOR}>:CRYPTO_HW_ACCELERATOR>
             LOG_LEVEL=${TFM_BL1_LOG_LEVEL}
             $<$<BOOL:${PLATFORM_DEFAULT_OTP}>:PLATFORM_DEFAULT_OTP>
             $<$<BOOL:${OTP_NV_COUNTERS_RAM_EMULATION}>:OTP_NV_COUNTERS_RAM_EMULATION=1>
@@ -330,7 +329,6 @@ if(BL1 AND PLATFORM_DEFAULT_BL1)
 
         target_compile_definitions(${bl1_main_target}
             INTERFACE
-                $<$<BOOL:${CRYPTO_HW_ACCELERATOR}>:CRYPTO_HW_ACCELERATOR>
                 $<$<BOOL:${PLATFORM_DEFAULT_OTP}>:PLATFORM_DEFAULT_OTP>
                 $<$<BOOL:${OTP_NV_COUNTERS_RAM_EMULATION}>:OTP_NV_COUNTERS_RAM_EMULATION=1>
                 $<$<BOOL:${TFM_DUMMY_PROVISIONING}>:TFM_DUMMY_PROVISIONING>
