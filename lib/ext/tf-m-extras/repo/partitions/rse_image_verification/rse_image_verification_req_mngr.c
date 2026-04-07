@@ -865,8 +865,8 @@ static psa_status_t rse_verify_and_load_image_handler(const psa_msg_t *msg)
 {
     uint8_t *image;
     uint32_t image_len;
-    uint8_t *destination;
-    uint32_t destination_len;
+    uint8_t *destination = NULL;
+    uint32_t destination_len = 0;
     uint8_t verification_data_buffer[VERIFICATION_DATA_BUFFER_SIZE];
     uint32_t verification_data_size;
     struct rse_image_verification_boot_measurement_t *boot_measurement = NULL;
