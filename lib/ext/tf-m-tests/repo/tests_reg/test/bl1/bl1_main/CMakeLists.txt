@@ -25,16 +25,10 @@ target_include_directories(bl1_main_log
         ${LOG_SOURCE_ROOT}
 )
 
-target_link_libraries(bl1_main_log
-    INTERFACE
-        platform_bl1_main_interface
-)
-
 target_link_libraries(tfm_test_framework_common
     INTERFACE
         bl1_main_log
 )
-
 add_subdirectory(suites/crypto)
 add_subdirectory(suites/random)
 add_subdirectory(suites/integration)

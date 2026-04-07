@@ -21,5 +21,6 @@ target_link_libraries(bl1_main_test_suite_random
     PRIVATE
         tfm_test_framework_common
         bl1_main_shared_lib_interface
+        platform_bl1_main_interface
         ${BL1_MAIN_PLATFORM_SPECIFIC_LINK_LIBRARIES}
 )

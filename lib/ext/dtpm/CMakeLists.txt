@@ -32,10 +32,9 @@ target_link_libraries(lib_tpm
         tfm_log_headers
 )
 
-add_compile_definitions(LOG_LEVEL=${TFM_SPM_LOG_LEVEL})
-
-if(LOG_LEVEL STREQUAL "LOG_LEVEL_VERBOSE")
-    add_compile_definitions(EVLOG_LOG_LEVEL=EVLOG_LEVEL_VERBOSE)
-else()
-    add_compile_definitions(EVLOG_LOG_LEVEL=EVLOG_LEVEL_NONE)
-endif()
+target_compile_definitions(lib_tpm
+    PRIVATE
+        LOG_LEVEL=${TFM_SPM_LOG_LEVEL}
+        $<$<STREQUAL:${TFM_SPM_LOG_LEVEL},LOG_LEVEL_VERBOSE>:EVLOG_LOG_LEVEL=EVLOG_LEVEL_VERBOSE>
+        $<$<NOT:$<STREQUAL:${TFM_SPM_LOG_LEVEL},LOG_LEVEL_VERBOSE>>:EVLOG_LOG_LEVEL=EVLOG_LEVEL_NONE>
+)
