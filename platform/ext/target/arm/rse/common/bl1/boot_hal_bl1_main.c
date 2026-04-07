@@ -69,10 +69,12 @@
 #define LOGGING_ENABLED
 #endif /* LOG_LEVEL > LOG_LEVEL_NONE */
 
-#if !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART))
+#if defined(RSE_USE_HOST_FLASH) || \
+    (defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART))
 #include "atu_config.h"
 #include "atu_rse_lib.h"
-#endif
+#endif /* defined(RSE_USE_HOST_FLASH) || \
+          (defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART)) */
 
 #if RSE_HAS_LSIO_ATU
 extern const struct atu_region_map_t lsio_atu_regions[];
@@ -89,9 +91,11 @@ extern ARM_DRIVER_FLASH FLASH_DEV_NAME;
 
 /* List the MPU regions to be configured */
 enum {
-#if !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART))
+#if defined(RSE_USE_HOST_FLASH) || \
+    (defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART))
     ATU_WINDOW_REGION_CFG_NR = 0, /*!< Required for ATU config, not always present */
-#endif
+#endif /* defined(RSE_USE_HOST_FLASH) || \
+          (defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART)) */
     ROM_REGION_CFG_NR             /*!< Always configured last as it's required to disable ROM exec */
 };
 
@@ -112,7 +116,8 @@ uint32_t bl1_image_get_flash_offset(uint32_t image_id)
 }
 #endif
 
-#if !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART))
+#if defined(RSE_USE_HOST_FLASH) || \
+    (defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART))
 static int32_t init_mpu_region_for_atu(void)
 {
     static struct mpu_armv8m_dev_t dev_mpu_s = { MPU_BASE };
@@ -140,7 +145,8 @@ static int32_t init_mpu_region_for_atu(void)
     return mpu_armv8m_enable(&dev_mpu_s, PRIVILEGED_DEFAULT_ENABLE, HARDFAULT_NMI_ENABLE);
 }
 
-#endif /* !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART)) */
+#endif /* defined(RSE_USE_HOST_FLASH) || \
+          (defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART)) */
 
 static enum tfm_plat_err_t rse_caliptra_init(void)
 {
@@ -345,12 +351,13 @@ int32_t rse_bl1_main_platform_init(void)
         return plat_err;
     }
 
-#if !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART))
+#if defined(RSE_USE_HOST_FLASH) || \
+    (defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART))
     enum atu_error_t atu_err;
     /**
-     * If logging is disabled, or the RSE is not using a UART
-     * from the system memory map, then BL1_loader will not have initialised
-     * the MPU for the ATU window. We therefore need to initialise the
+     * If logging is enabled and the RSE is using a UART from the system
+     * memory map, or host flash is used, then BL1_loader will not have
+     * initialised the MPU for the ATU window. We therefore need to initialise the
      * MPU here and configure the whole ATU window to be device
      * memory to avoid CPU caching
      */
@@ -368,7 +375,8 @@ int32_t rse_bl1_main_platform_init(void)
         return (enum tfm_plat_err_t)atu_err;
     }
 
-#endif /* !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART)) */
+#endif /* defined(RSE_USE_HOST_FLASH) || \
+          (defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART)) */
 
 #ifdef LOGGING_ENABLED
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_STDIO_INIT);
