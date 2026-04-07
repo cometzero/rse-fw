@@ -249,7 +249,7 @@ const struct atu_map ap_atu_regions[AP_ATU_REGION_COUNT] = {
         .size = 0x30000UL,
         .bus_attr = ATU_ENCODE_ATTRIBUTES_NON_SECURE_PAS,
     },
-    [AP_ATU_REGION_IDX_PC_SI_MHU_SI02PC_DOM1_S] = {
+    [AP_ATU_REGION_IDX_PC_SI_MHU_PC2SI0_DOM1_S] = {
         .log_addr = 0x40080000UL,
         .phy_addr = 0x400003B080000ULL,
         .size = 0x30000UL,
