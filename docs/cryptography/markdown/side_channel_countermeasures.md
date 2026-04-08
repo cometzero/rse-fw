@@ -1,6 +1,7 @@
 Side-channel countermeasures
 ============================
 
+<!-- docs_anchor:side_channel_countermeasures_section:start -->
 Secret handling countermeasures
 ----------------------------
 
@@ -129,3 +130,4 @@ The ``fih.h`` library MUST be configured with the following options:
 * ``FIH_ENABLE_DELAY``
 
 It MAY be configured with additional options.
+<!-- docs_anchor:side_channel_countermeasures_section:end -->

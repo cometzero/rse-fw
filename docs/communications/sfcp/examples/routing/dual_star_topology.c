@@ -8,6 +8,7 @@
 
 #include "../../headers/rse_comms_routing.h"
 
+/* docs_anchor:dual_star_topology_example_decl:start */
 rse_comms_routing_table_t hub_routing_table[2] = {
     {0, 2, 3, 4, 1, 1, 1, 1},
     {1, 1, 1, 1, 0, 2, 3, 4},
@@ -35,3 +36,4 @@ link_id_t rse_comms_get_route(node_id_t node)
         return rse_comms_routing_table_t[1];
     }
 }
+/* docs_anchor:dual_star_topology_example_decl:end */

@@ -36,8 +36,12 @@ enum rse_bootloader_error_t {
     _RSE_BOOTLOADER_ERROR_PAD = UINT32_MAX
 };
 
+/* docs_anchor:rse_bootloader_load_image_decl_docs:start */
 /**
  * \brief Load an image identified by UUID.
+ *
+ * \details The caller provides a buffer for any boot measurements produced
+ *          while the image is loaded and verified.
  *
  * \param[in] uuid Image UUID.
  * \param[out] boot_measurement Buffer for boot measurement records.
@@ -49,9 +53,15 @@ enum rse_bootloader_error_t {
 enum rse_bootloader_error_t
 rse_bootloader_load_image(uuid_t uuid, struct rse_boot_measurement_t *boot_measurement,
                           uint32_t boot_measurement_len, uint32_t *boot_measurement_size);
+/* docs_anchor:rse_bootloader_load_image_decl_docs:end */
 
+/* docs_anchor:rse_bootloader_load_image_from_buffer_decl_docs:start */
 /**
  * \brief Load an image from a buffer and return boot measurements.
+ *
+ * \details This variant lets the caller provide the image bytes directly while
+ *          still identifying the image by UUID for any platform-specific
+ *          pre-load and post-load handling.
  *
  * \param[in] image Pointer to the image buffer.
  * \param[in] image_len Size of the image buffer.
@@ -67,6 +77,7 @@ rse_bootloader_load_image_from_buffer(const uint8_t *image, uint32_t image_len, 
                                       struct rse_boot_measurement_t *boot_measurement,
                                       uint32_t boot_measurement_len,
                                       uint32_t *boot_measurement_size);
+/* docs_anchor:rse_bootloader_load_image_from_buffer_decl_docs:end */
 
 #ifdef __cplusplus
 }

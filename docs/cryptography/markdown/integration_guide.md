@@ -12,28 +12,28 @@ Software Integration
 
 ### BL1
 
-!include`startLine=113, endLine=132, incrementSection=1` BL1.md
+!include`snippetStart="<!-- docs_anchor:bl1_cc3xx_usage_section:start -->", snippetEnd="<!-- docs_anchor:bl1_cc3xx_usage_section:end -->", incrementSection=1` BL1.md
 
 ### BL2
 
-!include`startLine=36, endLine=54, incrementSection=1` BL2.md
+!include`snippetStart="<!-- docs_anchor:bl2_psa_driver_usage_section:start -->", snippetEnd="<!-- docs_anchor:bl2_psa_driver_usage_section:end -->", incrementSection=1` BL2.md
 
 ### Runtime Crypto partition
 
-!include`startLine=57, endLine=116, incrementSection=1` runtime_crypto_partition.md
+!include`snippetStart="<!-- docs_anchor:runtime_crypto_partition_psa_driver_usage_section:start -->", snippetEnd="<!-- docs_anchor:runtime_crypto_partition_psa_driver_usage_section:end -->", incrementSection=1` runtime_crypto_partition.md
 
 Hardware integration
 --------------------
 
 ### Accelerator requirements
 
-!include`startLine=12, endLine=54` crypto_hardware.md
+!include`snippetStart="<!-- docs_anchor:crypto_hardware_accelerator_section:start -->", snippetEnd="<!-- docs_anchor:crypto_hardware_accelerator_section:end -->"` crypto_hardware.md
 
 ### Accelerator integration
 
-!include`startLine=91, endLine=97` crypto_hardware.md
+!include`snippetStart="<!-- docs_anchor:crypto_hardware_kmu_export_section:start -->", snippetEnd="<!-- docs_anchor:crypto_hardware_kmu_export_section:end -->"` crypto_hardware.md
 
 Side-channel countermeasures
 ----------------------------
 
-!include`startLine=4, endLine=131, incrementSection=1` side_channel_countermeasures.md
+!include`snippetStart="<!-- docs_anchor:side_channel_countermeasures_section:start -->", snippetEnd="<!-- docs_anchor:side_channel_countermeasures_section:end -->", incrementSection=1` side_channel_countermeasures.md

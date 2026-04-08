@@ -10,7 +10,7 @@ Software integration of this feature requires implementing the functions in
 ``rse_bringup_helpers_hal.h``
 
 ```
-!include`startLine=20, endLine=22` platform/ext/target/arm/rse/common/bringup_helpers/rse_bringup_helpers_hal.h
+!include`snippetStart="/* docs_anchor:rse_bringup_helpers_hal_get_pins_offset_decl:start */", snippetEnd="/* docs_anchor:rse_bringup_helpers_hal_get_pins_offset_decl:end */"` platform/ext/target/arm/rse/common/bringup_helpers/rse_bringup_helpers_hal.h
 ```
 
 ###  ``rse_bringup_helpers_hal_get_pins_offset``

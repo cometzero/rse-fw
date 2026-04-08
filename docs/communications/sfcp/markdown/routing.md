@@ -6,7 +6,7 @@ Messages are routed based on a Sender and Receiver Node IDs. A Node ID is a
 system.
 
 ``` {.C}
-!include`startLine=24, endLine=24` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_link_defs.h
+!include`snippetStart="/* docs_anchor:sfcp_node_id_decl:start */", snippetEnd="/* docs_anchor:sfcp_node_id_decl:end */"` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_link_defs.h
 ```
 
 Links are identified by a ``uint8_t`` 8-bit unsigned Link ID. There can be a
@@ -15,7 +15,7 @@ of links. Each link ID does not need to correspond to the same type of link on
 each Node. Link ID 0 is reserved.
 
 ``` {.C}
-!include`startLine=33, endLine=33` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_link_defs.h
+!include`snippetStart="/* docs_anchor:sfcp_link_id_decl:start */", snippetEnd="/* docs_anchor:sfcp_link_id_decl:end */"` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_link_defs.h
 ```
 
 When sending a message, the Sender calls ``sfcp_send_message`` with the
@@ -24,7 +24,7 @@ comms routing implementation must then translate the Receiver ID into a Link ID
 using ``sfcp_get_route``.
 
 ``` {.C}
-!include`startLine=44, endLine=44` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_link_hal.h
+!include`snippetStart="/* docs_anchor:sfcp_hal_get_route_decl:start */", snippetEnd="/* docs_anchor:sfcp_hal_get_route_decl:end */"` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_link_hal.h
 ```
 
 This function MUST return either a valid Link ID which corresponds to either a

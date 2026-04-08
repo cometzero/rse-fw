@@ -14,7 +14,7 @@ Whether cryptography is used is set in the `uses_cryptography` bitfield as part
 of the ``header``.
 
 ``` {.c}
-!include`startLine=25, endLine=44` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_defs.h
+!include`snippetStart="/* docs_anchor:sfcp_cryptography_header_decl:start */", snippetEnd="/* docs_anchor:sfcp_cryptography_header_decl:end */"` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_defs.h
 ```
 
 The `uses_cryptography` field MUST be the same in the Reply as the Message. An
@@ -51,7 +51,7 @@ When the cryptography extension is used, the Packet MUST contain the
 `sfcp_cryptography_metadata_t`.
 
 ```c
-!include`startLine=25, endLine=34` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_defs.h
+!include`snippetStart="/* docs_anchor:sfcp_cryptography_config_decl:start */", snippetEnd="/* docs_anchor:sfcp_cryptography_config_decl:end */"` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_defs.h
 ```
 * `mode` is the cryptography mode used by the message, as per [cryptography
   modes](#cryptography-modes)
@@ -122,7 +122,7 @@ Cryptography Modes
 ------------------
 
 ```c
-!include`startLine=24, endLine=29` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_trusted_subnet.h
+!include`snippetStart="/* docs_anchor:sfcp_cryptography_mode_decl:start */", snippetEnd="/* docs_anchor:sfcp_cryptography_mode_decl:end */"` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_trusted_subnet.h
 ```
 
 ### ``SFCP_CRYPTOGRAPHY_AES256_CCM``

@@ -15,7 +15,7 @@ A routing table is an array of (``uint8_t``) ``sfcp_link_id_t``s, one for each N
 in the system.
 
 ``` {.C}
-!include`startLine=33, endLine=33` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_link_defs.h
+!include`snippetStart="/* docs_anchor:sfcp_link_id_decl:start */", snippetEnd="/* docs_anchor:sfcp_link_id_decl:end */"` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_link_defs.h
 ```
 
 It is valid to either:
@@ -68,7 +68,7 @@ The example above uses the following routing tables and ``sfcp_get_route``
 implementation:
 
 ``` {.c}
-!include`startLine=11, endLine=27` ../examples/routing/dual_rse_topology.c
+!include`snippetStart="/* docs_anchor:dual_rse_topology_example_decl:start */", snippetEnd="/* docs_anchor:dual_rse_topology_example_decl:end */"` ../examples/routing/dual_rse_topology.c
 ```
 
 For example, if RSE 1 wanted to message RSE 0, it would call
@@ -94,7 +94,7 @@ The example above uses the following routing tables and ``sfcp_get_route``
 implementation:
 
 ``` {.c}
-!include`startLine=12, endLine=43` ../examples/routing/single_bus_topology.c
+!include`snippetStart="/* docs_anchor:single_bus_topology_example_decl:start */", snippetEnd="/* docs_anchor:single_bus_topology_example_decl:end */"` ../examples/routing/single_bus_topology.c
 ```
 
 For example, if the BMC wanted to message RSE 1, it would call
@@ -124,7 +124,7 @@ The example above uses the following routing tables and ``sfcp_get_route``
 implementation
 
 ``` {.c}
-!include`startLine=11, endLine=37` ../examples/routing/dual_star_topology.c
+!include`snippetStart="/* docs_anchor:dual_star_topology_example_decl:start */", snippetEnd="/* docs_anchor:dual_star_topology_example_decl:end */"` ../examples/routing/dual_star_topology.c
 ```
 
 In this example space is saved in the routing table by using a single table for

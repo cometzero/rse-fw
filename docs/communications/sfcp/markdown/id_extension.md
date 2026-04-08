@@ -15,12 +15,13 @@ A Packet may optionally include a Client ID. This is indicated by setting
 the `.uses_id_extension` bit in the `.header`.
 
 ``` {.c}
-!include`startLine=65, endLine=84` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_defs.h
+!include`snippetStart="/* docs_anchor:sfcp_id_extension_payload_decl:start */", snippetEnd="/* docs_anchor:sfcp_id_extension_payload_decl:end */"` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_defs.h
 ```
 
 If this bit is set, a ``uint16_t client_id`` field is added to the Packet
 between the cryptography metadata and the payload.
 
+<!-- docs_anchor:sfcp_client_id_section:start -->
 If the `uses_id_extension` bit is not set, then the Packet MUST be treated as
 if the Client ID is 0.
 
@@ -37,6 +38,7 @@ varied on a per-node basis.
 
 Client IDs MUST NOT be reused for a different client as this might expose secret
 data stored by that client in RSE.
+<!-- docs_anchor:sfcp_client_id_section:end -->
 
 Application ID
 --------------
@@ -45,12 +47,13 @@ A Packet may optionally include a Application ID. This is indicated by
 setting the `.uses_id_extension` bit in the `.header`.
 
 ``` {.c}
-!include`startLine=65, endLine=84` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_defs.h
+!include`snippetStart="/* docs_anchor:sfcp_id_extension_payload_decl:start */", snippetEnd="/* docs_anchor:sfcp_id_extension_payload_decl:end */"` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_defs.h
 ```
 
 If this bit is set, a ``uint16_t application_id`` field is added to the Packet
 between the cryptography metadata and the payload.
 
+<!-- docs_anchor:sfcp_application_id_section:start -->
 If the `uses_id_extension` bit is not set, then the Packet MUST be treated as
 if the Application ID is 0.
 
@@ -62,3 +65,4 @@ Receiver MUST return an ``SFCP_PROTOCOL_ERROR_INVALID_APPLICATION_ID``
 Error Reply.
 
 A Reply MUST use the same Application ID as the original Message.
+<!-- docs_anchor:sfcp_application_id_section:end -->

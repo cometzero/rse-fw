@@ -15,7 +15,9 @@
 extern "C" {
 #endif
 
+/* docs_anchor:rse_bringup_helpers_hal_get_pins_offset_decl:start */
 uint32_t rse_bringup_helpers_hal_get_pins_offset(void);
+/* docs_anchor:rse_bringup_helpers_hal_get_pins_offset_decl:end */
 
 void *rse_bringup_helpers_hal_get_vm0_exec_address(void);
 void *rse_bringup_helpers_hal_get_qpsi_exec_address(void);

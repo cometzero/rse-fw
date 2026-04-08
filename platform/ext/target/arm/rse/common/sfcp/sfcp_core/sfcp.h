@@ -180,6 +180,7 @@ typedef enum sfcp_error_t (*sfcp_handler_t)(sfcp_buffer_handle_t buffer_handle);
  */
 enum sfcp_error_t sfcp_init(void);
 
+/* docs_anchor:sfcp_init_msg_decl_docs:start */
 /**
  * \brief Prepare a message packet and payload buffer for sending.
  *
@@ -209,7 +210,9 @@ enum sfcp_error_t sfcp_init_msg(uint8_t *buf, size_t buf_size, sfcp_node_id_t re
                                 bool manually_specify_ts_id, uint8_t trusted_subnet_id,
                                 uint8_t **payload, size_t *payload_len, struct sfcp_packet_t **msg,
                                 size_t *msg_size, struct sfcp_reply_metadata_t *metadata);
+/* docs_anchor:sfcp_init_msg_decl_docs:end */
 
+/* docs_anchor:sfcp_send_msg_decl_docs:start */
 /**
  * \brief Transmit a prepared message packet.
  *
@@ -227,7 +230,9 @@ enum sfcp_error_t sfcp_init_msg(uint8_t *buf, size_t buf_size, sfcp_node_id_t re
  *       encryption/authentication transparently before sending.
  */
 enum sfcp_error_t sfcp_send_msg(struct sfcp_packet_t *msg, size_t msg_size, size_t payload_size);
+/* docs_anchor:sfcp_send_msg_decl_docs:end */
 
+/* docs_anchor:sfcp_init_reply_decl_docs:start */
 /**
  * \brief Prepare a reply packet and payload buffer corresponding to a received message.
  *
@@ -249,7 +254,9 @@ enum sfcp_error_t sfcp_init_reply(uint8_t *buf, size_t buf_size,
                                   struct sfcp_msg_metadata_t metadata, uint8_t **payload,
                                   size_t *payload_len, struct sfcp_packet_t **reply,
                                   size_t *reply_size);
+/* docs_anchor:sfcp_init_reply_decl_docs:end */
 
+/* docs_anchor:sfcp_send_reply_decl_docs:start */
 /**
  * \brief Transmit a prepared reply packet.
  *
@@ -264,7 +271,9 @@ enum sfcp_error_t sfcp_init_reply(uint8_t *buf, size_t buf_size,
  */
 enum sfcp_error_t sfcp_send_reply(struct sfcp_packet_t *reply, size_t reply_size,
                                   size_t payload_size);
+/* docs_anchor:sfcp_send_reply_decl_docs:end */
 
+/* docs_anchor:sfcp_receive_msg_decl_docs:start */
 /**
  * \brief Receive a message (polling mode).
  *
@@ -304,7 +313,9 @@ enum sfcp_error_t sfcp_receive_msg(uint8_t *buf, size_t buf_size, bool any_sende
                                    sfcp_node_id_t sender, uint16_t application_id,
                                    uint16_t *client_id, uint8_t **payload, size_t *payload_len,
                                    struct sfcp_msg_metadata_t *metadata);
+/* docs_anchor:sfcp_receive_msg_decl_docs:end */
 
+/* docs_anchor:sfcp_receive_reply_decl_docs:start */
 /**
  * \brief Receive a reply (polling mode).
  *
@@ -335,6 +346,7 @@ enum sfcp_error_t sfcp_receive_msg(uint8_t *buf, size_t buf_size, bool any_sende
 enum sfcp_error_t sfcp_receive_reply(uint8_t *buf, size_t buf_size,
                                      struct sfcp_reply_metadata_t metadata, uint8_t **payload,
                                      size_t *payload_len);
+/* docs_anchor:sfcp_receive_reply_decl_docs:end */
 
 /**
  * \brief Look up the registered message handler for an Application ID.
@@ -347,7 +359,9 @@ enum sfcp_error_t sfcp_receive_reply(uint8_t *buf, size_t buf_size,
  *         SFCP_ERROR_INVALID_APPLICATION_ID if no handler exists;
  *         other errors as appropriate.
  */
+/* docs_anchor:sfcp_get_msg_handler_decl:start */
 enum sfcp_error_t sfcp_get_msg_handler(uint16_t application_id, sfcp_handler_t *handler);
+/* docs_anchor:sfcp_get_msg_handler_decl:end */
 
 /**
  * \brief Register (or replace) the message handler for an Application ID.
@@ -359,8 +373,11 @@ enum sfcp_error_t sfcp_get_msg_handler(uint16_t application_id, sfcp_handler_t *
  *
  * \return SFCP_ERROR_SUCCESS on success; an error code otherwise.
  */
+/* docs_anchor:sfcp_register_msg_handler_decl:start */
 enum sfcp_error_t sfcp_register_msg_handler(uint16_t application_id, sfcp_handler_t handler);
+/* docs_anchor:sfcp_register_msg_handler_decl:end */
 
+/* docs_anchor:sfcp_pop_msg_from_buffer_decl_docs:start */
 /**
  * \brief Copy a buffered Message out of the internal queue (handler mode).
  *
@@ -397,6 +414,7 @@ enum sfcp_error_t sfcp_pop_msg_from_buffer(sfcp_buffer_handle_t buffer_handle,
                                            bool *needs_reply, uint8_t *payload, size_t payload_len,
                                            size_t *payload_size,
                                            struct sfcp_msg_metadata_t *metadata);
+/* docs_anchor:sfcp_pop_msg_from_buffer_decl_docs:end */
 
 /**
  * \brief Look up the registered reply handler for a client identifier.
@@ -409,7 +427,9 @@ enum sfcp_error_t sfcp_pop_msg_from_buffer(sfcp_buffer_handle_t buffer_handle,
  *         SFCP_ERROR_INVALID_CLIENT_ID if no handler exists;
  *         other errors as appropriate.
  */
+/* docs_anchor:sfcp_get_reply_handler_decl:start */
 enum sfcp_error_t sfcp_get_reply_handler(uint16_t client_id, sfcp_handler_t *handler);
+/* docs_anchor:sfcp_get_reply_handler_decl:end */
 
 /**
  * \brief Register (or replace) the reply handler for an identifier.
@@ -425,8 +445,11 @@ enum sfcp_error_t sfcp_get_reply_handler(uint16_t client_id, sfcp_handler_t *han
  *
  * \return SFCP_ERROR_SUCCESS on success; an error code otherwise.
  */
+/* docs_anchor:sfcp_register_reply_handler_decl:start */
 enum sfcp_error_t sfcp_register_reply_handler(uint16_t application_id, sfcp_handler_t handler);
+/* docs_anchor:sfcp_register_reply_handler_decl:end */
 
+/* docs_anchor:sfcp_pop_reply_from_buffer_decl_docs:start */
 /**
  * \brief Copy a buffered Reply out of the internal queue (handler mode).
  *
@@ -457,6 +480,7 @@ enum sfcp_error_t sfcp_register_reply_handler(uint16_t application_id, sfcp_hand
 enum sfcp_error_t sfcp_pop_reply_from_buffer(sfcp_buffer_handle_t buffer_handle, uint8_t *payload,
                                              size_t payload_len, size_t *payload_size,
                                              struct sfcp_reply_metadata_t *metadata);
+/* docs_anchor:sfcp_pop_reply_from_buffer_decl_docs:end */
 
 #ifdef __cplusplus
 }

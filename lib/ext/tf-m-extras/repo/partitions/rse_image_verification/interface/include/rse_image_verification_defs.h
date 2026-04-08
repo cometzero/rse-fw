@@ -61,13 +61,33 @@ enum rse_verification_service_err_t {
     _RSE_VERIFICATION_SERVICE_ERR_PAD = INT32_MAX
 };
 
+/* docs_anchor:nv_counter_verification_info_decl_docs:start */
+/**
+ * @brief Describes an NV counter embedded in image or chain data.
+ *
+ * @details If \ref size is zero, NV counter validation is skipped. Otherwise
+ *          the bytes at \ref offset_in_image are interpreted using \ref format
+ *          and compared against the RSE NV counter selected by \ref id.
+ */
 __PACKED_STRUCT nv_counter_verification_info_t {
     uint32_t offset_in_image;
     uint32_t size;
     enum nv_counter_format_t format;
     uint32_t id;
 };
+/* docs_anchor:nv_counter_verification_info_decl_docs:end */
 
+/* docs_anchor:rse_image_verification_chain_link_decl_docs:start */
+/**
+ * @brief Describes one step in a verification chain.
+ *
+ * @details The key is located within the variable-sized
+ *          \ref chain_signature_and_data buffer at \ref key_offset_in_chain_buffer.
+ *          The type and interpretation of that key are controlled by
+ *          \ref alg, \ref key_family and \ref type. The same trailing buffer
+ *          also carries the signature for this link and the chain data that
+ *          becomes the input to the next verification step.
+ */
 __PACKED_STRUCT rse_image_verification_chain_link_t {
     psa_algorithm_t alg;
     psa_ecc_family_t key_family;
@@ -79,7 +99,17 @@ __PACKED_STRUCT rse_image_verification_chain_link_t {
     uint32_t chain_data_size;
     uint8_t chain_signature_and_data[];
 };
+/* docs_anchor:rse_image_verification_chain_link_decl_docs:end */
 
+/* docs_anchor:rse_boot_verification_chain_measurement_decl_docs:start */
+/**
+ * @brief Measurement data recorded for one successfully verified chain.
+ *
+ * @details \ref root_hash stores the hash of the final trusted root material
+ *          for the chain. \ref intermediate_hashes stores the hashes of each
+ *          intermediate chain-data element together with the corresponding
+ *          digest sizes.
+ */
 __PACKED_STRUCT rse_boot_verification_chain_measurement_t {
     uint8_t root_hash[PSA_HASH_MAX_SIZE];
     uint32_t root_hash_size;
@@ -89,7 +119,19 @@ __PACKED_STRUCT rse_boot_verification_chain_measurement_t {
         uint8_t intermediate_hash[PSA_HASH_MAX_SIZE];
     } intermediate_hashes[];
 };
+/* docs_anchor:rse_boot_verification_chain_measurement_decl_docs:end */
 
+/* docs_anchor:rse_image_verification_chain_decl_docs:start */
+/**
+ * @brief Describes one complete verification chain for an image.
+ *
+ * @details The structure is variable-sized. \ref chain_size gives the size of
+ *          the full chain object, allowing parsers to locate the next chain in
+ *          a contiguous \ref rse_image_verification_data_t buffer. The first
+ *          signature may be absent, for example when the root validation step
+ *          is a hash comparison. \ref signing_policy controls whether failure
+ *          in this chain is fatal.
+ */
 __PACKED_STRUCT rse_image_verification_chain_t {
     uint32_t chain_size;
     enum image_verification_signing_policy_t signing_policy;
@@ -101,11 +143,22 @@ __PACKED_STRUCT rse_image_verification_chain_t {
 
     struct rse_image_verification_chain_link_t chain_links[];
 };
+/* docs_anchor:rse_image_verification_chain_decl_docs:end */
 
+/* docs_anchor:rse_image_verification_data_decl_docs:start */
+/**
+ * @brief Top-level verification-data blob passed to the image verification service.
+ *
+ * @details The \ref chains array is variable-sized and contains
+ *          \ref chains_amount chain objects packed contiguously with no padding.
+ *          Callers and implementations must validate that the supplied buffer
+ *          length matches the sum of the contained chain sizes.
+ */
 __PACKED_STRUCT rse_image_verification_data_t {
     uint32_t chains_amount;
     struct rse_image_verification_chain_t chains[];
 };
+/* docs_anchor:rse_image_verification_data_decl_docs:end */
 
 struct rse_image_verification_boot_measurement_t {
     uint8_t record_measurement;

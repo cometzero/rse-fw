@@ -54,6 +54,7 @@ order to support ECDSA signing with the `SECP_384_R1` curve.
 Usage of the PSA driver API
 ---------------------------
 
+<!-- docs_anchor:runtime_crypto_partition_psa_driver_usage_section:start -->
 The following PSA driver API functions are required. If the integration uses a
 different cryptographic accelerator, it MUST have a PSA driver API driver which
 implements the entry points required for these functions. The semantics of the
@@ -115,3 +116,4 @@ countermeasures](#side-channel-countermeasures)
 ### ``psa_crypto_driver_wrappers_no_static.c``
 
 * ``psa_driver_wrapper_export_public_key``
+<!-- docs_anchor:runtime_crypto_partition_psa_driver_usage_section:end -->

@@ -65,7 +65,7 @@ Trusted Subnet configuration
 ----------------------------
 
 ```c
-!include`startLine=38, endLine=53` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_trusted_subnet.h
+!include`snippetStart="/* docs_anchor:sfcp_trusted_subnet_config_decl:start */", snippetEnd="/* docs_anchor:sfcp_trusted_subnet_config_decl:end */"` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_trusted_subnet.h
 ```
 
 * `id` is the ID of the Trusted Subnet. This ID may be chosen arbitrarily, but
@@ -152,7 +152,7 @@ It is permissible for packets during this stage to use
 2. The Server sends an empty reply
 
 ```c
-!include`startLine=44, endLine=48` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_encryption_handshake.c
+!include`snippetStart="/* docs_anchor:sfcp_handshake_request_payload_decl:start */", snippetEnd="/* docs_anchor:sfcp_handshake_request_payload_decl:end */"` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_encryption_handshake.c
 ```
 
 #### Get IV request
@@ -170,7 +170,7 @@ It is permissible for packets during this stage to use
    cryptographically secure random value.
 
 ```c
-!include`startLine=50, endLine=58` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_encryption_handshake.c
+!include`snippetStart="/* docs_anchor:sfcp_handshake_get_iv_payload_decl:start */", snippetEnd="/* docs_anchor:sfcp_handshake_send_ivs_payload_decl:end */"` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_encryption_handshake.c
 ```
 
 #### Send IVs
@@ -202,7 +202,7 @@ It is permissible for packets during this stage to use
    d. In all other cases, an error reply is returned.
 
 ```c
-!include`startLine=60, endLine=64` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_encryption_handshake.c
+!include`snippetStart="/* docs_anchor:sfcp_handshake_send_ivs_payload_decl:start */", snippetEnd="/* docs_anchor:sfcp_handshake_send_ivs_payload_decl:end */"` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_encryption_handshake.c
 ```
 
 #### Generate key
@@ -235,7 +235,7 @@ authenticate with the server.
 3. Every node deletes the derived key.
 
 ```c
-!include`startLine=66, endLine=69` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_encryption_handshake.c
+!include`snippetStart="/* docs_anchor:sfcp_handshake_auth_payload_decl:start */", snippetEnd="/* docs_anchor:sfcp_handshake_auth_payload_decl:end */"` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_encryption_handshake.c
 ```
 
 After the procedure is complete all future Packets can be sent without using the

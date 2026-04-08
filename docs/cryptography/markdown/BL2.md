@@ -33,6 +33,7 @@ future]
 Usage of the PSA driver API
 ---------------------------
 
+<!-- docs_anchor:bl2_psa_driver_usage_section:start -->
 The following PSA driver API functions are required. If the integration uses a
 different cryptographic accelerator, it MUST have a PSA driver API driver which
 implements the entry points required for these functions. The semantics of the
@@ -52,3 +53,4 @@ required level of [side-channel countermeasures](#side-channel-countermeasures)
 * ``psa_driver_wrapper_hash_setup``
 * ``psa_driver_wrapper_hash_update``
 * ``psa_driver_wrapper_verify_hash``
+<!-- docs_anchor:bl2_psa_driver_usage_section:end -->

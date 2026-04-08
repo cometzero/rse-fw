@@ -21,15 +21,19 @@ extern "C" {
 static_assert(MHU_NUM_CHANNELS == 1, "MHU shared memory should be used only when \
                                       only a single channel is available");
 
+/* docs_anchor:sfcp_link_mhu_shared_mem_buffer_decl:start */
 __PACKED_STRUCT sfcp_link_mhu_shared_mem_buffer {
     uint32_t crc32;
     uint32_t payload[];
 };
+/* docs_anchor:sfcp_link_mhu_shared_mem_buffer_decl:end */
 
+/* docs_anchor:sfcp_link_mhu_shared_mem_frame_decl:start */
 __PACKED_STRUCT sfcp_link_mhu_shared_mem_frame {
     uint16_t buffer_offset;
     uint16_t size;
 };
+/* docs_anchor:sfcp_link_mhu_shared_mem_frame_decl:end */
 
 
 #ifdef __cplusplus

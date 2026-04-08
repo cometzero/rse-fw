@@ -21,6 +21,8 @@ extern "C" {
 
 #define SFCP_TRUSTED_SUBNET_RE_KEY_SEQ_NUM (UINT16_MAX - 16)
 
+/* docs_anchor:sfcp_trusted_subnet_config_decl:start */
+/* docs_anchor:sfcp_cryptography_mode_decl:start */
 enum sfcp_cryptography_mode_t {
     SFCP_CRYPTOGRAPHY_MODE_AES256_CCM = 0,
     SFCP_CRYPTOGRAPHY_MODE_AES256_GCM = 1,
@@ -28,6 +30,7 @@ enum sfcp_cryptography_mode_t {
     SFCP_CRYPTOGRAPHY_MODE_SM4_GCM = 3,
     _SFCP_CRYPTOGRAPHY_AES256_MODE_PAD = UINT8_MAX,
 };
+/* docs_anchor:sfcp_cryptography_mode_decl:end */
 
 enum sfcp_trusted_subnet_type_t {
     SFCP_TRUSTED_SUBNET_TRUSTED_LINKS,
@@ -51,6 +54,7 @@ struct sfcp_trusted_subnet_config_t {
     uint8_t node_amount;
     struct sfcp_trusted_subnet_node_t *nodes;
 };
+/* docs_anchor:sfcp_trusted_subnet_config_decl:end */
 
 #ifdef __cplusplus
 }

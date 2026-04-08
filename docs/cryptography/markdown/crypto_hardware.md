@@ -9,6 +9,7 @@ Diagram
 RSE Cryptographic accelerator
 -----------------------------
 
+<!-- docs_anchor:crypto_hardware_accelerator_section:start -->
 The RSE cryptographic accelerator is within the RSE integration layer, and
 therefore is not included with the base RSE subsystem. The integrator MUST
 integrate an RSE cryptographic accelerator into the RSE integration layer.
@@ -52,6 +53,7 @@ operation.
 The cryptographic accelerator SHOULD support acceleration ML-DSA. The ML-DSA
 acceleration SHOULD include one or more registers with both write-only and
 write-once semantics which are used to input the input key for the operation.
+<!-- docs_anchor:crypto_hardware_accelerator_section:end -->
 
 Key Management Unit (KMU)
 -------------------------
@@ -83,6 +85,7 @@ LCM when the LCM is released from reset. Hardware keyslots are identical to
 locked software keyslots. The number of hardware keyslots, export address,
 configuration and key size are configured by RSE RTL parameters.
 
+<!-- docs_anchor:crypto_hardware_kmu_export_section:start -->
 A keyslot can be "invalidated", erasing the key material and unlocking the slot
 to be reused. Note that Hardware keyslots cannot be reused after being
 invalidated. Note that invalidation does not permanently destroy hardware keys,
@@ -96,6 +99,7 @@ bus between the KMU and the cryptographic accelerator.
 The KMU supports masking transactions with a random mask to mitigate power
 analysis attacks in transit. Cryptographic accelerators MUST support unmasking
 the KMU transactions.
+<!-- docs_anchor:crypto_hardware_kmu_export_section:end -->
 
 Life Cycle Manager (LCM)
 -------------------------

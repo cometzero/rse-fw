@@ -16,8 +16,17 @@
 extern "C" {
 #endif
 
+/* docs_anchor:rse_verify_and_load_image_decl_docs:start */
 /**
  * @brief Verifies, measures and loads an image to the specified destination.
+ *
+ * @details The caller supplies the image buffer, verification metadata, an
+ *          optional boot-measurement output buffer, and the destination buffer
+ *          into which the verified image should be loaded. If \p destination
+ *          aliases \p image, the copy is skipped and the source image is not
+ *          erased on failure. \p verification_data_len must be at least 4 bytes
+ *          so the input can contain a valid
+ *          \ref rse_image_verification_data_t.
  *
  *
  * @param[in]  image                     Pointer to the image buffer to verify.
@@ -65,6 +74,7 @@ enum rse_verification_service_err_t rse_verify_and_load_image(
     struct rse_image_verification_boot_measurement_t *boot_measurement,
     uint32_t boot_measurement_len, uint32_t *boot_measurement_size,
     uint8_t *destination, uint32_t destination_len);
+/* docs_anchor:rse_verify_and_load_image_decl_docs:end */
 
 #ifdef __cplusplus
 }

@@ -41,33 +41,43 @@ __PACKED_STRUCT sfcp_handshake_msg_header_t {
     uint8_t trusted_subnet_id;
 };
 
+/* docs_anchor:sfcp_handshake_request_payload_decl:start */
 __PACKED_STRUCT sfcp_handshake_request_msg_payload_t {
     struct sfcp_handshake_msg_header_t header;
     /* Pad to 4 byte alignment */
     uint8_t __reserved[1];
 };
+/* docs_anchor:sfcp_handshake_request_payload_decl:end */
 
+/* docs_anchor:sfcp_handshake_get_iv_payload_decl:start */
 __PACKED_STRUCT sfcp_handshake_get_iv_msg_payload_t {
     struct sfcp_handshake_msg_header_t header;
     /* Pad to 4 byte alignment */
     uint8_t __reserved[1];
 };
+/* docs_anchor:sfcp_handshake_get_iv_payload_decl:end */
 
+/* docs_anchor:sfcp_handshake_get_iv_reply_payload_decl:start */
 __PACKED_STRUCT sfcp_handshake_get_iv_reply_payload_t {
     uint8_t iv[32];
 };
+/* docs_anchor:sfcp_handshake_get_iv_reply_payload_decl:end */
 
+/* docs_anchor:sfcp_handshake_send_ivs_payload_decl:start */
 __PACKED_STRUCT sfcp_handshake_send_ivs_msg_payload_t {
     struct sfcp_handshake_msg_header_t header;
     uint8_t iv_amount;
     uint8_t ivs[SFCP_NUMBER_NODES][32];
 };
+/* docs_anchor:sfcp_handshake_send_ivs_payload_decl:end */
 
+/* docs_anchor:sfcp_handshake_auth_payload_decl:start */
 __PACKED_STRUCT sfcp_handshake_auth_msg_payload_t {
     struct sfcp_handshake_msg_header_t header;
     /* Pad to 4 byte alignment */
     uint8_t __reserved[1];
 };
+/* docs_anchor:sfcp_handshake_auth_payload_decl:end */
 
 /* Definitions for internal tracking of handshake state */
 struct sfcp_handshake_data_t {

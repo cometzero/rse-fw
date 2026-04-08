@@ -1,6 +1,7 @@
 Protocol requirements
 =====================
 
+<!-- docs_anchor:protocol_requirements_core_section:start -->
 Endianness
 ----------
 
@@ -23,6 +24,7 @@ The Sender SHOULD implement a timeout mechanism.
 
 Link uniqueness
 ---------------
+<!-- docs_anchor:protocol_requirements_core_section:end -->
 
 At a single point in time, a Node MUST route all Packets to another Node via a
 single Link. Replies to a Message MUST be routed via the same Link as that the

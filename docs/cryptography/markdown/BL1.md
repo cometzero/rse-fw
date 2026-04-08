@@ -102,6 +102,7 @@ countermeasures](#side-channel-countermeasures)
 Usage of the cc3xx ``low_level_driver`` API
 -------------------------------------------
 
+<!-- docs_anchor:bl1_cc3xx_usage_section:start -->
 The following cc3xx functions are directly called. If the integration uses a
 different cryptographic accelerator, the functions MUST be replaced. The
 semantics for the replacement calls must match the semantics described in the
@@ -130,3 +131,4 @@ semantics for the replacement calls must match the semantics described in the
 * ``cc3xx_lowlevel_aes_update``
 * ``cc3xx_lowlevel_aes_set_output_buffer``
 * ``cc3xx_lowlevel_aes_finish``
+<!-- docs_anchor:bl1_cc3xx_usage_section:end -->

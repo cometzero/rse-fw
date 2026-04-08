@@ -13,7 +13,7 @@ This MHU link layer requires a minimum of 2 channels. 4 channels is the minimum
 recommended in order to minimize link overhead.
 
 ``` {.C}
-!include`startLine=23, endLine=27` ../headers/link_layers/sfcp_link_mhu.h
+!include`snippetStart="/* docs_anchor:sfcp_link_mhu_frame_decl:start */", snippetEnd="/* docs_anchor:sfcp_link_mhu_frame_decl:end */"` ../headers/link_layers/sfcp_link_mhu.h
 ```
 
 The link payload is written into the first N-1 registers, and subsequently the
@@ -36,7 +36,7 @@ Unless access control to the shared memory buffer is carefully controlled, this
 Link is likely to be in the ``SFCP_TRUSTED_SUBNET_UNTRUSTED_LINKS`` category.
 
 ``` {.C}
-!include`startLine=24, endLine=32` ../headers/link_layers/sfcp_link_mhu_shared_mem.h
+!include`snippetStart="/* docs_anchor:sfcp_link_mhu_shared_mem_buffer_decl:start */", snippetEnd="/* docs_anchor:sfcp_link_mhu_shared_mem_frame_decl:end */"` ../headers/link_layers/sfcp_link_mhu_shared_mem.h
 ```
 
 The link payload is written into the shared memory buffer, preceded by a CRC32.
@@ -55,7 +55,7 @@ the Initiator.
 The `reserved0` field MUST be `0x1`
 
 ``` {.C}
-!include`startLine=19, endLine=27` ../headers/link_layers/sfcp_link_i3c.h
+!include`snippetStart="/* docs_anchor:sfcp_link_i3c_frame_decl:start */", snippetEnd="/* docs_anchor:sfcp_link_i3c_frame_decl:end */"` ../headers/link_layers/sfcp_link_i3c.h
 ```
 
 The CRC covers the payload only. The CRC8 MUST be validated.

@@ -16,6 +16,7 @@
 extern "C" {
 #endif
 
+/* docs_anchor:sfcp_link_i3c_frame_decl:start */
 __PACKED_STRUCT sfcp_link_i3c_frame {
     __PACKED_STRUCT {
         uint16_t remaining_len;
@@ -25,6 +26,7 @@ __PACKED_STRUCT sfcp_link_i3c_frame {
     uint8_t payload[remaining_len < 128 ? remaining_len : 128];
     uint8_t crc8;
 };
+/* docs_anchor:sfcp_link_i3c_frame_decl:end */
 
 #ifdef __cplusplus
 }

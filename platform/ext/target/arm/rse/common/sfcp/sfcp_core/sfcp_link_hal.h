@@ -41,7 +41,9 @@ enum sfcp_hal_error_t {
  * \param node_id The identifier of the target node.
  * \return The link ID corresponding to the link to send the message on.
  */
+/* docs_anchor:sfcp_hal_get_route_decl:start */
 sfcp_link_id_t sfcp_hal_get_route(sfcp_node_id_t node_id);
+/* docs_anchor:sfcp_hal_get_route_decl:end */
 
 /**
  * \brief Retrieves the current node's identifier.

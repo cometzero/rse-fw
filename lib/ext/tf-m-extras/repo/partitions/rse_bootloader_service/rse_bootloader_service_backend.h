@@ -44,6 +44,7 @@ enum rse_bootloader_backend_error_t {
     _RSE_BOOTLOADER_BACKEND_ERROR_PAD = UINT32_MAX,
 };
 
+/* docs_anchor:rse_bootloader_backend_load_image_decl_docs:start */
 /**
  * \brief Load an image from flash into memory using the backend.
  *
@@ -63,7 +64,9 @@ rse_bootloader_backend_load_image(uuid_t uuid,
                                   struct rse_boot_measurement_t *boot_measurement,
                                   uint32_t boot_measurement_len,
                                   uint32_t *boot_measurement_size);
+/* docs_anchor:rse_bootloader_backend_load_image_decl_docs:end */
 
+/* docs_anchor:rse_bootloader_backend_load_image_from_buffer_decl_docs:start */
 /**
  * \brief Load an image from a buffer into memory using the backend.
  *
@@ -83,6 +86,7 @@ rse_bootloader_backend_load_image_from_buffer(const uint8_t *image,
                                               struct rse_boot_measurement_t *boot_measurement,
                                               uint32_t boot_measurement_len,
                                               uint32_t *boot_measurement_size);
+/* docs_anchor:rse_bootloader_backend_load_image_from_buffer_decl_docs:end */
 
 #ifdef __cplusplus
 }

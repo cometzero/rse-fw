@@ -165,149 +165,37 @@ is required to load at least the RSE runtime.
 The proposed RIV partition contains a single entry-point.
 
 ```
-!include`startLine=61, endLine=67` lib/ext/tf-m-extras/repo/partitions/rse_image_verification/interface/include/rse_image_verification_api.h
+!include`snippetStart="/* docs_anchor:rse_verify_and_load_image_decl_docs:start */", snippetEnd="/* docs_anchor:rse_verify_and_load_image_decl_docs:end */"` lib/ext/tf-m-extras/repo/partitions/rse_image_verification/interface/include/rse_image_verification_api.h
 ```
-
-* ``image`` and ``image_len`` is the pointer to the image, and the size of the
-  image.
-* ``destination`` and ``destination_size`` are the pointers to the memory the
-  image should be loaded into, and the size of that memory. If ``destination == image``,
-  then the image will be verified only and not copied to the ``destination`` location.
-* ``boot_measurement`` is a pointer to a ``struct rse_image_verification_boot_measurement_t`` object
-* of size ``boot_measurement_len``. This is populated by the RIV partition and
-  filled size returned via ``boot_measurement_size``. This can be ``NULL`` in which
-  case the image will not be measured.
-* ``verification_data``
-  is a buffer containing a ``struct
-  rse_image_verification_data_t``. ``verification_data_size`` is the size of that
-  buffer. ``verification_data_size`` MUST be at least ``4``, in order than
-  ``verification_data`` can contain a valid ``struct
-  rse_image_verification_data_t`` (in the case of ``verification_data_size ==
-  4``, it contains no chains).
 
 #### ``struct rse_image_verification_data_t``
 is the structure containing the data required to verify the image. It contains:
 
 ```
-!include`startLine=105, endLine=107` lib/ext/tf-m-extras/repo/partitions/rse_image_verification/interface/include/rse_image_verification_defs.h
+!include`snippetStart="/* docs_anchor:rse_image_verification_data_decl_docs:start */", snippetEnd="/* docs_anchor:rse_image_verification_data_decl_docs:end */"` lib/ext/tf-m-extras/repo/partitions/rse_image_verification/interface/include/rse_image_verification_defs.h
 ```
-
-* ``chains_amount``, the amount (not size) of chains in the object
-* ``chains``, an object containing the chains. Note that each chain
-  is of variable size, so parsing of the previous chain is required to recover
-  the start address of the next chain. Chains will be contiguous in memory,
-  with no padding between them
-
-The implementation MUST check that the value passed in the ``verification_data_len``
-matches the combined sizes of the chains after parsing them.
 
 #### ``struct rse_image_verification_chain_t``
 is the object which describes a single chain. It contains:
 
 ```
-!include`startLine=93, endLine=102` lib/ext/tf-m-extras/repo/partitions/rse_image_verification/interface/include/rse_image_verification_defs.h
+!include`snippetStart="/* docs_anchor:rse_image_verification_chain_decl_docs:start */", snippetEnd="/* docs_anchor:rse_image_verification_chain_decl_docs:end */"` lib/ext/tf-m-extras/repo/partitions/rse_image_verification/interface/include/rse_image_verification_defs.h
 ```
-
-* ``chain_size``, the size of the entire chain object (used in the parsing of
-  the ``struct rse_image_verification_chains_t`` to find the next chain).
-* ``signing_policy``, whether or not signature verification is enforced
-  when verifying this image:
-
-  * ``IMAGE_MUST_BE_SIGNED`` means that the image verification must be
-    successful in order for the verification service to continue
-  * ``IMAGE_MIGHT_BE_SIGNED`` means that the verification service can continue
-    even if the signature verification fails. The boot measurement will only
-    be recorded if the signature verification is successful
-
-* ``nv_counter``, a ``struct nv_counter_verification_info_t`` object containing
-  information about the root NV counter. In the case that the ``size`` field
-  of the ``nv_counter`` is ``0``, then this field is ignored and no NV counter
-  is used when the chain is verified.
-
-* ``root_key_id``, the PSA key ID of the root key stored in the RSE. This is
-  either a Root Of Trust Public Key (ROTPK) or a hash of a ROTPK which was
-  included with the image. Note that in each case, the root MUST be stored
-  inside the RSE, so the parameter passed is just an ID used to identify which
-  root key to use. The ID is used to refer to a PSA builtin key ID, from which
-  the type of the root can be interpreted based on the metadata of the key.
-* ``first_signature_size``, the size of the _first_ signature in the chain.
-* ``first_signature``, a ``uint8_t`` object containing the _first_ signature in the
-  chain, it is of size ``first_signature_size``. In some verification types,
-  this can be zero-size. The type of this signature is inferred either from:
-
-  * The ``alg`` of the first signature in the chain, if ``chain_size`` is not ``0``.
-  * The PSA key metadata of the root if the chain size is ``0``.
-
-  Verifications using a PSA hash ``alg`` only (not a signature algorithm)
-  do not require signatures, as the hash value is treated as the key, and must have
-  ``signature_size`` 0.
-* ``chain_links`` is an array of ``struct rse_image_verification_chain_link_t``s.
-  Its size can be computed from ``chain_size - first_signature_size +
-  sizeof(struct rse_image_verification_chain_t)``.
-  Each chain link is variable size, so parsing of the previous link
-  is required to recover the start address of the next link.
 
 #### ``struct rse_image_verification_chain_link_t``
 is the object which describes a single link. It contains:
 
 ```
-!include`startLine=71, endLine=80` lib/ext/tf-m-extras/repo/partitions/rse_image_verification/interface/include/rse_image_verification_defs.h
+!include`snippetStart="/* docs_anchor:rse_image_verification_chain_link_decl_docs:start */", snippetEnd="/* docs_anchor:rse_image_verification_chain_link_decl_docs:end */"` lib/ext/tf-m-extras/repo/partitions/rse_image_verification/interface/include/rse_image_verification_defs.h
 ```
-
-* ``alg`` is the algorithm used to verify chain link, or equivalently the type of the key:
-
-  * If ``alg`` maps to a hash algorithm - verification of a
-    hash of the input against the key (in this case, a hash value).
-  * If ``alg`` maps to a signing algorithm - verification of the
-    signature of the hash of the input using the key.
-
-* ``type`` is the type of the key provided by this chain link (in the
-  ``key_offset_in_chain_data`` location):
-
-  * `IMAGE_VERIFICATION_KEY_TYPE_HASH` means that this is a hash and
-    not a key. Used when ``alg`` is a hash algorithm and not a signature
-    algorithm.
-  * ``IMAGE_VERIFICATION_KEY_TYPE_RAW`` means the key is stored in raw bytes within
-    the ``chain_data``.
-  * ``IMAGE_VERIFICATION_KEY_TYPE_DER`` means the key is stored in ASN.1 DER format
-    within the ``chain_data``.
-
-* ``nv_counter`` is a ``struct nv_counter_verification_info_t`` object containing
-  information about the NV counter used to protect the validation of this chain
-  link. In the case that the ``size`` field
-  of the ``nv_counter`` is ``0``, then this field is ignored and no NV counter
-  is used when the chain is verified.
-
-* ``key_offset_in_chain_data`` is the offset of the key in the chain data.
-* ``key_size`` is the size of the key in the chain data.
-* ``chain_signature_size`` is the size of the signature.
-* ``chain_data_size`` is the size of the data which contains the key, which will
-  become the input data for the next chain verification.
-* ``chain_signature`` is the signature value used for verifying the
-  previous link in the chain.
-* ``chain_data`` is the data which contains the key, which will become the
-  input data for the next chain verification.
 
 #### ``struct nv_counter_verification_info_t``
 is the object describing the NV counter used for protection of the image or
 root chain. It contains:
 
 ```
-!include`startLine=64, endLine=69` lib/ext/tf-m-extras/repo/partitions/rse_image_verification/interface/include/rse_image_verification_defs.h
+!include`snippetStart="/* docs_anchor:nv_counter_verification_info_decl_docs:start */", snippetEnd="/* docs_anchor:nv_counter_verification_info_decl_docs:end */"` lib/ext/tf-m-extras/repo/partitions/rse_image_verification/interface/include/rse_image_verification_defs.h
 ```
-
-* ``offset_in_image``, the offset of the NV counter in the image or chain data.
-* ``size``, the size of the NV counter field in the image. If this
-  size field is 0, the NV counter is not validated.
-* ``format``, the format of the NV counter in the image:
-
-  * ``RSE_NV_COUNTER_LITTLE_ENDIAN`` means the NV counter buffer should be
-    interpreted as a ``nv_counter_size``-byte little-endian integer.
-  * ``RSE_NV_COUNTER_BIG_ENDIAN`` means the NV counter buffer should be
-    interpreted as a ``nv_counter_size``-byte big-endian integer.
-
-* ``id``, the ID of the NV counter inside the RSE to validate the
-  counter value against.
 
 #### ``struct rse_boot_verification_chain_measurement_t``
 is the object describing the measurement data for the chain to be used later
@@ -315,13 +203,8 @@ to create the ``struct rse_boot_measurement_value_t`` which is returned to the c
 (and stored in the RSE measured boot service). It contains:
 
 ```
-!include`startLine=83, endLine=90` lib/ext/tf-m-extras/repo/partitions/rse_image_verification/interface/include/rse_image_verification_defs.h
+!include`snippetStart="/* docs_anchor:rse_boot_verification_chain_measurement_decl_docs:start */", snippetEnd="/* docs_anchor:rse_boot_verification_chain_measurement_decl_docs:end */"` lib/ext/tf-m-extras/repo/partitions/rse_image_verification/interface/include/rse_image_verification_defs.h
 ```
-
-* ``root_hash``, the hash of the ``chain_data`` of the final link in the chain, or
-  the ``image`` itself if the chain size is ``0``
-* ``intermediate_hashes``, the hash of each ``chain_data`` along with the size of the
-  hash.
 
 ### Authentication mechanism
 
@@ -566,13 +449,8 @@ the parameters to the RIV.
 is the most commonly used entrypoint to the RBS:
 
 ```
-!include`startLine=49, endLine=51` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/interface/include/rse_bootloader_service_api.h
+!include`snippetStart="/* docs_anchor:rse_bootloader_load_image_decl_docs:start */", snippetEnd="/* docs_anchor:rse_bootloader_load_image_decl_docs:end */"` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/interface/include/rse_bootloader_service_api.h
 ```
-
-* ``uuid`` is the UUID of the image to load.
-* ``boot_measurement`` is the buffer into which the boot measurement output will be
-  stored. It has length ``boot_measurement_len`` and the filled size will be returned
-  in ``boot_measurement_size``.
 
 #### ``rse_bootloader_load_image_from_buffer``
 is an additional entrypoint to the RBS, with additional ``image`` and ``image_len``
@@ -583,16 +461,8 @@ Note this is not the expected usage, as in general the **RSE
 Image Verification Service** will be used for this purpose:
 
 ```
-!include`startLine=65, endLine=69` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/interface/include/rse_bootloader_service_api.h
+!include`snippetStart="/* docs_anchor:rse_bootloader_load_image_from_buffer_decl_docs:start */", snippetEnd="/* docs_anchor:rse_bootloader_load_image_from_buffer_decl_docs:end */"` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/interface/include/rse_bootloader_service_api.h
 ```
-
-* ``image`` is a pointer to the buffer containing the image to load.
-* ``image_len`` is the length of the image to load.
-* ``uuid`` is the UUID of the image contained in ``image``. This allows the HAL
-  to perform pre and post load steps as with ``rse_bootloader_load_image``.
-* ``boot_measurement`` is the buffer into which the boot measurement output will be
-  stored. It has length ``boot_measurement_len`` and the filled size will be returned
-  in ``boot_measurement_size``.
 
 #### Platform HAL
 
@@ -603,31 +473,22 @@ This will be called on partition initialization and each of these
 images will then be loaded:
 
 ```
-!include`startLine=43, endLine=45` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/rse_bootloader_service_hal.h
+!include`snippetStart="/* docs_anchor:rse_bootloader_hal_get_initial_load_list_decl_docs:start */", snippetEnd="/* docs_anchor:rse_bootloader_hal_get_initial_load_list_decl_docs:end */"` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/rse_bootloader_service_hal.h
 ```
-
-* ``uuids`` receives the array of UUIDs to load.
-* ``uuid_amount`` receives the number of UUIDs in the array.
 
 ##### ``rse_bootloader_hal_pre_load``
 is called before loading the image:
 
 ```
-!include`startLine=57, endLine=59` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/rse_bootloader_service_hal.h
+!include`snippetStart="/* docs_anchor:rse_bootloader_hal_pre_load_decl_docs:start */", snippetEnd="/* docs_anchor:rse_bootloader_hal_pre_load_decl_docs:end */"` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/rse_bootloader_service_hal.h
 ```
-
-* ``uuid`` is the UUID of the image being loaded.
 
 ##### ``rse_bootloader_hal_get_flash_parameters``
 is called to obtain the image offset in the flash and its size:
 
 ```
-!include`startLine=68, endLine=69` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/rse_bootloader_service_hal.h
+!include`snippetStart="/* docs_anchor:rse_bootloader_hal_get_flash_parameters_decl_docs:start */", snippetEnd="/* docs_anchor:rse_bootloader_hal_get_flash_parameters_decl_docs:end */"` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/rse_bootloader_service_hal.h
 ```
-
-* ``uuid`` is the UUID of the image being loaded.
-* ``offset`` receives the offset of the flash area which contains the image.
-* ``size`` receives the size of the flash area which contains the image.
 
 ##### ``rse_bootloader_hal_post_load``
   is called after the image is loaded using
@@ -635,10 +496,8 @@ is called to obtain the image offset in the flash and its size:
 ``rse_bootloader_backend_load_image_from_buffer``:
 
 ```
-!include`startLine=78, endLine=79` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/rse_bootloader_service_hal.h
+!include`snippetStart="/* docs_anchor:rse_bootloader_hal_post_load_decl_docs:start */", snippetEnd="/* docs_anchor:rse_bootloader_hal_post_load_decl_docs:end */"` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/rse_bootloader_service_hal.h
 ```
-
-* ``uuid`` is the UUID of the image being loaded.
 
 #### Backend
 
@@ -646,16 +505,8 @@ is called to obtain the image offset in the flash and its size:
 is the most commonly used function:
 
 ```
-!include`startLine=54, endLine=60` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/rse_bootloader_service_backend.h
+!include`snippetStart="/* docs_anchor:rse_bootloader_backend_load_image_decl_docs:start */", snippetEnd="/* docs_anchor:rse_bootloader_backend_load_image_decl_docs:end */"` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/rse_bootloader_service_backend.h
 ```
-
-* ``uuid`` is the UUID of the image to load.
-* ``flash_offset`` is the value of ``offset`` returned from ``rse_bootloader_hal_get_flash_parameters``.
-* ``flash_size`` is the value of ``size`` returned from ``rse_bootloader_hal_get_flash_parameters``.
-* ``boot_measurement`` is the buffer into which the boot measurement output will be
-  stored. It has length ``boot_measurement_len`` and the filled size will be returned
-  in ``boot_measurement_size``.
-
 This triggers the backend to load the image from the flash to the location determine
 by the image metadata (this is image format specific). After that the RBS backend
 MUST perform verification checks on the image. As previously discussed, this
@@ -671,12 +522,8 @@ of the ``flash_offset`` and ``flash_size`` parameters,
 it contains ``image`` and ``image_len``:
 
 ```
-!include`startLine=74, endLine=80` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/rse_bootloader_service_backend.h
+!include`snippetStart="/* docs_anchor:rse_bootloader_backend_load_image_from_buffer_decl_docs:start */", snippetEnd="/* docs_anchor:rse_bootloader_backend_load_image_from_buffer_decl_docs:end */"` lib/ext/tf-m-extras/repo/partitions/rse_bootloader_service/rse_bootloader_service_backend.h
 ```
-
-* ``image`` is a pointer to the image to load. The image will be copied from this location
-  instead of read from flash.
-* ``image_len`` is the length of the image in the ``image`` buffer.
 
 ### Sequence Diagram
 

@@ -20,11 +20,13 @@ extern "C" {
 
 static_assert(MHU_NUM_CHANNELS > 1, "MHU link requires > 1 channel");
 
+/* docs_anchor:sfcp_link_mhu_frame_decl:start */
 __PACKED_STRUCT sfcp_link_mhu_frame {
     uint32_t payload[MHU_NUM_CHANNELS - 1];
     uint16_t remaining_len;
     uint16_t crc16;
 };
+/* docs_anchor:sfcp_link_mhu_frame_decl:end */
 
 #ifdef __cplusplus
 }

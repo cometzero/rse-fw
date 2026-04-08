@@ -5,9 +5,10 @@ Datastructures
 -----------------
 
 ```c
-!include`startLine=39, endLine=65` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_defs.h
+!include`snippetStart="/* docs_anchor:sfcp_header_decl:start */", snippetEnd="/* docs_anchor:sfcp_header_decl:end */"` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_defs.h
 ```
 
+<!-- docs_anchor:sfcp_header_description_section:start -->
 * ``metadata.packet_type`` specifies the type of the Packet. It MUST be an
   element of `sfcp_packet_type_t`.
   * `SFCP_PACKET_TYPE_MSG_NEEDS_REPLY` specifies a Message to which
@@ -58,14 +59,16 @@ Datastructures
   used that message ID has been received. If the client ID extension is
   used, it is permissible to reuse the same message ID with a different
   client ID, as long as the `(message_id, client_id)` pair is not reused.
+<!-- docs_anchor:sfcp_header_description_section:end -->
 
 ``rse_packet_t``
 ----------------
 
 ```c
-!include`startLine=87, endLine=115` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_defs.h
+!include`snippetStart="/* docs_anchor:sfcp_packet_decl:start */", snippetEnd="/* docs_anchor:sfcp_packet_decl:end */"` platform/ext/target/arm/rse/common/sfcp/sfcp_core/sfcp_defs.h
 ```
 
+<!-- docs_anchor:sfcp_packet_description_section:start -->
 This structure defines the Packet. Different members of the unions are used
 depending on the value of the `header`.
 
@@ -110,3 +113,4 @@ they are used):
   error has caused the Message to not be deliverable to the Receiver or the
   Reply to not be deliverable to the Sender (though the `ERROR_REPLY` will still
   always be delivered to the Sender, the `payload` may be lost).
+<!-- docs_anchor:sfcp_packet_description_section:end -->

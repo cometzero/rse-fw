@@ -19,6 +19,8 @@ extern "C" {
 
 #define SFCP_PROTOCOL_VERSION (0b10)
 
+/* docs_anchor:sfcp_cryptography_header_decl:start */
+/* docs_anchor:sfcp_cryptography_config_decl:start */
 /*
  * Crptography
  */
@@ -32,7 +34,9 @@ __PACKED_STRUCT sfcp_cryptography_metadata_t {
     struct sfcp_cryptography_config_t config;
     uint8_t tag[16];
 };
+/* docs_anchor:sfcp_cryptography_config_decl:end */
 
+/* docs_anchor:sfcp_header_decl:start */
 /*
  * Header
  */
@@ -76,7 +80,10 @@ __PACKED_STRUCT sfcp_header_t {
     uint8_t receiver_id;
     uint8_t message_id;
 };
+/* docs_anchor:sfcp_header_decl:end */
+/* docs_anchor:sfcp_cryptography_header_decl:end */
 
+/* docs_anchor:sfcp_protocol_structs_decl:start */
 /*
  * Packet definition
  */
@@ -84,6 +91,7 @@ __PACKED_STRUCT sfcp_header_t {
  * C standard dictates that a fleixble array member cannot by the only element in a
  * struct and therefore we use uint8_t payload[1] to make the struct definition valid C
  */
+/* docs_anchor:sfcp_id_extension_payload_decl:start */
 __PACKED_STRUCT sfcp_id_extension_payload {
     __PACKED_UNION {
         __PACKED_STRUCT {
@@ -96,7 +104,9 @@ __PACKED_STRUCT sfcp_id_extension_payload {
         } id_extension_not_used;
     };
 };
+/* docs_anchor:sfcp_id_extension_payload_decl:end */
 
+/* docs_anchor:sfcp_packet_decl:start */
 __PACKED_STRUCT sfcp_packet_t {
     struct sfcp_header_t header;
     __PACKED_UNION {
@@ -113,6 +123,8 @@ __PACKED_STRUCT sfcp_packet_t {
         } error_reply;
     };
 };
+/* docs_anchor:sfcp_packet_decl:end */
+/* docs_anchor:sfcp_protocol_structs_decl:end */
 
 /*
  * Helper macros

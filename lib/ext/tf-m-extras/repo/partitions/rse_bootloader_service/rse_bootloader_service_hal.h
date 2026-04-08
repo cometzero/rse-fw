@@ -32,8 +32,12 @@ enum rse_bootloader_hal_error_t {
     _RSE_BOOTLOADER_HAL_ERROR_PAD = UINT32_MAX
 };
 
+/* docs_anchor:rse_bootloader_hal_get_initial_load_list_decl_docs:start */
 /**
  * \brief Get the list of image UUIDs to load at boot.
+ *
+ * \details The service calls this during partition initialization to obtain
+ *          the initial set of images that should be loaded automatically.
  *
  * \param[out] uuids Pointer to the UUID list provided by the HAL.
  * \param[out] uuid_amount Number of UUIDs in the list.
@@ -43,7 +47,9 @@ enum rse_bootloader_hal_error_t {
 enum rse_bootloader_hal_error_t
 rse_bootloader_hal_get_initial_load_list(const uuid_t **uuids,
                                          uint32_t *uuid_amount);
+/* docs_anchor:rse_bootloader_hal_get_initial_load_list_decl_docs:end */
 
+/* docs_anchor:rse_bootloader_hal_get_flash_parameters_decl_docs:start */
 /**
  * \brief Get flash parameters for the image identified by UUID.
  *
@@ -57,7 +63,9 @@ enum rse_bootloader_hal_error_t
 rse_bootloader_hal_get_flash_parameters(uuid_t uuid,
                                         uint32_t *offset,
                                         size_t *size);
+/* docs_anchor:rse_bootloader_hal_get_flash_parameters_decl_docs:end */
 
+/* docs_anchor:rse_bootloader_hal_pre_load_decl_docs:start */
 /**
  * \brief Pre-load hook for the image identified by UUID.
  *
@@ -67,9 +75,14 @@ rse_bootloader_hal_get_flash_parameters(uuid_t uuid,
  */
 enum rse_bootloader_hal_error_t
 rse_bootloader_hal_pre_load(uuid_t uuid);
+/* docs_anchor:rse_bootloader_hal_pre_load_decl_docs:end */
 
+/* docs_anchor:rse_bootloader_hal_post_load_decl_docs:start */
 /**
  * \brief Post-load hook for the image identified by UUID.
+ *
+ * \details This is called after the image has been loaded through either the
+ *          flash-backed or buffer-backed backend path.
  *
  * \param[in] uuid Image UUID.
  *
@@ -77,6 +90,7 @@ rse_bootloader_hal_pre_load(uuid_t uuid);
  */
 enum rse_bootloader_hal_error_t
 rse_bootloader_hal_post_load(uuid_t uuid);
+/* docs_anchor:rse_bootloader_hal_post_load_decl_docs:end */
 
 #ifdef __cplusplus
 }

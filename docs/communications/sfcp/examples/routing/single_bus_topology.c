@@ -9,6 +9,7 @@
 
 #include "../../headers/rse_comms_routing.h"
 
+/* docs_anchor:single_bus_topology_example_decl:start */
 rse_comms_routing_table_t rse_routing_tables[AMOUNT_OF_RSES] = {
     [0] = {0, 1, 1, 1},
     [1] = {1, 0, 1, 1},
@@ -41,3 +42,4 @@ link_id_t rse_comms_get_route(node_id_t node)
 
     return bmc_routing_table[node];
 }
+/* docs_anchor:single_bus_topology_example_decl:end */
