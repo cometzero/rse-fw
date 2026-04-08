@@ -60,7 +60,7 @@ void attest_token_decode_init(struct attest_token_decode_context *me)
  * Public function. See attest_token_decode.h
  */
 enum attest_token_err_t
-attest_token_decode_get_bstr(struct attest_token_decode_context *me,
+attest_token_decode_get_bstr(const struct attest_token_decode_context *me,
                              int32_t label,
                              struct q_useful_buf_c *claim)
 {
@@ -92,7 +92,7 @@ Done:
  * Public function. See attest_token_decode.h
  */
 enum attest_token_err_t
-attest_token_decode_get_tstr(struct attest_token_decode_context *me,
+attest_token_decode_get_tstr(const struct attest_token_decode_context *me,
                              int32_t label,
                              struct q_useful_buf_c *claim)
 {
@@ -124,7 +124,7 @@ Done:
  * Public function. See attest_token_decode.h
  */
 enum attest_token_err_t
-attest_token_decode_get_int(struct attest_token_decode_context *me,
+attest_token_decode_get_int(const struct attest_token_decode_context *me,
                             int32_t label,
                             int64_t *integer)
 {
@@ -172,7 +172,7 @@ Done:
  * Public function. See attest_token_decode.h
  */
 enum attest_token_err_t
-attest_token_decode_get_uint(struct attest_token_decode_context *me,
+attest_token_decode_get_uint(const struct attest_token_decode_context *me,
                              int32_t label,
                              uint64_t *integer)
 {
@@ -220,7 +220,7 @@ Done:
  * Public function. See attest_token_decode.h
  */
 enum attest_token_err_t
-attest_token_decode_get_payload(struct attest_token_decode_context *me,
+attest_token_decode_get_payload(const struct attest_token_decode_context *me,
                                 struct q_useful_buf_c *payload)
 {
     enum attest_token_err_t return_value;
@@ -248,7 +248,7 @@ Done:
  * Public function. See attest_token_decode.h
  */
 enum attest_token_err_t
-attest_token_decode_get_iat_simple(struct attest_token_decode_context *me,
+attest_token_decode_get_iat_simple(const struct attest_token_decode_context *me,
                                    struct attest_token_iat_simple_t *items)
 {
     struct qcbor_util_items_to_get_t  list[NUMBER_OF_ITEMS+1];

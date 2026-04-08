@@ -232,7 +232,7 @@ attest_token_decode_validate_token(struct attest_token_decode_context *me,
  * \return An error from \ref attest_token_err_t.
  */
 static enum attest_token_err_t
-attest_token_decode_get_error(struct attest_token_decode_context *me);
+attest_token_decode_get_error(const struct attest_token_decode_context *me);
 
 
 /**
@@ -252,7 +252,7 @@ attest_token_decode_get_error(struct attest_token_decode_context *me);
  * claims that have non-integer labels.
  */
 enum attest_token_err_t
-attest_token_decode_get_payload(struct attest_token_decode_context *me,
+attest_token_decode_get_payload(const struct attest_token_decode_context *me,
                                 struct q_useful_buf_c *payload);
 
 
@@ -326,7 +326,7 @@ struct attest_token_iat_simple_t {
  * not and whether the corresponding member in the structure is valid.
  */
 enum attest_token_err_t
-attest_token_decode_get_iat_simple(struct attest_token_decode_context *me,
+attest_token_decode_get_iat_simple(const struct attest_token_decode_context *me,
                                    struct attest_token_iat_simple_t *items);
 
 
@@ -342,7 +342,7 @@ attest_token_decode_get_iat_simple(struct attest_token_decode_context *me,
  * challenge.
  */
 static enum attest_token_err_t
-attest_token_decode_get_nonce(struct attest_token_decode_context *me,
+attest_token_decode_get_nonce(const struct attest_token_decode_context *me,
                               struct q_useful_buf_c *nonce);
 
 
@@ -357,7 +357,7 @@ attest_token_decode_get_nonce(struct attest_token_decode_context *me,
  * The boot seed is a byte string.
  */
 static enum attest_token_err_t
-attest_token_decode_get_boot_seed(struct attest_token_decode_context *me,
+attest_token_decode_get_boot_seed(const struct attest_token_decode_context *me,
                                   struct q_useful_buf_c *boot_seed);
 
 
@@ -372,7 +372,7 @@ attest_token_decode_get_boot_seed(struct attest_token_decode_context *me,
  * The instance id is a byte string.
  */
 static enum attest_token_err_t
-attest_token_decode_get_instance_id(struct attest_token_decode_context *me,
+attest_token_decode_get_instance_id(const struct attest_token_decode_context *me,
                                     struct q_useful_buf_c *instance_id);
 
 
@@ -389,7 +389,7 @@ attest_token_decode_get_instance_id(struct attest_token_decode_context *me,
  * pointer and length. It is NOT \c NULL terminated.
  */
 static enum attest_token_err_t
-attest_token_decode_get_cert_ref(struct attest_token_decode_context *me,
+attest_token_decode_get_cert_ref(const struct attest_token_decode_context *me,
                                 struct q_useful_buf_c *cert_ref);
 
 
@@ -405,7 +405,7 @@ attest_token_decode_get_cert_ref(struct attest_token_decode_context *me,
  * The implementation ID is a byte string.
  */
 static enum attest_token_err_t
-attest_token_decode_get_implementation_id(struct attest_token_decode_context*me,
+attest_token_decode_get_implementation_id(const struct attest_token_decode_context *me,
                                       struct q_useful_buf_c *implementation_id);
 
 
@@ -423,7 +423,7 @@ attest_token_decode_get_implementation_id(struct attest_token_decode_context*me,
  * pointer* and length. It is NOT \c NULL terminated.
  */
 static enum attest_token_err_t
-attest_token_decode_get_verif_serv(struct attest_token_decode_context *me,
+attest_token_decode_get_verif_serv(const struct attest_token_decode_context *me,
                                     struct q_useful_buf_c *verif_serv);
 
 
@@ -441,7 +441,7 @@ attest_token_decode_get_verif_serv(struct attest_token_decode_context *me,
  */
 static enum attest_token_err_t
 attest_token_decode_get_profile_definition(
-                                    struct attest_token_decode_context *me,
+                                    const struct attest_token_decode_context *me,
                                     struct q_useful_buf_c *profile_definition);
 
 
@@ -460,7 +460,7 @@ attest_token_decode_get_profile_definition(
  * Also called the caller ID.
  */
 static enum attest_token_err_t
-attest_token_decode_get_client_id(struct attest_token_decode_context *me,
+attest_token_decode_get_client_id(const struct attest_token_decode_context *me,
                                   int32_t *client_id);
 
 
@@ -478,7 +478,7 @@ attest_token_decode_get_client_id(struct attest_token_decode_context *me,
  */
 static enum attest_token_err_t
 attest_token_decode_get_security_lifecycle(
-    struct attest_token_decode_context *me,
+    const struct attest_token_decode_context *me,
     uint32_t *lifecycle);
 
 
@@ -592,7 +592,7 @@ attest_token_get_sw_component(struct attest_token_decode_context *me,
  * be set.
  */
 enum attest_token_err_t
-attest_token_decode_get_bstr(struct attest_token_decode_context *me,
+attest_token_decode_get_bstr(const struct attest_token_decode_context *me,
                              int32_t label,
                              struct q_useful_buf_c *claim);
 
@@ -627,7 +627,7 @@ attest_token_decode_get_bstr(struct attest_token_decode_context *me,
  * be set.
  */
 enum attest_token_err_t
-attest_token_decode_get_tstr(struct attest_token_decode_context *me,
+attest_token_decode_get_tstr(const struct attest_token_decode_context *me,
                              int32_t label,
                              struct q_useful_buf_c *claim);
 
@@ -670,7 +670,7 @@ attest_token_decode_get_tstr(struct attest_token_decode_context *me,
  * inside the \c attest_token_decode_context will be set.
  */
 enum attest_token_err_t
-attest_token_decode_get_int(struct attest_token_decode_context *me,
+attest_token_decode_get_int(const struct attest_token_decode_context *me,
                             int32_t label,
                             int64_t *claim);
 
@@ -711,7 +711,7 @@ attest_token_decode_get_int(struct attest_token_decode_context *me,
  *  inside the \c attest_token_decode_context will be set.
  */
 enum attest_token_err_t
-attest_token_decode_get_uint(struct attest_token_decode_context *me,
+attest_token_decode_get_uint(const struct attest_token_decode_context *me,
                              int32_t label,
                              uint64_t *claim);
 
@@ -724,14 +724,14 @@ attest_token_decode_get_uint(struct attest_token_decode_context *me,
  * ==================================================================== */
 
 static inline enum attest_token_err_t
-attest_token_decode_get_error(struct attest_token_decode_context *me)
+attest_token_decode_get_error(const struct attest_token_decode_context *me)
 {
     return me->last_error;
 }
 
 
 static inline enum attest_token_err_t
-attest_token_decode_get_nonce(struct attest_token_decode_context *me,
+attest_token_decode_get_nonce(const struct attest_token_decode_context *me,
                               struct q_useful_buf_c *nonce)
 {
     return attest_token_decode_get_bstr(me,
@@ -741,7 +741,7 @@ attest_token_decode_get_nonce(struct attest_token_decode_context *me,
 
 
 static inline enum attest_token_err_t
-attest_token_decode_get_instance_id(struct attest_token_decode_context *me,
+attest_token_decode_get_instance_id(const struct attest_token_decode_context *me,
                                     struct q_useful_buf_c *instance_id)
 {
     return attest_token_decode_get_bstr(me, IAT_INSTANCE_ID, instance_id);
@@ -749,7 +749,7 @@ attest_token_decode_get_instance_id(struct attest_token_decode_context *me,
 
 
 static inline enum attest_token_err_t
-attest_token_decode_get_boot_seed(struct attest_token_decode_context *me,
+attest_token_decode_get_boot_seed(const struct attest_token_decode_context *me,
                                   struct q_useful_buf_c *boot_seed)
 {
     return attest_token_decode_get_bstr(me,
@@ -759,7 +759,7 @@ attest_token_decode_get_boot_seed(struct attest_token_decode_context *me,
 
 
 static inline enum attest_token_err_t
-attest_token_decode_get_cert_ref(struct attest_token_decode_context *me,
+attest_token_decode_get_cert_ref(const struct attest_token_decode_context *me,
                                  struct q_useful_buf_c *cert_ref)
 {
     return attest_token_decode_get_tstr(me,
@@ -770,7 +770,7 @@ attest_token_decode_get_cert_ref(struct attest_token_decode_context *me,
 
 static inline enum attest_token_err_t
 attest_token_decode_get_implementation_id(
-                                       struct attest_token_decode_context *me,
+                                       const struct attest_token_decode_context *me,
                                        struct q_useful_buf_c*implementation_id)
 {
     return attest_token_decode_get_bstr(me,
@@ -780,7 +780,7 @@ attest_token_decode_get_implementation_id(
 
 
 static inline enum attest_token_err_t
-attest_token_decode_get_client_id(struct attest_token_decode_context *me,
+attest_token_decode_get_client_id(const struct attest_token_decode_context *me,
                                   int32_t *caller_id)
 {
     enum attest_token_err_t return_value;
@@ -805,7 +805,7 @@ Done:
 
 static inline enum attest_token_err_t
 attest_token_decode_get_security_lifecycle(
-                                 struct attest_token_decode_context *me,
+                                 const struct attest_token_decode_context *me,
                                  uint32_t *security_lifecycle)
 {
     enum attest_token_err_t return_value;
@@ -827,7 +827,7 @@ Done:
 
 static inline enum attest_token_err_t
 attest_token_decode_get_profile_definition(
-                                    struct attest_token_decode_context *me,
+                                    const struct attest_token_decode_context *me,
                                     struct q_useful_buf_c *profile_definition)
 {
     return attest_token_decode_get_tstr(me,
@@ -836,7 +836,7 @@ attest_token_decode_get_profile_definition(
 }
 
 static inline enum attest_token_err_t
-attest_token_decode_get_verif_serv(struct attest_token_decode_context*me,
+attest_token_decode_get_verif_serv(const struct attest_token_decode_context *me,
                                     struct q_useful_buf_c *verif_serv)
 {
     return attest_token_decode_get_tstr(me,
