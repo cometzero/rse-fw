@@ -50,6 +50,7 @@
 #ifdef RSE_HAS_CALIPTRA
 #include "caliptra_drv.h"
 #endif /* RSE_HAS_CALIPTRA */
+#include "psa/crypto.h"
 
 #define __CONCAT_(a, b) a##b
 #define _CONCAT(a, b)  __CONCAT_(a, b)

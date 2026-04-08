@@ -21,7 +21,7 @@ extern "C" {
 #define PSA_WANT_KEY_TYPE_AES                   1
 #define PSA_WANT_ALG_SHA_256                    1
 
-#if defined(CRYPTO_HW_ACCELERATOR) && defined(TF_PSA_CRYPTO_ACCELERATOR_CONFIG_FILE)
+#if defined(TF_PSA_CRYPTO_ACCELERATOR_CONFIG_FILE)
 #include TF_PSA_CRYPTO_ACCELERATOR_CONFIG_FILE
 #endif
 

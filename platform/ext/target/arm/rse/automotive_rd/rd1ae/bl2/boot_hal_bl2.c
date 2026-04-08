@@ -5,11 +5,11 @@
  *
  */
 
+#include <string.h>
 #include "atu_config.h"
 #include "atu_rse_lib.h"
 #include "boot_hal.h"
 #include "bootutil/bootutil_log.h"
-#include "crypto_hw.h"
 #include "device_definition.h"
 #include "fih.h"
 #include "fip_parser.h"
@@ -27,8 +27,7 @@
 #include "rse_expansion_regs.h"
 #include "tfm_plat_defs.h"
 #include "rse_sam_config.h"
-
-#include <string.h>
+#include "psa/crypto.h"
 
 #define MHU_SCP_AP_READY_SIGNAL_CHANNEL 0
 #define MHU_SCP_AP_READY_SIGNAL_PAYLOAD 0x1
@@ -112,6 +111,7 @@ int32_t boot_platform_post_init(void)
 {
     int32_t result;
     enum atu_error_t atu_err;
+    psa_status_t status;
 
     result = rse_sam_init(RSE_SAM_INIT_SETUP_HANDLERS_ONLY);
     if (result != 0) {
@@ -134,8 +134,8 @@ int32_t boot_platform_post_init(void)
         return result;
     }
 
-    result = crypto_hw_accelerator_init();
-    if (result) {
+    status = psa_crypto_init();
+    if (status != PSA_SUCCESS) {
         return 1;
     }
 

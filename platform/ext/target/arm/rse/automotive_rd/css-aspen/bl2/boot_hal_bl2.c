@@ -3,13 +3,13 @@
  * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  */
 
+#include <string.h>
 #include "atu_config.h"
 #include "atu_rse_lib.h"
 #include "bl2_image_id.h"
 #include "boot_hal.h"
 #include "tfm_plat_boot_measurement.h"
 #include "bootutil/bootutil_log.h"
-#include "crypto_hw.h"
 #include "device_definition.h"
 #include "fih.h"
 #include "fip_parser.h"
@@ -25,8 +25,7 @@
 #include "scmi_power_domain_ext.h"
 #include "tfm_boot_status.h"
 #include "tfm_plat_defs.h"
-
-#include <string.h>
+#include "psa/crypto.h"
 
 #define LBIST_WAIT_DELAY 12500000
 #define MBIST_WAIT_DELAY 10000000
@@ -184,6 +183,7 @@ int32_t boot_platform_post_init(void)
 {
     enum atu_error_t atu_err;
     int32_t result;
+    psa_status_t status;
 
     atu_err = atu_rse_drv_init(&ATU_LIB_S, &ATU_DEV_S, ATU_DOMAIN_SECURE,
                                atu_regions_static, atu_stat_count);
@@ -196,9 +196,9 @@ int32_t boot_platform_post_init(void)
         return result;
     }
 
-    result = crypto_hw_accelerator_init();
-    if (result) {
-        return result;
+    status = psa_crypto_init();
+    if (status != PSA_SUCCESS) {
+        return (int32_t)status;
     }
 
     (void)fih_delay_init();

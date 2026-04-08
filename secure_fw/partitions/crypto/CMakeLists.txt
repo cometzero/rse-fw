@@ -104,11 +104,6 @@ target_link_libraries(tfm_psa_rot_partition_crypto
         tfm_log_headers
 )
 
-target_compile_definitions(tfm_psa_rot_partition_crypto
-    PRIVATE
-        CRYPTO_HW_ACCELERATOR_CC3XX
-)
-
 ############################ Partition Defs ####################################
 
 target_link_libraries(tfm_partitions

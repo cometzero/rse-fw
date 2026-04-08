@@ -23,8 +23,6 @@
 #include "tfm_plat_crypto_nv_seed.h"
 #endif /* CRYPTO_NV_SEED */
 
-#include "crypto_hw.h"
-
 #include <string.h>
 #include "psa/framework_feature.h"
 #include "psa/service.h"

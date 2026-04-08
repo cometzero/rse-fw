@@ -118,17 +118,6 @@ config CONFIG_TFM_HYBRID_PLAT_SCHED_TYPE
     help
       Scheduling type can take one of the 4 values. see docs for further details
 
-######################### Cyrpto Hardware accelerator ##########################
-config CRYPTO_HW_ACCELERATOR_CC3XX
-    def_bool y
-    help
-        CryptoCell-3XX
-
-config CRYPTO_HW_ACCELERATOR_TYPE
-    string
-    default "cc3xx" if CRYPTO_HW_ACCELERATOR_CC3XX
-    default ""
-
 ################################# Platform default #############################
 
 config PLATFORM_DEFAULT_BL1
