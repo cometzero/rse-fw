@@ -31,6 +31,7 @@
 #include "rse_rom_config.h"
 #include "rse_persistent_data.h"
 #include "rse_otp_dev.h"
+#include "rse_soc_uid.h"
 #include "tfm_plat_shared_measurement_data.h"
 #include "cc3xx_drv.h"
 #include "tfm_utils.h"
@@ -901,6 +902,13 @@ int main(void)
         FIH_PANIC;
     }
     INFO("Starting TF-M BL1 main\n");
+
+    plat_err = rse_handle_soc_uid_generation_after_reset();
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        ERROR("BL1 main: SoC UID generation failed 0x%08x\r\n", plat_err);
+        rse_bl1_main_error_state(plat_err);
+        FIH_PANIC;
+    }
 
 #if defined(TEST_BL1_MAIN) && defined(PLATFORM_DEFAULT_BL1_TEST_EXECUTION)
     run_bl1_main_testsuite();

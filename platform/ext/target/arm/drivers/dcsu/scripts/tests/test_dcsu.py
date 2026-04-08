@@ -40,13 +40,6 @@ def test_initial_import_ready(backend, ctx, args):
     status = dcsu_command(backend, ctx, dcsu_rx_command.DCSU_RX_COMMAND_IMPORT_READY, args)
     return status == 0
 
-def test_generate_soc_uid(backend, ctx, args):
-    status = dcsu_command(backend, ctx, dcsu_tx_command.DCSU_TX_COMMAND_GENERATE_SOC_UNIQUE_ID, args)
-    if status != dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS:
-        return False
-    status = dcsu_command(backend, ctx, dcsu_tx_command.DCSU_TX_COMMAND_GENERATE_SOC_UNIQUE_ID, args)
-    return status == dcsu_tx_message_error.DCSU_TX_MSG_RESP_OTP_ALREADY_WRITTEN
-
 def test_write_soc_family_id(backend, ctx, args):
     setup_args(args, SOC_FAMILY_ID, None, 0x0)
     status = dcsu_command(backend, ctx, dcsu_tx_command.DCSU_TX_COMMAND_WRITE_SOC_FAMILY_ID, args)
@@ -217,10 +210,6 @@ tests_0001 = [
     ("Initial IMPORT_READY command", test_initial_import_ready)
 ]
 
-tests_0100 = [
-    ("Generate SoC unique ID", test_generate_soc_uid)
-]
-
 tests_0101 = [
     ("Write SoC family ID", test_write_soc_family_id)
 ]
@@ -266,7 +255,7 @@ tests_send_completion = [
 ]
 
 tests_defs = tests_0001 + \
-            tests_0100 + tests_0101 + tests_0102 + tests_0103 + tests_0104 + \
+            tests_0101 + tests_0102 + tests_0103 + tests_0104 + \
             tests_0200 + tests_send_completion + \
             tests_0201 + tests_send_completion + \
             tests_0202 + tests_send_completion

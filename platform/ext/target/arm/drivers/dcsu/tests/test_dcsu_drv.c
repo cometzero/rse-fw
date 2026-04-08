@@ -63,6 +63,23 @@ static void test_teardown(void)
     memset(rx_recv_buffer, 0, sizeof(rx_recv_buffer));
 }
 
+static uint32_t count_zero_bits_words(const uint32_t *buf, size_t word_count)
+{
+    uint32_t zero_count = 0;
+
+    for (size_t i = 0; i < word_count; i++) {
+        uint32_t val = buf[i];
+
+        for (size_t bit = 0; bit < 32; bit++) {
+            if ((val & (1UL << bit)) == 0) {
+                zero_count++;
+            }
+        }
+    }
+
+    return zero_count;
+}
+
 static void dcsu_drv_test_0001(struct test_result_t *ret)
 {
     TEST_ASSERT(dcsu_init(&DCSU_DEV_S, rx_recv_buffer, sizeof(rx_recv_buffer), NULL) ==
@@ -117,23 +134,23 @@ static enum lcm_error_t check_otp_area_correct(uint32_t offset, size_t len, uint
     return LCM_ERROR_NONE;
 }
 
-static void dcsu_drv_test_0100(struct test_result_t *ret)
+static void seed_dummy_soc_uid(void)
 {
-    bool correct_otp_val;
+    static const uint32_t dummy_soc_uid[] = {
+        0x44332211U, 0x88776655U, 0xCCBBAA99U
+    };
+    enum lcm_error_t lcm_err;
+    uint32_t zero_count;
 
-    /* Generate SoC Unique ID */
-    TEST_ASSERT(wait_run_command(DCSU_RX_COMMAND_GENERATE_SOC_UNIQUE_ID) == DCSU_ERROR_NONE,
-                "Failed to handle SoC UID command");
+    lcm_err = lcm_otp_write(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_SOC_ID->unique_id),
+                            sizeof(dummy_soc_uid), (uint8_t *)dummy_soc_uid);
+    assert(lcm_err == LCM_ERROR_NONE);
 
-    TEST_ASSERT(check_otp_area_correct(OTP_OFFSET(P_RSE_OTP_SOC_ID->unique_id),
-                                       sizeof(P_RSE_OTP_SOC_ID->unique_id), NULL,
-                                       &correct_otp_val) == LCM_ERROR_NONE,
-                "Failed to read SoC UID");
-    TEST_ASSERT(correct_otp_val, "SoC UID value incorrect");
+    zero_count = count_zero_bits_words(dummy_soc_uid, ARRAY_SIZE(dummy_soc_uid));
 
-    /* Second attempted write should succeed here but return failure to the host */
-    TEST_ASSERT(wait_run_command(DCSU_RX_COMMAND_GENERATE_SOC_UNIQUE_ID) == DCSU_ERROR_NONE,
-                "Failed to handle SoC UID command");
+    lcm_err = lcm_otp_write(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_SOC_ID->zero_count_unique_id),
+                            sizeof(zero_count), (uint8_t *)&zero_count);
+    assert(lcm_err == LCM_ERROR_NONE);
 }
 
 static void test_write_read_otp_field(struct test_result_t *ret, enum dcsu_rx_command write_command,
@@ -248,7 +265,6 @@ static void dcsu_drv_test_0204(struct test_result_t *ret)
 
 static struct test_t dcsu_drv_tests[] = {
     { &dcsu_drv_test_0001, "DCSU_DRV_TEST_0001", "Initial DCSU driver setup and wait for signal" },
-    { &dcsu_drv_test_0100, "DCSU_DRV_TEST_0100", "Process Generate SoC UID command" },
     { &dcsu_drv_test_0101, "DCSU_DRV_TEST_0101", "Process write SoC family ID command" },
     { &dcsu_drv_test_0102, "DCSU_DRV_TEST_0102", "Process write IEEE ECID command" },
     { &dcsu_drv_test_0103, "DCSU_DRV_TEST_0103",
@@ -270,15 +286,17 @@ void add_dcsu_drv_tests_to_testsuite(struct test_suite_t *p_ts, uint32_t ts_size
 
     assert(p_ts->list_size + num_tests <= ts_size);
 
-    /* The DCSU driver tests write to various regions in the OTP and therefore they cannot be
-     * run more than once (as they will fail to write to the OTP a second time). Check if the
-     * SoC UID has already been generated (is non-zero) and do not add the tests to the suite
-     * if so */
+    /* The DCSU tests write OTP and therefore must only be registered once. Seed a dummy SoC
+     * UID on the first run so the remaining DCSU write commands are accepted, then use the
+     * generated state as the persistent once-only marker on later BL1 entries.
+     */
     plat_err = rse_soc_uid_is_generated(&soc_uid_generated);
     assert(plat_err == TFM_PLAT_ERR_SUCCESS);
     if ((plat_err != TFM_PLAT_ERR_SUCCESS) || soc_uid_generated) {
         return;
     }
+
+    seed_dummy_soc_uid();
 
     memcpy(&(p_ts->test_list[p_ts->list_size]), dcsu_drv_tests, num_tests * sizeof(struct test_t));
     p_ts->list_size += num_tests;

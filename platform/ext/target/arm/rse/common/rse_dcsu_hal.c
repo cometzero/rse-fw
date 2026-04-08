@@ -180,8 +180,11 @@ enum dcsu_error_t dcsu_hal_generate_soc_unique_id(enum dcsu_rx_msg_response_t *r
         return DCSU_ERROR_INVALID_POINTER;
     }
 
-    err = rse_generate_soc_uid();
-    *response = rse_dcsu_hal_resp_mapping(err);
+    *response = DCSU_RX_MSG_RESP_NO_RESP;
+    err = rse_request_soc_uid_generation_after_reset();
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        *response = rse_dcsu_hal_resp_mapping(err);
+    }
 
     if (err == TFM_PLAT_ERR_SOC_UID_NOT_SUPPORTED) {
         return DCSU_ERROR_RX_MSG_INVALID_OTP_FIELD;

@@ -110,6 +110,11 @@ struct rse_persistent_data {
             uint32_t mac_tag[4];
             uint32_t cookie;
         } debug_request;
+        /*
+         * Cookie used to stage SoC UID generation across a reset into secure
+         * provisioning mode.
+         */
+        uint32_t soc_uid_generation_request_cookie;
         // FIXME: rse_provisioning_reply_t might not get resolved in BL2/runtime
         /* This stores ~200B of COD reply in SRAM instead of wasting BL1 DATA
          * region

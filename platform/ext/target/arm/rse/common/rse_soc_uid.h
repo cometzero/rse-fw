@@ -40,6 +40,39 @@ enum tfm_plat_err_t rse_soc_uid_is_generated(bool *generated);
  */
 enum tfm_plat_err_t rse_generate_soc_uid(void);
 
+/**
+ * \brief Stage SoC UID generation so it is performed after a reset in secure
+ *        provisioning mode.
+ *
+ * If the SoC UID is already generated or not supported, the corresponding
+ * status is returned immediately and no reset is requested. Otherwise a
+ * retained request flag is set and the platform is reset with secure
+ * provisioning enabled.
+ *
+ * \retval TFM_PLAT_ERR_SUCCESS Not expected to be returned because a reset is
+ *                              triggered after staging the request.
+ * \retval TFM_PLAT_ERR_SOC_UID_ALREADY_GENERATED The UID is already present.
+ * \retval TFM_PLAT_ERR_SOC_UID_NOT_SUPPORTED     UID generation is not
+ *                                                supported.
+ * \retval Other values                           An error occurred while
+ *                                                preparing the reset.
+ */
+enum tfm_plat_err_t rse_request_soc_uid_generation_after_reset(void);
+
+/**
+ * \brief Consume any retained SoC UID generation request from before the
+ *        current reset.
+ *
+ * If a request is pending, the retained request is cleared and SoC UID
+ * generation is performed. A stale request with an already-generated SoC UID
+ * is treated as success.
+ *
+ * \retval TFM_PLAT_ERR_SUCCESS No request was pending, or the pending request
+ *                              was handled successfully.
+ * \retval Other values         SoC UID generation failed.
+ */
+enum tfm_plat_err_t rse_handle_soc_uid_generation_after_reset(void);
+
 #ifdef __cplusplus
 }
 #endif
