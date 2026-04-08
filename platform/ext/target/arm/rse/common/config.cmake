@@ -66,6 +66,7 @@ set(RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION    OFF        CACHE BOOL       "Whe
 set(TFM_PARTITION_CRYPTO                ON         CACHE BOOL     "Enable Crypto partition")
 set(TFM_PARTITION_PROTECTED_STORAGE     OFF        CACHE BOOL     "Enable Protected Storage partition")
 set(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE OFF     CACHE BOOL     "Enable Internal Trusted Storage partition")
+set(PS_CRYPTO_KEY_DERIVATION_ALG        PSA_ALG_SP800_108_COUNTER_CMAC CACHE STRING   "PSA key-derivation algorithm for Protected Storage")
 set(TFM_PARTITION_PLATFORM              ON         CACHE BOOL     "Enable Platform partition")
 set(TFM_PARTITION_SCMI_COMMS            OFF        CACHE BOOL     "Enable SCMI Comms partition")
 

@@ -169,7 +169,7 @@
 #define FWU_HOST_IMAGE_BASE_S            (HOST_ACCESS_BASE_S + 0 * HOST_IMAGE_MAX_SIZE) /* Region to allow writing new RSE FW images */
 
 #ifdef TFM_PARTITION_PROTECTED_STORAGE
-#define HOST_ACCESS_PS_BASE_S            (HOST_ACCESS_BASE_S + 3 * HOST_IMAGE_MAX_SIZE) /* Region into which to map Protected Storage */
+#define HOST_ACCESS_PS_BASE_S            (HOST_ACCESS_BASE_S + 6 * HOST_IMAGE_MAX_SIZE) /* Region into which to map Protected Storage */
 #define HOST_ACCESS_PS_BASE_OFFSET       (HOST_ACCESS_PS_BASE_S - HOST_ACCESS_BASE_S)
 #endif /* TFM_PARTITION_PROTECTED_STORAGE */
 
