@@ -292,6 +292,13 @@ create_provisioning_code_target(combined
     "RSE_COMBINED_PROVISIONING_BUNDLES" # additional macros
 )
 
+create_provisioning_code_target(tp_mode
+    provisioning_code # cmake target
+    do_provision # entrypoint
+    "./tp_mode_provisioning_code.c" # sources
+    "" # additional macros
+)
+
 if (RSE_NON_ENDORSED_DM_PROVISIONING OR RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING)
     set(PLAIN_DATA_HANDLER_SOURCES
             ./plain_data_handler_provisioning_code.c
@@ -590,3 +597,54 @@ if (RSE_NON_ENDORSED_DM_PROVISIONING OR RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING
         "" # No additional dependencies
     )
 endif()
+
+set(TP_MODE_BUNDLE_FILE_NAME
+    ${CMAKE_BINARY_DIR}/bin/provisioning/tp_mode_provisioning_message.bin)
+
+add_custom_target(tp_mode_provisioning_message
+    ALL
+    SOURCES ${TP_MODE_BUNDLE_FILE_NAME}
+)
+
+set(TP_MODE_BUNDLE_DEPENDENCIES
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../scripts/create_tp_mode_provisioning_bundle.py
+    provisioning_tooling_message_config
+    ${CMAKE_CURRENT_BINARY_DIR}/config/message_config.pickle
+    tp_mode_provisioning_code
+    ${CMAKE_CURRENT_BINARY_DIR}/bin/tp_mode_provisioning_code.axf
+    ${CMAKE_BINARY_DIR}/bin/keys/kprov_cm.bin
+)
+
+if (RSE_SYMMETRIC_PROVISIONING)
+    set(TP_MODE_BUNDLE_SCRIPT_ARGS
+        --sign_and_encrypt_key=${CMAKE_BINARY_DIR}/bin/keys/kprov_cm.bin
+        --sign_and_encrypt_alg=${RSE_PROVISIONING_SIGN_ALG}
+    )
+else()
+    list(APPEND TP_MODE_BUNDLE_DEPENDENCIES ${RSE_CM_PROVISIONING_SIGNING_KEY})
+    set(TP_MODE_BUNDLE_SCRIPT_ARGS
+        --sign_key=${RSE_CM_PROVISIONING_SIGNING_KEY}
+        --sign_alg=${RSE_PROVISIONING_SIGN_ALG}
+        --sign_hash_alg=${RSE_PROVISIONING_HASH_ALG}
+        --encrypt_key=${CMAKE_BINARY_DIR}/bin/keys/kprov_cm.bin
+        --encrypt_alg=${RSE_PROVISIONING_ENCRYPTION_ALG}
+    )
+endif()
+
+add_custom_command(OUTPUT ${TP_MODE_BUNDLE_FILE_NAME}
+    DEPENDS ${TP_MODE_BUNDLE_DEPENDENCIES}
+    COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${CMAKE_SOURCE_DIR}/tools/modules
+        ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../scripts/create_tp_mode_provisioning_bundle.py
+        --provisioning_message_config=${CMAKE_CURRENT_BINARY_DIR}/config/message_config.pickle
+        --provisioning_code_elf=${CMAKE_CURRENT_BINARY_DIR}/bin/tp_mode_provisioning_code.axf
+        --bundle_output_file ${TP_MODE_BUNDLE_FILE_NAME}
+        --tp_mode=RSE_PROVISIONING_AUTH_MSG_REQUIRES_TP_MODE_${RSE_TP_MODE}
+        --sp_mode RSE_PROVISIONING_AUTH_MSG_REQUIRES_SP_MODE_DISABLED
+        --valid_lcs=RSE_PROVISIONING_AUTH_MSG_VALID_IN_CM_LCS
+        --version=${RSE_TP_MODE_BLOB_VERSION}
+        --signature_config=RSE_PROVISIONING_AUTH_MSG_SIGNATURE_${RSE_PROVISIONING_CM_SIGNATURE_CONFIG}
+        --encrypt_code_and_data=RSE_PROVISIONING_AUTH_MSG_CODE_DATA_DECRYPTION_NONE
+        --encrypt_secret_values=RSE_PROVISIONING_AUTH_MSG_SECRET_VALUES_DECRYPTION_BY_MESSAGE
+        ${TP_MODE_BUNDLE_SCRIPT_ARGS}
+)

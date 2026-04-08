@@ -193,6 +193,7 @@ set(TFM_PARTITION_RUNTIME_PROVISIONING         OFF        CACHE BOOL "Whether to
 
 set(RSE_CM_BLOB_VERSION                        0          CACHE STRING "Version of CM blob")
 set(RSE_DM_BLOB_VERSION                        0          CACHE STRING "Version of DM blob")
+set(RSE_TP_MODE_BLOB_VERSION                   0          CACHE STRING "Version of TP mode blob")
 
 set(RSE_OTP_CM_POLICIES_FEATURE_CONTROL_BITS   0          CACHE STRING "Feature control bitfield of cm_policies")
 
