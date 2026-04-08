@@ -738,8 +738,17 @@ enum dcsu_error_t dcsu_respond_to_rx_command(struct dcsu_dev_t *dev,
     enum dcsu_error_t err;
 
     err = dcsu_poll_for_rx_command(dev, command);
-    if (err != DCSU_ERROR_NONE) {
+    if (err != DCSU_ERROR_NONE && err != DCSU_ERROR_POLL_NO_COMMAND_PENDING) {
         return err;
+    }
+
+    /*
+     * Reset-mediated deferred responses can outlive the original RX interrupt
+     * state. If the command is no longer pending, still publish the response
+     * word so the host polling DIAG_RX_COMMAND can observe completion.
+     */
+    if (err == DCSU_ERROR_NONE) {
+        dcsu_clear_pending_rx_interrupt(dev);
     }
 
     return rx_return_send(dev, response);
