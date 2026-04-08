@@ -13,6 +13,7 @@ COMPANION_SCRIPT="sleep 5; python3 ${SOURCE_DIR}/platform/ext/target/arm/drivers
                   --iris_dcsu_component_string socket0.css0.sysctrl.dcsu \
                   --iris_port ${IRIS_PORT}"
 
-env IRIS=1 \
+env -u CLEAN \
+    IRIS=1 \
     IRIS_PORT=${IRIS_PORT} \
     COMPANION_SCRIPT="${COMPANION_SCRIPT}" ${SOURCE_DIR}/scripts/run.sh "$@"

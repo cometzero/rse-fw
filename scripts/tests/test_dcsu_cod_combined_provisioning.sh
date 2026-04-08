@@ -37,7 +37,8 @@ run_provisioning_flow() {
                           ${BUILD_DIR} && \
                       sleep 10 # Allow provisioning to complete"
 
-    env LOG_DIR="${run_log_dir}" \
+    env -u CLEAN \
+        LOG_DIR="${run_log_dir}" \
         OTP_FILE="${OTP_FILE}" \
         IRIS=1 \
         IRIS_PORT="${iris_port}" \
@@ -97,7 +98,8 @@ run_personalized_image() {
 
     run_log_dir=$(mktemp -d)
 
-    env LOG_DIR="${run_log_dir}" \
+    env -u CLEAN \
+        LOG_DIR="${run_log_dir}" \
         OTP_FILE="${OTP_FILE}" \
         NO_PROVISIONING_PRELOAD=1 \
         ${SOURCE_DIR}/scripts/run.sh "$@"

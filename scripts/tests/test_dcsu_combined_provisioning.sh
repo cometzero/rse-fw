@@ -17,6 +17,7 @@ COMPANION_SCRIPT="python3 -m venv ${BUILD_DIR}/venv && source ${BUILD_DIR}/venv/
                   ${SOURCE_DIR}/platform/ext/target/arm/drivers/dcsu/scripts/comb.yaml \
                   ${BUILD_DIR}"
 
-env IRIS=1 \
+env -u CLEAN \
+    IRIS=1 \
     IRIS_PORT=${IRIS_PORT} \
     COMPANION_SCRIPT="${COMPANION_SCRIPT}" ${SOURCE_DIR}/scripts/run.sh "$@"
