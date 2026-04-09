@@ -58,6 +58,10 @@ void tfm_its_test_common_001(struct test_result_t *ret)
 
     /* Check the asset data. */
     status = psa_its_get(uid_2, 0, sizeof(read_data_2), read_data_2, &read_data_length);
+    if (status != PSA_SUCCESS) {
+        TEST_FAIL("Get should not fail with valid UID.");
+        return;
+    }
     if (read_data_length != sizeof(write_data_2)) {
         TEST_FAIL("Wrong asset size is returned.");
         return;
