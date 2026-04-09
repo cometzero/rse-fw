@@ -97,6 +97,7 @@ provisioning_comms_receive_command_non_blocking(enum tx_response_type_handled *t
         case DCSU_RX_COMMAND_SET_PS_FC:
         case DCSU_RX_COMMAND_SET_FEATURE_CTRL:
         case DCSU_RX_COMMAND_SET_SE_DEV:
+        case DCSU_RX_COMMAND_SET_SB_TRUSTED:
             *rx_command_type = RX_COMMAND_TYPE_HANDLED_SINGLE_CMD_REQUIRES_RESET;
             break;
         default:

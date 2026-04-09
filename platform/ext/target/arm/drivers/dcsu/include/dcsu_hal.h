@@ -104,6 +104,17 @@ enum dcsu_error_t dcsu_hal_get_field_size(enum dcsu_otp_field_t field, uint32_t 
 enum dcsu_error_t dcsu_hal_generate_soc_unique_id(enum dcsu_rx_msg_response_t *response);
 
 /**
+ * \brief This function applies the platform-specific SET_SB_TRUSTED command
+ *
+ * \param[out] response     The response to send via the DCSU command status
+ *                          DCSU_RX_MSG_RESP_SUCCESS      Operation succeeded
+ *                          DCSU_RX_MSG_RESP_WRITE_ERROR  OTP write/read error
+ *
+ * \retval DCSU_ERROR_NONE                The operation has succeeded.
+ */
+enum dcsu_error_t dcsu_hal_set_sb_trusted(enum dcsu_rx_msg_response_t *response);
+
+/**
  * \brief This function reads the Chip Output Data (COD) from OTP
  *
  * \note  Internally the COD structure can be kept into a cached area in persistent

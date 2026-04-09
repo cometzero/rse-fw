@@ -49,6 +49,7 @@ static inline const char *dcsu_rx_cmd_name(enum dcsu_rx_command cmd)
         X(SET_PS_FC);
         X(SET_FEATURE_CTRL);
         X(SET_SE_DEV);
+        X(SET_SB_TRUSTED);
     default:
         return "INVALID_COMMAND";
     }
@@ -97,6 +98,7 @@ static inline const char *dcsu_rx_rsp_name(enum dcsu_rx_msg_response_t rsp)
         X(RANGE_NOT_INITIALIZED);
         X(INVALID_CONTROL_PARAMETER);
         X(INVALID_CONTROL_NUMBER);
+        X(WRITE_ERROR);
         X(GENERIC_ERROR);
         X(INVALID_COMMAND);
     default:
@@ -621,6 +623,13 @@ static enum dcsu_error_t rx_set_feature_ctrl(struct dcsu_dev_t *dev,
     return DCSU_ERROR_NONE;
 }
 
+static enum dcsu_error_t rx_set_sb_trusted(struct dcsu_dev_t *dev,
+                                           enum dcsu_rx_msg_response_t *msg_resp)
+{
+    (void)dev;
+    return dcsu_hal_set_sb_trusted(msg_resp);
+}
+
 enum dcsu_error_t dcsu_handle_rx_command(struct dcsu_dev_t *dev, enum dcsu_rx_command *command)
 {
     enum dcsu_error_t err;
@@ -694,6 +703,9 @@ enum dcsu_error_t dcsu_handle_rx_command(struct dcsu_dev_t *dev, enum dcsu_rx_co
         break;
     case DCSU_RX_COMMAND_SET_SE_DEV:
         err = rx_set_se_dev_control(dev, &msg_resp);
+        break;
+    case DCSU_RX_COMMAND_SET_SB_TRUSTED:
+        err = rx_set_sb_trusted(dev, &msg_resp);
         break;
     default:
         err = DCSU_ERROR_NONE;

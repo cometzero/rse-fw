@@ -15,6 +15,8 @@
 extern "C" {
 #endif
 
+#define RSE_SECURE_BOOT_PROPERTIES_SBE_ENABLE_MASK (1U << 0)
+
 /**
  * \brief Checks whether the RSE is in a secure state.
  *

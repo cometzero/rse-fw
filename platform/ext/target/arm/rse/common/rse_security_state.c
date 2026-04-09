@@ -13,8 +13,6 @@
 #include "rse_debug_config.h"
 #include "rse_otp_dev.h"
 
-#define RSE_SECURE_BOOT_PROPERTIES_SBE_ENABLE_MASK (1U << 0)
-
 static bool software_insecure_state;
 
 enum tfm_plat_err_t rse_should_use_test_rotpks(bool *use_test_rotpks)

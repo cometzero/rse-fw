@@ -39,6 +39,7 @@ class dcsu_tx_command(Enum):
     DCSU_TX_COMMAND_SET_SE_DEV = 0x10
     DCSU_TX_COMMAND_SET_PS_FC = 0x11
     DCSU_TX_COMMAND_SET_FEATURE_CTRL = 0x12
+    DCSU_TX_COMMAND_SET_SB_TRUSTED = 0x13
 
 class dcsu_rx_command(Enum):
     DCSU_RX_COMMAND_IMPORT_READY = 0x1
@@ -64,6 +65,7 @@ class dcsu_tx_message_error(Enum):
     DCSU_TX_MSG_RESP_RANGE_NOT_INITIALIZED = 0xD
     DCSU_TX_MSG_RESP_INVALID_CONTROL_PARAMETER = 0x13
     DCSU_TX_MSG_RESP_INVALID_CONTROL_NUMBER = 0x14
+    DCSU_TX_MSG_RESP_WRITE_ERROR = 0x15
     DCSU_TX_MSG_RESP_GENERIC_ERROR = 0xFE
     DCSU_TX_MSG_RESP_INVALID_COMMAND = 0xFF
 
@@ -422,6 +424,11 @@ def dcsu_tx_command_set_feature_control(backend, ctx, args: argparse.Namespace):
 
     return res, None
 
+def dcsu_tx_command_set_sb_trusted(backend, ctx, args: argparse.Namespace):
+    res = tx_command_send(backend, ctx, dcsu_tx_command.DCSU_TX_COMMAND_SET_SB_TRUSTED)
+
+    return res, None
+
 def dcsu_command(backend, ctx, command, args: argparse.Namespace):
 
     dcsu_command_handlers = {
@@ -446,6 +453,7 @@ def dcsu_command(backend, ctx, command, args: argparse.Namespace):
         dcsu_tx_command.DCSU_TX_COMMAND_SET_SE_DEV: dcsu_tx_command_set_se_dev,
         dcsu_tx_command.DCSU_TX_COMMAND_SET_PS_FC: dcsu_tx_command_set_ps_fc,
         dcsu_tx_command.DCSU_TX_COMMAND_SET_FEATURE_CTRL: dcsu_tx_command_set_feature_control,
+        dcsu_tx_command.DCSU_TX_COMMAND_SET_SB_TRUSTED: dcsu_tx_command_set_sb_trusted,
     }
     return dcsu_command_handlers[command](backend, ctx, args)
 
@@ -554,6 +562,10 @@ of product specific feature controls (default, product-specific policy mode, loc
     "DCSU_TX_COMMAND_SET_FEATURE_CTRL": """
 The DCSU_TX_COMMAND_SET_FEATURE_CTRL command sets the FEATURE_CONTROL OTP field and the related
 DCU bits.
+""",
+    "DCSU_TX_COMMAND_SET_SB_TRUSTED": """
+The DCSU_TX_COMMAND_SET_SB_TRUSTED command sets the secure boot enable bit in the
+SECURE_BOOT_PROPERTIES OTP field.
 """,
 }
 if __name__ == "__main__":

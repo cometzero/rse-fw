@@ -11,6 +11,7 @@
 #include "rse_otp_config.h"
 #include "rse_otp_dev.h"
 #include "rse_persistent_data.h"
+#include "rse_security_state.h"
 #include "rse_soc_uid.h"
 #include "rse_zero_count.h"
 #include "tfm_utils.h"
@@ -45,6 +46,10 @@ static inline enum dcsu_rx_msg_response_t rse_dcsu_hal_resp_mapping(uint32_t err
         return DCSU_RX_MSG_RESP_GENERIC_ERROR;
     }
 }
+
+static enum dcsu_error_t __dcsu_hal_read_write_otp(uint32_t otp_field_read_offset, uint32_t *data,
+                                                   size_t data_size, bool write,
+                                                   enum dcsu_rx_msg_response_t *response);
 
 enum dcsu_error_t dcsu_hal_get_field_offset(enum dcsu_otp_field_t field, uint32_t *offset)
 {
@@ -191,6 +196,62 @@ enum dcsu_error_t dcsu_hal_generate_soc_unique_id(enum dcsu_rx_msg_response_t *r
     } else {
         return DCSU_ERROR_NONE;
     }
+}
+
+enum dcsu_error_t dcsu_hal_set_sb_trusted(enum dcsu_rx_msg_response_t *response)
+{
+#ifdef RSE_OTP_HAS_SECURE_BOOT_PROPERTIES
+    enum dcsu_error_t err;
+    enum tfm_plat_err_t plat_err;
+    bool soc_uid_generated;
+    uint32_t secure_boot_properties = 0;
+    const uint32_t field_offset = OTP_OFFSET(P_RSE_OTP_HEADER->secure_boot_properties);
+
+    if (response == NULL) {
+        return DCSU_ERROR_INVALID_POINTER;
+    }
+
+    /* DCSU can't write to OTP until SoC Unique ID generated */
+    plat_err = rse_soc_uid_is_generated(&soc_uid_generated);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        *response = DCSU_RX_MSG_RESP_INVALID_COMMAND;
+        return DCSU_ERROR_RX_MSG_INVALID_OTP_FIELD;
+    }
+
+    if (!soc_uid_generated) {
+        *response = DCSU_RX_MSG_RESP_GENERATE_SOC_UNIQUE_ID_NI;
+        return DCSU_ERROR_NONE;
+    }
+
+    err = __dcsu_hal_read_write_otp(field_offset, &secure_boot_properties,
+                                    sizeof(secure_boot_properties), false, response);
+    if (err != DCSU_ERROR_NONE) {
+        *response = DCSU_RX_MSG_RESP_WRITE_ERROR;
+        return DCSU_ERROR_NONE;
+    }
+
+    if ((secure_boot_properties & RSE_SECURE_BOOT_PROPERTIES_SBE_ENABLE_MASK) != 0U) {
+        *response = DCSU_RX_MSG_RESP_SUCCESS;
+        return DCSU_ERROR_NONE;
+    }
+
+    secure_boot_properties |= RSE_SECURE_BOOT_PROPERTIES_SBE_ENABLE_MASK;
+
+    err = __dcsu_hal_read_write_otp(field_offset, &secure_boot_properties,
+                                    sizeof(secure_boot_properties), true, response);
+    if ((err != DCSU_ERROR_NONE) || (*response != DCSU_RX_MSG_RESP_SUCCESS)) {
+        *response = DCSU_RX_MSG_RESP_WRITE_ERROR;
+    }
+
+    return DCSU_ERROR_NONE;
+#else
+    if (response == NULL) {
+        return DCSU_ERROR_INVALID_POINTER;
+    }
+
+    *response = DCSU_RX_MSG_RESP_WRITE_ERROR;
+    return DCSU_ERROR_NONE;
+#endif /* RSE_OTP_HAS_SECURE_BOOT_PROPERTIES */
 }
 
 enum dcsu_error_t dcsu_hal_read_cod_data(uint32_t cod_offset, uint32_t read_size,
