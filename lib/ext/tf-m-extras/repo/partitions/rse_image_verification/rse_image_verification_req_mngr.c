@@ -15,7 +15,7 @@
 #include "public_key_encoding_helper.h"
 #include "rse_image_verification_defs.h"
 #include "tfm_plat_nv_counters.h"
-#include "tfm_log_unpriv.h"
+#include "tfm_log.h"
 #include <psa/crypto.h>
 #include <psa/service.h>
 
@@ -937,7 +937,7 @@ psa_status_t tfm_rse_image_verification_service_sfn(const psa_msg_t *msg)
  */
 psa_status_t tfm_rse_image_verification_init(void)
 {
-    INFO_UNPRIV("RSE Image Verification Partition initialized\n");
+    INFO("RSE Image Verification Partition initialized\n");
 
     return PSA_SUCCESS;
 }

@@ -9,7 +9,7 @@
 #include "rse_bootloader_service_defs.h"
 #include "rse_bootloader_service_hal.h"
 #include "rse_bootloader_service_backend.h"
-#include "tfm_log_unpriv.h"
+#include "tfm_log.h"
 #include "tfm_utils.h"
 
 #include "psa/service.h"
@@ -36,13 +36,13 @@ load_single_image(const uuid_t *uuid, struct rse_boot_measurement_t *boot_measur
 
     hal_err = rse_bootloader_hal_pre_load(*uuid);
     if (hal_err != RSE_BOOTLOADER_HAL_ERROR_SUCCESS) {
-        ERROR_UNPRIV("[RBS] Pre-load failed: %x\n", hal_err);
+        ERROR("[RBS] Pre-load failed: %x\n", hal_err);
         return RSE_BOOTLOADER_ERROR_PRE_LOAD_HOOK_FAILED;
     }
 
     hal_err = rse_bootloader_hal_get_flash_parameters(*uuid, &flash_offset, &flash_size);
     if (hal_err != RSE_BOOTLOADER_HAL_ERROR_SUCCESS) {
-        ERROR_UNPRIV("[RBS] Get flash parameters failed: %x\n", hal_err);
+        ERROR("[RBS] Get flash parameters failed: %x\n", hal_err);
         return RSE_BOOTLOADER_ERROR_GET_FLASH_PARAMS_FAILED;
     }
 
@@ -50,13 +50,13 @@ load_single_image(const uuid_t *uuid, struct rse_boot_measurement_t *boot_measur
                                                     boot_measurement, boot_measurement_len,
                                                     boot_measurement_size);
     if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
-        ERROR_UNPRIV("[RBS] Backend load failed: %x\n", backend_err);
+        ERROR("[RBS] Backend load failed: %x\n", backend_err);
         return RSE_BOOTLOADER_ERROR_IMAGE_LOAD_FAILED;
     }
 
     hal_err = rse_bootloader_hal_post_load(*uuid);
     if (hal_err != RSE_BOOTLOADER_HAL_ERROR_SUCCESS) {
-        ERROR_UNPRIV("[RBS] Post-load failed: %x\n", hal_err);
+        ERROR("[RBS] Post-load failed: %x\n", hal_err);
         return RSE_BOOTLOADER_ERROR_POST_LOAD_HOOK_FAILED;
     }
 
@@ -141,16 +141,16 @@ psa_status_t tfm_rse_bootloader_service_init(void)
     uint32_t load_list_size;
     uint32_t boot_measurement_size;
 
-    INFO_UNPRIV("[RBS] Initialising RBS\n");
+    INFO("[RBS] Initialising RBS\n");
 
     hal_err = rse_bootloader_hal_get_initial_load_list(&initial_load_list, &load_list_size);
     if (hal_err != RSE_BOOTLOADER_HAL_ERROR_SUCCESS) {
-        ERROR_UNPRIV("[RBS] Error getting initial load list: %x\n", hal_err);
+        ERROR("[RBS] Error getting initial load list: %x\n", hal_err);
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
     if (load_list_size > 0) {
-        INFO_UNPRIV("[RBS] Number of images to load: %d\n", load_list_size);
+        INFO("[RBS] Number of images to load: %d\n", load_list_size);
     }
 
     for (size_t i = 0; i < load_list_size; i++) {
@@ -159,7 +159,7 @@ psa_status_t tfm_rse_bootloader_service_init(void)
         initialise_boot_measurement(initial_load_boot_measurement,
                                     ARRAY_SIZE(initial_load_boot_measurement));
 
-        INFO_UNPRIV("[RBS] Loading image %d...\n", i);
+        INFO("[RBS] Loading image %d...\n", i);
 
         bootloader_err = load_single_image(load_image_uuid, initial_load_boot_measurement,
                                            sizeof(initial_load_boot_measurement),
@@ -168,10 +168,10 @@ psa_status_t tfm_rse_bootloader_service_init(void)
             return PSA_ERROR_GENERIC_ERROR;
         }
 
-        INFO_UNPRIV("[RBS] Successfully loaded image %d\n", i);
+        INFO("[RBS] Successfully loaded image %d\n", i);
     }
 
-    INFO_UNPRIV("[RBS] Initialization complete\n");
+    INFO("[RBS] Initialization complete\n");
 
     return PSA_SUCCESS;
 }

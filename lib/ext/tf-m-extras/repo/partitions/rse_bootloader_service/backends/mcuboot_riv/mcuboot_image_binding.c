@@ -10,7 +10,7 @@
 #include "mcuboot_defs.h"
 #include "uuid.h"
 #include "rse_binding.h"
-#include "tfm_log_unpriv.h"
+#include "tfm_log.h"
 
 #ifndef RBS_MCUBOOT_IMAGE_BINDING_NUMBER_IMAGES
 #define RBS_MCUBOOT_IMAGE_BINDING_NUMBER_IMAGES (4)
@@ -38,7 +38,7 @@ mcuboot_riv_image_binding_pre_load(uuid_t uuid, ARM_DRIVER_FLASH *driver, uint32
 
     rc = rse_read_binding_data(uuid, &flash_area, image_header);
     if (rc != 0) {
-        VERBOSE_UNPRIV("Unable to read binding data for image\n");
+        VERBOSE("Unable to read binding data for image\n");
         return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_BINDING_FAILED;
     }
 
@@ -63,13 +63,13 @@ enum rse_bootloader_backend_error_t mcuboot_riv_image_binding_post_ramload_verif
 
     FIH_CALL(rse_verify_binding, fih_rc, uuid, image_header);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        VERBOSE_UNPRIV("Binding verification failed for image\n");
+        VERBOSE("Binding verification failed for image\n");
         return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_BINDING_FAILED;
     }
 
     FIH_CALL(rse_enforce_rollback, fih_rc, uuid, nv_counter_idx);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        VERBOSE_UNPRIV("Binding rollback enforcement failed\n");
+        VERBOSE("Binding rollback enforcement failed\n");
         return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_BINDING_FAILED;
     }
 
@@ -101,13 +101,13 @@ mcuboot_riv_image_binding_post_ramload_decrypt(uuid_t uuid, uint32_t nv_counter_
 
     FIH_CALL(boot_enc_decrypt_and_auth_in_sram, fih_rc, uuid, image_header);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        VERBOSE_UNPRIV("Binding decrypt and auth failed\n");
+        VERBOSE("Binding decrypt and auth failed\n");
         return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_BINDING_FAILED;
     }
 
     FIH_CALL(rse_enforce_rollback, fih_rc, uuid, nv_counter_idx);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        VERBOSE_UNPRIV("Binding rollback enforcement failed\n");
+        VERBOSE("Binding rollback enforcement failed\n");
         return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_BINDING_FAILED;
     }
 
@@ -139,7 +139,7 @@ mcuboot_riv_image_binding_post_validation(uuid_t uuid, ARM_DRIVER_FLASH *driver,
     /* No tag present - bind the image */
     ret = rse_do_binding(uuid, &flash_area, image_header);
     if (ret != 0) {
-        VERBOSE_UNPRIV("Binding image failed\n");
+        VERBOSE("Binding image failed\n");
         return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_BINDING_FAILED;
     }
 

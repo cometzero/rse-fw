@@ -9,7 +9,7 @@
 #include <assert.h>
 #include <string.h>
 
-#include "tfm_log_unpriv.h"
+#include "tfm_log.h"
 #include "tfm_utils.h"
 #include "rse_bootloader_service_backend.h"
 #include "rse_image_verification_api.h"
@@ -281,7 +281,7 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
     ret = mcuboot_riv_backend_tlv_iter_begin(&tlv_iter, (const struct image_header *)image,
                                              IMAGE_TLV_ANY, false);
     if (ret != 0) {
-        VERBOSE_UNPRIV("[RBS] TLV iteration failed\n");
+        VERBOSE("[RBS] TLV iteration failed\n");
         return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
     }
 
@@ -297,7 +297,7 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
 
         ret = mcuboot_riv_backend_tlv_iter_next(&tlv_iter, &offset, &length, &type);
         if (ret < 0) {
-            VERBOSE_UNPRIV("[RBS] TLV get next TLV failed\n");
+            VERBOSE("[RBS] TLV get next TLV failed\n");
             return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
         } else if (ret > 0) {
             break; /* No further TLVs to process */
@@ -306,7 +306,7 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
         switch (type) {
         case IMAGE_TLV_SEC_CNT:
             if (found_cntr) {
-                VERBOSE_UNPRIV("[RBS] Invalid additional security counter\n");
+                VERBOSE("[RBS] Invalid additional security counter\n");
                 return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
             }
 
@@ -320,12 +320,12 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
             size_t root_key_idx;
 
             if (found_key_id) {
-                VERBOSE_UNPRIV("[RBS] Invalid additional Key ID\n");
+                VERBOSE("[RBS] Invalid additional Key ID\n");
                 return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
             }
 
             if (length != sizeof(chain->root_key_id)) {
-                VERBOSE_UNPRIV("[RBS] Invalid Key ID TLV\n");
+                VERBOSE("[RBS] Invalid Key ID TLV\n");
                 return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
             }
 
@@ -333,7 +333,7 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
             /* Find key in array to determine signing policy */
             root_key_idx = find_root_key_idx_by_id(image_config, chain->root_key_id);
             if (root_key_idx == -1) {
-                VERBOSE_UNPRIV("[RBS] Found Key ID TLV but key unknown\n");
+                VERBOSE("[RBS] Found Key ID TLV but key unknown\n");
                 return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
             }
 
@@ -344,7 +344,7 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
                 boot_measurement_len, verification_data->chains_amount, image_config, root_key_idx,
                 version, version_size);
             if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
-                VERBOSE_UNPRIV("[RBS] Failed to initialise boot measuements: %x\n", backend_err);
+                VERBOSE("[RBS] Failed to initialise boot measuements: %x\n", backend_err);
                 return backend_err;
             }
 
@@ -353,13 +353,13 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
         }
         case IMAGE_TLV_PUBKEY:
             if (found_pubkey) {
-                VERBOSE_UNPRIV("[RBS] Invalid additional public key\n");
+                VERBOSE("[RBS] Invalid additional public key\n");
                 return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
             }
 
             /* Link for verifying hash locked public key only, no data */
             if (length != RBS_MCUBOOT_RIV_BACKEND_PUBLIC_KEY_DER_SIZE) {
-                VERBOSE_UNPRIV("[RBS] Public key is invalid\n");
+                VERBOSE("[RBS] Public key is invalid\n");
                 return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
             }
 
@@ -376,7 +376,7 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
             break;
         case IMAGE_TLV_ECDSA_SIG:
             if (image_sig_size > sizeof(chain->first_signature)) {
-                VERBOSE_UNPRIV("[RBS] Insufficient space for signature in chain\n");
+                VERBOSE("[RBS] Insufficient space for signature in chain\n");
                 return RSE_BOOTLOADER_BACKEND_ERROR_SIG_SIZE_INAVLID;
             }
 
@@ -384,14 +384,14 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
              * and optionally the PSA key ID and NV counter
              */
             if (!found_pubkey) {
-                VERBOSE_UNPRIV("[RBS] Found signature without public key\n");
+                VERBOSE("[RBS] Found signature without public key\n");
                 return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
             }
 
             if (!parse_signature_from_rfc5480_encoding(
                     (const uint8_t *)((uint32_t)image + offset), length,
                     chain->first_signature, image_sig_size)) {
-                VERBOSE_UNPRIV("[RBS] Signature TLV is invalid\n");
+                VERBOSE("[RBS] Signature TLV is invalid\n");
                 return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
             }
 
@@ -400,7 +400,7 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
             /* If we do not find the key ID in the image, use the key argument instead */
             if (!found_key_id) {
                 if (verification_data->chains_amount >= image_config->num_keys) {
-                    VERBOSE_UNPRIV("[RBS] Unable to determine key ID for chain\n");
+                    VERBOSE("[RBS] Unable to determine key ID for chain\n");
                     return RSE_BOOTLOADER_BACKEND_ERROR_INVALID_KEY;
                 }
 
@@ -414,8 +414,8 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
                     boot_measurement_len, verification_data->chains_amount, image_config,
                     verification_data->chains_amount, version, version_size);
                 if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
-                    VERBOSE_UNPRIV("[RBS] Failed to initialise boot measuements: %x\n",
-                                   backend_err);
+                    VERBOSE("[RBS] Failed to initialise boot measuements: %x\n",
+                            backend_err);
                     return backend_err;
                 }
             }
@@ -451,19 +451,19 @@ setup_verification_chains(uint8_t *image, struct rse_image_verification_data_t *
             link->nv_counter.size = 0;
             break;
         default:
-            VERBOSE_UNPRIV("[RBS] Unrecognised tag: %x\n", type);
+            VERBOSE("[RBS] Unrecognised tag: %x\n", type);
         }
     }
 
     /* Require a chain for each key that has policy MUST_SIGN */
     if (num_must_sign_chains != get_num_must_sign_keys(image_config)) {
-        VERBOSE_UNPRIV_RAW("[RBS] Chain not created for all MUST_SIGN keys\n");
+        VERBOSE_RAW("[RBS] Chain not created for all MUST_SIGN keys\n");
         return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
     }
 
 #if RBS_MCUBOOT_RIV_BACKEND_NV_COUNTER_REQUIRED == 1
     if (!found_cntr) {
-        VERBOSE_UNPRIV("[RBS] Image NV counter missing/invalid\n");
+        VERBOSE("[RBS] Image NV counter missing/invalid\n");
         return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
     }
 #endif
@@ -509,44 +509,44 @@ read_image_size(uint32_t flash_offset, size_t flash_size, const struct image_hea
     size_t protected_tlv_size;
 
     if (!size_t_safe_add(header->ih_hdr_size, header->ih_img_size, &tlv_offset)) {
-        VERBOSE_UNPRIV("[RBS] Image TLV offset overflowed\n");
+        VERBOSE("[RBS] Image TLV offset overflowed\n");
         return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
     }
 
     if ((tlv_offset > flash_size) || ((flash_size - tlv_offset) < sizeof(tlv_info))) {
-        VERBOSE_UNPRIV("[RBS] Image TLV offset is out of bounds\n");
+        VERBOSE("[RBS] Image TLV offset is out of bounds\n");
         return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
     }
 
     flash_bytes_read =
         FLASH_DEV_NAME.ReadData(flash_offset + tlv_offset, &tlv_info, sizeof(tlv_info));
     if (flash_bytes_read != sizeof(tlv_info)) {
-        VERBOSE_UNPRIV("[RBS] Reading TLV info from flash failed\n");
+        VERBOSE("[RBS] Reading TLV info from flash failed\n");
         return RSE_BOOTLOADER_BACKEND_ERROR_FLASH_LOAD_FAILED;
     }
 
     protected_tlv_size = header->ih_protect_tlv_size;
     if (tlv_info.it_magic == IMAGE_TLV_PROT_INFO_MAGIC) {
         if (tlv_info.it_tlv_tot < sizeof(tlv_info)) {
-            VERBOSE_UNPRIV("[RBS] Protected TLV size invalid\n");
+            VERBOSE("[RBS] Protected TLV size invalid\n");
             return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
         }
 
         if (protected_tlv_size != tlv_info.it_tlv_tot) {
-            VERBOSE_UNPRIV("[RBS] Protected TLV size invalid\n");
+            VERBOSE("[RBS] Protected TLV size invalid\n");
             return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
         }
 
         if ((protected_tlv_size > (flash_size - tlv_offset)) ||
             ((flash_size - tlv_offset - protected_tlv_size) < sizeof(tlv_info))) {
-            VERBOSE_UNPRIV("[RBS] Protected TLV area is out of bounds\n");
+            VERBOSE("[RBS] Protected TLV area is out of bounds\n");
             return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
         }
 
         flash_bytes_read = FLASH_DEV_NAME.ReadData(flash_offset + tlv_offset + tlv_info.it_tlv_tot,
                                                    &tlv_info, sizeof(tlv_info));
         if (flash_bytes_read != sizeof(tlv_info)) {
-            VERBOSE_UNPRIV("[RBS] Reading TLV info from flash failed\n");
+            VERBOSE("[RBS] Reading TLV info from flash failed\n");
             return RSE_BOOTLOADER_BACKEND_ERROR_FLASH_LOAD_FAILED;
         }
     } else if (protected_tlv_size != 0) {
@@ -561,7 +561,7 @@ read_image_size(uint32_t flash_offset, size_t flash_size, const struct image_hea
     if (!size_t_safe_add(tlv_offset, protected_tlv_size, &image_size) ||
         !size_t_safe_add(image_size, tlv_info.it_tlv_tot, &image_size) ||
         (image_size > flash_size)) {
-        VERBOSE_UNPRIV("[RBS] Image size is out of bounds\n");
+        VERBOSE("[RBS] Image size is out of bounds\n");
         return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
     }
 
@@ -574,12 +574,12 @@ validate_image_header_and_get_image_size(uint32_t flash_offset, size_t flash_siz
                                          const struct image_header *header, size_t *image_size)
 {
     if ((header->ih_magic != IMAGE_MAGIC) && (header->ih_magic != IMAGE_MAGIC_V1)) {
-        VERBOSE_UNPRIV("[RBS] Image header magic invalid\n");
+        VERBOSE("[RBS] Image header magic invalid\n");
         return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
     }
 
     if ((header->ih_hdr_size < sizeof(*header)) || (header->ih_hdr_size > flash_size)) {
-        VERBOSE_UNPRIV("[RBS] Image header size invalid\n");
+        VERBOSE("[RBS] Image header size invalid\n");
         return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_INVALID;
     }
 
@@ -765,7 +765,7 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
     /* Load image header to determine load address */
     flash_bytes_read = FLASH_DEV_NAME.ReadData(flash_offset, &image_header, sizeof(image_header));
     if (flash_bytes_read != sizeof(image_header)) {
-        VERBOSE_UNPRIV("[RBS] Reading image header from flash failed\n");
+        VERBOSE("[RBS] Reading image header from flash failed\n");
         return RSE_BOOTLOADER_BACKEND_ERROR_FLASH_LOAD_FAILED;
     }
 
@@ -773,7 +773,7 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
     backend_err = mcuboot_riv_image_binding_pre_load(uuid, &FLASH_DEV_NAME, flash_offset,
                                                      flash_size, &image_header);
     if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
-        VERBOSE_UNPRIV("[RBS] Failed to get image binding data: %x\n", backend_err);
+        VERBOSE("[RBS] Failed to get image binding data: %x\n", backend_err);
         return backend_err;
     }
 #endif /* RBS_MCUBOOT_RIV_BACKEND_SUPPORT_IMAGE_BINDING */
@@ -781,13 +781,13 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
     backend_err = validate_image_header_and_get_image_size(flash_offset, flash_size,
                                                            &image_header, &image_load_size);
     if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
-        VERBOSE_UNPRIV("[RBS] Image header validation failed\n");
+        VERBOSE("[RBS] Image header validation failed\n");
         return backend_err;
     }
 
     mcuboot_riv_err = mcuboot_riv_backend_hal_get_image_config_from_uuid(uuid, &image_config);
     if (mcuboot_riv_err != MCUBOOT_RIV_BACKEND_HAL_ERROR_SUCCESS) {
-        VERBOSE_UNPRIV("[RBS] Backend get config failed\n");
+        VERBOSE("[RBS] Backend get config failed\n");
         return RSE_BOOTLOADER_BACKEND_ERROR_UNKNOWN_UUID;
     }
 
@@ -804,7 +804,7 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
 
     backend_err = verify_load_address(image_config, image_header.ih_load_addr, image_load_size);
     if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
-        VERBOSE_UNPRIV("[RBS] Verifcation of load address failed\n");
+        VERBOSE("[RBS] Verifcation of load address failed\n");
         return backend_err;
     }
 
@@ -812,7 +812,7 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
     flash_bytes_read =
         FLASH_DEV_NAME.ReadData(flash_offset, (void *)image_header.ih_load_addr, image_load_size);
     if (flash_bytes_read != image_load_size) {
-        VERBOSE_UNPRIV("[RBS] Loading image from flash failed\n");
+        VERBOSE("[RBS] Loading image from flash failed\n");
         backend_err = RSE_BOOTLOADER_BACKEND_ERROR_FLASH_LOAD_FAILED;
         goto cleanup_erase_image;
     }
@@ -828,12 +828,12 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
         backend_err = mcuboot_riv_image_binding_post_ramload_decrypt(uuid, image_config->nv_counter,
                                                                      &image_header, &authenticated);
         if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
-            VERBOSE_UNPRIV("[RBS] Image binding failed: %x\n", backend_err);
+            VERBOSE("[RBS] Image binding failed: %x\n", backend_err);
             return backend_err;
         }
 
         if (authenticated) {
-            VERBOSE_UNPRIV("[RBS] Image binding already authenticated\n");
+            VERBOSE("[RBS] Image binding already authenticated\n");
             return populate_submit_boot_measurement_for_binding(
                 (uint8_t *)image_header.ih_load_addr, image_verify_size, image_config,
                 &image_header, boot_measurement, boot_measurement_len, boot_measurement_size);
@@ -843,7 +843,7 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
         backend_err = mcuboot_riv_decrypt_image(&image_header, (uint8_t *)image_header.ih_load_addr,
                                                 image_load_size, image_config);
         if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
-            VERBOSE_UNPRIV("[RBS] Decrypt image failed: %x\n", backend_err);
+            VERBOSE("[RBS] Decrypt image failed: %x\n", backend_err);
             return backend_err;
         }
     }
@@ -855,12 +855,12 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
         backend_err = mcuboot_riv_image_binding_post_ramload_verify(uuid, image_config->nv_counter,
                                                                     &image_header, &verified);
         if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
-            VERBOSE_UNPRIV("[RBS] Image binding failed: %x\n", backend_err);
+            VERBOSE("[RBS] Image binding failed: %x\n", backend_err);
             return backend_err;
         }
 
         if (verified) {
-            VERBOSE_UNPRIV("[RBS] Image binding already verified\n");
+            VERBOSE("[RBS] Image binding already verified\n");
             return populate_submit_boot_measurement_for_binding(
                 (uint8_t *)image_header.ih_load_addr, image_verify_size, image_config,
                 &image_header, boot_measurement, boot_measurement_len, boot_measurement_size);
@@ -877,7 +877,7 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
         sizeof(image_verification_boot_measurement), boot_measurement, boot_measurement_len,
         version, version_size);
     if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
-        VERBOSE_UNPRIV("[RBS] Setup verification chain failed: %x\n", backend_err);
+        VERBOSE("[RBS] Setup verification chain failed: %x\n", backend_err);
         goto cleanup_erase_image;
     }
 
@@ -890,7 +890,7 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
         verification_data->chains_amount * sizeof(struct rse_image_verification_boot_measurement_t),
         &image_verification_measurement_size, (uint8_t *)image_header.ih_load_addr, flash_size);
     if (verification_err != RSE_VERIFICATION_SERVICE_SUCCESS) {
-        VERBOSE_UNPRIV("[RBS] Verify and load image failed: %d\n", verification_err);
+        VERBOSE("[RBS] Verify and load image failed: %d\n", verification_err);
         backend_err = RSE_BOOTLOADER_BACKEND_ERROR_VERIFICATION_FAILED;
         goto cleanup_erase_image;
     }
@@ -899,7 +899,7 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
     backend_err = mcuboot_riv_image_binding_post_validation(uuid, &FLASH_DEV_NAME, flash_offset,
                                                             flash_size, &image_header);
     if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
-        VERBOSE_UNPRIV("[RBS] Image binding post validation failed: %x\n", backend_err);
+        VERBOSE("[RBS] Image binding post validation failed: %x\n", backend_err);
         return backend_err;
     }
 #endif /* RBS_MCUBOOT_RIV_BACKEND_SUPPORT_IMAGE_BINDING */
@@ -908,7 +908,7 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
         image_verification_boot_measurement, image_verification_measurement_size, boot_measurement,
         boot_measurement_len, boot_measurement_size);
     if (backend_err != RSE_BOOTLOADER_BACKEND_ERROR_SUCCESS) {
-        VERBOSE_UNPRIV("[RBS] Extract final boot measurement failed: %x\n", backend_err);
+        VERBOSE("[RBS] Extract final boot measurement failed: %x\n", backend_err);
         goto cleanup_erase_image;
     }
 

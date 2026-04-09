@@ -22,7 +22,7 @@
 #include <string.h>
 #include <inttypes.h>
 
-#include "tfm_log_unpriv.h"
+#include "tfm_log.h"
 #include "mcuboot_tlv_parser.h"
 
 #define BOOT_TLV_OFF(hdr) ((hdr)->ih_hdr_size + (hdr)->ih_img_size)
@@ -60,7 +60,7 @@ int mcuboot_riv_backend_tlv_iter_begin(struct image_tlv_iter *it, const struct i
     uint32_t prot_end;
     struct image_tlv_info info;
 
-    VERBOSE_UNPRIV("mcuboot_riv_backend_tlv_iter_begin: type %d, prot == %d\n", type, (int)prot);
+    VERBOSE("mcuboot_riv_backend_tlv_iter_begin: type %d, prot == %d\n", type, (int)prot);
 
     if (it == NULL || hdr == NULL) {
         return -1;
@@ -138,9 +138,9 @@ int mcuboot_riv_backend_tlv_iter_next(struct image_tlv_iter *it, uint32_t *off, 
         return -1;
     }
 
-    VERBOSE_UNPRIV("mcuboot_riv_backend_tlv_iter_next: searching for %d (%d is any) "
-                   "starting at %" PRIu32 " ending at %" PRIu32 "\n",
-                   it->type, IMAGE_TLV_ANY, it->tlv_off, it->tlv_end);
+    VERBOSE("mcuboot_riv_backend_tlv_iter_next: searching for %d (%d is any) "
+            "starting at %" PRIu32 " ending at %" PRIu32 "\n",
+            it->type, IMAGE_TLV_ANY, it->tlv_off, it->tlv_end);
 
     while (it->tlv_off < it->tlv_end) {
         if (it->hdr->ih_protect_tlv_size > 0 && it->tlv_off == it->prot_end) {
@@ -152,8 +152,8 @@ int mcuboot_riv_backend_tlv_iter_next(struct image_tlv_iter *it, uint32_t *off, 
 
         /* No more TLVs in the protected area */
         if (it->prot && it->tlv_off >= it->prot_end) {
-            VERBOSE_UNPRIV("mcuboot_riv_backend_tlv_iter_next: protected TLV %d not found\n",
-                           it->type);
+            VERBOSE("mcuboot_riv_backend_tlv_iter_next: protected TLV %d not found\n",
+                    it->type);
             return 1;
         }
 
@@ -167,9 +167,9 @@ int mcuboot_riv_backend_tlv_iter_next(struct image_tlv_iter *it, uint32_t *off, 
 
         rc = LOAD_IMAGE_DATA(it->hdr, it->tlv_off, &tlv, sizeof tlv);
         if (rc) {
-            VERBOSE_UNPRIV("mcuboot_riv_backend_tlv_iter_next: load failed with %d for %p "
-                           "%" PRIu32 "\n",
-                           rc, it->tlv_off);
+            VERBOSE("mcuboot_riv_backend_tlv_iter_next: load failed with %d for %p "
+                    "%" PRIu32 "\n",
+                    rc, it->tlv_off);
             return -1;
         }
 
@@ -186,16 +186,16 @@ int mcuboot_riv_backend_tlv_iter_next(struct image_tlv_iter *it, uint32_t *off, 
             *off = tlv_data_off;
             *len = tlv.it_len;
             it->tlv_off = next_tlv_off;
-            VERBOSE_UNPRIV("mcuboot_riv_backend_tlv_iter_next: TLV %d found at %" PRIu32
-                           " (size %d)\n",
-                           tlv.it_type, *off, *len);
+            VERBOSE("mcuboot_riv_backend_tlv_iter_next: TLV %d found at %" PRIu32
+                    " (size %d)\n",
+                    tlv.it_type, *off, *len);
             return 0;
         }
 
         it->tlv_off = next_tlv_off;
     }
 
-    VERBOSE_UNPRIV("mcuboot_riv_backend_tlv_iter_next: TLV %d not found\n", it->type);
+    VERBOSE("mcuboot_riv_backend_tlv_iter_next: TLV %d not found\n", it->type);
     return 1;
 }
 
