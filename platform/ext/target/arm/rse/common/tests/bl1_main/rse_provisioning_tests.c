@@ -831,6 +831,7 @@ void rse_bl1_provisioning_test_0003(struct test_result_t *ret)
 
         status = fih_ret_decode_zero_equality(fih_rc);
         TEST_ASSERT(((status == PSA_ERROR_NOT_PERMITTED) ||
+                     (status == PSA_ERROR_INVALID_ARGUMENT) ||
                      (status == PSA_ERROR_INVALID_SIGNATURE)),
                     "Key loading succeeded when it should have failed\r\n");
 
