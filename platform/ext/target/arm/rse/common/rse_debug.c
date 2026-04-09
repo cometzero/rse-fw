@@ -195,11 +195,14 @@ enum tfm_plat_err_t handle_early_rse_debug_req(void)
         return TFM_PLAT_ERR_SUCCESS;
     }
 
-    /* These two are not compatible, since we need the DCUs locked before we open the RSE debug */
+#ifdef RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION
+    /* This is unsupported as it requires calculating CMAC tag in bl1 loader */
     if (high_value_debug_would_be_enabled(req)) {
         assert(false);
+        FATAL_ERR(TFM_PLAT_ERR_INVALID_RSE_DEBUG_REQUEST);
         return TFM_PLAT_ERR_INVALID_RSE_DEBUG_REQUEST;
     }
+#endif /* RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION */
 
     kmu_err = kmu_invalidate_hardware_keys(&KMU_DEV_S);
     if (kmu_err != KMU_ERROR_NONE) {
@@ -259,6 +262,7 @@ enum tfm_plat_err_t handle_debug_request_from_runtime(void)
     if (rse_debug_would_be_enabled(req)) {
         /* This should never happen */
         assert(false);
+        FATAL_ERR(TFM_PLAT_ERR_INVALID_RSE_DEBUG_REQUEST);
         return TFM_PLAT_ERR_INVALID_RSE_DEBUG_REQUEST;
     }
 
