@@ -52,6 +52,7 @@ docs = [
 [project.scripts]
 mcuboot_imagesign_wrapper = "bl2.wrapper:main"
 mcuboot_imagesign_assemble = "bl2.assemble:main"
+mcuboot_create_image_measurement_hash = "bl2.create_image_measurement_hash:main"
 
 bl1_main_create_provisioning_bundle = "bl1.create_provisioning_bundle:main"
 

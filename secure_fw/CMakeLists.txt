@@ -332,6 +332,27 @@ if (PLATFORM_DEFAULT_IMAGE_SIGNING)
             COMMAND  mcuboot_imagesign_wrapper ${wrapper_args}
             COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/tfm_s_signed.bin ${bin_dir}
         )
+
+        if(TFM_GENERATE_CORIM_REFERENCE_VALUES)
+            add_custom_target(tfm_s_hash_bin
+                ALL
+                SOURCES tfm_s_hash.bin
+            )
+
+            add_custom_command(OUTPUT tfm_s_hash.bin
+                OUTPUT ${bin_dir}/tfm_s_hash.bin
+                OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/signed_s_data.yaml
+                DEPENDS ${bin_dir}/tfm_s_signed.bin tfm_s_signed_bin
+                COMMAND ${Python3_EXECUTABLE} ${MCUBOOT_PATH}/scripts/imgtool.py dumpinfo
+                    -s
+                    -o ${CMAKE_CURRENT_BINARY_DIR}/signed_s_data.yaml
+                    ${bin_dir}/tfm_s_signed.bin
+                COMMAND mcuboot_create_image_measurement_hash
+                    --input_file ${CMAKE_CURRENT_BINARY_DIR}/signed_s_data.yaml
+                    --hash_output_file ${CMAKE_CURRENT_BINARY_DIR}/tfm_s_hash.bin
+                COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/tfm_s_hash.bin ${bin_dir}
+            )
+        endif()
     endif()
 
     set(IMAGE_TYPE "NS_IMAGE")
