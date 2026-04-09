@@ -3,7 +3,7 @@
 set -eo pipefail
 
 SCRIPT_DIR=$(dirname $(realpath "${BASH_SOURCE[0]}"))
-SOURCE_DIR=$(realpath ${SOURCE_DIR:-"$SCRIPT_DIR/.."})
+SOURCE_DIR=$(realpath ${SOURCE_DIR:-"$SCRIPT_DIR/../.."})
 source ${SOURCE_DIR}/tools/util.sh
 
 if test -z ${TARMAC_TRACE_OUTPUT_FILE_RAW}; then
@@ -27,3 +27,5 @@ rm "${TARMAC_TRACE_OUTPUT_FILE_RAW}"
 genhtml --branch-coverage "${TARMAC_TRACE_OUTPUT_FILE_SHORT}" \
         --output-directory "${CODE_COVERAGE_HTML_OUTPUT_DIR}" \
         --ignore-errors inconsistent
+
+${BUILD_DIR}/venv/bin/lcov_cobertura ${TARMAC_TRACE_OUTPUT_FILE_SHORT} --base-dir ${SOURCE_DIR} --output ${CODE_COVERAGE_HTML_OUTPUT_DIR}/coverage.xml
