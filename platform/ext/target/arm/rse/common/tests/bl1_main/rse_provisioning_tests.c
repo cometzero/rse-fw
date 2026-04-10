@@ -613,8 +613,11 @@ setup_provisioning_aes_key(const struct rse_provisioning_authentication_header_t
 
 static enum tfm_plat_err_t
 get_global_public_key(const struct rse_provisioning_authentication_header_t *header,
-                      struct rse_provisioning_public_key_t *public_key)
+                      struct rse_provisioning_public_key_t *public_key,
+                      bool *used_zero_security_rotpk)
 {
+    (void)header;
+    *used_zero_security_rotpk = false;
 #ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
     public_key->public_key = public_key_data.public_key;
     public_key->public_key_size = public_key_data.public_key_len;
@@ -834,11 +837,15 @@ static const struct rse_provisioning_gen_key_data_t *invalid_keys[2];
 
 enum tfm_plat_err_t
 get_invalid_public_key(const struct rse_provisioning_authentication_header_t *blob,
-                       struct rse_provisioning_public_key_t *public_key)
+                       struct rse_provisioning_public_key_t *public_key,
+                       bool *used_zero_security_rotpk)
 {
     static size_t counter;
-    struct rse_provisioning_gen_key_data_t *key_data = (struct rse_provisioning_gen_key_data_t *) invalid_keys[counter++];
+    struct rse_provisioning_gen_key_data_t *key_data =
+        (struct rse_provisioning_gen_key_data_t *)invalid_keys[counter++];
 
+    (void)blob;
+    *used_zero_security_rotpk = false;
 #ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
     public_key->public_key = key_data->public_key;
     public_key->public_key_size = key_data->public_key_len;

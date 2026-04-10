@@ -15,11 +15,11 @@
 #include "rse_provisioning_message.h"
 #include "rse_provisioning_message_handler.h"
 #include "rse_provisioning_auth_message_handler.h"
-#include "rse_provisioning_rotpk.h"
 #include "rse_provisioning_tci_key.h"
 #include "rse_provisioning_message_status.h"
 #include "cc3xx_drv.h"
 #include "device_definition.h"
+#include "lcm_drv.h"
 #include "tfm_log.h"
 #include "rse_kmu_keys.h"
 #include "rse_provisioning_comms.h"
@@ -33,13 +33,20 @@ extern const size_t pci_rotpk_x_len;
 extern const size_t pci_rotpk_y_len;
 #endif /* RSE_TP_MODE_IS_TEST */
 
-/* For now, use the same key as in the main provisioning flow, but
- * note that there is no reason why this has to be the case
+/* DM chained provisioning uses its own chained-flow ROTPK selection and does
+ * not participate in the main secure-boot-policy zero-security ROM path.
  */
 static enum tfm_plat_err_t get_rotpk(const struct rse_provisioning_authentication_header_t *header,
-                                     struct rse_provisioning_public_key_t *public_key)
+                                     struct rse_provisioning_public_key_t *public_key,
+                                     bool *used_zero_security_rotpk)
 {
-    (void) header;
+    (void)header;
+
+    if (used_zero_security_rotpk == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
+    *used_zero_security_rotpk = false;
 #ifdef RSE_TP_MODE_IS_TEST
 #ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
     public_key->public_key = (uint32_t *)tci_mldsa_rotpk;
@@ -59,7 +66,7 @@ static enum tfm_plat_err_t get_rotpk(const struct rse_provisioning_authenticatio
         return (enum tfm_plat_err_t)lcm_err;
     }
 
-    switch(tp_mode) {
+    switch (tp_mode) {
     case LCM_TP_MODE_TCI:
 #ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
         public_key->public_key = (uint32_t *)tci_mldsa_rotpk;
@@ -82,15 +89,18 @@ static enum tfm_plat_err_t get_rotpk(const struct rse_provisioning_authenticatio
         public_key->public_key_x_size = pci_rotpk_x_len;
         public_key->public_key_y_size = pci_rotpk_y_len;
 #endif
+        break;
     }
 #endif /* RSE_TP_MODE_IS_TEST */
 
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-static enum tfm_plat_err_t aes_setup_key(const struct rse_provisioning_message_blob_t *blob,
-                                         uint32_t *key_id)
+static enum tfm_plat_err_t
+aes_setup_key(const struct rse_provisioning_authentication_header_t *header, uint32_t *key_id)
 {
+    (void)header;
+
     /* Key already setup */
     *key_id = RSE_KMU_SLOT_PROVISIONING_KEY;
 

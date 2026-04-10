@@ -19,8 +19,10 @@
 extern "C" {
 #endif
 
-enum tfm_plat_err_t provisioning_rotpk_get(const struct rse_provisioning_authentication_header_t *header,
-                                           struct rse_provisioning_public_key_t *public_key);
+enum tfm_plat_err_t
+provisioning_rotpk_get(const struct rse_provisioning_authentication_header_t *header,
+                       struct rse_provisioning_public_key_t *public_key,
+                       bool *used_zero_security_rotpk);
 
 static inline bool
 provisioning_rotpk_is_non_rom(const struct rse_provisioning_authentication_header_t *header)

@@ -22,6 +22,7 @@
 #include "rse_provisioning_auth_message_handler.h"
 #include "rse_provisioning_plain_data_handler.h"
 #include "rse_provisioning_rotpk.h"
+#include "rse_security_state.h"
 #include "psa/crypto.h"
 #include "rse_provisioning_tci_key.h"
 #ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
@@ -524,6 +525,7 @@ static fih_ret ecdsa_validate_and_unpack_message(const struct rse_provisioning_a
     FIH_RET_TYPE(enum tfm_plat_err_t) err;
     uint32_t blob_hash[RSE_PROVISIONING_HASH_SIZE / sizeof(uint32_t)];
     struct rse_provisioning_public_key_t public_key;
+    bool used_zero_security_rotpk = false;
     size_t sig_point_len = header->signature_size / 2;
     size_t hash_size;
     size_t code_and_data_secret_values_size = header->code_size +
@@ -537,7 +539,7 @@ static fih_ret ecdsa_validate_and_unpack_message(const struct rse_provisioning_a
         FIH_RET(fih_ret_encode_zero_equality(err));
     }
 
-    err = get_rotpk(header, &public_key);
+    err = get_rotpk(header, &public_key, &used_zero_security_rotpk);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         FIH_RET(fih_ret_encode_zero_equality(err));
     }
@@ -548,6 +550,13 @@ static fih_ret ecdsa_validate_and_unpack_message(const struct rse_provisioning_a
              (uint32_t *)(header->signature + sig_point_len), sig_point_len);
     if (fih_rc != FIH_SUCCESS) {
         FIH_RET(fih_rc);
+    }
+
+    if (used_zero_security_rotpk) {
+        err = rse_enter_insecure_state();
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            FIH_RET(fih_ret_encode_zero_equality(err));
+        }
     }
 
     /* FixMe: Check the usage of AES in the ECDSA signed blob */
@@ -610,6 +619,7 @@ static fih_ret mldsa_validate_and_unpack_message(const struct rse_provisioning_a
     FIH_RET_TYPE(enum tfm_plat_err_t) err;
     uint8_t blob_hash[64];
     struct rse_provisioning_public_key_t public_key;
+    bool used_zero_security_rotpk = false;
     size_t hash_size;
     size_t code_and_data_secret_values_size = header->code_size +
                                               header->data_size +
@@ -618,7 +628,7 @@ static fih_ret mldsa_validate_and_unpack_message(const struct rse_provisioning_a
 
     INFO("Validating blob with MLDSA\n");
 
-    err = get_rotpk(header, &public_key);
+    err = get_rotpk(header, &public_key, &used_zero_security_rotpk);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         FIH_RET(fih_ret_encode_zero_equality(err));
     }
@@ -637,6 +647,13 @@ static fih_ret mldsa_validate_and_unpack_message(const struct rse_provisioning_a
 
     if (fih_rc != FIH_SUCCESS) {
         FIH_RET(fih_rc);
+    }
+
+    if (used_zero_security_rotpk) {
+        err = rse_enter_insecure_state();
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            FIH_RET(fih_ret_encode_zero_equality(err));
+        }
     }
 
     /* FixMe: Check the usage of AES in the MLDSA signed blob */

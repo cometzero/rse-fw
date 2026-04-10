@@ -12,6 +12,7 @@
 #include "tfm_plat_defs.h"
 #include "rse_kmu_slot_ids.h"
 
+#include <stdbool.h>
 #include <stddef.h>
 
 #ifdef __cplusplus
@@ -19,9 +20,9 @@ extern "C" {
 #endif
 
 typedef enum tfm_plat_err_t (*setup_aes_key_func_t)(const struct rse_provisioning_authentication_header_t *, uint32_t *);
-
-typedef enum tfm_plat_err_t (*get_rotpk_func_t)(const struct rse_provisioning_authentication_header_t *,
-                             struct rse_provisioning_public_key_t *);
+typedef enum tfm_plat_err_t (*get_rotpk_func_t)(
+    const struct rse_provisioning_authentication_header_t *,
+    struct rse_provisioning_public_key_t *, bool *);
 
 struct default_blob_authenticated_data_handler_ctx_t {
     setup_aes_key_func_t setup_aes_key;

@@ -20,6 +20,7 @@
 #include "rse_asn1_encoding.h"
 #include "mldsa_crypto_psa.h"
 #include "tfm_log.h"
+#include "rse_security_state.h"
 #include <assert.h>
 
 #if defined(RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES) || defined(RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES)
@@ -245,14 +246,25 @@ get_check_hash_cm_dm_rotpk(const struct rse_provisioning_authentication_header_t
 
 static enum tfm_plat_err_t
 get_non_rom_rotpk(const struct rse_provisioning_authentication_header_t *header,
-                  struct rse_provisioning_public_key_t *public_key)
+                  struct rse_provisioning_public_key_t *public_key,
+                  bool *used_zero_security_rotpk)
 {
     enum lcm_lcs_t lcs;
     enum lcm_error_t lcm_err;
+    enum tfm_plat_err_t err;
+
+    if (used_zero_security_rotpk == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
 
     lcm_err = lcm_get_lcs(&LCM_DEV_S, &lcs);
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    err = rse_should_use_test_rotpks(used_zero_security_rotpk);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
     }
 
     switch (provisioning_rotpk_get_non_rom_rotpk_config(header)) {
@@ -317,18 +329,27 @@ static enum tfm_plat_err_t get_rom_rotpk(struct rse_provisioning_public_key_t *p
         public_key->public_key_x_size = pci_rotpk_x_len;
         public_key->public_key_y_size = pci_rotpk_y_len;
 #endif /* RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES */
+        break;
     }
 #endif
     return TFM_PLAT_ERR_SUCCESS;
 
 }
 
-enum tfm_plat_err_t provisioning_rotpk_get(const struct rse_provisioning_authentication_header_t *header,
-                                           struct rse_provisioning_public_key_t *public_key)
+enum tfm_plat_err_t
+provisioning_rotpk_get(const struct rse_provisioning_authentication_header_t *header,
+                       struct rse_provisioning_public_key_t *public_key,
+                       bool *used_zero_security_rotpk)
 {
-    if (provisioning_rotpk_is_non_rom(header)) {
-        return get_non_rom_rotpk(header, public_key);
+    if (used_zero_security_rotpk == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
     }
+
+    if (provisioning_rotpk_is_non_rom(header)) {
+        return get_non_rom_rotpk(header, public_key, used_zero_security_rotpk);
+    }
+
+    *used_zero_security_rotpk = false;
 
     return get_rom_rotpk(public_key);
 }
