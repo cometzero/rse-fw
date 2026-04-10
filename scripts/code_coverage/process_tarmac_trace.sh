@@ -23,9 +23,3 @@ set_default ELF_FILTER "bl1_main"
 
 # Raw file no longer required, remove to prevent large disk usage
 rm "${TARMAC_TRACE_OUTPUT_FILE_RAW}"
-
-genhtml --branch-coverage "${TARMAC_TRACE_OUTPUT_FILE_SHORT}" \
-        --output-directory "${CODE_COVERAGE_HTML_OUTPUT_DIR}" \
-        --ignore-errors inconsistent
-
-${BUILD_DIR}/venv/bin/lcov_cobertura ${TARMAC_TRACE_OUTPUT_FILE_SHORT} --base-dir ${SOURCE_DIR} --output ${CODE_COVERAGE_HTML_OUTPUT_DIR}/coverage.xml
