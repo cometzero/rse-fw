@@ -5,9 +5,37 @@ echo "Running $FVP: $(${FVP} --version | head -n 2)"
 # Cache params once
 FVP_LIST_PARAMS="$(${FVP} --list-params)"
 FVP_PARAM_NAMES="$(printf '%s\n' "${FVP_LIST_PARAMS}" | awk '{print $1}')"
+FVP_PARAM_PATHS="$(printf '%s\n' "${FVP_PARAM_NAMES}" | sed 's/=.*//')"
+
+declare -A FVP_PARAM_EXISTS=()
+declare -a FVP_DIAGNOSTIC_PARAMS=()
+declare -a FVP_UART_PARAMS=()
+declare -a FVP_TELNET_PARAMS=()
+declare -a FVP_DISABLE_VIS_PARAMS=()
+
+while IFS= read -r param_name; do
+    test -n "${param_name}" || continue
+
+    FVP_PARAM_EXISTS["${param_name}"]=1
+
+    case "${param_name,,}" in
+        *.diagnostics)
+            FVP_DIAGNOSTIC_PARAMS+=("${param_name}")
+            ;;
+        *uart*out_file)
+            FVP_UART_PARAMS+=("${param_name}")
+            ;;
+        *.start_telnet)
+            FVP_TELNET_PARAMS+=("${param_name}")
+            ;;
+        *disable-visualisation|*disable_visualisation)
+            FVP_DISABLE_VIS_PARAMS+=("${param_name}")
+            ;;
+    esac
+done <<< "${FVP_PARAM_PATHS}"
 
 # Discover RSE prefixes once
-RSE_PREFIXES="$(printf '%s\n' "${FVP_PARAM_NAMES}" \
+RSE_PREFIXES="$(printf '%s\n' "${FVP_PARAM_PATHS}" \
   | grep -E '(\.rse\.|rseil\.|rseil\.rse\.)' \
   | sed -E -e 's/(.*rseil\.rse)\..*/\1/; t done' -e 's/(.*rseil)\..*/\1/; t done' -e 's/(.*\.rse)\..*/\1/' -e ':done' \
   | sort -u)"
@@ -41,7 +69,7 @@ find "${UART_LOG_DIR}" -mindepth 1 -delete
 # True if parameter exists in --list-params output as "<name>=..."
 fvp_param_exists() {
     local name="$1"
-    printf '%s\n' "${FVP_PARAM_NAMES}" | grep "${name}" &>/dev/null
+    [[ -n "${FVP_PARAM_EXISTS[${name}]:-}" ]]
 }
 
 # Append "--parameter name=value" if param exists and value is non-empty
@@ -152,14 +180,17 @@ configure_rse_diagnostics() {
     local rse_prefix diag d val
 
     for rse_prefix in ${RSE_PREFIXES}; do
-        for diag in $(printf '%s\n' "${FVP_PARAM_NAMES}" \
-            | grep "${rse_prefix}.*diagnostics=" \
-            | sed 's/=.*//g'); do
-
-            d="$(printf '%s\n' "${diag}" \
-                | sed "s/${rse_prefix}.//g" \
-                | tr '[:lower:]' '[:upper:]' \
-                | tr '.' '_')"
+        for diag in "${FVP_DIAGNOSTIC_PARAMS[@]}"; do
+            case "${diag}" in
+                "${rse_prefix}".*)
+                    d="${diag#${rse_prefix}.}"
+                    d="${d^^}"
+                    d="${d//./_}"
+                    ;;
+                *)
+                    continue
+                    ;;
+            esac
 
             test -n "${d}" || continue
             eval "val=\${${d}:-}"
@@ -175,7 +206,7 @@ prepare_rse_otp_image() {
     local otp_output_file="${OTP_OUTPUT_DIR}/${rse_prefix}"
 
     rm -rf "${otp_output_file}"
-    cp "${OTP_FILE}" "${otp_output_file}"
+    cp "${OTP_INPUT_FILE}" "${otp_output_file}"
     printf '%s\n' "${otp_output_file}"
 }
 
@@ -216,14 +247,14 @@ configure_one_rse() {
     fvp_add_param_if_exists "${rse_prefix}.VMADDRWIDTH" "${VMADDRWIDTH}"
 
     # OTP/NVM
-    if test -n "${OTP_FILE:-}"; then
+    if test -n "${OTP_INPUT_FILE:-}"; then
         otp_output_file="$(prepare_rse_otp_image "${rse_prefix}")"
         fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.raw_image"       "${otp_output_file}"
         fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.read_from_file"   "1"
         fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.use_image_file"   "1"
         # FIXME these occasionally cause OTP writes to be ignored
         fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.update_raw_image" "1"
-        echo "Using inital NVM image from $(realpath "${OTP_FILE}")"
+        echo "Using inital NVM image from $(realpath "${OTP_INPUT_FILE}")"
         echo "Output NVM image at $(realpath "${otp_output_file}")"
     else
         fvp_add_param_if_exists "${rse_prefix}.lcm_nvm.use_image_file" "0"
@@ -262,11 +293,6 @@ configure_one_rse() {
     fvp_add_param_if_exists "${rse_prefix}.CMU0_NUM_DB_CH"                "16"
     fvp_add_param_if_exists "${rse_prefix}.CFGDTCMSZ"                     "8"
     fvp_add_param_if_exists "${rse_prefix}.CFGITCMSZ"                     "8"
-    fvp_add_param_if_exists "${rse_prefix}.GRETREG_RESET"                 "0x2"
-    fvp_add_param_if_exists "${rse_prefix}.RESET_SYNDROME_INIT_VAL"       "0x80000000"
-    fvp_add_param_if_exists "${rse_prefix}.otpw.GP_AON_0_INIT_VAL"        "0x80000000"
-    fvp_add_param_if_exists "${rse_prefix}.GP_AON_0_INIT_VAL"             "0x80000000"
-    fvp_add_param_if_exists "socket0.css0.sysctrl.otpw.GP_AON_0_INIT_VAL" "0x80000000"
     fvp_add_param_if_exists "socket0.board0.rse2rse_mhu0.NUM_CH"          "16"
     fvp_add_param_if_exists "socket0.board1.rse2rse_mhu0.NUM_CH"          "16"
 
@@ -299,11 +325,27 @@ configure_rse_instances() {
     done
 }
 
-UARTS=$(printf '%s\n' "${FVP_PARAM_NAMES}" | grep -i "uart.*out_file" | sed 's/.out_file=.*//g')
+configure_tarmac_trace_args () {
+    local trace_name
+    local base_fvp_name
+
+    set_default TARMAC_TRACE_PLUGIN "${FVP}_plugins/TarmacTrace.so"
+    base_fvp_name="$(basename ${FVP})"
+    # Strip FVP_ and only configure tracing for primary RSE
+    trace_name="${base_fvp_name#FVP_}.${PRIMARY_RSE_PREFIX}.cpu"
+
+    FVP_ARGS="${FVP_ARGS} \
+        --plugin ${TARMAC_TRACE_PLUGIN} \
+        -C TRACE.TarmacTrace.trace-inst-stem=${trace_name} \
+        -C TRACE.TarmacTrace.trace-file=${TARMAC_TRACE_OUTPUT_FILE_RAW} \
+    "
+}
+
 mkdir -p "${UART_LOG_DIR}"
 find "${UART_LOG_DIR}" -maxdepth 1 -type f -delete
-for uart in ${UARTS}
+for uart_param in "${FVP_UART_PARAMS[@]}"
 do
+    uart="${uart_param%.out_file}"
     fvp_add_param_if_exists "${uart}.out_file" "${UART_LOG_DIR}/${uart}_output.txt"
     fvp_add_param_if_exists "${uart}.unbuffered_output" "1"
     touch ${UART_LOG_DIR}/${uart}_output.txt
@@ -311,15 +353,16 @@ do
     PGRPS+=("$!")
 done
 
-for terminal in $(printf '%s\n' "${FVP_PARAM_NAMES}" | grep "start_telnet=" | sed 's/.start_telnet=.*//g')
+for terminal_param in "${FVP_TELNET_PARAMS[@]}"
 do
+    terminal="${terminal_param%.start_telnet}"
     fvp_add_param_if_exists "${terminal}.quiet" "1"
     fvp_add_param_if_exists "${terminal}.start_telnet" "0"
 done
 
 if test -z ${VISUALIZE}
 then
-    for disable_vis in $(printf '%s\n' "${FVP_PARAM_NAMES}" | grep "disable[-_]visualisation=" | sed 's/=.*//g')
+    for disable_vis in "${FVP_DISABLE_VIS_PARAMS[@]}"
     do
         fvp_add_param_if_exists "${disable_vis}" "1"
     done
