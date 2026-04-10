@@ -151,6 +151,7 @@ static void seed_dummy_soc_uid(void)
     lcm_err = lcm_otp_write(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_SOC_ID->zero_count_unique_id),
                             sizeof(zero_count), (uint8_t *)&zero_count);
     assert(lcm_err == LCM_ERROR_NONE);
+    (void)lcm_err;
 }
 
 static void test_write_read_otp_field(struct test_result_t *ret, enum dcsu_rx_command write_command,
