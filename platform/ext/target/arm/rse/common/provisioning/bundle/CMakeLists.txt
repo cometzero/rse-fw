@@ -441,6 +441,25 @@ foreach(RSE_ID RANGE ${RSE_AMOUNT_LOOP_RANGE})
         set(BUNDLE_SUFFIX "")
     endif()
 
+    if (RSE_SUBPLATFORM_OVERRIDE_DEBUG_STATE_HOOKS)
+        list(LENGTH RSE_PLATFORM_DEBUG_STATE_OVERRIDE _debug_override_len)
+        if (NOT _debug_override_len EQUAL 4)
+            message(FATAL_ERROR
+                "RSE_PLATFORM_DEBUG_STATE_OVERRIDE must contain exactly 4 integers "
+                "(one per LCM DCU word), got ${_debug_override_len}"
+            )
+        endif()
+
+        set(RSE_PLATFORM_DEBUG_STATE_OVERRIDE_BYTES "")
+        foreach(_idx RANGE 0 3)
+            list(GET RSE_PLATFORM_DEBUG_STATE_OVERRIDE ${_idx} _debug_override_word)
+            u32_to_hex_bytes_le(${_debug_override_word} _debug_override_word_le)
+            string(APPEND RSE_PLATFORM_DEBUG_STATE_OVERRIDE_BYTES "${_debug_override_word_le}")
+        endforeach()
+    else()
+        unset(RSE_PLATFORM_DEBUG_STATE_OVERRIDE_BYTES)
+    endif()
+
     # Extract TRNG config
     if(RSE_PROVISION_TRNG_CONFIG)
         list(LENGTH RSE_TRNG_CONFIG _len)
@@ -484,6 +503,7 @@ foreach(RSE_ID RANGE ${RSE_AMOUNT_LOOP_RANGE})
         $<$<BOOL:${RSE_PROVISION_TRNG_CONFIG}>:--non_secret_cm:cm.cc_trng_config.trng_rosc_sc="${RSE_TRNG_SUBSAMPLE_COUNT}">
         $<$<BOOL:${RSE_PROVISION_SP800_90B_ENTROPY_PARAMS}>:--non_secret_cm:cm.entropy_config.high_threshold=${RSE_ENTROPY_SP800_90B_HIGH_THRESHOLD}>
         $<$<BOOL:${RSE_PROVISION_SP800_90B_ENTROPY_PARAMS}>:--non_secret_cm:cm.entropy_config.repetition_count=${RSE_ENTROPY_SP800_90B_REPETITION_COUNT}>
+        $<$<BOOL:${RSE_SUBPLATFORM_OVERRIDE_DEBUG_STATE_HOOKS}>:--non_secret_cm:platform_debug_state_override=${RSE_PLATFORM_DEBUG_STATE_OVERRIDE_BYTES}>
     )
 
     set(DM_BUNDLE_SCRIPT_ARGS_TEMP

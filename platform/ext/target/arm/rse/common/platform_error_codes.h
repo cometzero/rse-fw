@@ -258,6 +258,7 @@ enum tfm_plat_err_t {
     TFM_PLAT_ERR_DCU_FEATURE_CONTROL_ERROR,
     /* Authenticated debug requests */
     TFM_PLAT_ERR_INVALID_RSE_DEBUG_REQUEST,
+    TFM_PLAT_ERR_INVALID_RSE_PLATFORM_DEBUG_OVERRIDE,
     /* Generic errors */
     TFM_PLAT_ERR_SYSTEM_ERR,
     TFM_PLAT_ERR_MAX_VALUE,

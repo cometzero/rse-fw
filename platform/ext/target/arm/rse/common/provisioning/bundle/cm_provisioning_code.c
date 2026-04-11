@@ -304,6 +304,15 @@ enum tfm_plat_err_t do_cm_provision(void) {
         return err;
     }
 
+#ifdef RSE_OTP_HAS_PLATFORM_DEBUG_STATE_OVERRIDE
+    err = tfm_plat_otp_write(PLAT_OTP_ID_PLATFORM_DEBUG_STATE_OVERRIDE,
+                             sizeof(values->platform_debug_state_override),
+                             (uint8_t *)values->platform_debug_state_override);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+#endif
+
     /* The OTP system hasn't got the area_infos set up yet, so this has to
      * bypass the OTP HAL and directly use the LCM.
      */

@@ -102,6 +102,10 @@ struct otp_mapping_t{
     [PLAT_OTP_ID_LFT_COUNTER] = HEADER_MAPPING(lft_counter),
 #endif
 
+#ifdef RSE_OTP_HAS_PLATFORM_DEBUG_STATE_OVERRIDE
+    [PLAT_OTP_ID_PLATFORM_DEBUG_STATE_OVERRIDE] = HEADER_MAPPING(platform_debug_state_override),
+#endif /* RSE_OTP_HAS_PLATFORM_DEBUG_STATE_OVERRIDE */
+
     [PLAT_OTP_ID_CM_CONFIG_FLAGS] = USER_AREA_MAPPING(cm, cm_policies),
     [PLAT_OTP_ID_DM_CONFIG_FLAGS] = USER_AREA_MAPPING(dm, dm_policies),
 

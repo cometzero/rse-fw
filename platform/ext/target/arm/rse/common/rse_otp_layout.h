@@ -13,6 +13,9 @@
 #include "rse_otp_config.h"
 #include "lcm_otp_layout.h"
 #include "rse_routing_tables.h"
+#ifdef RSE_OTP_HAS_PLATFORM_DEBUG_STATE_OVERRIDE
+#include "lcm_drv.h"
+#endif /* RSE_OTP_HAS_PLATFORM_DEBUG_STATE_OVERRIDE */
 
 #ifdef __cplusplus
 extern "C" {
@@ -81,6 +84,11 @@ __PACKED_STRUCT rse_otp_header_area_t {
 
 #ifdef RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER
     struct rse_soc_id_area_t soc_id_area;
+#endif
+
+    /* This OTP field should ALWAYS be the last in the OTP header */
+#ifdef RSE_OTP_HAS_PLATFORM_DEBUG_STATE_OVERRIDE
+   uint32_t platform_debug_state_override[LCM_DCU_WIDTH_IN_WORDS];
 #endif
 };
 

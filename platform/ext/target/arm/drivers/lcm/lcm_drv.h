@@ -27,6 +27,7 @@ extern "C" {
 #endif /* TFM_UNIQUE_ERROR_CODES */
 
 #define LCM_DCU_WIDTH_IN_BYTES (16)
+#define LCM_DCU_WIDTH_IN_WORDS (LCM_DCU_WIDTH_IN_BYTES / sizeof(uint32_t))
 #define LCM_OTP_OFFSET 0x1000
 
 /* This is used to force compilation as if the code is always running in a particular LCS */

@@ -53,6 +53,21 @@ enum tfm_plat_err_t handle_debug_request_from_runtime(void);
 enum tfm_plat_err_t handle_early_rse_debug_req(void);
 
 /**
+ * @brief Allow a sub-platform PAL to contribute default DCU enables.
+ *
+ * The hook receives an output vector that will be OR-ed into the current LCM
+ * DCU baseline before a pending debug request is applied. Platforms that do
+ * not need any override should leave the vector cleared and return success.
+ *
+ * @param[out] override Pointer to an LCM DCU vector with
+ *                      `LCM_DCU_WIDTH_IN_BYTES` bytes.
+ *
+ * @retval TFM_PLAT_ERR_SUCCESS The override vector was produced successfully.
+ * @retval Other values         The platform-specific hook failed.
+ */
+enum tfm_plat_err_t subplatform_override_debug_state(uint32_t *override);
+
+/**
  * @brief Determine whether a debug request must be handled through the BL1
  *        reset flow.
  *
