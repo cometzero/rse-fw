@@ -141,13 +141,14 @@ domain debug and Non-CCA debug zones.
 Bootloader Interface
 ====================
 
-The ADAC runtime service requires to convey debug state information between
-runtime service and bootloader. This needs be in platform specific
+The ADAC runtime service needs to convey debug state information between
+runtime service and bootloader. This must be in a platform specific
 predefined persistent area as this information needs to be retained after reset.
 
-For RSE platform, this functionality is provided by RESET_SYNDROME register.
-8 bits field, SWSYN, of above register is allocated to convey debug state
-information between bootloader and runtime service
+For RSE, the authenticated debug request is staged in the persistent BL1 data
+area (``RSE_PERSISTENT_DATA->bl1_data.debug_request``), which is retained in
+SRAM across reset. The reset syndrome register is used for reset bookkeeping,
+but not to hold the complete debug vector.
 
 - ``lcm_dcu_set_enabled()``: Apply appropriate debug zone permissions by setting
    the DCU register values.
@@ -155,10 +156,23 @@ information between bootloader and runtime service
 - ``lcm_dcu_set_locked()``: Locks the DCU so permission cannot be modified
    during that power cycle.
 
+- ``make_debug_request_and_reset()``: Stores the certified debug vector in the
+  persistent BL1 data area and resets so BL1 can apply it on the next boot.
+
+- ``handle_early_rse_debug_req()``: Early BL1-loader handler which reads any
+  staged runtime request, merges in any sub-platform override, performs the
+  insecure-state-sensitive early handling for RSE debug, applies the resulting
+  DCU state, and clears the request when consumed.
+
+- ``handle_debug_request_from_runtime()``: BL1-side handler which consumes the
+  staged request later in ``BL1_main``, validates any required high-value
+  authentication state, applies the resulting DCU state, locks the relevant
+  DCU lines, and clears the request.
+
 ADAC Protocol (SDA) integration
 ===============================
 
-- ``tfm_to_psa_adac_rse_secure_debug()``: Initiates the connection with the
+- ``tfm_to_psa_adac_platform_secure_debug()``: Initiates the connection with the
   host debugger and performs secure debug authentication process.
 
 Enable Secure Debug

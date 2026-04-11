@@ -57,12 +57,42 @@ The RSE MUST NOT be able to be placed into an insecure state while in secure pro
 
 ## Debug
 
-In `BL1_loader`, one of the first actions performed is check for and apply:
+The RSE debug flow is split between runtime and boot:
+
+* A host debugger communicates with the ADAC runtime partition via the Secure
+  Debug Channel.
+* ADAC authenticates the debugger request against the secure debug root public
+  key provisioned in OTP and determines the requested certified debug vector.
+* If the request targets domains which must be handled through reset, runtime
+  stages that vector in the persistent BL1 SRAM area and resets the system.
+* On the next boot, `BL1_loader` uses that pending request when forming the
+  effective debug state, merges in any sub-platform default debug override,
+  and decides whether the resulting DCU state would place the RSE into
+  insecure state.
+* Later in boot, `BL1_main` also participates in the runtime debug flow:
+  `rse_bl1_main_post_load()` calls `handle_debug_request_from_runtime()` to
+  consume the staged request, apply the resulting DCU state, and clear the
+  persistent handoff state before handoff to the next image.
+
+In `BL1_loader`, one of the first actions performed is to check for and apply:
 
 * An RSE debug request which was placed into the persistent SRAM area by the RSE runtime; OR
-* An RSE debug disable vector in OTP
+* A sub-platform-specific OTP-backed debug state override/default vector
 
-If either of these would enable RSE debug, the RSE MUST trigger the insecure state transition before applying the updated DCU values.
+The effective debug vector is formed by merging any pending runtime request with
+any sub-platform override and then OR-ing that result into the current LCM DCU
+baseline before it is applied.
+
+If this effective debug vector would enable RSE debug, the RSE MUST trigger the
+insecure state transition before applying the updated DCU values.
+
+If high-value DCU authentication is enabled, sub-platform overrides MUST NOT
+open high-value debug. Such a configuration is invalid and the boot MUST fail.
+
+This means the sub-platform override support affects the insecure state
+decision directly: the override is part of the effective post-merge debug
+state evaluated early in boot, before the later `BL1_main` runtime-request
+handler completes the handoff.
 
 ---
 
@@ -125,7 +155,10 @@ If both:
 * RSE debug would be opened; AND
 * high-value debug would be opened
 
-Fail
+Fail, but only when high-value DCU authentication is enabled
+
+The boot may also fail if any required early debug-handling step fails, for
+example key invalidation, DCU locking/programming, or other helper checks.
 
 ---
 
@@ -197,6 +230,10 @@ If Secure Bit = 0:
 
 # Combinatorial state analysis
 
+For the tables below, `RSE debug` and `high-value debug` refer to the effective
+post-merge DCU state after combining any pending runtime debug request with any
+sub-platform OTP-backed debug override/default vector.
+
 ## States which boot successfully, with production HW keys intact
 
 | secure_boot_policy | high-value debug | RSE debug | Secure Bit | Image Signed With | Image Encryption | Image Binding Key | Image Binding KDF Context | Result |
@@ -220,7 +257,7 @@ If Secure Bit = 0:
 
 | secure_boot_policy | high-value debug | RSE debug | Secure Bit | Image Signed With | Image Encryption | Image Binding Key | Image Binding KDF Context | Result | Comment |
 |---|---:|---:|---:|---|---|---|---|---|---|
-| any | 1 | 1 | any | any | any | any | any | Fail | Illegal debug configuration |
+| any | 1 | 1 | any | any | any | any | any | Fail | Illegal debug configuration when high-value DCU authentication is enabled |
 | secure | any | 0 | any | Zero-Security | any | any | any | Fail | Signature mismatch |
 | secure | any | 0 | any | Production | zero-key-derived | any | any | Fail | Encryption mismatch |
 | secure | any | 0 | any | Production | any | zero-key-derived | any | Fail | Binding key mismatch |
@@ -229,3 +266,13 @@ If Secure Bit = 0:
 | insecure | any | 0 | any | Zero-Security | production | any | any | Fail | Encryption mismatch |
 | insecure | any | 0 | any | Zero-Security | any | production | any | Fail | Binding key mismatch |
 | insecure | any | 0 | any | Zero-Security | any | zero-key-derived | Production | Fail | Binding context mismatch |
+
+---
+
+## Provisioning notes
+
+Platforms which enable sub-platform debug state overrides MUST provision the
+`platform_debug_state_override` OTP field.
+
+This field contains four 32-bit words, one per LCM DCU word. Platform-specific
+PAL code defines the interpretation of those words.
