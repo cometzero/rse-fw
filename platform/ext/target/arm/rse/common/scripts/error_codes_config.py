@@ -7,6 +7,7 @@ import sys
 import argparse
 import arg_utils
 import subprocess
+import json
 
 sys.path.append(os.path.join(sys.path[0], 'modules'))
 
@@ -35,6 +36,10 @@ def create_error_code_csv(config : Error_codes_config):
         output.append("{}, {},\n".format(enum, hex(value)))
 
     return output
+
+
+def create_error_code_type_list(headers):
+    return sorted(headers.values())
 
 def get_compiler_include_dirs(compiler):
     if 'armclang' in compiler:
@@ -103,6 +108,9 @@ if __name__ == "__main__":
 
     parser.add_argument("--error_code_output_file", help="File to output error code to",
                         required=True, type=arg_utils.arg_type_text_output_file)
+    parser.add_argument("--error_code_types_output_file",
+                        help="File to output valid ROM-facing error-code types to",
+                        type=arg_utils.arg_type_text_output_file)
 
     args = parser.parse_args()
 
@@ -124,3 +132,14 @@ if __name__ == "__main__":
 
     csv_content = create_error_code_csv(config)
     args.error_code_output_file.writelines(csv_content)
+
+    if args.error_code_types_output_file:
+        json.dump(
+            {
+                "valid_error_code_types": create_error_code_type_list(header_details),
+            },
+            args.error_code_types_output_file,
+            indent=2,
+            sort_keys=True,
+        )
+        args.error_code_types_output_file.write("\n")

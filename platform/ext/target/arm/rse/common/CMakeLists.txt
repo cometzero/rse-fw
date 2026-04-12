@@ -1174,15 +1174,21 @@ endif()
 
 add_custom_target(error_codes_mapping
     ALL
-    SOURCES ${CMAKE_CURRENT_BINARY_DIR}/config/error_codes_mapping.csv
+    SOURCES
+        ${CMAKE_CURRENT_BINARY_DIR}/config/error_codes_mapping.csv
+        ${CMAKE_CURRENT_BINARY_DIR}/config/error_code_types.json
 )
 
-add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/config/error_codes_mapping.csv
+add_custom_command(
+    OUTPUT
+        ${CMAKE_CURRENT_BINARY_DIR}/config/error_codes_mapping.csv
+        ${CMAKE_CURRENT_BINARY_DIR}/config/error_code_types.json
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/error_codes_config.py
     DEPENDS ${RSE_SUBPLATFORM_PAL_CONFIG_DIR}/rse_otp_config.h
     COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${CMAKE_SOURCE_DIR}/tools/modules
         ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/error_codes_config.py
             --error_code_output_file=${CMAKE_CURRENT_BINARY_DIR}/config/error_codes_mapping.csv
+            --error_code_types_output_file=${CMAKE_CURRENT_BINARY_DIR}/config/error_code_types.json
             --compile_commands_file=${CMAKE_BINARY_DIR}/compile_commands.json
             --c_compiler=${CMAKE_C_COMPILER}
             ${CMAKE_CURRENT_SOURCE_DIR}/../../rse/common/platform_error_codes.h:tfm_plat_err_t
@@ -1194,6 +1200,10 @@ add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/config/error_codes_mapping
             ${CMAKE_CURRENT_SOURCE_DIR}/../../rse/common/native_drivers/atu_rse_drv.h:atu_error_t
             ${CMAKE_CURRENT_SOURCE_DIR}/../../rse/common/native_drivers/integrity_checker_drv.h:integrity_checker_error_t
             ${CMAKE_CURRENT_SOURCE_DIR}/../../drivers/dcsu/include/dcsu_drv.h:dcsu_error_t
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../drivers/sam/sam_drv.h:sam_error_t
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../drivers/flash/cfi/cfi_drv.h:cfi_error_t
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../drivers/usart/pl011/uart_pl011_drv.h:uart_pl011_error_t
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../drivers/usart/cmsdk/uart_cmsdk_drv.h:uart_cmsdk_error_t
             ${CC3XX_DRIVER_PATH}/common/cc3xx_error.h:cc3xx_error
 )
 
