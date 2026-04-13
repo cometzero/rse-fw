@@ -30,3 +30,8 @@ target_include_directories(mldsa_native
         ${MLDSA_NATIVE_PATH}/mldsa
         ${MLDSA_NATIVE_PATH}/mldsa/src
 )
+
+target_compile_definitions(mldsa_native
+    PRIVATE
+        $<$<BOOL:${RSE_BL1_TEST_BINARY}>:RSE_BL1_TEST_BINARY>
+)

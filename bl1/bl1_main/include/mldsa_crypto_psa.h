@@ -12,6 +12,41 @@
 extern "C" {
 #endif
 
+#define MLDSA_PUBLIC_KEY_SIZE 2592
+#define MLDSA_SIGNATURE_SIZE 4627
+#define MLDSA_PRIVATE_KEY_SIZE 4896
+
+/**
+ * \brief Generate a signature for a message using ML-DSA.
+ *
+ *
+ * \param[in]  private_key     Pointer to the ML-DSA private key used for signing.
+ * \param[in]  msg             Pointer to the message to be signed.
+ * \param[in]  msg_len         Length of the message in bytes.
+ * \param[out] signature       Buffer where the generated signature will be written.
+ * \param[out] signature_len   Pointer to a variable that will receive the length
+ *                             of the generated signature in bytes.
+ *
+ * \retval FIH_SUCCESS         Signature generated successfully.
+ * \retval FIH_FAILURE         An error occurred during signing.
+ *
+ */
+fih_ret mldsa_crypto_sign(const uint8_t *private_key, const uint8_t *msg, size_t msg_len,
+                          uint8_t *signature, size_t *signature_len);
+
+
+/**
+ * \brief Generate an ML-DSA public/private key pair.
+ *
+ *
+ * \param[out] public_key   Buffer where the generated ML-DSA public key will be written.
+ * \param[out] private_key  Buffer where the generated ML-DSA private key will be written.
+ *
+ * \retval FIH_SUCCESS  Key pair generated successfully.
+ * \retval FIH_FAILURE  Key pair generation failed.
+ */
+fih_ret mldsa_generate_keypair(uint8_t *public_key, uint8_t *private_key);
+
 /**
  * \brief Verify an ML-DSA signature with fault injection hardening.
  *
