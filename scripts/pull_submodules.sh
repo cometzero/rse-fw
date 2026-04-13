@@ -95,8 +95,31 @@ while IFS= read -r line; do
                   sed -E 's#/\./#/#g; :a; s#([^:]/)[^/]+/\.\./#\1#g; ta')
         fi
 
+        echo "Resolved submodule URL for ${path_rel}: ${url}"
+        echo "    URL: ${url}"
+        echo "    VERSION: ${version}"
+        echo "    PATH: ${path_rel}"
+
         git_with_rewrite -C "${SOURCE_DIR}" clone --depth=1 -- "$url" "$path_rel"
-        git_with_rewrite -C "${SOURCE_DIR}/${path_rel}" fetch --depth="${SUBMODULE_FETCH_DEPTH}" origin "${version}"
+
+        if ! git_with_rewrite -C "${SOURCE_DIR}/${path_rel}" fetch --depth="${SUBMODULE_FETCH_DEPTH}" origin "${version}"; then
+            echo "ERROR: failed to fetch submodule commit"
+            echo "    PATH:    ${path_rel}"
+            echo "    URL:     ${url}"
+            echo "    VERSION: ${version}"
+            echo "    Checking whether commit exists on remote..."
+
+            if git_with_rewrite ls-remote "$url" "$version" | grep -q "$version"; then
+                echo "    Commit ${version} exists on remote."
+                echo "    Likely cause: remote/server-side fetch failure or shallow-fetch issue."
+            else
+                echo "    Commit ${version} was NOT found on remote ${url}"
+                echo "    Likely cause: submodule pointer refers to deleted or rewritten history."
+            fi
+
+            exit 1
+        fi
+
         git_with_rewrite -C "${SOURCE_DIR}/${path_rel}" checkout --detach "${version}"
         git_with_rewrite -C "${SOURCE_DIR}/${path_rel}" submodule update --init --recursive
     fi
