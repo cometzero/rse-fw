@@ -857,17 +857,20 @@ static const uint8_t lms_invalid_signature[1452] = {
 
 static void tfm_bl1_crypto_test_2017(struct test_result_t *ret)
 {
-    uint32_t fih_rc;
-    FIH_CALL(pq_crypto_verify, fih_rc, lms_public_key, LMS_PUBLIC_KEY_LEN,
-             lms_message, LMS_MESSAGE_LEN, lms_signature, LMS_SIGNATURE_LEN);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    int rc;
+
+    rc = pq_crypto_verify(lms_public_key, LMS_PUBLIC_KEY_LEN,
+                          lms_message, LMS_MESSAGE_LEN,
+                          lms_signature, LMS_SIGNATURE_LEN);
+    if (rc != 0) {
         TEST_FAIL("LMS valid signature verification failed");
         return;
     }
 
-    FIH_CALL(pq_crypto_verify, fih_rc, lms_public_key, LMS_PUBLIC_KEY_LEN,
-             lms_message, LMS_MESSAGE_LEN, lms_invalid_signature, LMS_SIGNATURE_LEN);
-    if (FIH_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = pq_crypto_verify(lms_public_key, LMS_PUBLIC_KEY_LEN,
+                          lms_message, LMS_MESSAGE_LEN,
+                          lms_invalid_signature, LMS_SIGNATURE_LEN);
+    if (rc == 0) {
         TEST_FAIL("LMS invalid signature verification failed");
         return;
     }
@@ -1951,20 +1954,19 @@ static const uint8_t mldsa_invalid_signature[4627] = {
 
 static void tfm_bl1_crypto_test_2018(struct test_result_t *ret)
 {
-    int fih_rc;
+    int rc;
 
-    FIH_CALL(mldsa_crypto_verify, fih_rc, (uint8_t *)mldsa_public_key,
-             (uint8_t *)mldsa_signature, SIGNATURE_LEN,
-             (uint8_t *)mldsa_msg, MLDSA_MSG_LEN, 0);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = mldsa_crypto_verify((uint8_t *)mldsa_public_key, (uint8_t *)mldsa_signature,
+                             SIGNATURE_LEN, (uint8_t *)mldsa_msg, MLDSA_MSG_LEN, 0);
+    if (rc != 0) {
         TEST_FAIL("MLDSA verification failed");
         return;
     }
 
-    FIH_CALL(mldsa_crypto_verify, fih_rc, (uint8_t *)mldsa_public_key,
-             (uint8_t *)mldsa_invalid_signature, SIGNATURE_LEN,
-             (uint8_t *)mldsa_msg, MLDSA_MSG_LEN, 0);
-    if (FIH_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = mldsa_crypto_verify((uint8_t *)mldsa_public_key, (uint8_t *)mldsa_invalid_signature,
+                             SIGNATURE_LEN,
+                             (uint8_t *)mldsa_msg, MLDSA_MSG_LEN, 0);
+    if (rc == 0) {
         TEST_FAIL("MLDSA verification passed when signature was invalid");
         return;
     }
