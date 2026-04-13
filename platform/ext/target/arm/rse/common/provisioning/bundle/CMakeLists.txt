@@ -336,52 +336,54 @@ if(RSE_NON_ENDORSED_DM_PROVISIONING)
     math(EXPR RSE_OTP_CM_POLICIES "${RSE_OTP_CM_POLICIES} | 1 << 4")
 endif()
 
-set(CM_BUNDLE_SCRIPT_ARGS
-    --secret_cm:guk=${TFM_GUK_PATH}
-    --non_secret_cm:otp_dma_ics=${CMAKE_BINARY_DIR}/bin/otp_dma_ics.bin
-    $<$<OR:$<BOOL:${TFM_BL1_MAIN_IMAGE_ENCRYPTION}>,$<BOOL:${MCUBOOT_ENCRYPT_KW}>>:--secret_cm:secret_keys.image_encryption_key=${RSE_CM_IMAGE_ENCRYPTION_KEY_PATH}>
-
-    --non_secret_cm:cm.cm_policies=${RSE_OTP_CM_POLICIES}
-
-    --non_secret_cm:cm.rotpk_areas_0.rotpk_0=${TFM_BL1_MAIN_CM_SIGNING_KEY_PATH}
-    --non_secret_cm:cm.rotpk_areas_0.rotpk_policy_0 RSE_ROTPK_POLICY_SIG_REQUIRED
-    --non_secret_cm:cm.rotpk_areas_0.rotpk_type_0 RSE_ROTPK_TYPE_${TFM_BL1_MAIN_CM_SIGNING_ALG}
-    --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_0 RSE_ROTPK_HASH_ALG_${TFM_BL1_MAIN_ROTPK_HASH_ALG}
-
-    --non_secret_cm:cm.rotpk_areas_0.rotpk_1=${MCUBOOT_KEY_S}
-    --non_secret_cm:cm.rotpk_areas_0.rotpk_policy_1 RSE_ROTPK_POLICY_SIG_REQUIRED
-    --non_secret_cm:cm.rotpk_areas_0.rotpk_type_1 RSE_ROTPK_TYPE_${MCUBOOT_ROTPK_TYPE}
-    --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_1 RSE_ROTPK_HASH_ALG_${MCUBOOT_ROTPK_HASH_ALG}
-)
-
-if (DEFINED TFA_ROTPK_HASH_PATH)
-    list(APPEND CM_BUNDLE_SCRIPT_ARGS
-        # TF-A ROTPK hash
-        # Either the public key or the hash of the public key can be passed to TFA_ROTPK_HASH_PATH in a raw binary file.
-        --non_secret_cm:cm.rotpk_areas_0.rotpk_2=${TFA_ROTPK_HASH_PATH}
-        --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_2 RSE_ROTPK_HASH_ALG_${MCUBOOT_ROTPK_HASH_ALG}
-        # Unused parameters for simply exporting ROPTK hash
-        --non_secret_cm:cm.rotpk_areas_0.rotpk_policy_2 RSE_ROTPK_POLICY_SIG_REQUIRED
-        --non_secret_cm:cm.rotpk_areas_0.rotpk_type_2 RSE_ROTPK_TYPE_ECDSA
-    )
-endif()
-
-if (RSE_OTP_HAS_BL1_MAIN_HASH)
-    list(APPEND CM_BUNDLE_SCRIPT_ARGS
-        --non_secret_cm:bl1_patch.bl1_main_hash=${CMAKE_BINARY_DIR}/bin/bl1_main_hash.bin
-        --non_secret_cm:bl1_patch.patch_version=${TFM_BL1_MAIN_PATCH_VERSION}
-    )
-endif()
-
-if (${RSE_PROVISIONING_DM_SIGNATURE_CONFIG} STREQUAL "ROTPK_NOT_IN_ROM"
-    OR RSE_NON_ENDORSED_DM_PROVISIONING OR RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING)
+# Platforms can predefine the bundle inputs when they need a different ROTPK layout.
+if (NOT DEFINED CM_BUNDLE_SCRIPT_ARGS)
     set(CM_BUNDLE_SCRIPT_ARGS
-        ${CM_BUNDLE_SCRIPT_ARGS}
-        --non_secret_cm:cm.rotpk_areas_0.rotpk_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX}=${RSE_CM_PROVISIONING_SIGNING_KEY}
-        --non_secret_cm:cm.rotpk_areas_0.rotpk_policy_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX} RSE_ROTPK_POLICY_SIG_REQUIRED
-        --non_secret_cm:cm.rotpk_areas_0.rotpk_type_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX} RSE_ROTPK_TYPE_${RSE_PROVISIONING_SIGN_ALG}
-        --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX} RSE_ROTPK_HASH_ALG_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_HASH_ALG}
+        --secret_cm:guk=${TFM_GUK_PATH}
+        --non_secret_cm:otp_dma_ics=${CMAKE_BINARY_DIR}/bin/otp_dma_ics.bin
+        $<$<OR:$<BOOL:${TFM_BL1_MAIN_IMAGE_ENCRYPTION}>,$<BOOL:${MCUBOOT_ENCRYPT_KW}>>:--secret_cm:secret_keys.image_encryption_key=${RSE_CM_IMAGE_ENCRYPTION_KEY_PATH}>
+
+        --non_secret_cm:cm.cm_policies=${RSE_OTP_CM_POLICIES}
+
+        --non_secret_cm:cm.rotpk_areas_0.rotpk_0=${TFM_BL1_MAIN_CM_SIGNING_KEY_PATH}
+        --non_secret_cm:cm.rotpk_areas_0.rotpk_policy_0 RSE_ROTPK_POLICY_SIG_REQUIRED
+        --non_secret_cm:cm.rotpk_areas_0.rotpk_type_0 RSE_ROTPK_TYPE_${TFM_BL1_MAIN_CM_SIGNING_ALG}
+        --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_0 RSE_ROTPK_HASH_ALG_${TFM_BL1_MAIN_ROTPK_HASH_ALG}
+
+        --non_secret_cm:cm.rotpk_areas_0.rotpk_1=${MCUBOOT_KEY_S}
+        --non_secret_cm:cm.rotpk_areas_0.rotpk_policy_1 RSE_ROTPK_POLICY_SIG_REQUIRED
+        --non_secret_cm:cm.rotpk_areas_0.rotpk_type_1 RSE_ROTPK_TYPE_${MCUBOOT_ROTPK_TYPE}
+        --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_1 RSE_ROTPK_HASH_ALG_${MCUBOOT_ROTPK_HASH_ALG}
     )
+
+    if (DEFINED TFA_ROTPK_HASH_PATH)
+        list(APPEND CM_BUNDLE_SCRIPT_ARGS
+            # TF-A ROTPK hash
+            # Either the public key or the hash of the public key can be passed to TFA_ROTPK_HASH_PATH in a raw binary file.
+            --non_secret_cm:cm.rotpk_areas_0.rotpk_2=${TFA_ROTPK_HASH_PATH}
+            --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_2 RSE_ROTPK_HASH_ALG_${MCUBOOT_ROTPK_HASH_ALG}
+            # Unused parameters for simply exporting ROPTK hash
+            --non_secret_cm:cm.rotpk_areas_0.rotpk_policy_2 RSE_ROTPK_POLICY_SIG_REQUIRED
+            --non_secret_cm:cm.rotpk_areas_0.rotpk_type_2 RSE_ROTPK_TYPE_ECDSA
+        )
+    endif()
+
+    if (RSE_OTP_HAS_BL1_MAIN_HASH)
+        list(APPEND CM_BUNDLE_SCRIPT_ARGS
+            --non_secret_cm:bl1_patch.bl1_main_hash=${CMAKE_BINARY_DIR}/bin/bl1_main_hash.bin
+            --non_secret_cm:bl1_patch.patch_version=${TFM_BL1_MAIN_PATCH_VERSION}
+        )
+    endif()
+
+    if (${RSE_PROVISIONING_DM_SIGNATURE_CONFIG} STREQUAL "ROTPK_NOT_IN_ROM"
+        OR RSE_NON_ENDORSED_DM_PROVISIONING OR RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING)
+        list(APPEND CM_BUNDLE_SCRIPT_ARGS
+            --non_secret_cm:cm.rotpk_areas_0.rotpk_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX}=${RSE_CM_PROVISIONING_SIGNING_KEY}
+            --non_secret_cm:cm.rotpk_areas_0.rotpk_policy_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX} RSE_ROTPK_POLICY_SIG_REQUIRED
+            --non_secret_cm:cm.rotpk_areas_0.rotpk_type_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX} RSE_ROTPK_TYPE_${RSE_PROVISIONING_SIGN_ALG}
+            --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX} RSE_ROTPK_HASH_ALG_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_HASH_ALG}
+        )
+    endif()
 endif()
 
 set(CM_BUNDLE_SCRIPT_DEPS
@@ -402,18 +404,20 @@ set(DM_BUNDLE_SCRIPT_DEPS
     ${RSE_DM_IMAGE_ENCRYPTION_KEY_PATH}
 )
 
-set(DM_BUNDLE_SCRIPT_ARGS
-    $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_0=${TFM_BL1_MAIN_DM_SIGNING_KEY_PATH}>
-    $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_policy_0=RSE_ROTPK_POLICY_SIG_OPTIONAL>
-    $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_type_0=RSE_ROTPK_TYPE_${TFM_BL1_MAIN_DM_SIGNING_ALG}>
-    $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_hash_alg_0=RSE_ROTPK_HASH_ALG_${TFM_BL1_MAIN_ROTPK_HASH_ALG}>
+if (NOT DEFINED DM_BUNDLE_SCRIPT_ARGS)
+    set(DM_BUNDLE_SCRIPT_ARGS
+        $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_0=${TFM_BL1_MAIN_DM_SIGNING_KEY_PATH}>
+        $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_policy_0=RSE_ROTPK_POLICY_SIG_OPTIONAL>
+        $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_type_0=RSE_ROTPK_TYPE_${TFM_BL1_MAIN_DM_SIGNING_ALG}>
+        $<$<EQUAL:${TFM_BL1_MAIN_SIGNER_AMOUNT},2>:--non_secret_dm:dm.rotpk_areas_0.rotpk_hash_alg_0=RSE_ROTPK_HASH_ALG_${TFM_BL1_MAIN_ROTPK_HASH_ALG}>
 
-    --non_secret_dm:dm.rotpk_areas_0.rotpk_1=${MCUBOOT_KEY_NS}
-    --non_secret_dm:dm.rotpk_areas_0.rotpk_policy_1 RSE_ROTPK_POLICY_SIG_REQUIRED
-    --non_secret_dm:dm.rotpk_areas_0.rotpk_type_1 RSE_ROTPK_TYPE_${MCUBOOT_ROTPK_TYPE}
-    --non_secret_dm:dm.rotpk_areas_0.rotpk_hash_alg_1 RSE_ROTPK_HASH_ALG_${MCUBOOT_ROTPK_HASH_ALG}
-    $<$<OR:$<BOOL:${TFM_BL1_MAIN_IMAGE_ENCRYPTION}>,$<BOOL:${MCUBOOT_ENCRYPT_KW}>>:--secret_dm:secret_keys.image_encryption_key=${RSE_DM_IMAGE_ENCRYPTION_KEY_PATH}>
-)
+        --non_secret_dm:dm.rotpk_areas_0.rotpk_1=${MCUBOOT_KEY_NS}
+        --non_secret_dm:dm.rotpk_areas_0.rotpk_policy_1 RSE_ROTPK_POLICY_SIG_REQUIRED
+        --non_secret_dm:dm.rotpk_areas_0.rotpk_type_1 RSE_ROTPK_TYPE_${MCUBOOT_ROTPK_TYPE}
+        --non_secret_dm:dm.rotpk_areas_0.rotpk_hash_alg_1 RSE_ROTPK_HASH_ALG_${MCUBOOT_ROTPK_HASH_ALG}
+        $<$<OR:$<BOOL:${TFM_BL1_MAIN_IMAGE_ENCRYPTION}>,$<BOOL:${MCUBOOT_ENCRYPT_KW}>>:--secret_dm:secret_keys.image_encryption_key=${RSE_DM_IMAGE_ENCRYPTION_KEY_PATH}>
+    )
+endif()
 
 if (RSE_DM_CHAINED_PROVISIONING)
     set(MAIN_DM_BUNDLE_SIGNATURE_CONFIG ROTPK_NOT_IN_ROM)
