@@ -5,11 +5,11 @@
 The RSE ROM allows the enablement of an alternate boot paths feature.
 This feature allows the RSE to boot from either
 
--   A RSE-attached QSPI flash
+-   A flash image copied into RSE SRAM using quad-mode reads
 
 -   The RSE SRAM
 
--   Another component in the system via a side-band link
+-   A flash image copied into RSE SRAM using single-SPI reads
 
 The RSE runs this alternate boot path very early on in the RSE boot, it
 is the first action performed (after pre-main and startup code).
@@ -27,9 +27,9 @@ assert one or both of these GPIOs, and then reset the RSE
 
   0b01                                Boot from VM0
 
-  0b10                                Boot from QSPI
+  0b10                                Read image from flash in quad mode into VM0 and boot it
 
-  0b11                                Boot from side-band link
+  0b11                                Read image from flash in single mode into VM0 and boot it
   -----------------------------------------------------------------------
 
 ## Diagram

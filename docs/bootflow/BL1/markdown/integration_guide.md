@@ -7,64 +7,67 @@ security claims that are made in the RSE threat model.
 ## Software
 
 Software integration of this feature requires implementing the functions in
-``rse_bringup_helpers_hal.h``
+``rse_bringup_helpers_hal.h``.
+
+The bringup helpers interpret the selected GPIO mode as follows:
+
+* `0`: Continue with the normal boot flow
+* `1`: Boot from VM0
+* `2`: Read from flash in quad mode into VM0, then boot from VM0
+* `3`: Read from flash in single mode into VM0, then boot from VM0
+
+###  ``rse_bringup_helpers_hal_get_pins_offset``
 
 ```
 !include`snippetStart="/* docs_anchor:rse_bringup_helpers_hal_get_pins_offset_decl:start */", snippetEnd="/* docs_anchor:rse_bringup_helpers_hal_get_pins_offset_decl:end */"` platform/ext/target/arm/rse/common/bringup_helpers/rse_bringup_helpers_hal.h
 ```
 
-###  ``rse_bringup_helpers_hal_get_pins_offset``
-
 This function MUST return the index of the GPIO pin pair which is to be
 used to trigger the bringup helpers. It MUST return the lower of the two
 indices of the pins.
 
+###  ``rse_bringup_helpers_hal_get_gpio_device``
+
+```
+!include`snippetStart="/* docs_anchor:rse_bringup_helpers_hal_get_gpio_device_decl:start */", snippetEnd="/* docs_anchor:rse_bringup_helpers_hal_get_gpio_device_decl:end */"` platform/ext/target/arm/rse/common/bringup_helpers/rse_bringup_helpers_hal.h
+```
+
+This function MUST return the PL061 device which exposes the GPIO pair
+used to select the bringup helper mode.
+
 ###  ``rse_bringup_helpers_hal_get_vm0_exec_address``
+
+```
+!include`snippetStart="/* docs_anchor:rse_bringup_helpers_hal_get_vm0_exec_address_decl:start */", snippetEnd="/* docs_anchor:rse_bringup_helpers_hal_get_vm0_exec_address_decl:end */"` platform/ext/target/arm/rse/common/bringup_helpers/rse_bringup_helpers_hal.h
+```
 
 This function MUST perform any setup required, and then return the
 pointer to where the code will be executed from. This pointer MUST be
 the base address of VM0.
 
-###  ``rse_bringup_helpers_hal_get_qspi_exec_address``
+###  ``rse_bringup_helpers_hal_get_qspi_exec_size``
 
-This function MUST set up the QSPI, copy data from the QSPI into VM0 or
-VM1, and then return the pointer to where the code will be executed
-from. This pointer SHOULD be the base address of VM0.
+```
+!include`snippetStart="/* docs_anchor:rse_bringup_helpers_hal_get_qspi_exec_size_decl:start */", snippetEnd="/* docs_anchor:rse_bringup_helpers_hal_get_qspi_exec_size_decl:end */"` platform/ext/target/arm/rse/common/bringup_helpers/rse_bringup_helpers_hal.h
+```
 
-It is also valid to execute directly from QSPI in XIP mode. In this
-case, this function MUST configure the QSPI for XIP mode and then return
-a pointer to the correct address in the QSPI.
+This function MUST return the number of bytes that the bringup helper
+will read from the flash image into VM0 before booting it.
 
-###  ``rse_bringup_helpers_hal_get_side_band_exec_address``
+###  ``rse_bringup_helpers_hal_flash_read``
 
-This function must first perform discovery by sending a doorbell message to
-every interface to which it has access. It must then check if the QSPI is
-attached to this current RSE. This check might happen before the OTP is
-provisioned if the bringup helpers are used in Virgin TP mode, and so if the RSE
-is relying on the OTP to determine which RSE is connected to the flash (instead
-of a hardware signal) the QSPI device must be probed in order to determine if it
-responds.
+```
+!include`snippetStart="/* docs_anchor:rse_bringup_helpers_hal_flash_read_decl:start */", snippetEnd="/* docs_anchor:rse_bringup_helpers_hal_flash_read_decl:end */"` platform/ext/target/arm/rse/common/bringup_helpers/rse_bringup_helpers_hal.h
+```
 
-If a device has a QSPI attached, it must first copy data from the base
-of QSPI into VM0 or VM1. It must then wait in implementation-defined
-amount of cycles, and afterwards poll every side-band interface which it
-has access to. On every interface on which it has received a doorbell
-message, it must respond with the data which it copied into VM0 or VM1.
-Once it has copied this data, it must return a pointer to the data
-copied into VM0. This pointer SHOULD be the base address of VM0.
+This function MUST perform the complete platform-specific flash read
+transaction for the bringup helpers, including any flash-arbitration,
+pad configuration, controller initialization and cleanup required before
+execution transfers to the copied image in VM0.
 
-If a system does not have access to the system flash, it should listen
-on all interfaces for a response to discovery messages sent. If any
-interface sends a message, it should receive the data from that message
-into VM0/VM1, and then return a pointer to that data. This pointer
-SHOULD be the base address of VM0.
-
-On systems which have a side-band signal for QSPI readiness, the RSE
-might either not be attached to the QSPI or might just be waiting for
-the QSPI to become available. In this case the RSE should alternate
-polling the QSPI ready signal and all interfaces. If it receives a QSPI
-ready signal, it should then perform the procedure for a device with
-QSPI attached.
+When `single_mode` is `false`, this function MUST use the explicit
+quad-read path. When `single_mode` is `true`, this function MUST use the
+explicit single-read path.
 
 ## Hardware
 

@@ -13,14 +13,15 @@ extern "C" {
 #endif
 
 /**
- * \brief                        Check the status of various platform-specific
- *                               GPIO pins, and if the pins are high then run
- *                               an unauthenticated image from either SRAM, QSPI
- *                               or one received via an RSE-to-RSE link.
- *                               Intended to be used in early board bringup.
+ * \brief   Run the platform bringup-helper flow if a bringup mode is requested.
  *
- * \note                         This function must not be called if the LCM is
- *                               in PCI TP mode.
+ * This helper checks the platform-defined bringup selectors and, if requested,
+ * transfers execution to an unauthenticated image in SRAM. Platform bringup
+ * flows may either boot an image already resident in SRAM or copy an image
+ * from flash into SRAM before transferring control. It is intended for early
+ * board bringup.
+ *
+ * \note    This function must not be called if the LCM is in PCI TP mode.
  */
 void rse_run_bringup_helpers_if_requested(void);
 

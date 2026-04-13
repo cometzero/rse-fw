@@ -5,33 +5,19 @@
  *
  */
 
-
 #include "rse_bringup_helpers.h"
 
 #include "rse_bringup_helpers_hal.h"
-#include "platform_base_address.h"
 #include "boot_hal.h"
-#include "flash_layout.h"
-#include "device_definition.h"
 #include "gpio_pl061_drv.h"
-
-#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
-static uint8_t check_gpio_pins(void)
+static uint8_t get_gpio_mode(void)
 {
-    uint32_t pins_offset = rse_bringup_helpers_hal_get_pins_offset();
-
-    return (pl061_get_gpio(GPIO0_DEV_S, UINT8_MAX) >> pins_offset) & 0b11;
-}
-
-static uint16_t get_gppc_val(void)
-{
-    uint32_t gppc_val;
-
-    lcm_get_gppc(&LCM_DEV_S, &gppc_val);
-
-    return (gppc_val & 0xFFFF);
+    return (pl061_get_gpio(rse_bringup_helpers_hal_get_gpio_device(), UINT8_MAX) >>
+            rse_bringup_helpers_hal_get_pins_offset()) &
+           0b11;
 }
 
 static void boot_address(struct boot_arm_vector_table *vt)
@@ -58,36 +44,35 @@ static void boot_address(struct boot_arm_vector_table *vt)
     boot_jump_to_next_image(vt_cpy->reset);
 }
 
+__NO_RETURN static void bringup_helpers_halt(void)
+{
+    while (1) {
+    }
+}
+
 void rse_run_bringup_helpers_if_requested(void)
 {
-    uint8_t gpio_pins_value = check_gpio_pins();
-    uint8_t gppc_val = get_gppc_val();
+    uint8_t gpio_mode = get_gpio_mode();
+    void *exec_address;
+    size_t exec_size;
 
-    switch (gppc_val & 0b11) {
-        case 0:
-            break;
-        case 1:
-            boot_address(rse_bringup_helpers_hal_get_vm0_exec_address());
-            break;
-        case 2:
-            boot_address(rse_bringup_helpers_hal_get_qpsi_exec_address());
-            break;
-        case 3:
-            boot_address(rse_bringup_helpers_hal_get_side_band_exec_address());
-            break;
-    }
+    switch (gpio_mode) {
+    case 1:
+        exec_address = rse_bringup_helpers_hal_get_vm0_exec_address();
+        boot_address(exec_address);
+        return;
+    case 2:
+    case 3:
+        exec_address = rse_bringup_helpers_hal_get_vm0_exec_address();
+        exec_size = rse_bringup_helpers_hal_get_qspi_exec_size();
 
-    switch (gpio_pins_value) {
-        case 0:
-            break;
-        case 1:
-            boot_address(rse_bringup_helpers_hal_get_vm0_exec_address());
-            break;
-        case 2:
-            boot_address(rse_bringup_helpers_hal_get_qpsi_exec_address());
-            break;
-        case 3:
-            boot_address(rse_bringup_helpers_hal_get_side_band_exec_address());
-            break;
+        if (!rse_bringup_helpers_hal_flash_read(gpio_mode == 3, 0, exec_address, exec_size)) {
+            bringup_helpers_halt();
+        }
+
+        boot_address(exec_address);
+        return;
+    default:
+        return;
     }
 }
