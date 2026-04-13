@@ -20,7 +20,9 @@ if [ ! -f "${GITMODULES_FILE}" ]; then
     exit 0
 fi
 
-set_default SUBMODULE_STATUS "$(git -C ${SOURCE_DIR} submodule status)"
+if test -e "${SOURCE_DIR}/.git"; then
+    set_default SUBMODULE_STATUS "$(git -C "${SOURCE_DIR}" submodule status)"
+fi
 set_default SUBMODULE_FETCH_DEPTH 10
 
 git_with_rewrite() {
