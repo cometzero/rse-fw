@@ -372,13 +372,6 @@ int32_t rse_bl1_main_platform_init(void)
     stdio_init();
 #endif /* LOGGING_ENABLED */
 
-    result = FLASH_DEV_NAME.Initialize(NULL);
-    if (result != ARM_DRIVER_OK) {
-        return result;
-    }
-
-    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_FLASH_INIT_COMPLETE);
-
 #ifdef RSE_HAS_LSIO_ATU
     const enum atu_error_t atu_lsio_init_err = atu_rse_drv_init(&ATU_LIB_LSIO_S, &ATU_DEV_LSIO_S,
                                                                 ATU_DOMAIN_ROOT, lsio_atu_regions,
@@ -387,6 +380,13 @@ int32_t rse_bl1_main_platform_init(void)
         return (enum tfm_plat_err_t)atu_lsio_init_err;
     }
 #endif /* RSE_HAS_LSIO_ATU */
+
+    result = FLASH_DEV_NAME.Initialize(NULL);
+    if (result != ARM_DRIVER_OK) {
+        return result;
+    }
+
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_FLASH_INIT_COMPLETE);
 
     return 0;
 }
