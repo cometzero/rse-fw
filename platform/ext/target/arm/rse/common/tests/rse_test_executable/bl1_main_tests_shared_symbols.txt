@@ -147,3 +147,5 @@ mldsa_crypto_verify
 rse_apply_sku_se_dev_overrides
 sku_ps_fc_called
 rse_check_zero_bit_count
+mldsa_crypto_sign
+mldsa_generate_keypair

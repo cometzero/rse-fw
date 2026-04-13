@@ -11,6 +11,7 @@ target_sources(tfm_test_suite_extra_bl1_main
     PRIVATE
         ./bl1_main_test.c
         ./rse_provisioning_tests.c
+        ./rse_provisioning_test_keys.c
         ./test_state_transitions.c
         ./test_bl1_rse_kmu_keys.c
         $<$<OR:$<BOOL:${RSE_SKU_ENABLED}>,$<BOOL:${RSE_HAS_SE_DEV_SOFT_LCS}>>:${CMAKE_CURRENT_SOURCE_DIR}/test_bl1_rse_sku_se_dev.c>

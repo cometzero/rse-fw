@@ -68,7 +68,7 @@ static struct conditional_test_t provisioning_tests[] = {
         .test = {
             &rse_bl1_provisioning_test_0004,
             "RSE_BL1_MAIN_PROVISIONING_TEST_0004",
-            "Provisioning ECDSA invalid key test"
+            "Provisioning " SIGNATURE_ALGO_STR " invalid key test"
         },
     },
     {
@@ -178,7 +178,7 @@ static struct conditional_test_t provisioning_tests[] = {
         .test = {
             &rse_bl1_provisioning_test_0405,
             "RSE_BL1_MAIN_PROVISIONING_TEST_0405",
-            "Provisioning ECDSA key in blob test setup"
+            "Provisioning " SIGNATURE_ALGO_STR " key in blob test setup"
         },
     },
     {
@@ -188,7 +188,7 @@ static struct conditional_test_t provisioning_tests[] = {
         .test = {
             &rse_bl1_provisioning_test_0415,
             "RSE_BL1_MAIN_PROVISIONING_TEST_0415",
-            "Provisioning ECDSA key in blob DM test setup"
+            "Provisioning " SIGNATURE_ALGO_STR " key in blob DM test setup"
         },
     },
 #ifdef RSE_NON_ENDORSED_DM_PROVISIONING
@@ -210,7 +210,7 @@ static struct conditional_test_t provisioning_tests[] = {
         .test = {
             &rse_bl1_provisioning_test_0406,
             "RSE_BL1_MAIN_PROVISIONING_TEST_0406",
-            "Provisioning ECDSA key in blob PCI positive test"
+            "Provisioning " SIGNATURE_ALGO_STR " key in blob PCI positive test"
         },
     },
     {
@@ -220,7 +220,7 @@ static struct conditional_test_t provisioning_tests[] = {
         .test = {
             &rse_bl1_provisioning_test_0407,
             "RSE_BL1_MAIN_PROVISIONING_TEST_0407",
-            "Provisioning ECDSA key in blob TCI positive test"
+            "Provisioning " SIGNATURE_ALGO_STR " key in blob TCI positive test"
         },
     },
     {
@@ -230,7 +230,7 @@ static struct conditional_test_t provisioning_tests[] = {
         .test = {
             &rse_bl1_provisioning_test_0408,
             "RSE_BL1_MAIN_PROVISIONING_TEST_0408",
-            "Provisioning invalid ECDSA key in blob PCI test"
+            "Provisioning invalid " SIGNATURE_ALGO_STR " key in blob PCI test"
         },
     },
     {
@@ -240,7 +240,7 @@ static struct conditional_test_t provisioning_tests[] = {
         .test = {
             &rse_bl1_provisioning_test_0409,
             "RSE_BL1_MAIN_PROVISIONING_TEST_0409",
-            "Provisioning invalid ECDSA key in blob TCI test"
+            "Provisioning invalid " SIGNATURE_ALGO_STR " key in blob TCI test"
         },
     },
     {

@@ -33,7 +33,9 @@
 #include "lcm_drv.h"
 #include "psa/crypto.h"
 #include "tfm_utils.h"
-
+#include "fih.h"
+#include "mldsa_crypto_psa.h"
+#include "tfm_log.h"
 
 #define TEST_ASSERT(cond, msg) \
     if (!(cond)) { \
@@ -92,70 +94,15 @@ struct rse_provisioning_message_blob_with_data_t {
     uint8_t __data[CODE_DATA_SECRET_VALUES_SIZE];
 };
 
-struct rse_provisioning_ecdsa_gen_key_data_t {
-    union {
-        uint32_t private_key[48 / sizeof(uint32_t)];
-        uint8_t private_key_bytes[48];
-    };
-    union {
-        uint32_t public_key_x[48 / sizeof(uint32_t)];
-        uint8_t public_key_x_bytes[48];
-    };
-    union {
-        uint32_t public_key_y[48 / sizeof(uint32_t)];
-        uint8_t public_key_y_bytes[48];
-    };
-    size_t private_key_len;
-    size_t public_key_x_len;
-    size_t public_key_y_len;
-};
-
 /* Make sure the compiler uses an expected alignment for the entire test blob */
 static struct rse_provisioning_message_blob_with_data_t __test_blob_with_data __attribute__((aligned(4)));
 static struct rse_provisioning_message_blob_t *const test_blob = &__test_blob_with_data.blob;
 
-static struct rse_provisioning_ecdsa_gen_key_data_t ecdsa_public_key_data;
+static struct rse_provisioning_gen_key_data_t public_key_data;
 
-/* Generated ECDSA P-384 key */
-static const struct rse_provisioning_ecdsa_gen_key_data_t cm_ecdsa_key_in_blob_data = {
-    .private_key_bytes = { 0xda, 0x77, 0x9c, 0x11, 0x8b, 0x28, 0x68, 0x43, 0xb4, 0x09, 0xae, 0x7e,
-                           0x6c, 0x84, 0xcc, 0xa7, 0x41, 0x7e, 0x8e, 0x54, 0xa0, 0x16, 0x11, 0xb7,
-                           0xc3, 0x27, 0x3e, 0x9e, 0x8b, 0x53, 0xa0, 0x70, 0x14, 0x40, 0x2b, 0xab,
-                           0xbe, 0x15, 0xdf, 0x33, 0x92, 0xc4, 0x08, 0x64, 0x99, 0x5c, 0x62, 0x76 },
-    .private_key_len = 48,
-    .public_key_x_bytes = { 0xda, 0xce, 0xf5, 0x48, 0xf4, 0xe8, 0x6d, 0x2a, 0xbb, 0x2d, 0xe0, 0xf8,
-                            0x0f, 0xb1, 0x18, 0x71, 0xbf, 0x2c, 0xaf, 0x19, 0xde, 0x55, 0x67, 0x7a,
-                            0xd5, 0x4d, 0x80, 0xe5, 0x85, 0x8c, 0x45, 0xde, 0x1f, 0x17, 0x2f, 0x54,
-                            0xc9, 0x98, 0x32, 0xae, 0xff, 0x84, 0xfa, 0x2b, 0x7f, 0x90, 0xf4, 0x95 },
-    .public_key_x_len = 48,
-    .public_key_y_bytes = { 0x7f, 0x2c, 0x2c, 0xd1, 0x36, 0x65, 0xe3, 0x7f, 0xdc, 0x16, 0xb2, 0x98,
-                            0x41, 0xdc, 0xe2, 0xf6, 0x89, 0xf6, 0x21, 0xf6, 0x92, 0x01, 0xfb, 0x6a,
-                            0x6f, 0x9c, 0x08, 0x9a, 0xd2, 0xc4, 0xcf, 0x03, 0xfa, 0x60, 0xf6, 0xd4,
-                            0x7c, 0x39, 0x27, 0x42, 0xb9, 0xc5, 0x26, 0x07, 0x36, 0xdc, 0xe5, 0x34 },
-    .public_key_y_len = 48,
-};
 
-static const struct rse_provisioning_ecdsa_gen_key_data_t dm_ecdsa_key_in_blob_data = {
-    .private_key_bytes = { 0x61, 0xd7, 0x36, 0x7d, 0x5c, 0xc1, 0x8f, 0xd1, 0xfc, 0x9d, 0x17, 0x06,
-                           0xde, 0x95, 0x6b, 0x80, 0xf0, 0x32, 0x7e, 0xe7, 0x1d, 0xb7, 0x0a, 0xf4,
-                           0xe5, 0x2c, 0x9f, 0x5e, 0x10, 0xa2, 0xe9, 0x31, 0x9c, 0x82, 0xc3, 0x51,
-                           0x47, 0x1d, 0x78, 0x24, 0x3e, 0xf6, 0xeb, 0x5c, 0xa5, 0xc8, 0x0d, 0xc0 },
-    .private_key_len = 48,
-    .public_key_x_bytes = { 0xdf, 0x33, 0x0b, 0x6e, 0x94, 0x9d, 0x6f, 0xf3, 0x1b, 0x31, 0x6c, 0xe0,
-                            0x27, 0x0c, 0x5b, 0x9b, 0x5d, 0x36, 0xbe, 0xcd, 0x9b, 0x4d, 0x3a, 0x98,
-                            0x34, 0x81, 0x05, 0x8f, 0x4a, 0x83, 0xc5, 0xa1, 0xaa, 0x17, 0xf3, 0xe1,
-                            0xbb, 0x2d, 0xe0, 0x55, 0x07, 0xe9, 0x7b, 0xf1, 0x74, 0x71, 0xc1, 0xd8
-
-    },
-    .public_key_x_len = 48,
-    .public_key_y_bytes = { 0x89, 0x8b, 0x45, 0xd5, 0x42, 0xb1, 0xd1, 0x0b, 0xb7, 0x25, 0xb4, 0xf7,
-                            0x08, 0x5b, 0x98, 0x3c, 0x1c, 0x46, 0x73, 0x83, 0x8e, 0x19, 0xe8, 0x0d,
-                            0x95, 0x6b, 0x8b, 0x36, 0x28, 0x08, 0x29, 0xc1, 0xd3, 0x79, 0x49, 0x03,
-                            0xf2, 0xe5, 0x71, 0x0d, 0x63, 0x76, 0xe7, 0x3d, 0x02, 0x9e, 0x00, 0x36
-
-    },
-    .public_key_y_len = 48,
-};
+extern const struct rse_provisioning_gen_key_data_t cm_key_in_blob_data;
+extern const struct rse_provisioning_gen_key_data_t dm_key_in_blob_data;
 
 static struct kmu_key_export_config_t aes_key0_export_config = {
     .export_address = CC3XX_BASE_S + 0x400, /* CC3XX AES_KEY_0 register */
@@ -187,13 +134,9 @@ static struct kmu_key_export_config_t aes_128_key0_export_config = {
     .write_mask_disable = false, /* Don't disable the masking */
 };
 
-static const struct rse_provisioning_ecdsa_gen_key_data_t ecdsa_rom_private_key = {
-    .private_key_bytes = { 0xbc, 0x65, 0x05, 0xa3, 0xa2, 0x80, 0x82, 0x68, 0xb4, 0x09, 0xf4, 0x32,
-                           0x4d, 0x28, 0xcc, 0x8f, 0xa1, 0x4a, 0x05, 0x72, 0xa1, 0xa5, 0xb9, 0x71,
-                           0xae, 0xd7, 0x76, 0x5f, 0xe7, 0x6e, 0x91, 0x5f, 0xa4, 0xdd, 0x46, 0x19,
-                           0xe4, 0x13, 0x1b, 0x4b, 0xd5, 0x3e, 0xdf, 0x0b, 0x5d, 0xe7, 0xdf, 0x60 },
-    .private_key_len = 48,
-};
+extern const struct rse_provisioning_gen_key_data_t rom_private_key;
+
+static const struct rse_provisioning_gen_key_data_t invalid_key = {0};
 
 static union {
     struct rse_provisioning_message_authenticated_plain_t auth_plain;
@@ -430,6 +373,7 @@ psa_abort:
     return (enum tfm_plat_err_t)status;
 }
 
+#ifdef RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES
 static enum tfm_plat_err_t hash_test_image(struct rse_provisioning_authentication_header_t *header,
                                            uint8_t *hash, size_t *hash_size)
 {
@@ -450,12 +394,33 @@ static enum tfm_plat_err_t hash_test_image(struct rse_provisioning_authenticatio
 
     return TFM_PLAT_ERR_SUCCESS;
 }
+#endif
 
 static enum tfm_plat_err_t
-ecdsa_sign_test_image(struct rse_provisioning_authentication_header_t *header,
+sign_test_image(struct rse_provisioning_authentication_header_t *header,
                       const uint32_t *private_key, size_t private_key_size)
 {
-    enum tfm_plat_err_t err;
+#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
+
+    const uint32_t authed_header_offset =
+        offsetof(struct rse_provisioning_message_blob_t, header.metadata);
+    const size_t authed_header_size =
+        offsetof(struct rse_provisioning_message_blob_t, code_and_data_and_secret_values) -
+        authed_header_offset;
+    size_t signature_size = header->signature_size;
+
+    FIH_CALL(mldsa_crypto_sign, fih_rc, (const uint8_t *) private_key,
+            (uint8_t *)header + authed_header_offset,
+            authed_header_size + header->code_size + header->data_size + header->secret_values_size,
+            header->signature, (size_t *) &signature_size);
+    header->signature_size = signature_size;
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        return TFM_PLAT_ERR_SYSTEM_ERR;
+    }
+    return TFM_PLAT_ERR_SUCCESS;
+#else
+   enum tfm_plat_err_t err;
     cc3xx_err_t cc_err;
     uint32_t hash[RSE_PROVISIONING_HASH_SIZE / sizeof(uint32_t)];
     size_t hash_size, point_size, r_size, s_size;
@@ -478,8 +443,11 @@ ecdsa_sign_test_image(struct rse_provisioning_authentication_header_t *header,
     }
 
     return TFM_PLAT_ERR_SUCCESS;
+#endif
+
 }
 
+#ifdef RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES
 static enum tfm_plat_err_t ecdsa_generate_public_private_key_pair(
     uint32_t *private_key, size_t private_key_len, size_t *private_key_size, uint32_t *public_key_x,
     size_t public_key_x_len, size_t *public_key_x_size, uint32_t *public_key_y,
@@ -503,18 +471,33 @@ static enum tfm_plat_err_t ecdsa_generate_public_private_key_pair(
 
     return TFM_PLAT_ERR_SUCCESS;
 }
+#endif
 
 static enum tfm_plat_err_t
-ecdsa_initialise_key_data(struct rse_provisioning_ecdsa_gen_key_data_t *data)
+initialise_key_data(struct rse_provisioning_gen_key_data_t *data)
 {
-    return ecdsa_generate_public_private_key_pair(
+#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
+
+    FIH_CALL(mldsa_generate_keypair, fih_rc, data->public_key_bytes, data->private_key_bytes);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        return TFM_PLAT_ERR_SYSTEM_ERR;
+    }
+
+    data->public_key_len = RSE_PROVISIONING_PUB_KEY_MAX_SIZE;
+    data->private_key_len = RSE_PROVISIONING_PRIV_KEY_MAX_SIZE;
+
+    return TFM_PLAT_ERR_SUCCESS;
+#else
+return ecdsa_generate_public_private_key_pair(
         data->private_key, sizeof(data->private_key), &data->private_key_len, data->public_key_x,
         sizeof(data->public_key_x), &data->public_key_x_len, data->public_key_y,
         sizeof(data->public_key_y), &data->public_key_y_len);
+#endif
 }
 
 static enum tfm_plat_err_t
-ecdsa_encrypt_then_sign_test_image(const uint32_t *private_key, size_t private_key_len,
+encrypt_then_sign_test_image(const uint32_t *private_key, size_t private_key_len,
                                    enum rse_kmu_slot_id_t key,
                                    struct rse_provisioning_message_blob_t *blob)
 {
@@ -525,7 +508,7 @@ ecdsa_encrypt_then_sign_test_image(const uint32_t *private_key, size_t private_k
         return err;
     }
 
-    return ecdsa_sign_test_image(&blob->header, private_key, private_key_len);
+    return sign_test_image(&blob->header, private_key, private_key_len);
 }
 
 static void
@@ -627,22 +610,34 @@ setup_provisioning_aes_key(const struct rse_provisioning_authentication_header_t
     return TFM_PLAT_ERR_SUCCESS;
 }
 
+#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
+static enum tfm_plat_err_t
+get_global_public_key(const struct rse_provisioning_authentication_header_t *header,
+                      uint32_t **public_key, size_t *public_key_size)
+{
+    *public_key = public_key_data.public_key;
+    *public_key_size = public_key_data.public_key_len;
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+#else
 static enum tfm_plat_err_t
 get_global_public_key(const struct rse_provisioning_authentication_header_t *header,
                       uint32_t **public_key_x, size_t *public_key_x_size, uint32_t **public_key_y,
                       size_t *public_key_y_size)
 {
-    *public_key_x = ecdsa_public_key_data.public_key_x;
-    *public_key_x_size = ecdsa_public_key_data.public_key_x_len;
-    *public_key_y = ecdsa_public_key_data.public_key_y;
-    *public_key_y_size = ecdsa_public_key_data.public_key_y_len;
+    *public_key_x = public_key_data.public_key_x;
+    *public_key_x_size = public_key_data.public_key_x_len;
+    *public_key_y = public_key_data.public_key_y;
+    *public_key_y_size = public_key_data.public_key_y_len;
 
     return TFM_PLAT_ERR_SUCCESS;
 }
+#endif
 
 static enum tfm_plat_err_t
 init_test_image_sign_random_key(struct rse_provisioning_message_blob_t *blob,
-                                struct rse_provisioning_ecdsa_gen_key_data_t *ecdsa_data,
+                                struct rse_provisioning_gen_key_data_t *key_data,
                                 enum rse_provisioning_auth_msg_signature_config_t signature_config,
                                 size_t code_size, size_t data_size, size_t secret_size,
                                 bool encrypt_code_data, bool encrypt_secret)
@@ -668,9 +663,9 @@ init_test_image_sign_random_key(struct rse_provisioning_message_blob_t *blob,
         return aes_encrypt_sign_test_image(PSA_ALG_CCM, RSE_KMU_SLOT_PROVISIONING_KEY, blob);
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_IN_ROM:
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_NOT_IN_ROM:
-        return ecdsa_encrypt_then_sign_test_image(ecdsa_data->private_key,
-                                                  ecdsa_data->private_key_len,
-                                                  RSE_KMU_SLOT_PROVISIONING_KEY, blob);
+        return encrypt_then_sign_test_image(key_data->private_key,
+                                            key_data->private_key_len,
+                                            RSE_KMU_SLOT_PROVISIONING_KEY, blob);
     default:
         return TFM_PLAT_ERR_PROVISIONING_SIGNATURE_TYPE_NOT_SUPPORTED;
     }
@@ -687,20 +682,18 @@ void rse_bl1_provisioning_test_0001(struct test_result_t *ret)
         RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_IN_ROM,
     };
 
-    TEST_SETUP(ecdsa_initialise_key_data(&ecdsa_public_key_data));
+    TEST_SETUP(initialise_key_data(&public_key_data));
 
     for (int encryption_idx = 0; encryption_idx < ARRAY_SIZE(code_data_encrypted);
          encryption_idx++) {
         for (int signature_idx = 0; signature_idx < ARRAY_SIZE(signature_config); signature_idx++) {
             TEST_LOG(" > signature validation test %s %s:\r\n",
                      signature_config[signature_idx] ==
-                             RSE_PROVISIONING_AUTH_MSG_SIGNATURE_KRTL_DERIVATIVE ? "AES" : "ECDSA",
+                             RSE_PROVISIONING_AUTH_MSG_SIGNATURE_KRTL_DERIVATIVE ? "AES" : SIGNATURE_ALGO_STR,
                      code_data_encrypted[encryption_idx] ? "encrypted" : "not encrypted");
-
-            TEST_SETUP(init_test_image_sign_random_key(test_blob, &ecdsa_public_key_data,
+            TEST_SETUP(init_test_image_sign_random_key(test_blob, &public_key_data,
                                                        signature_config[signature_idx], CODE_SIZE, DATA_SIZE, SECRET_VALUES_SIZE,
                                                        code_data_encrypted[encryption_idx], true));
-
             FIH_CALL(validate_and_unpack_message, plat_err, &test_blob->header,
                      test_blob->code_and_data_and_secret_values, get_blob_size(test_blob),
                      (void *)blob_code_buffer, sizeof(blob_code_buffer),
@@ -740,13 +733,13 @@ void rse_bl1_provisioning_test_0002(struct test_result_t *ret)
         RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_IN_ROM,
     };
 
-    TEST_SETUP(ecdsa_initialise_key_data(&ecdsa_public_key_data));
+    TEST_SETUP(initialise_key_data(&public_key_data));
 
     for (int idx = 0; idx < ARRAY_SIZE(corruption_ptrs); idx++) {
         for (int signature_idx = 0; signature_idx < ARRAY_SIZE(signature_config); signature_idx++) {
             size_t original_msg_size;
 
-            TEST_SETUP(init_test_image_sign_random_key(test_blob, &ecdsa_public_key_data,
+            TEST_SETUP(init_test_image_sign_random_key(test_blob, &public_key_data,
                                                        signature_config[signature_idx], CODE_SIZE,
                                                        DATA_SIZE, SECRET_VALUES_SIZE, false, true));
 
@@ -756,7 +749,7 @@ void rse_bl1_provisioning_test_0002(struct test_result_t *ret)
 
             TEST_LOG(" > %s signature: testing corruption at offset %d (%d of %d):\r\n",
                      signature_config[signature_idx] ==
-                             RSE_PROVISIONING_AUTH_MSG_SIGNATURE_KRTL_DERIVATIVE ? "AES" : "ECDSA",
+                             RSE_PROVISIONING_AUTH_MSG_SIGNATURE_KRTL_DERIVATIVE ? "AES" : SIGNATURE_ALGO_STR,
                      (uintptr_t)corruption_ptrs[idx] - (uintptr_t)&test_blob, idx + 1,
                      ARRAY_SIZE(corruption_ptrs));
 
@@ -844,7 +837,24 @@ void rse_bl1_provisioning_test_0003(struct test_result_t *ret)
     return;
 }
 
-static struct rse_provisioning_ecdsa_gen_key_data_t invalid_ecdsa_keys[2];
+static const struct rse_provisioning_gen_key_data_t *invalid_keys[2];
+
+#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
+
+enum tfm_plat_err_t
+get_invalid_public_key(const struct rse_provisioning_authentication_header_t *blob,
+                       uint32_t **public_key, size_t *public_key_size)
+{
+    static size_t counter;
+    struct rse_provisioning_gen_key_data_t *mldsa_data = (struct rse_provisioning_gen_key_data_t *) invalid_keys[counter++];
+
+    *public_key = mldsa_data->public_key;
+    *public_key_size = mldsa_data->public_key_len;
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
+#else
 
 enum tfm_plat_err_t
 get_invalid_public_key(const struct rse_provisioning_authentication_header_t *blob,
@@ -852,7 +862,7 @@ get_invalid_public_key(const struct rse_provisioning_authentication_header_t *bl
                        size_t *public_key_y_size)
 {
     static size_t counter;
-    struct rse_provisioning_ecdsa_gen_key_data_t *ecdsa_data = &invalid_ecdsa_keys[counter++];
+    struct rse_provisioning_gen_key_data_t *ecdsa_data = (struct rse_provisioning_gen_key_data_t *) invalid_keys[counter++];
 
     *public_key_x = ecdsa_data->public_key_x;
     *public_key_x_size = ecdsa_data->public_key_x_len;
@@ -861,27 +871,25 @@ get_invalid_public_key(const struct rse_provisioning_authentication_header_t *bl
 
     return TFM_PLAT_ERR_SUCCESS;
 }
-
+#endif
 void rse_bl1_provisioning_test_0004(struct test_result_t *ret)
 {
     FIH_RET_TYPE(enum tfm_plat_err_t) plat_err;
 
     /* Not setup at all */
-    memset(&invalid_ecdsa_keys[0], 0, sizeof(invalid_ecdsa_keys[0]));
+    invalid_keys[0] = &invalid_key;
+    /* Setup to valid but different key */
+    invalid_keys[1] = &cm_key_in_blob_data;
 
-    /* Setup to valid but different ECDSA key */
-    TEST_SETUP(ecdsa_initialise_key_data(&invalid_ecdsa_keys[1]));
+    TEST_SETUP(initialise_key_data(&public_key_data));
 
-    TEST_SETUP(ecdsa_initialise_key_data(&ecdsa_public_key_data));
-
-    TEST_SETUP(init_test_image_sign_random_key(test_blob, &ecdsa_public_key_data,
+    TEST_SETUP(init_test_image_sign_random_key(test_blob, &public_key_data,
                                                RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_IN_ROM, CODE_SIZE, DATA_SIZE,
                                                SECRET_VALUES_SIZE, false, true));
 
-    for (int idx = 0; idx < ARRAY_SIZE(invalid_ecdsa_keys); idx++) {
-        TEST_LOG(" > testing invalid key %d (%d of %d):\r\n", invalid_ecdsa_keys[idx], idx + 1,
-                 ARRAY_SIZE(invalid_ecdsa_keys));
-
+    for (int idx = 0; idx < ARRAY_SIZE(invalid_keys); idx++) {
+        TEST_LOG(" > testing invalid key %d (%d of %d):\r\n", invalid_keys[idx], idx + 1,
+                 ARRAY_SIZE(invalid_keys));
         FIH_CALL(validate_and_unpack_message, plat_err, &test_blob->header,
                  test_blob->code_and_data_and_secret_values, get_blob_size(test_blob),
                  (void *)blob_code_buffer, sizeof(blob_code_buffer),
@@ -889,7 +897,7 @@ void rse_bl1_provisioning_test_0004(struct test_result_t *ret)
                  (void *)blob_secret_values_buffer, sizeof(blob_secret_values_buffer),
                  setup_provisioning_aes_key, get_invalid_public_key);
 
-        TEST_ASSERT(fih_ret_decode_zero_equality(plat_err) == (enum tfm_plat_err_t)CC3XX_ERR_ECDSA_SIGNATURE_INVALID,
+        TEST_ASSERT(fih_ret_decode_zero_equality(plat_err) != TFM_PLAT_ERR_SUCCESS,
                     "Signature check succeeded when it should have failed\r\n");
     }
 
@@ -1183,7 +1191,7 @@ static int __attribute__((naked)) return_false(void) {
 
 static enum tfm_plat_err_t
 create_complete_signed_blob(struct rse_provisioning_message_blob_t *blob,
-                            const struct rse_provisioning_ecdsa_gen_key_data_t *key_data,
+                            const struct rse_provisioning_gen_key_data_t *key_data,
                             uintptr_t func_ptr, enum lcm_tp_mode_t tp_mode,
                             enum lcm_lcs_t *valid_lcs, size_t num_lcs, bool sp_required,
                             enum rse_provisioning_auth_msg_signature_config_t signature_config,
@@ -1215,15 +1223,20 @@ create_complete_signed_blob(struct rse_provisioning_message_blob_t *blob,
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_KRTL_DERIVATIVE:
         return aes_encrypt_sign_test_image(PSA_ALG_CCM, RSE_KMU_SLOT_PROVISIONING_KEY, blob);
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_NOT_IN_ROM:
+
+#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
+        memcpy(blob->header.public_key, key_data->public_key, key_data->public_key_len);
+#else
         memcpy(blob->header.public_key, key_data->public_key_x, key_data->public_key_x_len);
         memcpy(blob->header.public_key + key_data->public_key_x_len, key_data->public_key_y,
                key_data->public_key_y_len);
-        return ecdsa_encrypt_then_sign_test_image(key_data->private_key, key_data->private_key_len,
-                                                  RSE_KMU_SLOT_PROVISIONING_KEY, blob);
+#endif
+        return encrypt_then_sign_test_image(key_data->private_key, key_data->private_key_len,
+                                            RSE_KMU_SLOT_PROVISIONING_KEY, blob);
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_IN_ROM:
-        return ecdsa_encrypt_then_sign_test_image(key_data->private_key,
-                                                  key_data->private_key_len,
-                                                  RSE_KMU_SLOT_PROVISIONING_KEY, blob);
+        return encrypt_then_sign_test_image(key_data->private_key,
+                                            key_data->private_key_len,
+                                            RSE_KMU_SLOT_PROVISIONING_KEY, blob);
     default:
         return TFM_PLAT_ERR_PROVISIONING_SIGNATURE_TYPE_NOT_SUPPORTED;
     }
@@ -1234,25 +1247,27 @@ static enum tfm_plat_err_t create_complete_signed_auth_message(
     struct rse_provisioning_message_authenticated_plain_t *auth_plain, size_t data_size,
     enum lcm_lcs_t *valid_lcs, size_t num_lcs,
     enum rse_provisioning_auth_msg_non_rom_pk_type_config_t non_rom_pk_config,
-    const struct rse_provisioning_ecdsa_gen_key_data_t *key_data)
+    const struct rse_provisioning_gen_key_data_t *key_data)
 {
     setup_auth_message_with_provisioning_config(auth_plain, valid_lcs, num_lcs);
 
     init_test_auth_plain(auth_plain, RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_NOT_IN_ROM,
                          non_rom_pk_config, data_size);
-
+#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
+    memcpy(auth_plain->header.public_key, key_data->public_key, key_data->public_key_len);
+#else
     memcpy(auth_plain->header.public_key, key_data->public_key_x, key_data->public_key_x_len);
     memcpy(auth_plain->header.public_key + key_data->public_key_x_len, key_data->public_key_y,
            key_data->public_key_y_len);
-
-    return ecdsa_sign_test_image(&auth_plain->header, key_data->private_key,
+#endif
+    return sign_test_image(&auth_plain->header, key_data->private_key,
                                  key_data->private_key_len);
 }
 #endif /* RSE_ROTPK_REVOCATION */
 
 static void provisioning_test_complete_valid_blob(
     struct test_result_t *ret, enum lcm_tp_mode_t tp_mode,
-    const struct rse_provisioning_ecdsa_gen_key_data_t *key_data,
+    const struct rse_provisioning_gen_key_data_t *key_data,
     enum rse_provisioning_auth_msg_signature_config_t *signature_config, size_t signature_config_size)
 {
     enum tfm_plat_err_t plat_err;
@@ -1275,7 +1290,7 @@ static void provisioning_test_complete_valid_blob(
             for (int signature_idx = 0; signature_idx < signature_config_size; signature_idx++) {
                 TEST_LOG(" > provisioning blob test %s %s %s payload 0x%x:\r\n",
                          signature_config[signature_idx] ==
-                                 RSE_PROVISIONING_AUTH_MSG_SIGNATURE_KRTL_DERIVATIVE ? "AES" : "ECDSA",
+                                 RSE_PROVISIONING_AUTH_MSG_SIGNATURE_KRTL_DERIVATIVE ? "AES" : SIGNATURE_ALGO_STR,
                          signature_config[signature_idx] ==
                                  RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_NOT_IN_ROM ? "in blob" : "",
                          code_data_encrypted[encryption_idx] ? "encrypted" : "not encrypted",
@@ -1309,7 +1324,7 @@ static void provisioning_test_public_key_not_in_blob(struct test_result_t *ret,
         RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_IN_ROM,
     };
 
-    provisioning_test_complete_valid_blob(ret, tp_mode, &ecdsa_rom_private_key, signature_config,
+    provisioning_test_complete_valid_blob(ret, tp_mode, &rom_private_key, signature_config,
                                           ARRAY_SIZE(signature_config));
 }
 
@@ -1337,14 +1352,16 @@ void rse_bl1_provisioning_test_0404(struct test_result_t *ret)
                                                            0)
 
 static enum tfm_plat_err_t
-ecdsa_key_write_otp(const struct rse_provisioning_ecdsa_gen_key_data_t *data, uint32_t rotpk_idx,
+ecdsa_key_write_otp(const struct rse_provisioning_gen_key_data_t *data, uint32_t rotpk_idx,
                     bool cm)
 {
+#ifdef RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES
     enum tfm_plat_err_t plat_err;
-    enum lcm_error_t lcm_err;
     static uint8_t asn1_key[120];
-    static uint8_t key_hash[48];
     size_t asn1_key_len;
+#endif
+    enum lcm_error_t lcm_err;
+    static uint8_t key_hash[48];
     size_t key_hash_size;
     static union {
         struct rse_otp_cm_rotpk_area_t cm;
@@ -1372,10 +1389,15 @@ ecdsa_key_write_otp(const struct rse_provisioning_ecdsa_gen_key_data_t *data, ui
         offset = dm_area_info.offset + offsetof(struct rse_otp_dm_area_t, rotpk_areas);
         rotpk_area_size = sizeof(cm_dm_rotpk_area.dm);
     }
-
+#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
+    rotpk_policies = ((RSE_ROTPK_TYPE_MLDSA & 0b11) << (2 * rotpk_idx)) |
+                     ((RSE_ROTPK_POLICY_SIG_REQUIRED & 0b1) << (18 + rotpk_idx)) |
+                     ((rotpk_hash_alg & 0b1) << (12 + rotpk_idx));
+#else
     rotpk_policies = ((RSE_ROTPK_TYPE_ECDSA & 0b11) << (2 * rotpk_idx)) |
                      ((RSE_ROTPK_POLICY_SIG_REQUIRED & 0b1) << (18 + rotpk_idx)) |
                      ((rotpk_hash_alg & 0b1) << (12 + rotpk_idx));
+#endif
 
     /* No need to write if already written to OTP */
     lcm_err = lcm_otp_read(&LCM_DEV_S, offset, rotpk_area_size, (uint8_t *)&cm_dm_rotpk_area);
@@ -1386,7 +1408,13 @@ ecdsa_key_write_otp(const struct rse_provisioning_ecdsa_gen_key_data_t *data, ui
         (!cm && cm_dm_rotpk_area.dm.dm_rotpk_policies == rotpk_policies)) {
         return TFM_PLAT_ERR_SUCCESS;
     }
-
+#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
+    status = psa_hash_compute(psa_hash_alg, data->public_key_bytes, data->public_key_len, key_hash, sizeof(key_hash),
+                              &key_hash_size);
+    if (status != PSA_SUCCESS) {
+        return (enum tfm_plat_err_t)status;
+    }
+#else
     plat_err = get_asn1_from_raw_ec((const uint8_t *)data->public_key_x, data->public_key_x_len,
                                     (const uint8_t *)data->public_key_y, data->public_key_y_len,
                                     RSE_PROVISIONING_CURVE, asn1_key,
@@ -1400,6 +1428,7 @@ ecdsa_key_write_otp(const struct rse_provisioning_ecdsa_gen_key_data_t *data, ui
     if (status != PSA_SUCCESS) {
         return (enum tfm_plat_err_t)status;
     }
+#endif
     assert(key_hash_size == rotpk_size);
     (void)rotpk_size;
 
@@ -1423,7 +1452,7 @@ void rse_bl1_provisioning_test_0405(struct test_result_t *ret)
 {
     /* Setup for public key in blob test by writing a generated
      * public key into the OTP in CM mode */
-    TEST_SETUP(ecdsa_key_write_otp(&cm_ecdsa_key_in_blob_data, 0, true));
+    TEST_SETUP(ecdsa_key_write_otp(&cm_key_in_blob_data, 0, true));
 
     ret->val = TEST_PASSED;
     return;
@@ -1433,7 +1462,7 @@ void rse_bl1_provisioning_test_0415(struct test_result_t *ret)
 {
     /* Setup for public key in blob test by writing a generated
      * public key into the OTP in DM mode */
-    TEST_SETUP(ecdsa_key_write_otp(&dm_ecdsa_key_in_blob_data, 0, false));
+    TEST_SETUP(ecdsa_key_write_otp(&dm_key_in_blob_data, 0, false));
 
     ret->val = TEST_PASSED;
     return;
@@ -1478,8 +1507,7 @@ static void provisioning_test_public_key_in_blob(struct test_result_t *ret,
     enum rse_provisioning_auth_msg_signature_config_t signature_config[] = {
         RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_NOT_IN_ROM,
     };
-
-    provisioning_test_complete_valid_blob(ret, tp_mode, &cm_ecdsa_key_in_blob_data,
+    provisioning_test_complete_valid_blob(ret, tp_mode, &cm_key_in_blob_data,
                                           signature_config, ARRAY_SIZE(signature_config));
 }
 
@@ -1501,10 +1529,10 @@ static void provisioning_test_invalid_public_key_in_blob(struct test_result_t *r
     enum lcm_lcs_t valid_lcs[] = { LCM_LCS_CM, LCM_LCS_DM, LCM_LCS_SE, LCM_LCS_RMA };
 
     /* Use different key from what is written to OTP */
-    TEST_SETUP(ecdsa_initialise_key_data(&ecdsa_public_key_data));
+    TEST_SETUP(initialise_key_data(&public_key_data));
 
     TEST_SETUP(create_complete_signed_blob(
-        test_blob, &ecdsa_public_key_data, (uintptr_t)return_true, tp_mode, valid_lcs,
+        test_blob, &public_key_data, (uintptr_t)return_true, tp_mode, valid_lcs,
         ARRAY_SIZE(valid_lcs), true, RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_NOT_IN_ROM, true, true));
 
     plat_err = provision_blob(test_blob);
@@ -1629,7 +1657,7 @@ static void initialise_dm_rotpk_revocation_auth_plain(
 static void initialise_provision_rotpk_revocation(
     struct test_result_t *ret, struct rse_provisioning_message_authenticated_plain_t *auth_plain,
     uint32_t index, uint32_t num_rotpks, uint32_t policies, const uint8_t *rotpks,
-    size_t rotpks_size, const struct rse_provisioning_ecdsa_gen_key_data_t *key_data,
+    size_t rotpks_size, const struct rse_provisioning_gen_key_data_t *key_data,
     enum tfm_plat_err_t expected_plat_err, bool cm)
 {
     size_t data_size;
@@ -1650,9 +1678,9 @@ static void initialise_provision_rotpk_revocation(
                     rotpks_size;
     }
 
-    if (key_data == &cm_ecdsa_key_in_blob_data) {
+    if (key_data == &cm_key_in_blob_data) {
         non_rom_pk_config = RSE_PROVISIONING_AUTH_MSG_DETAILS_NON_ROM_PK_TYPE_CM_ROTPK;
-    } else if (key_data == &dm_ecdsa_key_in_blob_data) {
+    } else if (key_data == &dm_key_in_blob_data) {
         non_rom_pk_config = RSE_PROVISIONING_AUTH_MSG_DETAILS_NON_ROM_PK_TYPE_DM_ROTPK;
     } else {
         assert(false);
@@ -1683,35 +1711,35 @@ static uint8_t dm_rotpk[RSE_OTP_DM_ROTPK_AMOUNT * RSE_OTP_DM_ROTPK_SIZE] = {
 void rse_bl1_provisioning_test_0600(struct test_result_t *ret)
 {
     initialise_provision_rotpk_revocation(ret, test_auth_plain, 0, RSE_OTP_CM_ROTPK_AMOUNT, 0,
-                                          cm_rotpk, sizeof(cm_rotpk), &dm_ecdsa_key_in_blob_data,
+                                          cm_rotpk, sizeof(cm_rotpk), &dm_key_in_blob_data,
                                           TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_AUTH, true);
 }
 
 void rse_bl1_provisioning_test_0601(struct test_result_t *ret)
 {
     initialise_provision_rotpk_revocation(ret, test_auth_plain, 0, RSE_OTP_DM_ROTPK_AMOUNT, 0,
-                                          dm_rotpk, sizeof(dm_rotpk), &cm_ecdsa_key_in_blob_data,
+                                          dm_rotpk, sizeof(dm_rotpk), &cm_key_in_blob_data,
                                           TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_AUTH, false);
 }
 
 void rse_bl1_provisioning_test_0602(struct test_result_t *ret)
 {
     initialise_provision_rotpk_revocation(ret, test_auth_plain, 7, RSE_OTP_CM_ROTPK_AMOUNT, 0,
-                                          cm_rotpk, sizeof(cm_rotpk), &cm_ecdsa_key_in_blob_data,
+                                          cm_rotpk, sizeof(cm_rotpk), &cm_key_in_blob_data,
                                           TFM_PLAT_ERR_ROTPK_REVOCATION_INVALID_INDEX, true);
 }
 
 void rse_bl1_provisioning_test_0603(struct test_result_t *ret)
 {
     initialise_provision_rotpk_revocation(ret, test_auth_plain, 7, RSE_OTP_DM_ROTPK_AMOUNT, 0,
-                                          dm_rotpk, sizeof(dm_rotpk), &dm_ecdsa_key_in_blob_data,
+                                          dm_rotpk, sizeof(dm_rotpk), &dm_key_in_blob_data,
                                           TFM_PLAT_ERR_ROTPK_REVOCATION_INVALID_INDEX, false);
 }
 
 void rse_bl1_provisioning_test_0604(struct test_result_t *ret)
 {
     initialise_provision_rotpk_revocation(ret, test_auth_plain, 0, RSE_OTP_CM_ROTPK_AMOUNT + 1, 0,
-                                          cm_rotpk, sizeof(cm_rotpk), &cm_ecdsa_key_in_blob_data,
+                                          cm_rotpk, sizeof(cm_rotpk), &cm_key_in_blob_data,
                                           TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_NUM_ROTPKS,
                                           true);
 }
@@ -1719,7 +1747,7 @@ void rse_bl1_provisioning_test_0604(struct test_result_t *ret)
 void rse_bl1_provisioning_test_0605(struct test_result_t *ret)
 {
     initialise_provision_rotpk_revocation(ret, test_auth_plain, 0, RSE_OTP_DM_ROTPK_AMOUNT + 1, 0,
-                                          dm_rotpk, sizeof(dm_rotpk), &dm_ecdsa_key_in_blob_data,
+                                          dm_rotpk, sizeof(dm_rotpk), &dm_key_in_blob_data,
                                           TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_NUM_ROTPKS,
                                           false);
 }
@@ -1728,20 +1756,20 @@ void rse_bl1_provisioning_test_0606(struct test_result_t *ret)
 {
     initialise_provision_rotpk_revocation(
         ret, test_auth_plain, 0, RSE_OTP_CM_ROTPK_AMOUNT, 0, cm_rotpk, sizeof(cm_rotpk) - 10,
-        &cm_ecdsa_key_in_blob_data, TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_ROTPK_SIZE, true);
+        &cm_key_in_blob_data, TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_ROTPK_SIZE, true);
 }
 
 void rse_bl1_provisioning_test_0607(struct test_result_t *ret)
 {
     initialise_provision_rotpk_revocation(
         ret, test_auth_plain, 0, RSE_OTP_DM_ROTPK_AMOUNT, 0, dm_rotpk, sizeof(dm_rotpk) - 10,
-        &dm_ecdsa_key_in_blob_data, TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_ROTPK_SIZE, false);
+        &dm_key_in_blob_data, TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_ROTPK_SIZE, false);
 }
 
 void rse_bl1_provisioning_test_0610(struct test_result_t *ret)
 {
     initialise_provision_rotpk_revocation(ret, test_auth_plain, 0, RSE_OTP_CM_ROTPK_AMOUNT, 0,
-                                          cm_rotpk, sizeof(cm_rotpk), &cm_ecdsa_key_in_blob_data,
+                                          cm_rotpk, sizeof(cm_rotpk), &cm_key_in_blob_data,
                                           TFM_PLAT_ERR_SUCCESS, true);
 }
 
@@ -1755,7 +1783,7 @@ void rse_bl1_provisioning_test_0611(struct test_result_t *ret)
     memcpy(dm_rotpk, rotpk, RSE_OTP_DM_ROTPK_SIZE);
 
     initialise_provision_rotpk_revocation(ret, test_auth_plain, 0, RSE_OTP_DM_ROTPK_AMOUNT, 0,
-                                          dm_rotpk, sizeof(dm_rotpk), &dm_ecdsa_key_in_blob_data,
+                                          dm_rotpk, sizeof(dm_rotpk), &dm_key_in_blob_data,
                                           TFM_PLAT_ERR_SUCCESS, false);
 }
 #endif /* RSE_ROTPK_REVOCATION */
@@ -1849,7 +1877,7 @@ void rse_bl1_provisioning_test_0703(struct test_result_t *ret)
 {
     /* Revoke the current keys which should allow the non-endorsed provisioning to succeed */
     initialise_provision_rotpk_revocation(ret, test_auth_plain, 0, 0, 0, NULL, 0,
-                                          &dm_ecdsa_key_in_blob_data, TFM_PLAT_ERR_SUCCESS, false);
+                                          &dm_key_in_blob_data, TFM_PLAT_ERR_SUCCESS, false);
 }
 
 void rse_bl1_provisioning_test_0704(struct test_result_t *ret)
