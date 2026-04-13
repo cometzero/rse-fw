@@ -40,6 +40,7 @@ set(TFM_LOAD_NS_IMAGE                   OFF      CACHE BOOL    "Whether to load 
 set(TFM_MANIFEST_LIST                   "${CMAKE_CURRENT_LIST_DIR}/manifest/tfm_manifest_list.yaml" CACHE PATH "Platform specific Secure Partition manifests file")
 set(TFM_PARTITION_INITIAL_ATTESTATION   ON       CACHE BOOL    "Enable Initial Attestation partition")
 set(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE ON    CACHE BOOL    "Enable Internal Trusted Storage partition")
+set(INTERNAL_FLASH_AVAILABLE            OFF      CACHE BOOL    "Trusted internal flash exists for ITS. OFF: ITS aliasing enabled. In this case, the ITS partition handles encryption and replay protection. ON: native ITS (aliasing disabled).")
 set(TFM_PARTITION_MEASURED_BOOT         ON       CACHE BOOL    "Enable Measured Boot partition")
 set(TFM_PARTITION_PROTECTED_STORAGE     ON       CACHE BOOL    "Enable Protected Storage partition")
 set(SFCP_ATU_REGION_SIZE                0x20000  CACHE STRING  "The size of the carveout region")

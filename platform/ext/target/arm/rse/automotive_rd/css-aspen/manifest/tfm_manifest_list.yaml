@@ -51,7 +51,7 @@
     },
     {
       "description": "TF-M Internal Trusted Storage Partition",
-      "manifest": "secure_fw/partitions/internal_trusted_storage/tfm_internal_trusted_storage.yaml",
+      "manifest": "platform/ext/target/arm/rse/automotive_rd/css-aspen/manifest/tfm_internal_trusted_storage.yaml",
       "output_path": "secure_fw/partitions/internal_trusted_storage",
       "conditional": "TFM_PARTITION_INTERNAL_TRUSTED_STORAGE",
       "version_major": 0,

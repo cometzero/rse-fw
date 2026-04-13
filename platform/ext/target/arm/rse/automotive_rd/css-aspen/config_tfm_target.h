@@ -31,7 +31,7 @@
 #define CONFIG_TFM_SCHEDULE_WHEN_NS_INTERRUPTED 1
 
 /* The maximum asset size to be stored in the Internal Trusted Storage */
-#define ITS_MAX_ASSET_SIZE 4096
+#define ITS_MAX_ASSET_SIZE 8192
 
 /*
  * The maximum number of assets to be stored in the Internal Trusted
