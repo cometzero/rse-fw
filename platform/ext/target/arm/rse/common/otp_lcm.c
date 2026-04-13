@@ -1142,7 +1142,10 @@ enum tfm_plat_err_t tfm_plat_otp_secure_provisioning_start(void)
     }
 
     if (sp_enabled != LCM_TRUE) {
-        lcm_set_sp_enabled(&LCM_DEV_S);
+        lcm_err = lcm_set_sp_enabled(&LCM_DEV_S);
+        if (lcm_err != LCM_ERROR_NONE) {
+            return (enum tfm_plat_err_t)lcm_err;
+        }
     }
 
     return TFM_PLAT_ERR_SUCCESS;
