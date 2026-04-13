@@ -44,6 +44,49 @@ fvp_add_data() {
     FVP_ARGS="${FVP_ARGS} --data ${target}=${spec}"
 }
 
+port_is_in_use() {
+    local port="$1"
+    ruby -e '
+        require "socket"
+        begin
+            TCPServer.new("127.0.0.1", Integer(ARGV[0])).close
+            exit 1
+        rescue Errno::EADDRINUSE
+            exit 0
+        end
+    ' "$port"
+}
+
+default_rse_trace_prefixes() {
+    printf '%s\n' "${RSE_PREFIXES}" | awk '!seen[$0]++'
+}
+
+trace_pythonpath() {
+    printf '%s' "${SOURCE_DIR}${PYTHONPATH:+:${PYTHONPATH}}"
+}
+
+ensure_native_trace_decoder() {
+    local trace_python="${BUILD_DIR}/venv/bin/python3"
+    local native_trace_pythonpath
+
+    native_trace_pythonpath="$(trace_pythonpath)"
+    if PYTHONPATH="${native_trace_pythonpath}" \
+        "${trace_python}" -c 'import _iris_trace_decoder' &>/dev/null
+    then
+        return 0
+    fi
+
+    echo "Building native IRIS trace decoder"
+    (
+        cd "${SOURCE_DIR}"
+        PYTHONPATH="${native_trace_pythonpath}" \
+            "${trace_python}" setup.py build_ext --inplace
+    )
+
+    PYTHONPATH="${native_trace_pythonpath}" \
+        "${trace_python}" -c 'import _iris_trace_decoder' &>/dev/null
+}
+
 get_rse_test_sram_offset() {
     local elf_path="${BUILD_DIR}/bin/rse_bl1_tests.elf"
     local platform_base_header="${SOURCE_DIR}/platform/ext/target/arm/rse/common/partition/platform_base_address.h"
@@ -211,29 +254,16 @@ configure_rse_instances() {
     done
 }
 
-configure_tarmac_trace_args () {
-    local trace_name
-    local base_fvp_name
-
-    set_default TARMAC_TRACE_PLUGIN "${FVP}_plugins/TarmacTrace.so"
-    base_fvp_name="$(basename ${FVP})"
-    # Strip FVP_ and only configure tracing for primary RSE
-    trace_name="${base_fvp_name#FVP_}.${PRIMARY_RSE_PREFIX}.cpu"
-
-    FVP_ARGS="${FVP_ARGS} \
-        --plugin ${TARMAC_TRACE_PLUGIN} \
-        -C TRACE.TarmacTrace.trace-inst-stem=${trace_name} \
-        -C TRACE.TarmacTrace.trace-file=${TARMAC_TRACE_OUTPUT_FILE_RAW} \
-    "
-}
-
 UARTS=$(printf '%s\n' "${FVP_PARAM_NAMES}" | grep -i "uart.*out_file" | sed 's/.out_file=.*//g')
+mkdir -p "${UART_LOG_DIR}"
+find "${UART_LOG_DIR}" -maxdepth 1 -type f -delete
 for uart in ${UARTS}
 do
-    fvp_add_param_if_exists "${uart}.out_file" "${LOG_DIR}/${uart}_output.txt"
+    fvp_add_param_if_exists "${uart}.out_file" "${UART_LOG_DIR}/${uart}_output.txt"
     fvp_add_param_if_exists "${uart}.unbuffered_output" "1"
-    touch ${LOG_DIR}/${uart}_output.txt
-    stdbuf -o L tail -f ${LOG_DIR}/${uart}_output.txt | stdbuf -o 0 awk "{print \"[${uart}]: \" \$0 }" | tee -a ${LOG_DIR}/uart.txt &
+    touch ${UART_LOG_DIR}/${uart}_output.txt
+    stdbuf -o L tail -f ${UART_LOG_DIR}/${uart}_output.txt \
+        | stdbuf -o 0 awk "{print \"[${uart}]: \" \$0 }" &
     PGRPS+=("$!")
 done
 
@@ -251,14 +281,91 @@ then
     done
 fi
 
-if ! test -z "${COLLECT_CODE_COVERAGE}"; then
-    configure_tarmac_trace_args
-fi
+# ---- Main ------------------------------------------------------------------
 
-if ! test -z "${IRIS}"
+set_default FLASHLOADER_COMPONENT board.flashloader0
+set_default SIC "$(parse_from_cmakecache RSE_XIP)"
+
+configure_rse_diagnostics
+configure_rse_instances
+FVP_ARGS="${FVP_ARGS} ${RSE_EXTRA_FVP_ARGS}"
+
+echo "${FVP} ${FVP_ARGS}" > ${LOG_DIR}/run_fvp_with_args.sh
+
+start_iris_trace_capture() {
+    local trace_log="${LOG_DIR}/iris_trace.log"
+    local capture_args=()
+    local target
+
+    if test -n "${IRIS_START_PAUSED:-}"
+    then
+        capture_args+=(--release-model)
+    fi
+
+    if test -n "${IRIS_TRACE_TARGETS:-}"
+    then
+        for target in $(printf '%s' "${IRIS_TRACE_TARGETS}" | tr ',;' ' '); do
+            capture_args+=(--target "${target}")
+        done
+    else
+        while IFS= read -r target; do
+            test -n "${target}" || continue
+            capture_args+=(--target-prefix "${target}")
+        done <<EOF
+$(default_rse_trace_prefixes)
+EOF
+    fi
+
+    echo "Starting IRIS trace capture on 127.0.0.1:${IRIS_PORT}"
+    setup_python_venv "${BUILD_DIR}/venv" "${SOURCE_DIR}"
+    ensure_native_trace_decoder
+    "${BUILD_DIR}/venv/bin/python3" \
+        "${SOURCE_DIR}/scripts/code_coverage/capture_iris_trace.py" \
+        --port "${IRIS_PORT}" \
+        --coverage-xml "${CODE_COVERAGE_XML_FILE}" \
+        "${capture_args[@]}" \
+        > >(tee -a "${trace_log}") \
+        2> >(tee -a "${trace_log}" >&2) &
+    IRIS_TRACE_PID="$!"
+}
+
+echo "====================== Starting output ======================"
+# The FVP working directory must be writable so the model can create temporary runtime files
+WORKDIR="$(mktemp -d)"
+
+cleanup() {
+    set +m
+    for pg in "${PGRPS[@]}"; do kill -TERM -- "-$pg" &>/dev/null || true; done
+    if test -n "${IRIS_TRACE_PID:-}"; then
+        kill -TERM "${IRIS_TRACE_PID}" &>/dev/null || true
+        for _ in $(seq 1 30); do
+            if ! kill -0 "${IRIS_TRACE_PID}" &>/dev/null; then
+                break
+            fi
+            sleep 1
+        done
+    fi
+    if test -n "${IRIS_TRACE_PID:-}"; then
+        kill -0 "${IRIS_TRACE_PID}" &>/dev/null \
+            && kill -KILL "${IRIS_TRACE_PID}" &>/dev/null || true
+    fi
+    if test -n "${FVP_PGRP:-}"; then
+        kill -TERM -- "-${FVP_PGRP}" &>/dev/null || true
+        sleep 1
+        kill -0 -- "-${FVP_PGRP}" &>/dev/null && kill -KILL -- "-${FVP_PGRP}" &>/dev/null || true
+    fi
+    rm -rf $WORKDIR
+}
+
+trap cleanup EXIT
+
+if test -n "${TRACE:-}"
 then
-    set_default IRIS_PORT 7100
-    if lsof -i ":${IRIS_PORT}" &>/dev/null
+    set_default IRIS_START_PAUSED 1
+    if test -z "${IRIS_PORT:-}"
+    then
+        IRIS_PORT=$(get_unused_port)
+    elif port_is_in_use "${IRIS_PORT}"
     then
         new_port=$(get_unused_port)
         echo "IRIS port ${IRIS_PORT} is in use, using IRIS_PORT=${new_port}"
@@ -271,7 +378,8 @@ then
         --print-port-number \
         --iris-allow-remote \
     "
-    if test -z "${IRIS_START_PAUSED}"
+
+    if test -z "${IRIS_START_PAUSED:-}"
     then
         FVP_ARGS="${FVP_ARGS} \
             --run \
@@ -279,34 +387,15 @@ then
     fi
 fi
 
-# ---- Main ------------------------------------------------------------------
-
-set_default FLASHLOADER_COMPONENT board.flashloader0
-set_default SIC "$(parse_from_cmakecache RSE_XIP)"
-
-configure_rse_diagnostics
-configure_rse_instances
-FVP_ARGS="${FVP_ARGS} ${RSE_EXTRA_FVP_ARGS}"
-
-echo "${FVP} ${FVP_ARGS}" > ${LOG_DIR}/run_fvp_with_args.sh
-
-echo "====================== Starting output ======================"
-# The FVP working directory must be writable so the model can create temporary runtime files
-WORKDIR="$(mktemp -d)"
-
-cleanup() {
-    set +m
-    for pg in "${PGRPS[@]}"; do kill -TERM -- "-$pg" &>/dev/null || true; done
-    kill -9 -- "-${FVP_PGRP}" &>/dev/null
-    rm -rf $WORKDIR
-}
-
-trap cleanup EXIT
-
 pushd "$WORKDIR" > /dev/null
 ( stdbuf -o L "${FVP}" ${FVP_ARGS} < /dev/null | stdbuf -o 0 awk '{print "\033[35m[FVP]: " $0 "\033[0m"; fflush() }' ) &
 FVP_PGRP="$!"
 popd > /dev/null
+
+if test -n "${TRACE:-}"
+then
+    start_iris_trace_capture
+fi
 
 if ! test -z "${COMPANION_SCRIPT}"
 then
@@ -323,19 +412,17 @@ fi
 
 if test -z "${INTERACTIVE_COMPANION_SCRIPT}"
 then
-    wait_until_end ${LOG_DIR}/uart.txt
+    wait_until_end "${UART_LOG_DIR}"
 fi
 
 trap - EXIT
 
 cleanup
 
-cat ${LOG_DIR}/uart.txt >> ${LOG_PATH}
-
 printf "\e[0m"
 echo "====================== Finished output ======================"
 
-if grep FAIL ${LOG_DIR}/uart.txt &>/dev/null
+if grep -R FAIL "${UART_LOG_DIR}" &>/dev/null
 then
     exit 1
 fi

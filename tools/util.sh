@@ -62,29 +62,29 @@ wait_until_end()
 {
     if cache_var_matches "TEST_BL1_MAIN"
     then
-        ENDMARKER="*** End of BL1_MAIN test suites ***"
+        set_default ENDMARKER "*** End of BL1_MAIN test suites ***"
     elif cache_var_matches "TEST_BL1_LOADER"
     then
-        ENDMARKER="*** End of BL1_LOADER test suites ***"
+        set_default ENDMARKER "*** End of BL1_LOADER test suites ***"
     elif cache_var_matches "TEST_NS" || cache_var_matches "TEST_NS_.*"
     then
-        ENDMARKER="*** End of Non-secure test suites ***"
+        set_default ENDMARKER "*** End of Non-secure test suites ***"
     elif cache_var_matches "TEST_S" || cache_var_matches "TEST_S_.*"
     then
-        ENDMARKER="*** End of Secure test suites ***"
+        set_default ENDMARKER "*** End of Secure test suites ***"
     elif cache_var_matches "TFM_PARTITION_FIRMWARE_UPDATE"
     then
-        ENDMARKER="Tests Passed  : 1"
+        set_default ENDMARKER "Tests Passed  : 1"
     else
         set_default ENDMARKER "Non-Secure system starting..."
     fi
 
-    while (! grep "${ENDMARKER}" $1 &>/dev/null)
+    while (! grep -R "${ENDMARKER}" $1 &>/dev/null)
     do
         sleep 0.1
     done
 
-    if ! grep "${ENDMARKER}" $1 &>/dev/null
+    if ! grep -R "${ENDMARKER}" $1 &>/dev/null
     then
         warn "TIMEOUT"
     fi
@@ -262,8 +262,30 @@ prompt_input() {
     printf -v "$var_name" '%s' "$input"
 }
 
+set_default HOST "127.0.0.1"
+
+set_default CACHE_DIR /tmp/tfm/cache
+set_default FVP_BIN_DIR /opt/arm/fvp/bin
+
+set_default BUILD_DIR ${SOURCE_DIR}/build
+set_default RUN_DIR ${BUILD_DIR}/run
+set_default UART_LOG_DIR ${RUN_DIR}/uart
 set_default LOG_DIR $(mktemp -d)
+set_default NS_BUILD_DIR ${BUILD_DIR}/build_test
+
+mkdir -p ${CACHE_DIR}
+mkdir -p ${SOURCE_DIR}
+mkdir -p ${BUILD_DIR}
+mkdir -p ${RUN_DIR}
+mkdir -p ${UART_LOG_DIR}
 mkdir -p ${LOG_DIR}
+mkdir -p ${NS_BUILD_DIR}
+
+CACHE_DIR=$(realpath ${CACHE_DIR})
+RUN_DIR=$(realpath ${RUN_DIR})
+UART_LOG_DIR=$(realpath ${UART_LOG_DIR})
+LOG_DIR=$(realpath ${LOG_DIR})
+
 set_default LOG_PATH ${LOG_DIR}/log.txt
 export LOG_PATH
 if ! test -e ${LOG_PATH}
@@ -271,24 +293,9 @@ then
     log_cmd echo "Logging to ${LOG_PATH}"
 fi
 
-set_default TARMAC_TRACE_OUTPUT_FILE_RAW "${LOG_DIR}/tarmac_trace_output_raw.txt"
-set_default TARMAC_TRACE_OUTPUT_FILE_SHORT "${LOG_DIR}/tarmac_trace_output_short.txt"
-set_default CODE_COVERAGE_HTML_OUTPUT_DIR "${LOG_DIR}/html"
-
-set_default HOST "127.0.0.1"
-
-set_default CACHE_DIR /tmp/tfm/cache
-set_default FVP_BIN_DIR /opt/arm/fvp/bin
-
-set_default BUILD_DIR ${SOURCE_DIR}/build
-set_default NS_BUILD_DIR ${BUILD_DIR}/build_test
-
-mkdir -p ${CACHE_DIR}
-mkdir -p ${SOURCE_DIR}
-mkdir -p ${BUILD_DIR}
-mkdir -p ${NS_BUILD_DIR}
-
-CACHE_DIR=$(realpath ${CACHE_DIR})
+set_default CODE_COVERAGE_INFO_FILE "${RUN_DIR}/coverage.info"
+set_default CODE_COVERAGE_XML_FILE "${RUN_DIR}/coverage/coverage.xml"
+set_default CODE_COVERAGE_HTML_DIR "${RUN_DIR}/coverage/html"
 SOURCE_DIR=$(realpath ${SOURCE_DIR})
 BUILD_DIR=$(realpath ${BUILD_DIR})
 NS_BUILD_DIR=$(realpath ${NS_BUILD_DIR})
