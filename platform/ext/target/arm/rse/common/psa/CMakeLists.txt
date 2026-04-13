@@ -10,7 +10,7 @@ target_compile_definitions(bl1_main_psa_crypto_interface
         # This platform-specific configuration file extends the base configuration file for BL1_main
         TF_PSA_CRYPTO_USER_CONFIG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/tf_psa_crypto_extra_config.h"
 
-        # PSA Crypto accelerator configurations for BL1_1
+        # PSA Crypto accelerator configurations for BL1_main
         TF_PSA_CRYPTO_ACCELERATOR_CONFIG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/tf_psa_crypto_accelerator_config.h"
 )
 
