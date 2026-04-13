@@ -145,7 +145,7 @@ set(RSE_SUPPORT_ROM_LIB_RELOCATION  OFF        CACHE BOOL   "Whether shared ROM 
 
 set(RSE_USE_OTP_EMULATION_IN_SRAM       OFF        CACHE BOOL "Whether to use the OTP emulation in the SRAM instead of the OTP itself")
 set(TFM_BL1_MEMORY_MAPPED_FLASH         ON         CACHE BOOL "Whether BL1 can directly access flash content")
-set(TFM_BL1_FIH_ENABLE                  ON         CACHE BOOL "Whether BL1 enables FIH config items from bl1_fih_config.h")
+set(TFM_BL1_FIH_ENABLE                  OFF        CACHE BOOL "Whether BL1 enables FIH config items from bl1_fih_config.h")
 
 set(TFM_BL1_MAIN_MEASUREMENT_HASH_ALG ${MEASURED_BOOT_HASH_ALG} CACHE STRING "Algorithm to use for measurement")
 set(TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES     ON         CACHE STRING    "Whether to allow individual key signing policies for the BL1 main image")
