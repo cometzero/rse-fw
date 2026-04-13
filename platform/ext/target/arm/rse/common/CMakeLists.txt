@@ -258,7 +258,7 @@ target_sources(platform_s
         $<$<BOOL:${RSE_USE_SDS_LIB}>:${CMAKE_CURRENT_SOURCE_DIR}/libraries/sds.c>
         native_drivers/atu_rse_drv.c
         native_drivers/atu_rse_lib.c
-        device/source/atu_config_runtime.c
+        $<$<BOOL:${RSE_USE_DEFAULT_RUNTIME_ATU_CONFIG}>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/atu_config_runtime.c>
         ${PLATFORM_DIR}/ext/common/template/tfm_fih_platform.c
         ${PLATFORM_DIR}/ext/target/arm/drivers/dma/dma350/dma350_drv.c
         ${PLATFORM_DIR}/ext/target/arm/drivers/dma/dma350/dma350_ch_drv.c
