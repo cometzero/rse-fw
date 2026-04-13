@@ -147,6 +147,18 @@ enum tfm_plat_err_t tfm_attest_hal_get_platform_config(uint32_t *size, uint8_t *
  */
 enum tfm_plat_err_t tfm_attest_hal_get_platform_hash_algo(uint32_t *size, const char **buf);
 
+/**
+ * \brief Retrieve generated X.509 IAK endorsement certificate
+ *
+ * \param[out] size     At return its value is updated with the
+ *                      exact size of the endorsement certificate.
+ * \param[out] buf      Double pointer to the buffer to sore the X.509 IAK
+ *                      endorsement certificate.
+ *
+ * \return  Returns error code specified in \ref tfm_plat_err_t
+ */
+enum tfm_plat_err_t tfm_attest_hal_get_endorsement_certificate(uint32_t *size, const uint8_t **buf);
+
 #ifdef __cplusplus
 }
 #endif

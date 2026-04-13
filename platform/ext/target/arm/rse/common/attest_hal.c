@@ -21,6 +21,7 @@
 #include "rse_otp_dev.h"
 #include "lcm_drv.h"
 #include "rse_get_soc_info_reg.h"
+#include "rse_asn1_encoding.h"
 #include "tfm_utils.h"
 
 /* 0x01 : First byte is always this value
@@ -260,6 +261,88 @@ enum tfm_plat_err_t tfm_attest_hal_get_platform_hash_algo(uint32_t *size, const 
     *buf = hash_algo;
 
     return TFM_PLAT_ERR_SUCCESS;
+}
+
+enum tfm_plat_err_t tfm_attest_hal_get_endorsement_certificate(uint32_t *size, const uint8_t **buf)
+{
+    if ((size == NULL) || (buf == NULL)) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+#ifdef RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING
+    enum tfm_plat_err_t status;
+    enum psa_status_t psa_status;
+    enum lcm_error_t lcm_err;
+    size_t cert_size, rak_pub_len;
+    struct rse_asn1_iak_endorsement_cert_provisioned_params_s provisioned_params;
+    struct rse_asn1_iak_endorsement_cert_dynamic_params_s dynamic_params;
+    uint8_t endorsement_cert_signature[RSE_OTP_ENDORSEMENT_CERTIFICATE_SIGNATURE_SIZE];
+    uint8_t endorsement_cert_ski[ENDORSEMENT_CERT_SKI_LENGTH];
+    uint8_t rak_pub[PSA_EXPORT_PUBLIC_KEY_MAX_SIZE];
+    uint32_t soc_uid[sizeof(P_RSE_OTP_SOC_ID->unique_id) / sizeof(uint32_t)];
+
+    status = rse_get_soc_info_reg(&dynamic_params.soc_info_reg_val);
+    if (status != TFM_PLAT_ERR_SUCCESS) {
+        return status;
+    }
+
+    lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_SOC_ID->unique_id), sizeof(soc_uid),
+                           (uint8_t *)soc_uid);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    psa_status = psa_export_public_key(TFM_BUILTIN_KEY_ID_IAK, rak_pub, sizeof(rak_pub),
+                                       &rak_pub_len);
+    if (psa_status != PSA_SUCCESS) {
+        return (enum tfm_plat_err_t)psa_status;
+    }
+
+    lcm_err = lcm_otp_read(&LCM_DEV_S,
+                           OTP_OFFSET(P_RSE_OTP_DYNAMIC->iak_endorsement_certificate_signature),
+                           sizeof(endorsement_cert_signature), endorsement_cert_signature);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+    lcm_err = lcm_otp_read(&LCM_DEV_S,
+                           OTP_OFFSET(P_RSE_OTP_DYNAMIC->iak_endorsement_certificate_parameters),
+                           sizeof(endorsement_cert_ski), endorsement_cert_ski);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    dynamic_params.soc_uid = (uint8_t *)soc_uid;
+    dynamic_params.soc_uid_size = sizeof(P_RSE_OTP_SOC_ID->unique_id);
+    dynamic_params.rak_pub = (uint8_t *)rak_pub;
+    dynamic_params.rak_pub_size = rak_pub_len;
+
+    provisioned_params.endorsement_cert_ski = endorsement_cert_ski;
+    provisioned_params.endorsement_cert_ski_size = sizeof(endorsement_cert_ski);
+    provisioned_params.signature = endorsement_cert_signature;
+    provisioned_params.signature_size = sizeof(endorsement_cert_signature);
+
+    status = rse_asn1_iak_endorsement_cert_generate(&provisioned_params, &dynamic_params);
+    if (status != TFM_PLAT_ERR_SUCCESS) {
+        return status;
+    }
+
+    status = rse_asn1_iak_endorsement_cert_get(buf, &cert_size);
+    if (status != TFM_PLAT_ERR_SUCCESS) {
+        return status;
+    }
+
+    if (cert_size > UINT32_MAX) {
+        return TFM_PLAT_ERR_SYSTEM_ERR;
+    }
+
+    *size = (uint32_t)cert_size;
+
+    return TFM_PLAT_ERR_SUCCESS;
+#else
+    size = 0;
+    buf = NULL;
+
+    return TFM_PLAT_ERR_UNSUPPORTED;
+#endif /* RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING */
 }
 
 enum tfm_plat_err_t tfm_plat_get_instance_id(uint32_t *size, uint8_t **buf)
