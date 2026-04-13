@@ -134,7 +134,7 @@ enum tfm_hal_status_t mailbox_irq_init(void *p_pt,
     NVIC_ClearTargetState(CMU_MHU0_Receiver_IRQn);
     NVIC_DisableIRQ(CMU_MHU0_Receiver_IRQn);
 
-    if (tfm_multi_core_register_client_id_range(&MHU0_SENDER_DEV_S, p_ildi->source) !=
+    if (tfm_multi_core_register_client_id_range(&MHU_RSE_TO_AP_MONITOR_DEV, p_ildi->source) !=
         SPM_SUCCESS) {
         return TFM_HAL_ERROR_INVALID_INPUT;
     }
@@ -157,7 +157,7 @@ enum tfm_hal_status_t mailbox_irq_1_init(void *p_pt,
     NVIC_ClearTargetState(CMU_MHU1_Receiver_IRQn);
     NVIC_DisableIRQ(CMU_MHU1_Receiver_IRQn);
 
-    if (tfm_multi_core_register_client_id_range(&MHU1_SENDER_DEV_S, p_ildi->source) !=
+    if (tfm_multi_core_register_client_id_range(&MHU_RSE_TO_AP_NS_DEV, p_ildi->source) !=
         SPM_SUCCESS) {
         return TFM_HAL_ERROR_INVALID_INPUT;
     }
@@ -190,7 +190,7 @@ enum tfm_hal_status_t mailbox_irq_2_init(void *p_pt,
     NVIC_ClearTargetState(CMU_MHU2_Receiver_IRQn);
     NVIC_DisableIRQ(CMU_MHU2_Receiver_IRQn);
 
-    if (tfm_multi_core_register_client_id_range(&MHU2_SENDER_DEV_S, p_ildi->source) !=
+    if (tfm_multi_core_register_client_id_range(&MHU_RSE_TO_AP_S_DEV, p_ildi->source) !=
         SPM_SUCCESS) {
         return TFM_HAL_ERROR_INVALID_INPUT;
     }
