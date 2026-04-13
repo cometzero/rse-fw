@@ -168,8 +168,8 @@ static enum tfm_plat_err_t tfm_plat_get_iak(const void *ctx,
 
     /* Reduce mod curve order */
     err = cc3xx_lowlevel_ec_scalar_reduce_curve_order(curve_id,
-                                                      (const uint32_t *)buf, buf_len,
-                                                      (uint32_t *)buf, buf_len,
+                                                      (const uint32_t *)buf, *key_len,
+                                                      (uint32_t *)buf, *key_len,
                                                       &dummy);
     if (err != CC3XX_ERR_SUCCESS) {
         return (enum tfm_plat_err_t)err;
