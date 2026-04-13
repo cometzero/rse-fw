@@ -251,6 +251,7 @@ target_sources(platform_s
         cmsis_drivers/Driver_MPC.c
         device/source/device_definition.c
         $<$<BOOL:${RSE_DEFAULT_CLOCK_CONFIG}>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/rse_clocks.c>
+        $<$<BOOL:${RSE_GPT_SUPPORT}>:${CMAKE_CURRENT_SOURCE_DIR}/fip_parser/gpt.c>
         device/source/system_core_init.c
         $<$<BOOL:${TFM_PARTITION_DPE}>:${CMAKE_CURRENT_SOURCE_DIR}/dpe/dpe_plat.c>
         $<$<BOOL:${TFM_PARTITION_DPE}>:${CMAKE_CURRENT_SOURCE_DIR}/platform_locality.c>
@@ -463,6 +464,7 @@ if (BL2)
         PRIVATE
             tfm_hal_platform_reset.c
             device/source/device_definition.c
+            $<$<BOOL:${RSE_GPT_SUPPORT}>:${CMAKE_CURRENT_SOURCE_DIR}/fip_parser/gpt.c>
             $<$<BOOL:${RSE_DEFAULT_CLOCK_CONFIG}>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/rse_clocks.c>
             device/source/system_core_init.c
             $<$<BOOL:${PLATFORM_HAS_NOC_S3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/noc_s3/apu/noc_s3_apu_drv.c>
@@ -785,6 +787,7 @@ foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
             ./rse_debug.c
             ./sam_interrupts.c
             $<$<BOOL:${TEST_BL1_MAIN}>:${CMAKE_CURRENT_SOURCE_DIR}/tests/bl1_main/sku_test_stubs.c>
+            $<$<BOOL:${RSE_GPT_SUPPORT}>:${CMAKE_CURRENT_SOURCE_DIR}/fip_parser/gpt.c>
             ${RSE_BL1_PLATFORM_COMMON_SOURCES}
     )
 
