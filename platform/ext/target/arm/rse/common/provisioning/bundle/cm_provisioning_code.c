@@ -297,6 +297,7 @@ enum tfm_plat_err_t do_cm_provision(void) {
         return (enum tfm_plat_err_t)lcm_err;
     }
 
+#ifdef RSE_OTP_HAS_SOC_AREA
     INFO("Writing SOC area info\n");
     struct rse_otp_area_info_t soc_area_info = {
         .offset = RSE_OTP_SIZE - sizeof(struct rse_otp_soc_area_t),
@@ -309,6 +310,7 @@ enum tfm_plat_err_t do_cm_provision(void) {
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }
+#endif /* RSE_OTP_HAS_SOC_AREA */
 
 #ifndef OTP_CONFIG_DM_SETS_DM_AND_DYNAMIC_AREA_SIZE
     INFO("Writing DM area info\n");
