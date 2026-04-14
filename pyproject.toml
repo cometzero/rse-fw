@@ -76,6 +76,7 @@ rse_create_non_endorsed_provisioning_plain_data_message = "rse_scripts.create_no
 rse_create_plain_data_handler_provisioning_bundle = "rse_scripts.create_plain_data_handler_provisioning_bundle:main"
 rse_create_routing_tables_source_file = "rse_scripts.create_routing_tables_source_file:main"
 rse_create_otp_config = "rse_scripts.create_otp_config:main"
+rse_inspect_dcsu_boot_status = "rse_scripts.inspect_dcsu_boot_status:main"
 
 [tool.setuptools]
 packages = [

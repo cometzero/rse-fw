@@ -63,7 +63,7 @@ class Backend:
         parser.add_argument("--iris_host", dest="iris_host", help="host to connect to IRIS on", default= "localhost")
         parser.add_argument("--iris_rse_component_string", dest="iris_rse_component_string", help="component string of RSE to target if multiple exist in the system")
 
-    def setup_from_args(self, args):
+    def setup_from_args(self, args, initialize_cpus: bool = True):
         while(True):
             try:
                 self.model: iris.debug.Model = iris.debug.NetworkModel(args.iris_host, args.iris_port)
@@ -82,12 +82,15 @@ class Backend:
             rse_target = sorted(rse_targets)
             logger.warn("Multiple RSE targets detected, using {} (override using --iris_rse_component_string=<{}>".format(rse_targets[0], rse_targets))
 
+        self.rse_target_name = rse_targets[0]
+        if not initialize_cpus:
+            return
+
         # AsyncModel.run(False) waits for _run_event, which is set from the
         # simulation-time callback after iterating self.get_cpus(). Populate the
         # CPU cache now to avoid re-entering IRIS from the receive thread.
         self.model.get_cpus()
 
-        self.rse_target_name = rse_targets[0]
         self.rse_target = self.model.get_target(self.rse_target_name + ".cpu")
         self._program_memory_space = self._get_program_memory_space(self.rse_target)
         self._cached_is_running = False
@@ -99,12 +102,12 @@ class Backend:
                 return candidate
         return None
 
-    def disconnect(self):
+    def disconnect(self, release_model: bool = True):
         if not hasattr(self, "model"):
             return
 
         with self._iris_lock:
-            self.model.release(True)
+            self.model.release(release_model)
 
     def _get_component_target(self, component: str) -> iris.debug.Target:
         component_target_override = {
