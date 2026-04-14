@@ -101,6 +101,23 @@ static enum tfm_plat_err_t check_otp_soc_id_fields(void)
 
     return TFM_PLAT_ERR_SUCCESS;
 }
+
+static enum tfm_plat_err_t get_soc_family_id_from_otp(uint32_t *soc_family_id)
+{
+#if defined(RSE_OTP_HAS_SOC_AREA)
+    *soc_family_id =
+        P_RSE_OTP_SOC_IS_VALID ? *((uint32_t *)P_RSE_OTP_SOC_ID->family_id) : 0;
+#elif defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
+    *soc_family_id = *((uint32_t *)P_RSE_OTP_SOC_ID->family_id);
+#endif /* RSE_OTP_HAS_SOC_AREA */
+
+    if (*soc_family_id == 0) {
+        ERROR("SoC Family ID is not valid\n");
+        return TFM_PLAT_ERR_SOC_UID_NOT_GENERATED;
+    }
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
 #endif /* RSE_OTP_HAS_SOC_AREA || RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER */
 
 enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
@@ -135,6 +152,12 @@ enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
                            (uint8_t *)cod_fields->soc_ieee_ecid);
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    uint32_t *ptr = __builtin_assume_aligned(&cod_fields->soc_family_id, sizeof(uint32_t));
+    plat_err = get_soc_family_id_from_otp(ptr);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
     }
 #endif /* RSE_OTP_HAS_SOC_AREA || RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER */
 
@@ -237,19 +260,17 @@ rse_get_chip_output_data(struct rse_chip_output_data_structure_t *cod_data)
 enum tfm_plat_err_t rse_chip_output_data_setup_key(void)
 {
     enum tfm_plat_err_t err;
-#if defined(RSE_OTP_HAS_SOC_AREA)
-    const uint32_t soc_family_id =
-        P_RSE_OTP_SOC_IS_VALID ? *((uint32_t *)P_RSE_OTP_SOC_ID->family_id) : 0;
-#elif defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
-    const uint32_t soc_family_id = *((uint32_t *)P_RSE_OTP_SOC_ID->family_id);
-#else
-    const uint32_t soc_family_id = 0;
-#endif /* RSE_OTP_HAS_SOC_AREA */
+    uint32_t soc_family_id;
 
-    if (soc_family_id == 0) {
-        ERROR("SoC Family ID is not valid\n");
-        return TFM_PLAT_ERR_SOC_UID_NOT_GENERATED;
+#if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
+    err = get_soc_family_id_from_otp(&soc_family_id);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
     }
+#else
+    assert(0);
+    soc_family_id = 0;
+#endif
 
     /* This key is used for the CMAC operation and is derived from KMASTER */
     err = rse_setup_export_key((const uint8_t *)"KEXPORT_CM", sizeof("KEXPORT_CM"),
