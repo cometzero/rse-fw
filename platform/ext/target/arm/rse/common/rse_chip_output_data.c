@@ -113,7 +113,7 @@ static enum tfm_plat_err_t get_soc_family_id_from_otp(uint32_t *soc_family_id)
 
     if (*soc_family_id == 0) {
         ERROR("SoC Family ID is not valid\n");
-        return TFM_PLAT_ERR_SOC_UID_NOT_GENERATED;
+        return TFM_PLAT_ERR_SOC_FAMILY_ID_NOT_GENERATED;
     }
 
     return TFM_PLAT_ERR_SUCCESS;

@@ -136,6 +136,8 @@ enum tfm_plat_err_t {
     TFM_PLAT_ERR_COD_DATA_NOT_PROVISIONED,
     TFM_PLAT_ERR_COD_FIELDS_NOT_PROVISIONED,
     TFM_PLAT_ERR_COD_SOC_AREA_NOT_VALID,
+    /* RSE SOC FAMILY ID error codes */
+    TFM_PLAT_ERR_SOC_FAMILY_ID_NOT_GENERATED,
     /* RSE IEEE-ECID error codes */
     TFM_PLAT_ERR_IEEE_ECID_NOT_GENERATED,
     /* RSE key derivation error codes */
