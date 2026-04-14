@@ -34,7 +34,6 @@
 #include "rse_otp_dev.h"
 #include "rse_soc_uid.h"
 #include "tfm_plat_shared_measurement_data.h"
-#include "cc3xx_drv.h"
 #include "tfm_utils.h"
 
 #ifdef TFM_BL1_MAIN_IMAGE_BINDING
@@ -75,15 +74,15 @@ static int32_t bl1_main_crypto_init(void)
     enum kmu_error_t kmu_err;
     psa_status_t status;
     uint8_t prbg_seed[KMU_PRBG_SEED_LEN];
-    cc3xx_err_t cc_err;
     enum tfm_plat_err_t plat_err;
 
     rse_bl1_random_set_noise_source_config();
     rse_bl1_random_set_sp800_90b_continuous_health_tests_thresholds();
 
-    cc_err = cc3xx_lowlevel_init();
-    if (cc_err != CC3XX_ERR_SUCCESS) {
-        return cc_err;
+    status = psa_crypto_init();
+    if (status != PSA_SUCCESS) {
+        FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_CRYPTO_INIT_FAILED);
+        return TFM_PLAT_ERR_BL1_MAIN_CRYPTO_INIT_FAILED;
     }
 
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_CRYPTO_INIT_COMPLETE);

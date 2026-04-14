@@ -31,5 +31,4 @@ psa_cipher_finish
 psa_destroy_key
 psa_cipher_abort
 psa_destroy_key
-cc3xx_lowlevel_init
 psa_generate_random

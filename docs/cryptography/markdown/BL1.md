@@ -108,6 +108,10 @@ different cryptographic accelerator, the functions MUST be replaced. The
 semantics for the replacement calls must match the semantics described in the
 [cc3xx `low_level_driver` API documentation](#cc3xx-low-level-driver-api)
 
+BL1 main initialization now enters through `psa_crypto_init()`, which reaches
+the CC3XX initialization path through the PSA driver wrapper layer rather than
+calling `cc3xx_lowlevel_init()` directly from BL1 main.
+
 ### ``boot_hal_bl1_1.c``
 
 * ``cc3xx_lowlevel_init``
