@@ -142,10 +142,11 @@ static bool flash_header_check_success(void)
 void dwc_ssi_quad_read(uint32_t offs, uint8_t *data, uint32_t cnt)
 {
     uint32_t current_addr = offs, data_off = 0;
-    long remaining_bytes = cnt;
+    uint32_t remaining_words = (cnt + sizeof(uint32_t) - 1U) /
+                               sizeof(uint32_t);
 
-    while (remaining_bytes > 0) {
-        uint32_t read_size = (remaining_bytes < 256) ? remaining_bytes : 256;
+    while (remaining_words > 0) {
+        uint32_t read_size = (remaining_words < 256U) ? remaining_words : 256U;
         configure_ssi_for_transfer(
             DWC_QUAD_CONFIG_CTRLR0_PARAMS,
             read_size - 1,
@@ -173,8 +174,8 @@ void dwc_ssi_quad_read(uint32_t offs, uint8_t *data, uint32_t cnt)
             data_off += 4;
         }
 
-        remaining_bytes -= read_size * 4;
-        current_addr += read_size * 4;
+        remaining_words -= read_size;
+        current_addr += read_size * sizeof(uint32_t);
     }
 
     disable_dwc_ssi();
