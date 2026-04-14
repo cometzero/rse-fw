@@ -9,7 +9,6 @@
 #define __BL1_IMAGE_BOOT_KEYS_H__
 
 #include "bl1_main_image.h"
-#include "fih.h"
 #include "tfm_plat_defs.h"
 
 /**
@@ -19,9 +18,9 @@
  * image-specific boot key setup is performed so later boot stages use the
  * zero-key path.
  *
- * @return fih_ret Status code indicating success or failure.
+ * @return int Status code indicating success or failure.
  */
-fih_ret bl1_setup_initial_keys(void);
+int bl1_setup_initial_keys(void);
 
 /**
  * @brief Invalidate BL2 decryption keys left behind by a failed boot attempt.
@@ -56,9 +55,9 @@ enum tfm_plat_err_t bl1_invalidate_binding_key(void);
  * @param[in] setup_decryption_key Whether to set up the CM image decryption
  *                                 key for a following decrypt step.
  *
- * @return fih_ret Status code indicating success or failure.
+ * @return int Status code indicating success or failure.
  */
-fih_ret bl1_prepare_insecure_image_boot(const bl1_main_image_t *image, bool setup_decryption_key);
+int bl1_prepare_insecure_image_boot(const bl1_main_image_t *image, bool setup_decryption_key);
 
 /**
  * @brief Set up the remaining BL2 image boot keys for the supplied image.
@@ -68,8 +67,8 @@ fih_ret bl1_prepare_insecure_image_boot(const bl1_main_image_t *image, bool setu
  *
  * @param[in] image Pointer to the BL2 image metadata used to determine the key transition.
  *
- * @return fih_ret Status code indicating success or failure.
+ * @return int Status code indicating success or failure.
  */
-fih_ret bl1_setup_remaining_keys(const bl1_main_image_t *image);
+int bl1_setup_remaining_keys(const bl1_main_image_t *image);
 
 #endif /* __BL1_IMAGE_BOOT_KEYS_H__ */

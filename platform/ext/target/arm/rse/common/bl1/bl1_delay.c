@@ -5,7 +5,8 @@
  *
  */
 
-#include "tfm_fih_platform.h"
+#include "bl1_delay.h"
+#include <stdint.h>
 #ifdef RSE_ENABLE_FIH_SW_DELAY
 #include "rse_bl1_random.h"
 #else
@@ -13,20 +14,25 @@
 #include "device_definition.h"
 #endif /* RSE_ENABLE_FIH_SW_DELAY */
 
-#ifdef FIH_ENABLE_DELAY
-int fih_delay_init(void)
+int bl1_random_delay_init(void)
 {
     return 0;
 }
-#ifdef FIH_ENABLE_DELAY_PLATFORM
-int fih_delay_platform(void)
+
+static void lfsr_delay(void)
+{
+    /* TODO: To be implemented */
+}
+
+int bl1_random_delay(void)
 {
 #ifdef RSE_ENABLE_FIH_SW_DELAY
     uint64_t random;
     volatile uint32_t counter = 0;
 
     if (rse_bl1_random_generate_fast((uint8_t *)&random, sizeof(random))) {
-        FIH_PANIC;
+        while (1) {
+        }
     }
 
     /* Delays between 0 and 31 cycles to mimic the
@@ -36,9 +42,9 @@ int fih_delay_platform(void)
         counter++;
     }
 #else
-    kmu_random_delay(&KMU_DEV_S, KMU_DELAY_LIMIT_32_CYCLES);
+    if (kmu_random_delay(&KMU_DEV_S, KMU_DELAY_LIMIT_32_CYCLES) != KMU_ERROR_NONE) {
+        lfsr_delay();
+    }
 #endif /* RSE_ENABLE_FIH_SW_DELAY */
     return 1;
 }
-#endif /* FIH_ENABLE_DELAY_PLATFORM */
-#endif /* FIH_ENABLE_DELAY */

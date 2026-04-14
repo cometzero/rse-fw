@@ -13,7 +13,6 @@
 #include "rse_otp_layout.h"
 #include "rse_sku_feature_control.h"
 #include "sku_se_dev.h"
-#include "fih.h"
 
 #define DCSU_SW_DEFINED0_OTP_DCU_OFFSET     (16)
 #define DCSU_SW_DEFINED0_OTP_DCU_MASK       ((1 << 16) - 1)
@@ -92,8 +91,8 @@ static enum tfm_plat_err_t check_apply_se_dev_dcus(uint32_t *dcsu_swdefined0)
         return TFM_PLAT_ERR_SUCCESS;
     }
 
-    if (FIH_COND_CHECK(se_dev_control_ps_fc.se_dev_control !=
-                       RSE_OTP_SE_DEV_CONTROL_PS_FC_VALUE_ENABLED)) {
+    if (se_dev_control_ps_fc.se_dev_control !=
+        RSE_OTP_SE_DEV_CONTROL_PS_FC_VALUE_ENABLED) {
         /* Not in SE-DEV LCS */
         return TFM_PLAT_ERR_SUCCESS;
     }

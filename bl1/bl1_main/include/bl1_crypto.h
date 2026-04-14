@@ -16,7 +16,6 @@
 
 #include "psa/crypto.h"
 #include "crypto_key_defs.h"
-#include "fih.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -109,23 +108,23 @@ enum tfm_bl1_aes_key_size_t {
  * @param[in]  hash_length Size in bytes of the \p hash buffer
  * @param[out] hash_size   Size in bytes of the produced hash
  *
- * @return FIH_SUCCESS on success, non-zero on error
+ * @return 0 on success, non-zero on error
  */
-fih_ret bl1_hash_compute(enum tfm_bl1_hash_alg_t alg,
-                         const uint8_t *data,
-                         size_t data_length,
-                         uint8_t *hash,
-                         size_t hash_length,
-                         size_t *hash_size);
+int bl1_hash_compute(enum tfm_bl1_hash_alg_t alg,
+                     const uint8_t *data,
+                     size_t data_length,
+                     uint8_t *hash,
+                     size_t hash_length,
+                     size_t *hash_size);
 
 /**
  * @brief Initialises a multipart hashing operation
  *
  * @param[in] alg  Algorithm of type \ref tfm_bl1_hash_alg_t
  *
- * @return FIH_SUCCESS on success, non-zero on error
+ * @return 0 on success, non-zero on error
  */
-fih_ret bl1_hash_init(enum tfm_bl1_hash_alg_t alg);
+int bl1_hash_init(enum tfm_bl1_hash_alg_t alg);
 
 /**
  * @brief Updates an ongoing multipart hashing operation with some input data
@@ -133,10 +132,10 @@ fih_ret bl1_hash_init(enum tfm_bl1_hash_alg_t alg);
  * @param[in] data        Buffer containing the input bytes
  * @param[in] data_length Size in bytes of the input \p data buffer
  *
- * @return FIH_SUCCESS on success, non-zero on error
+ * @return 0 on success, non-zero on error
  */
-fih_ret bl1_hash_update(const uint8_t *data,
-                        size_t data_length);
+int bl1_hash_update(const uint8_t *data,
+                    size_t data_length);
 
 /**
  * @brief Finalises an ongoing multipart hashing operation
@@ -145,11 +144,11 @@ fih_ret bl1_hash_update(const uint8_t *data,
  * @param[in]  hash_length Size in bytes of the \p hash buffer
  * @param[out] hash_size   Size in bytes of the produced hash
  *
- * @return FIH_SUCCESS on success, non-zero on error
+ * @return 0 on success, non-zero on error
  */
-fih_ret bl1_hash_finish(uint8_t *hash,
-                        size_t hash_length,
-                        size_t *hash_size);
+int bl1_hash_finish(uint8_t *hash,
+                    size_t hash_length,
+                    size_t *hash_size);
 
 /**
  * @brief Derives a key from a PSA key using a cryptographic method which depends on
@@ -193,12 +192,12 @@ psa_status_t bl1_derive_key(psa_key_id_t key, const uint8_t *label,
  *                            accommodate a private key for the desired \p curve, e.g. 32
  *                            bytes for P-256 or 48 bytes for P-384
  *
- * @return FIH_SUCCESS on success, non-zero on error
+ * @return 0 on success, non-zero on error
  */
-fih_ret bl1_ecc_derive_key(enum tfm_bl1_ecdsa_curve_t curve, enum tfm_bl1_key_id_t key_id,
-                           const uint8_t *label, size_t label_length,
-                           const uint8_t *context, size_t context_length,
-                           uint32_t *output_key, size_t output_size);
+int bl1_ecc_derive_key(enum tfm_bl1_ecdsa_curve_t curve, enum tfm_bl1_key_id_t key_id,
+                       const uint8_t *label, size_t label_length,
+                       const uint8_t *context, size_t context_length,
+                       uint32_t *output_key, size_t output_size);
 
 /**
  * @brief Verifies that the provided signature is a valid signature of the input
@@ -216,16 +215,16 @@ fih_ret bl1_ecc_derive_key(enum tfm_bl1_ecdsa_curve_t curve, enum tfm_bl1_key_id
  * @param[in] sig_s             The buffer to read the signature s param from.
  * @param[in] sig_s_len         The size of the signature s param buffer.
  *
- * @return FIH_SUCCESS on success, non-zero on error
+ * @return 0 on success, non-zero on error
  */
-fih_int bl1_internal_ecdsa_verify(enum tfm_bl1_ecdsa_curve_t bl1_curve,
-                                const uint32_t *public_key_x,
-                                size_t public_key_x_len,
-                                const uint32_t *public_key_y,
-                                size_t public_key_y_len,
-                                const uint32_t *hash, size_t hash_len,
-                                const uint32_t *sig_r, size_t sig_r_len,
-                                const uint32_t *sig_s, size_t sig_s_len);
+int bl1_internal_ecdsa_verify(enum tfm_bl1_ecdsa_curve_t bl1_curve,
+                              const uint32_t *public_key_x,
+                              size_t public_key_x_len,
+                              const uint32_t *public_key_y,
+                              size_t public_key_y_len,
+                              const uint32_t *hash, size_t hash_len,
+                              const uint32_t *sig_r, size_t sig_r_len,
+                              const uint32_t *sig_s, size_t sig_s_len);
 
 /**
  * @brief Verifies that the provided signature is a valid signature of the input
@@ -239,14 +238,14 @@ fih_int bl1_internal_ecdsa_verify(enum tfm_bl1_ecdsa_curve_t bl1_curve,
  * @param[in] signature      Signature to verify in raw format (r,s)
  * @param[in] signature_size Size in bytes of the \p signature to verify
  *
- * @return FIH_SUCCESS on success, non-zero on error
+ * @return 0 on success, non-zero on error
  */
-fih_ret bl1_ecdsa_verify(enum tfm_bl1_ecdsa_curve_t curve,
-                         uint8_t *key, size_t key_size,
-                         const uint8_t *hash,
-                         size_t hash_length,
-                         const uint8_t *signature,
-                         size_t signature_size);
+int bl1_ecdsa_verify(enum tfm_bl1_ecdsa_curve_t curve,
+                     uint8_t *key, size_t key_size,
+                     const uint8_t *hash,
+                     size_t hash_length,
+                     const uint8_t *signature,
+                     size_t signature_size);
 
 #ifdef __cplusplus
 }

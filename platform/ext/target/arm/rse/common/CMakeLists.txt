@@ -712,7 +712,7 @@ set(RSE_BL1_PLATFORM_COMMON_SOURCES
     ./platform_fatal_error.c
     ./rse_security_state.c
     ${CMAKE_CURRENT_SOURCE_DIR}/bl1/cc3xx/cc3xx_rom_crypto.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/bl1/bl1_fih_platform.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/bl1/bl1_delay.c
     ${CMAKE_CURRENT_SOURCE_DIR}/bl1/cc3xx/cc3xx_rom_random.c
     $<$<BOOL:${RSE_OTP_TRNG}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_trng.c>
     ${PLATFORM_DIR}/ext/target/arm/drivers/sam/sam_drv.c

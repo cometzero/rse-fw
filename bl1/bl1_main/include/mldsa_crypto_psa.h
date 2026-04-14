@@ -8,6 +8,9 @@
 #ifndef __MLDSA_CRYPTO_PSA_H__
 #define __MLDSA_CRYPTO_PSA_H__
 
+#include <stddef.h>
+#include <stdint.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -27,12 +30,12 @@ extern "C" {
  * \param[out] signature_len   Pointer to a variable that will receive the length
  *                             of the generated signature in bytes.
  *
- * \retval FIH_SUCCESS         Signature generated successfully.
- * \retval FIH_FAILURE         An error occurred during signing.
+ * \retval 0                  Signature generated successfully.
+ * \retval Non-zero           An error occurred during signing.
  *
  */
-fih_ret mldsa_crypto_sign(const uint8_t *private_key, const uint8_t *msg, size_t msg_len,
-                          uint8_t *signature, size_t *signature_len);
+int mldsa_crypto_sign(const uint8_t *private_key, const uint8_t *msg, size_t msg_len,
+                      uint8_t *signature, size_t *signature_len);
 
 
 /**
@@ -42,10 +45,10 @@ fih_ret mldsa_crypto_sign(const uint8_t *private_key, const uint8_t *msg, size_t
  * \param[out] public_key   Buffer where the generated ML-DSA public key will be written.
  * \param[out] private_key  Buffer where the generated ML-DSA private key will be written.
  *
- * \retval FIH_SUCCESS  Key pair generated successfully.
- * \retval FIH_FAILURE  Key pair generation failed.
+ * \retval 0            Key pair generated successfully.
+ * \retval Non-zero     Key pair generation failed.
  */
-fih_ret mldsa_generate_keypair(uint8_t *public_key, uint8_t *private_key);
+int mldsa_generate_keypair(uint8_t *public_key, uint8_t *private_key);
 
 /**
  * \brief Verify an ML-DSA signature with fault injection hardening.
@@ -60,12 +63,12 @@ fih_ret mldsa_generate_keypair(uint8_t *public_key, uint8_t *private_key);
  *                         - 0: The digest is computed internally from \p msg.
  *                         - 1: \p msg contains an externally computed digest.
  *
- * \retval FIH_SUCCESS       Valid signature
- * \retval FIH_FAILURE       Invalid signature or any other failure.
+ * \retval 0                Valid signature
+ * \retval Non-zero         Invalid signature or any other failure.
  *
  */
-fih_ret mldsa_crypto_verify(uint8_t *public_key, uint8_t *signature, size_t sig_len,
-                            uint8_t *msg, size_t msg_len, uint8_t external_mu);
+int mldsa_crypto_verify(uint8_t *public_key, uint8_t *signature, size_t sig_len,
+                        uint8_t *msg, size_t msg_len, uint8_t external_mu);
 
 #ifdef __cplusplus
 }

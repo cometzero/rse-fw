@@ -15,7 +15,6 @@
 #include <string.h>
 
 #if defined(TFM_BL1_MAIN_ENABLE_MLDSA)
-#include "fih.h"
 #include "mldsa_crypto_psa.h"
 #endif
 
@@ -709,17 +708,15 @@ static const struct {
 
 static bool rse_boot_do_mldsa_self_test(void)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    int rc;
 
-    FIH_CALL(mldsa_crypto_verify, fih_rc,
-             (uint8_t *)g_mldsa_self_test_data.public_key,
-             (uint8_t *)g_mldsa_self_test_data.signature,
-             sizeof(g_mldsa_self_test_data.signature),
-             (uint8_t *)g_mldsa_self_test_data.mu,
-             sizeof(g_mldsa_self_test_data.mu),
-             1);
+    rc = mldsa_crypto_verify((uint8_t *)g_mldsa_self_test_data.public_key,
+                             (uint8_t *)g_mldsa_self_test_data.signature,
+                             sizeof(g_mldsa_self_test_data.signature),
+                             (uint8_t *)g_mldsa_self_test_data.mu,
+                             sizeof(g_mldsa_self_test_data.mu), 1);
 
-    return FIH_NOT_EQ(fih_rc, FIH_SUCCESS);
+    return (rc != 0);
 }
 #endif /* RSE_ENABLE_MLDSA_SELF_TEST && TFM_BL1_MAIN_ENABLE_MLDSA */
 

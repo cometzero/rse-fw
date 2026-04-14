@@ -13,7 +13,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#if !defined(BL1_LOADER) && !defined(BL1_MAIN)
 #include "fih.h"
+#define TFM_HAL_PLATFORM_RET_TYPE(type) FIH_RET_TYPE(type)
+#else
+#define TFM_HAL_PLATFORM_RET_TYPE(type) type
+#endif
 #include "tfm_hal_defs.h"
 #include "cmsis_compiler.h"
 
@@ -34,7 +39,7 @@
  * \retval TFM_HAL_SUCCESS          Init success.
  * \retval TFM_HAL_ERROR_GENERIC    Generic errors.
  */
-FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_platform_init(void);
+TFM_HAL_PLATFORM_RET_TYPE(enum tfm_hal_status_t) tfm_hal_platform_init(void);
 
 /**
  * \brief Get system reset syndrome. The reset syndrome is usually a register

@@ -10,7 +10,13 @@
 
 #include "device_definition.h"
 #include "cc3xx_rng.h"
+#if defined(BL1_LOADER) || defined(BL1_MAIN)
+#include "bl1_delay.h"
+#define DPA_RANDOM_DELAY() bl1_random_delay()
+#else
 #include "fih.h"
+#define DPA_RANDOM_DELAY() fih_delay()
+#endif
 
 #define ROUND_UP(x, bound) ((((x) + bound - 1) / bound) * bound)
 
@@ -53,7 +59,7 @@ void dpa_hardened_word_copy(volatile uint32_t *dst,
                                     unaligned_words : CHUNK_WORD_SIZE;
             size_t copy_shift = chunk_idx * CHUNK_WORD_SIZE;
 
-            (void)fih_delay();
+            (void)DPA_RANDOM_DELAY();
             dpa_hardened_word_copy(dst + copy_shift,
                                     src + copy_shift, copy_size);
             }
@@ -66,7 +72,7 @@ void dpa_hardened_word_copy(volatile uint32_t *dst,
         cc3xx_lowlevel_rng_get_random_permutation(permutation_buf, word_count);
 
         for(idx = 0; idx < word_count; idx++) {
-            (void)fih_delay();
+            (void)DPA_RANDOM_DELAY();
             dst[permutation_buf[idx]] = src[permutation_buf[idx]];
         }
     }

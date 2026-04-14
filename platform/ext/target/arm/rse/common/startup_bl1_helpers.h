@@ -8,11 +8,11 @@
 #ifndef __STARTUP_BL1_HELPERS__
 #define __STARTUP_BL1_HELPERS__
 
+#include <stddef.h>
 #include <stdint.h>
 #include "cc3xx_error.h"
 #include "cc3xx_dev.h"
 #include "cc3xx_config.h"
-#include "fih.h"
 #include "platform_base_address.h"
 #include "dma350_regdef.h"
 #include "dma350_ch_drv.h"
@@ -38,6 +38,13 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+static inline __attribute__((noreturn, always_inline))
+void startup_panic(void)
+{
+    while (1) {
+    }
+}
 
 static inline __attribute__ ((always_inline))
 void startup_fill_cc3xx_rng_ehr_buffers(void)
@@ -67,7 +74,7 @@ void startup_fill_cc3xx_rng_ehr_buffers(void)
     */
     if (P_CC3XX->rng.sample_cnt1 != STARTUP_RNG_SUBSAMPLING_RATE
          || (P_CC3XX->rng.sample_cnt1 != STARTUP_RNG_SUBSAMPLING_RATE)) {
-        FIH_PANIC;
+        startup_panic();
     }
 
     /* Temporarily disable the random source */
@@ -94,7 +101,7 @@ void startup_fill_cc3xx_rng_ehr_buffers(void)
    /* Add redundant check to protect against glitches on rnd_source_enable write. */
     if (P_CC3XX->rng.rnd_source_enable != 0x1U
          || (P_CC3XX->rng.rnd_source_enable != 0x1U)) {
-        FIH_PANIC;
+        startup_panic();
     }
 
     /*
@@ -106,7 +113,7 @@ void startup_fill_cc3xx_rng_ehr_buffers(void)
     /* Add redundant check to protect against glitches out of while loop */
     if (P_CC3XX->rng.rnd_source_enable != 0x1U
          || (P_CC3XX->rng.rnd_source_enable != 0x1U)) {
-        FIH_PANIC;
+        startup_panic();
     }
 
     /* Reset EHR register */

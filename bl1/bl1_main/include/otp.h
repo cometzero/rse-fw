@@ -11,7 +11,6 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#include "fih.h"
 #include "bl1_crypto.h"
 
 #ifdef __cplusplus
@@ -60,7 +59,7 @@ enum tfm_bl1_nv_counter_id_t {
  *
  * \return FIH return code.
  */
-fih_ret bl1_otp_read_key(enum tfm_bl1_key_id_t key_id, uint8_t *key_buf, size_t key_buf_len, size_t *key_size);
+int bl1_otp_read_key(enum tfm_bl1_key_id_t key_id, uint8_t *key_buf, size_t key_buf_len, size_t *key_size);
 
 /**
  * \brief Get the type of a key stored in OTP.
@@ -70,7 +69,7 @@ fih_ret bl1_otp_read_key(enum tfm_bl1_key_id_t key_id, uint8_t *key_buf, size_t 
  *
  * \return FIH return code.
  */
-fih_ret bl1_otp_get_key_type(enum tfm_bl1_key_id_t key_id, enum tfm_bl1_key_type_t *key_type);
+int bl1_otp_get_key_type(enum tfm_bl1_key_id_t key_id, enum tfm_bl1_key_type_t *key_type);
 
 /**
  * \brief Get the policy associated with a key stored in OTP.
@@ -80,7 +79,7 @@ fih_ret bl1_otp_get_key_type(enum tfm_bl1_key_id_t key_id, enum tfm_bl1_key_type
  *
  * \return FIH return code.
  */
-fih_ret bl1_otp_get_key_policy(enum tfm_bl1_key_id_t key_id, enum tfm_bl1_key_policy_t *key_policy);
+int bl1_otp_get_key_policy(enum tfm_bl1_key_id_t key_id, enum tfm_bl1_key_policy_t *key_policy);
 
 /**
  * \brief Get the ROTPK hash algorithm associated with a key stored in OTP.
@@ -90,7 +89,7 @@ fih_ret bl1_otp_get_key_policy(enum tfm_bl1_key_id_t key_id, enum tfm_bl1_key_po
  *
  * \return FIH return code.
  */
-fih_ret bl1_otp_get_key_hash_alg(enum tfm_bl1_key_id_t key_id, enum tfm_bl1_hash_alg_t *key_hash_alg);
+int bl1_otp_get_key_hash_alg(enum tfm_bl1_key_id_t key_id, enum tfm_bl1_hash_alg_t *key_hash_alg);
 
 
 #ifdef __cplusplus

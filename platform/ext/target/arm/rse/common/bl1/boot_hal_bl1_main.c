@@ -20,8 +20,9 @@
 #include "kmu_drv.h"
 #include "platform_regs.h"
 #include "tfm_log.h"
-#include "fih.h"
+#ifdef CRYPTO_HW_ACCELERATOR
 #include "cc3xx_drv.h"
+#endif /* CRYPTO_HW_ACCELERATOR */
 #include "cmsis_compiler.h"
 #ifdef RSE_USE_HOST_FLASH
 #include "fip_parser.h"
@@ -41,6 +42,7 @@
 #include "sku_se_dev.h"
 #include "tfm_utils.h"
 #include "rse_postcodes.h"
+#include "bl1_delay.h"
 #ifdef RSE_SUBPLATFORM_BOOT_HAL_HOOKS
 #include "rse_boot_hal_bl1_main.h"
 #endif /* RSE_SUBPLATFORM_BOOT_HAL_HOOKS */
@@ -104,7 +106,8 @@ uint32_t bl1_image_get_flash_offset(uint32_t image_id)
     case 1:
         return HOST_FLASH0_IMAGE1_BASE_S - FLASH_BASE_ADDRESS + image_offsets[1];
     default:
-        FIH_PANIC;
+        while (1) {
+        }
     }
 }
 #endif
@@ -189,8 +192,7 @@ __attribute__((naked)) void boot_jump_to_next_image(uint32_t reset_handler_addr)
 __NO_RETURN void boot_platform_error_state(uint32_t error)
 {
     rse_report_error_code(error);
-    ERROR("Fatal boot error 0x%x (0x%x)\r\n",
-          error, fih_ret_decode_zero_equality((fih_ret)error));
+    ERROR("Fatal boot error 0x%x\r\n", error);
     while (1) {}
 }
 
@@ -499,7 +501,7 @@ void rse_bl1_main_start_next_image(struct boot_arm_vector_table *vt)
     stdio_uninit();
 #endif /* LOGGING_ENABLED */
 
-    (void)fih_delay();
+    (void)bl1_random_delay();
 
     disable_rom_execution();
 
@@ -528,7 +530,7 @@ void rse_bl1_main_error_state(uint32_t error)
 
 int rse_bl1_main_pre_load(uint32_t image_id)
 {
-    (void)fih_delay();
+    (void)bl1_random_delay();
     (void)image_id;
 
 #ifdef RSE_USE_HOST_FLASH

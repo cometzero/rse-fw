@@ -10,7 +10,6 @@
 #include "rse_otp_dev.h"
 #include "rse_zero_count.h"
 #include "rse_zero_count_regions.h"
-#include "tfm_hal_platform.h"
 #include "tfm_plat_otp.h"
 
 struct zero_count_region_details_t {

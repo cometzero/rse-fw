@@ -10,7 +10,6 @@
 #include <assert.h>
 #include <string.h>
 #include <stdbool.h>
-#include "fih.h"
 
 /* This module includes the driver_wrappers which assumes that private access to the
  * fields of implementation structures is enabled through the following defined macro
@@ -50,6 +49,8 @@
 #define _INTERNAL_NAME(name) __internal_##name
 #define INTERNAL_NAME(name)  _INTERNAL_NAME(name)
 
+#define FIH_RET(value) return (value)
+
 /**
  * \brief Rounds a value x up to a bound.
  */
@@ -59,7 +60,7 @@
  * @brief Declare an internal PSA API function.
  *
  * This macro defines the prototype of the internal implementation of a PSA API
- * function that returns an FIH wrapped status code.
+ * function that returns a PSA status code.
  *
  * @param fn    The base name of the PSA API function.
  * @param types The full argument list enclosed in parentheses, e.g. `(int a, int b)`.
@@ -70,14 +71,14 @@
  * @code
  * INTERNAL_PSA_API(foo, (int a));
  * // Expands to:
- * // static FIH_RET_TYPE(psa_status_t) __internal_foo(int a);
+ * // static psa_status_t __internal_foo(int a);
  * @endcode
  */
 #define INTERNAL_PSA_API(fn, types) \
-    static FIH_RET_TYPE(psa_status_t) INTERNAL_NAME(fn) types
+    static psa_status_t INTERNAL_NAME(fn) types
 
 /**
- * @brief Declare an external PSA API function with FIH protection.
+ * @brief Declare an external PSA API function.
  *
  * This macro declares both the public-facing PSA API function and its
  * associated internal implementation. The public wrapper ensures that calls
@@ -86,7 +87,7 @@
  * The macro performs the following steps:
  *   1. Forward-declares the internal implementation.
  *   2. Defines the public wrapper function, which calls the internal
- *      implementation using @ref FIH_CALL and decodes the return value.
+ *      implementation directly.
  *   3. Provides the prototype for the internal implementation, which must
  *      follow immediately.
  *
@@ -102,12 +103,10 @@
  *     return FIH_SUCCESS;
  * }
  * // Expands to:
- * // static FIH_RET_TYPE(psa_status_t) __internal_foo(int a);
+ * // static psa_status_t __internal_foo(int a);
  * //
  * // psa_status_t foo(int a) {
- * //     FIH_RET_TYPE(psa_status_t) status;
- * //     FIH_CALL(__internal_foo, status, a);
- * //     return (psa_status_t)fih_int_decode(status);
+ * //     return __internal_foo(a);
  * // }
  * //
  * // static FIH_RET_TYPE(psa_status_t) __internal_foo(int a) {
@@ -119,12 +118,10 @@
     /* Forward declaration of the internal implementation */ \
     INTERNAL_PSA_API(fn, types);                             \
                                                              \
-    /* Public wrapper with FIH protection */                 \
+    /* Public wrapper */                                     \
     psa_status_t fn types                                    \
     {                                                        \
-        FIH_RET_TYPE(psa_status_t) status;                   \
-        FIH_CALL(INTERNAL_NAME(fn), status, __VA_ARGS__);      \
-        return (psa_status_t)(status);                       \
+        return INTERNAL_NAME(fn)(__VA_ARGS__);               \
     }                                                        \
                                                              \
     /* Definition of the internal implementation follows */  \

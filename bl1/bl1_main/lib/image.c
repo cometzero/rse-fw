@@ -12,7 +12,6 @@
 #include "Driver_Flash.h"
 #include "flash_layout.h"
 #include "region_defs.h"
-#include "fih.h"
 #ifdef TFM_BL1_MAIN_IMAGE_BINDING
 #include "tfm_log.h"
 #endif /* TFM_BL1_MAIN_IMAGE_BINDING */
@@ -31,14 +30,15 @@ uint32_t __WEAK bl1_image_get_flash_offset(uint32_t image_id)
         return FLASH_AREA_1_OFFSET;
 #endif
     default:
-        FIH_PANIC;
+        while (1) {
+        }
     }
 }
 
-static fih_ret bl1_main_read_image_protected_value(uint32_t image_id,
-                                                   size_t field_offset,
-                                                   void *buf,
-                                                   size_t buf_len)
+static int bl1_main_read_image_protected_value(uint32_t image_id,
+                                               size_t field_offset,
+                                               void *buf,
+                                               size_t buf_len)
 {
     uint32_t flash_offset;
 
@@ -58,40 +58,37 @@ static fih_ret bl1_main_read_image_protected_value(uint32_t image_id,
 
     rc = FLASH_DEV_NAME_BL1.ReadData(field_flash_offset, buf, buf_len);
     if (rc < 0 || (size_t)rc != buf_len) {
-        FIH_RET(FIH_FAILURE);
+        return rc;
     }
 #endif /* TFM_BL1_MEMORY_MAPPED_FLASH */
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 
-fih_ret bl1_main_get_image_load_addr(uint32_t image_id, uint32_t *image_load_addr)
+int bl1_main_get_image_load_addr(uint32_t image_id, uint32_t *image_load_addr)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
-
-    FIH_CALL(bl1_main_read_image_protected_value, fih_rc, image_id,
-             offsetof(bl1_main_image_t, protected_values.image_load_addr) -
-             offsetof(bl1_main_image_t, protected_values),
-             image_load_addr, sizeof(*image_load_addr));
-    FIH_RET(fih_rc);
+    return bl1_main_read_image_protected_value(
+        image_id,
+        offsetof(bl1_main_image_t, protected_values.image_load_addr) -
+            offsetof(bl1_main_image_t, protected_values),
+        image_load_addr, sizeof(*image_load_addr));
 }
 
-fih_ret bl1_main_get_image_soc_unique_id(uint32_t image_id,
-                                         uint8_t *soc_unique_id)
+int bl1_main_get_image_soc_unique_id(uint32_t image_id,
+                                     uint8_t *soc_unique_id)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
     const size_t expected_soc_unique_id_len =
         sizeof(((bl1_main_image_t *)0)->protected_values.soc_unique_id);
 
-    FIH_CALL(bl1_main_read_image_protected_value, fih_rc, image_id,
-             offsetof(bl1_main_image_t, protected_values.soc_unique_id) -
-             offsetof(bl1_main_image_t, protected_values),
-             soc_unique_id, expected_soc_unique_id_len);
-    FIH_RET(fih_rc);
+    return bl1_main_read_image_protected_value(
+        image_id,
+        offsetof(bl1_main_image_t, protected_values.soc_unique_id) -
+            offsetof(bl1_main_image_t, protected_values),
+        soc_unique_id, expected_soc_unique_id_len);
 }
 
 #ifndef TFM_BL1_MEMORY_MAPPED_FLASH
-fih_ret bl1_main_copy_image_header(uint32_t image_id, bl1_main_image_t *image)
+int bl1_main_copy_image_header(uint32_t image_id, bl1_main_image_t *image)
 {
     uint32_t flash_offset, header_base;
     int rc;
@@ -105,25 +102,29 @@ fih_ret bl1_main_copy_image_header(uint32_t image_id, bl1_main_image_t *image)
                                         &image->header,
                                         BL1_MAIN_HEADER_SIZE);
     if (rc < 0 || (uint32_t)rc != BL1_MAIN_HEADER_SIZE) {
-        FIH_RET(FIH_FAILURE);
+        return rc;
     }
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 
-fih_ret bl1_image_copy_to_sram(uint32_t image_id, uint8_t *out)
+int bl1_image_copy_to_sram(uint32_t image_id, uint8_t *out)
 {
     uint32_t flash_offset;
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    int rc;
 
     flash_offset = bl1_image_get_flash_offset(image_id);
 
-    fih_rc = fih_ret_encode_zero_equality(
-        FIH_NOT_EQ(BL1_MAIN_LOAD_CODE_SIZE + BL1_MAIN_HEADER_SIZE,
-                   FLASH_DEV_NAME_BL1.ReadData(flash_offset, out,
-                                               BL1_MAIN_LOAD_CODE_SIZE + BL1_MAIN_HEADER_SIZE)));
+    rc = FLASH_DEV_NAME_BL1.ReadData(flash_offset, out,
+                          BL1_MAIN_LOAD_CODE_SIZE + BL1_MAIN_HEADER_SIZE);
+    if (rc < 0) {
+        return rc;
+    }
+    if ((uint32_t)rc != BL1_MAIN_LOAD_CODE_SIZE + BL1_MAIN_HEADER_SIZE) {
+        return ARM_DRIVER_ERROR;
+    }
 
-    FIH_RET(fih_rc);
+    return 0;
 }
 #endif /* !TFM_BL1_MEMORY_MAPPED_FLASH */
 
@@ -165,9 +166,9 @@ static int program_buffer_aligned(ARM_DRIVER_FLASH *drv,
     return 0;
 }
 
-fih_ret bl1_main_store_image_binding_tag(uint32_t image_id,
-                                         bl1_main_image_t *image,
-                                         const uint8_t tag[16])
+int bl1_main_store_image_binding_tag(uint32_t image_id,
+                                     bl1_main_image_t *image,
+                                     const uint8_t tag[16])
 {
     int rc;
     uint8_t flash_bytes[16], confirm_bytes[16];
@@ -176,12 +177,12 @@ fih_ret bl1_main_store_image_binding_tag(uint32_t image_id,
     const ARM_FLASH_INFO *flash_info = flash->GetInfo();
 
     if (!image || !tag) {
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
     if (flash_info->sector_size > BL1_FLASH_MAX_SECTOR_SIZE) {
         /* Increase BL1_FLASH_MAX_SECTOR_SIZE to platform's max sector size */
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
     /* Compute absolute flash address of the 16B binding_tag field */
@@ -193,15 +194,18 @@ fih_ret bl1_main_store_image_binding_tag(uint32_t image_id,
 
     /* Read current on-flash bytes of the tag field */
     rc = flash->ReadData(field_flash_off, flash_bytes, tag_len);
-    if (rc < 0 || (uint32_t)rc != tag_len) {
-        FIH_RET(FIH_FAILURE);
+    if (rc < 0) {
+        return rc;
+    }
+    if ((uint32_t)rc != tag_len) {
+        return ARM_DRIVER_ERROR;
     }
 
     /* If already the same tag, nothing to do. */
     rc = memcmp(flash_bytes, tag, tag_len);
     if (rc == 0) {
         INFO("Image binding_tag already up to date; no action taken\n");
-        FIH_RET(FIH_SUCCESS);
+        return 0;
     }
 
     /* Check if flash is already erased, if yes, we can directly progran */
@@ -209,16 +213,19 @@ fih_ret bl1_main_store_image_binding_tag(uint32_t image_id,
         /* Alignment checks */
         if ((field_flash_off % flash_info->program_unit) != 0 ||
             (tag_len % flash_info->program_unit) != 0) {
-            FIH_RET(FIH_FAILURE);
+            return -1;
         }
 
         rc = flash->ProgramData(field_flash_off, (void *)tag, tag_len);
-        if (rc < 0 || (uint32_t)rc != tag_len) {
-            FIH_RET(FIH_FAILURE);
+        if (rc < 0) {
+            return rc;
+        }
+        if ((uint32_t)rc != tag_len) {
+            return ARM_DRIVER_ERROR;
         }
         memcpy(image->header.binding_tag, tag, tag_len);
         INFO("Image binding_tag stored successfully \n");
-        FIH_RET(FIH_SUCCESS);
+        return 0;
     }
 
     /* Sector erase and rewrite */
@@ -227,24 +234,28 @@ fih_ret bl1_main_store_image_binding_tag(uint32_t image_id,
     offset_in_sector = field_flash_off - sector_start;
     /* Read entire sector into RAM buffer */
     rc = flash->ReadData(sector_start, sector_buf, sector_size);
-    if (rc < 0 || (uint32_t)rc != sector_size) {
-        FIH_RET(FIH_FAILURE);
+    if (rc < 0) {
+        return rc;
+    }
+    if ((uint32_t)rc != sector_size) {
+        return ARM_DRIVER_ERROR;
     }
     /* Update binding_tag field in RAM buffer */
     memcpy(&sector_buf[offset_in_sector], tag, tag_len);
 
     /* Erase sector on flash */
     rc = flash->EraseSector(sector_start);
-    if (rc < 0) {
-        FIH_RET(FIH_FAILURE);
+    if (rc != ARM_DRIVER_OK) {
+        return rc;
     }
     /* Program entire sector from RAM buffer */
-    if (program_buffer_aligned(flash,
-                               sector_start,
-                               sector_buf,
-                               sector_size,
-                               flash_info->program_unit) != 0) {
-        FIH_RET(FIH_FAILURE);
+    rc = program_buffer_aligned(flash,
+                                sector_start,
+                                sector_buf,
+                                sector_size,
+                                flash_info->program_unit);
+    if (rc != 0) {
+        return rc;
     }
 
     memcpy(image->header.binding_tag, tag, tag_len);
@@ -252,16 +263,16 @@ fih_ret bl1_main_store_image_binding_tag(uint32_t image_id,
     /* Read from flash again to confirm */
     rc = flash->ReadData(field_flash_off, confirm_bytes, tag_len);
     if (rc < 0 || (uint32_t)rc != tag_len) {
-        FIH_RET(FIH_FAILURE);
+        return rc;
     }
 
     rc = memcmp(confirm_bytes, tag, tag_len);
     if (rc != 0) {
         ERROR("Failed to store image binding tag \n");
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
-    return FIH_SUCCESS;
+    return 0;
 }
 
 #ifdef TFM_BL1_MAIN_IMAGE_ENCRYPTION
@@ -374,7 +385,7 @@ int bl1_main_image_flash_bind_write(bl1_main_image_flash_bind_ctx_t *ctx,
                                          buf, cap_in_sec,
                                          ctx->sector_buf);
             if (rc) {
-                return -1;
+                return rc;
             }
             ctx->cur += cap_in_sec;
             buf    += cap_in_sec;
@@ -389,7 +400,7 @@ int bl1_main_image_flash_bind_write(bl1_main_image_flash_bind_ctx_t *ctx,
             rc = update_patch_sector_ram(flash, ctx->sector_size, ctx->prog_unit,
                                          sec_base, 0, buf, remaining, ctx->sector_buf);
             if (rc) {
-                return -1;
+                return rc;
             }
             ctx->cur += remaining;
             buf    += remaining;
@@ -401,7 +412,7 @@ int bl1_main_image_flash_bind_write(bl1_main_image_flash_bind_ctx_t *ctx,
         for (s = 0; s < whole; s++) {
             rc = flash->EraseSector((uint32_t)(ctx->cur + s * ctx->sector_size));
             if (rc != ARM_DRIVER_OK) {
-                return -1;
+                return rc;
             }
         }
         block = whole * ctx->sector_size;
@@ -410,8 +421,11 @@ int bl1_main_image_flash_bind_write(bl1_main_image_flash_bind_ctx_t *ctx,
             rc = flash->ProgramData((uint32_t)(ctx->cur + written),
                                    (void *)(buf + written),
                                    ctx->prog_unit);
-            if (rc != ARM_DRIVER_OK) {
-                return -1;
+            if (rc < 0) {
+                return rc;
+            }
+            if ((uint32_t)rc != ctx->prog_unit) {
+                return ARM_DRIVER_ERROR;
             }
             written += ctx->prog_unit;
         }

@@ -8,8 +8,14 @@
 #include <stddef.h>
 #include <assert.h>
 #include "tfm_log.h"
-#include "fih.h"
 #include "uart_stdout.h"
+
+#if !defined(BL1_LOADER) && !defined(BL1_MAIN)
+#include "fih.h"
+#define TFM_ASSERT_PANIC() FIH_PANIC
+#else
+#define TFM_ASSERT_PANIC() do { while (1) {} } while (0)
+#endif
 
 #ifndef __ARMCC_VERSION
 void __assert_func(const char *file, int line, const char *func, const char *reason)
@@ -18,7 +24,7 @@ void __assert_func(const char *file, int line, const char *func, const char *rea
         ERROR("Assertion failed: (%s), file %s, line %d\n", reason, file, line);
     }
 
-    FIH_PANIC;
+    TFM_ASSERT_PANIC();
     __builtin_unreachable();
 }
 #else /* __ARMCC_VERSION */
@@ -28,7 +34,7 @@ void __assert_puts(const char *msg)
         ERROR("%s\n", msg);
     }
 
-    FIH_PANIC;
+    TFM_ASSERT_PANIC();
     __builtin_unreachable();
 }
 #endif /* __ARMCC_VERSION */

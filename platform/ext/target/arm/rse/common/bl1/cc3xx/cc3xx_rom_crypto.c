@@ -14,7 +14,6 @@
 #include "tfm_plat_defs.h"
 #include "device_definition.h"
 #include "otp.h"
-#include "fih.h"
 #include "cc3xx_drv.h"
 #include "kmu_drv.h"
 #include "rse_kmu_keys.h"
@@ -34,14 +33,12 @@
  * @param[out] key_buf        Pointer to buffer containing the key material for non HUK/GUK/Kce_cm
  * @param[in]  key_buf_size   Size in bytes of the buffer pointed by \p key_buf
  *
- * @return FIH_SUCCESS on success, non-zero on error
+ * @return 0 on success, non-zero on error
  */
-static fih_ret bl1_key_to_kmu_key(enum tfm_bl1_key_id_t key_id,
-                                  enum kmu_hardware_keyslot_t *cc3xx_key_type,
-                                  uint8_t **key_buf, size_t key_buf_size)
+static int bl1_key_to_kmu_key(enum tfm_bl1_key_id_t key_id,
+                              enum kmu_hardware_keyslot_t *cc3xx_key_type,
+                              uint8_t **key_buf, size_t key_buf_size)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
-
     switch(key_id) {
     case TFM_BL1_KEY_HUK:
         *cc3xx_key_type = KMU_HW_SLOT_HUK;
@@ -60,19 +57,19 @@ static fih_ret bl1_key_to_kmu_key(enum tfm_bl1_key_id_t key_id,
         *key_buf = NULL;
         break;
     case TFM_BL1_KEY_USER:
-        FIH_RET(FIH_FAILURE);
+        return -1;
 
     default:
-        FIH_CALL(bl1_otp_read_key, fih_rc, key_id, *key_buf, key_buf_size, NULL);
+        int rc = bl1_otp_read_key(key_id, *key_buf, key_buf_size, NULL);
         *cc3xx_key_type = 0;
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        if (rc != 0) {
             memset(*key_buf, 0, key_buf_size);
-            FIH_RET(fih_rc);
+            return rc;
         }
         break;
     }
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 
 /**
@@ -145,7 +142,7 @@ psa_abort:
     return status;
 }
 
-fih_ret bl1_ecc_derive_key(
+int bl1_ecc_derive_key(
     enum tfm_bl1_ecdsa_curve_t curve, enum tfm_bl1_key_id_t key_id,
     const uint8_t *label, size_t label_length,
     const uint8_t *context, size_t context_length,
@@ -155,17 +152,15 @@ fih_ret bl1_ecc_derive_key(
     enum kmu_hardware_keyslot_t kmu_key_slot;
     uint32_t key_buf[32 / sizeof(uint32_t)];
     uint8_t *input_key = (uint8_t *)key_buf;
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
     cc3xx_err_t cc_err;
 
     if (CC3XX_IS_CURVE_ID_INVALID(cc_curve)) {
-        fih_rc = fih_ret_encode_zero_equality(CC3XX_ERR_EC_CURVE_NOT_SUPPORTED);
-        FIH_RET(fih_rc);
+        return (int)CC3XX_ERR_EC_CURVE_NOT_SUPPORTED;
     }
 
-    FIH_CALL(bl1_key_to_kmu_key, fih_rc, key_id, &kmu_key_slot, &input_key, sizeof(key_buf));
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        FIH_RET(fih_rc);
+    int rc = bl1_key_to_kmu_key(key_id, &kmu_key_slot, &input_key, sizeof(key_buf));
+    if (rc != 0) {
+        return rc;
     }
 
     /* All the relevant secret keys for input are 256-bit */
@@ -174,18 +169,17 @@ fih_ret bl1_ecc_derive_key(
                  CC3XX_AES_KEYSIZE_256, label, label_length, context,
                  context_length, output_key, output_size, NULL);
 
-    fih_rc = fih_ret_encode_zero_equality(cc_err);
-    FIH_RET(fih_rc);
+    return (int)cc_err;
 }
 
-fih_ret bl1_internal_ecdsa_verify(enum tfm_bl1_ecdsa_curve_t bl1_curve,
-                                const uint32_t *public_key_x,
-                                size_t public_key_x_len,
-                                const uint32_t *public_key_y,
-                                size_t public_key_y_len,
-                                const uint32_t *hash, size_t hash_len,
-                                const uint32_t *sig_r, size_t sig_r_len,
-                                const uint32_t *sig_s, size_t sig_s_len)
+int bl1_internal_ecdsa_verify(enum tfm_bl1_ecdsa_curve_t bl1_curve,
+                              const uint32_t *public_key_x,
+                              size_t public_key_x_len,
+                              const uint32_t *public_key_y,
+                              size_t public_key_y_len,
+                              const uint32_t *hash, size_t hash_len,
+                              const uint32_t *sig_r, size_t sig_r_len,
+                              const uint32_t *sig_s, size_t sig_s_len)
 {
     cc3xx_err_t cc_err = CC3XX_ERR_SUCCESS;
 
@@ -196,15 +190,15 @@ fih_ret bl1_internal_ecdsa_verify(enum tfm_bl1_ecdsa_curve_t bl1_curve,
                                             sig_r, sig_r_len,
                                             sig_s, sig_s_len);
 
-    FIH_RET(fih_ret_encode_zero_equality(cc_err));
+    return (int)cc_err;
 }
 
-fih_ret bl1_ecdsa_verify(enum tfm_bl1_ecdsa_curve_t curve,
-                         uint8_t *key, size_t key_size,
-                         const uint8_t *hash,
-                         size_t hash_length,
-                         const uint8_t *signature,
-                         size_t signature_size)
+int bl1_ecdsa_verify(enum tfm_bl1_ecdsa_curve_t curve,
+                     uint8_t *key, size_t key_size,
+                     const uint8_t *hash,
+                     size_t hash_length,
+                     const uint8_t *signature,
+                     size_t signature_size)
 {
     const uint32_t point_size =
         cc3xx_lowlevel_ec_get_modulus_size_from_curve(bl1_curve_to_cc3xx_curve(curve));
@@ -212,12 +206,11 @@ fih_ret bl1_ecdsa_verify(enum tfm_bl1_ecdsa_curve_t curve,
     uint32_t pubkey_y[point_size / sizeof(uint32_t)];
     uint32_t sig_r[point_size / sizeof(uint32_t)];
     uint32_t sig_s[point_size / sizeof(uint32_t)];
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
 
     /* We extract at least 2 * point_size from the key buffer, right aligned */
     if (key_size < point_size * 2) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_ECDSA_VERIFY_INVALID_KEY_LEN);
-        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_ECDSA_VERIFY_INVALID_KEY_LEN));
+        return (int)TFM_PLAT_ERR_BL1_ECDSA_VERIFY_INVALID_KEY_LEN;
     }
 
     memcpy(pubkey_x, key + key_size - 2 * point_size, point_size);
@@ -225,15 +218,14 @@ fih_ret bl1_ecdsa_verify(enum tfm_bl1_ecdsa_curve_t curve,
 
     if (signature_size < point_size * 2) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_ECDSA_VERIFY_INVALID_SIG_LEN);
-        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_ECDSA_VERIFY_INVALID_SIG_LEN));
+        return (int)TFM_PLAT_ERR_BL1_ECDSA_VERIFY_INVALID_SIG_LEN;
     }
 
     memcpy(sig_r, signature, point_size);
     memcpy(sig_s, signature + point_size, point_size);
 
-    FIH_CALL(bl1_internal_ecdsa_verify, fih_rc, curve, pubkey_x, sizeof(pubkey_x),
-                pubkey_y, sizeof(pubkey_y), (uint32_t *)hash, hash_length,
-                sig_r, sizeof(sig_r), sig_s, sizeof(sig_s));
-
-    FIH_RET(fih_rc);
+    return bl1_internal_ecdsa_verify(curve, pubkey_x, sizeof(pubkey_x),
+                                     pubkey_y, sizeof(pubkey_y), (uint32_t *)hash,
+                                     hash_length, sig_r, sizeof(sig_r),
+                                     sig_s, sizeof(sig_s));
 }

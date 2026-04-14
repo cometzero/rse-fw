@@ -7,7 +7,6 @@
 #include <assert.h>
 
 #include "device_definition.h"
-#include "fih.h"
 #include "platform_error_codes.h"
 #include "region_defs.h"
 #include "rse_chip_output_data.h"

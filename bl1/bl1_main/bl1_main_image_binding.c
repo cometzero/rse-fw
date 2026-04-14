@@ -10,7 +10,7 @@
 #include <string.h>
 #include "bl1_main_image_binding.h"
 #include "bl1_crypto.h"
-#include "fih.h"
+#include "fatal_error.h"
 #include "tfm_builtin_key_ids.h"
 #include "psa/crypto.h"
 #include "image.h"
@@ -25,7 +25,7 @@ static inline psa_status_t get_binding_key(psa_key_id_t *key_id)
     return cc3xx_get_opaque_key(RSE_KMU_SLOT_SECURE_BINDING_KEY, key_id);
 }
 
-FIH_RET_TYPE(int) is_binding_tag_present(const bl1_main_image_t *image)
+int is_binding_tag_present(const bl1_main_image_t *image)
 {
     static const uint8_t zero_tag[16] = {0};
     int rc;
@@ -33,39 +33,32 @@ FIH_RET_TYPE(int) is_binding_tag_present(const bl1_main_image_t *image)
     rc = memcmp(image->header.binding_tag, zero_tag, sizeof(zero_tag));
     if (rc == 0) {
         /* Tag is all-zero, so not present */
-        FIH_RET(FIH_FAILURE);
+        return -1;
     } else {
         /* Tag is non-zero, so is present */
-        FIH_RET(FIH_SUCCESS);
+        return 0;
     }
 }
 
 #ifndef TFM_BL1_MAIN_IMAGE_ENCRYPTION
-static FIH_RET_TYPE(int) store_binding_tag(bl1_main_image_t *image,
-                                           uint8_t tag[16],
-                                           uint32_t image_id)
+static int store_binding_tag(bl1_main_image_t *image,
+                             uint8_t tag[16],
+                             uint32_t image_id)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
-
     /* Update the RAM copy header */
     memcpy(image->header.binding_tag, tag, sizeof(image->header.binding_tag));
 
-    FIH_CALL(bl1_main_store_image_binding_tag, fih_rc, image_id, image, tag);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        FIH_RET(fih_rc);
-    }
-
-    return FIH_SUCCESS;
+    return bl1_main_store_image_binding_tag(image_id, image, tag);
 }
 
-static FIH_RET_TYPE(int) compute_binding_tag(const bl1_main_image_t *image,
-                                             uint8_t out_tag[16])
+static psa_status_t compute_binding_tag(const bl1_main_image_t *image,
+                                        uint8_t out_tag[16])
 {
     uint8_t hash[32];
     size_t hash_len;
     size_t mac_len;
-
     psa_status_t st;
+
     st = psa_hash_compute((psa_algorithm_t)PSA_ALG_SHA_256,
                            (uint8_t *)&image->protected_values,
                            sizeof(image->protected_values),
@@ -73,7 +66,7 @@ static FIH_RET_TYPE(int) compute_binding_tag(const bl1_main_image_t *image,
     if (st != PSA_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_BINDING_HASH_COMPUTE_FAILED);
         ERROR("Hash function failure\n");
-        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_BINDING_HASH_COMPUTE_FAILED));
+        return TFM_PLAT_ERR_BL1_MAIN_BINDING_HASH_COMPUTE_FAILED;
     }
 
     psa_mac_operation_t mac_op = PSA_MAC_OPERATION_INIT;
@@ -83,7 +76,7 @@ static FIH_RET_TYPE(int) compute_binding_tag(const bl1_main_image_t *image,
     if (st != PSA_SUCCESS) {
         ERROR("Failed to get binding key\n");
         memset(hash, 0, sizeof(hash));
-        FIH_RET(FIH_FAILURE);
+        return PSA_ERROR_INVALID_HANDLE;
     }
 
     /* Setup CMAC (AES-CMAC) */
@@ -91,7 +84,7 @@ static FIH_RET_TYPE(int) compute_binding_tag(const bl1_main_image_t *image,
     if (st != PSA_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_BINDING_MAC_SIGN_SETUP_FAILED);
         memset(hash, 0, sizeof(hash));
-        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_BINDING_MAC_SIGN_SETUP_FAILED));
+        return TFM_PLAT_ERR_BL1_MAIN_BINDING_MAC_SIGN_SETUP_FAILED;
     }
 
     /* Feed the hash as “authenticated data” (CMAC input) */
@@ -100,7 +93,7 @@ static FIH_RET_TYPE(int) compute_binding_tag(const bl1_main_image_t *image,
     if (st != PSA_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_BINDING_MAC_UPDATE_FAILED);
         psa_mac_abort(&mac_op);
-        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_BINDING_MAC_UPDATE_FAILED));
+        return TFM_PLAT_ERR_BL1_MAIN_BINDING_MAC_UPDATE_FAILED;
     }
 
     /* Finish CMAC and get the tag (16 bytes for AES) */
@@ -110,52 +103,46 @@ static FIH_RET_TYPE(int) compute_binding_tag(const bl1_main_image_t *image,
                              &mac_len);
     if (st != PSA_SUCCESS || mac_len != 16) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_BINDING_MAC_SIGN_FINISH_FAILED);
-        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_BINDING_MAC_SIGN_FINISH_FAILED));
+        return TFM_PLAT_ERR_BL1_MAIN_BINDING_MAC_SIGN_FINISH_FAILED;
     }
 
-    return FIH_SUCCESS;
+    return PSA_SUCCESS;
 }
 
-FIH_RET_TYPE(int) bl1_main_do_image_binding(bl1_main_image_t *image, uint32_t image_id)
+int bl1_main_do_image_binding(bl1_main_image_t *image, uint32_t image_id)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
     uint8_t out_tag[16];
+    int rc;
 
     /* Compute image binding tag */
-    FIH_CALL(compute_binding_tag, fih_rc, image, out_tag);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        FIH_RET(FIH_FAILURE);
+    rc = (int)compute_binding_tag(image, out_tag);
+    if (rc != 0) {
+        return rc;
     }
 
     /* Store calculated binding tag */
-    FIH_CALL(store_binding_tag, fih_rc, image, out_tag, image_id);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        FIH_RET(FIH_FAILURE);
-    }
-
-    return FIH_SUCCESS;
+    return store_binding_tag(image, out_tag, image_id);
 }
 
-FIH_RET_TYPE(int) bl1_main_validate_image_binding(bl1_main_image_t *image)
+int bl1_main_validate_image_binding(bl1_main_image_t *image)
 {
     uint8_t computed[16];
     int rc;
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
 
-    FIH_CALL(compute_binding_tag, fih_rc, image, computed);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        FIH_RET(fih_rc);
+    rc = (int)compute_binding_tag(image, computed);
+    if (rc != 0) {
+        return rc;
     }
 
     /* Compare computed vs stored tag from image header */
     rc = memcmp(computed, image->header.binding_tag, sizeof(computed));
     if (rc != 0) {
         memset(computed, 0, sizeof(computed));
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
     memset(computed, 0, sizeof(computed));
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 
 #else
@@ -173,12 +160,11 @@ static inline size_t pv_len(const bl1_main_image_t *image)
     return sizeof(image->protected_values);
 }
 
-FIH_RET_TYPE(int) bl1_main_do_image_binding(bl1_main_image_t *image,
-                                            uint32_t image_id)
+int bl1_main_do_image_binding(bl1_main_image_t *image,
+                              uint32_t image_id)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
     enum tfm_plat_err_t err = TFM_PLAT_ERR_SUCCESS;
-    int rc;
+    int rc = -1;
     uint8_t nonce[CCM_NONCE_LEN];
     uint32_t local_tag[16 / sizeof(uint32_t)];
     size_t off, block_size;
@@ -200,28 +186,28 @@ FIH_RET_TYPE(int) bl1_main_do_image_binding(bl1_main_image_t *image,
     uint32_t q = 15 - CCM_NONCE_LEN;
     if ((pv_size >> (8u * q)) != 0) {
         ERROR("CCM payload too large for nonce_len=%u (q=%u)\n", CCM_NONCE_LEN, q);
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
     memcpy(nonce, image->protected_values.ctr_iv, CCM_NONCE_LEN);
 
     st = get_binding_key(&key_id);
     if (st != PSA_SUCCESS) {
         ERROR("Failed to get binding key\n");
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
     st = psa_aead_encrypt_setup(&op, key_id, PSA_ALG_CCM);
     if (st != PSA_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_SETUP_FAILED);
         ERROR("BL1 main binding: CCM setup failed (%d)", (int)st);
-        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_SETUP_FAILED));
+        return TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_SETUP_FAILED;
     }
 
     st = psa_aead_set_lengths(&op, 0, pv_size);
     if (st != PSA_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_SET_LENGTHS_FAILED);
         ERROR("BL1 main binding: CCM set_lengths failed (%d)", (int)st);
-        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_SET_LENGTHS_FAILED));
+        return TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_SET_LENGTHS_FAILED;
     }
 
     st = psa_aead_set_nonce(&op, nonce, CCM_NONCE_LEN);
@@ -229,7 +215,7 @@ FIH_RET_TYPE(int) bl1_main_do_image_binding(bl1_main_image_t *image,
     if (st != PSA_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_SET_NONCE_FAILED);
         ERROR("BL1 main binding: CCM set_nonce failed (%d)", (int)st);
-        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_SET_NONCE_FAILED));
+        return TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_SET_NONCE_FAILED;
     }
 
     bl1_main_image_flash_bind_ctx_t fw;
@@ -237,7 +223,7 @@ FIH_RET_TYPE(int) bl1_main_do_image_binding(bl1_main_image_t *image,
     if (rc) {
         ERROR("Failed to begin flash binding write\n");
         psa_aead_abort(&op);
-        FIH_RET(FIH_FAILURE);
+        return rc;
     }
 
     off = 0;
@@ -253,6 +239,7 @@ FIH_RET_TYPE(int) bl1_main_do_image_binding(bl1_main_image_t *image,
             err = TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_UPDATE_FAILED;
             FATAL_ERR(err);
             ERROR("psa_aead_update() failed for binding: %d\n", (int)st);
+            rc = (int)st;
             goto fail;
         }
 
@@ -274,6 +261,7 @@ FIH_RET_TYPE(int) bl1_main_do_image_binding(bl1_main_image_t *image,
         FATAL_ERR(err);
         ERROR("psa_aead_finish() failed: %d\n", (int)st);
         memset(local_tag, 0, sizeof(local_tag));
+        rc = (int)st;
         goto fail;
     }
 
@@ -290,32 +278,33 @@ FIH_RET_TYPE(int) bl1_main_do_image_binding(bl1_main_image_t *image,
     if (tag_len != 16) {
         ERROR("Unexpected CCM tag length %u (expected 16)\n", (unsigned)tag_len);
         memset(local_tag, 0, sizeof(local_tag));
+        rc = -1;
         goto fail;
     }
 
     memcpy(image->header.binding_tag, local_tag, 16);
 
     /* Write tag to flash */
-    FIH_CALL(bl1_main_store_image_binding_tag, fih_rc, image_id,
-             image, (const uint8_t *)local_tag);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = bl1_main_store_image_binding_tag(image_id, image,
+                                          (const uint8_t *)local_tag);
+    if (rc != 0) {
         ERROR("Failed to store binding tag to flash\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
     memset(local_tag, 0, sizeof(local_tag));
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 
 fail:
     memset(out_buf, 0, sizeof(out_buf));
     psa_aead_abort(&op);
     if (err != TFM_PLAT_ERR_SUCCESS) {
-        FIH_RET(fih_ret_encode_zero_equality(err));
+        return err;
     }
-    FIH_RET(FIH_FAILURE);
+    return -1;
 }
 
-FIH_RET_TYPE(int) bl1_main_validate_image_binding(bl1_main_image_t *image)
+int bl1_main_validate_image_binding(bl1_main_image_t *image)
 {
     enum tfm_plat_err_t err = TFM_PLAT_ERR_SUCCESS;
     uint8_t       nonce[CCM_NONCE_LEN];
@@ -336,12 +325,12 @@ FIH_RET_TYPE(int) bl1_main_validate_image_binding(bl1_main_image_t *image)
     st = get_binding_key(&key_id);
     if (st != PSA_SUCCESS) {
         ERROR("Failed to get binding key\n");
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
     uint32_t q = 15 - CCM_NONCE_LEN;
     if ((total >> (8u * q)) != 0) {
         ERROR("CCM payload too large for nonce_len=%u (q=%u)\n", CCM_NONCE_LEN, q);
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
     memcpy(nonce, image->protected_values.ctr_iv, CCM_NONCE_LEN);
 
@@ -351,7 +340,7 @@ FIH_RET_TYPE(int) bl1_main_validate_image_binding(bl1_main_image_t *image)
     if (st != PSA_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_DECRYPT_SETUP_FAILED);
         ERROR("BL1 main binding: CCM setup failed (%d)", (int)st);
-        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_DECRYPT_SETUP_FAILED));
+        return TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_DECRYPT_SETUP_FAILED;
     }
 
     st = psa_aead_set_lengths(&op, 0, total);
@@ -436,13 +425,13 @@ FIH_RET_TYPE(int) bl1_main_validate_image_binding(bl1_main_image_t *image)
         goto fail;
     }
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 
 fail:
     psa_aead_abort(&op);
     if (err != TFM_PLAT_ERR_SUCCESS) {
-        FIH_RET(fih_ret_encode_zero_equality(err));
+        return err;
     }
-    FIH_RET(FIH_FAILURE);
+    return -1;
 }
 #endif /* TFM_BL1_MAIN_IMAGE_ENCRYPTION */

@@ -114,10 +114,11 @@ target_sources(bl1_loader
         ${RSE_COMMON_DIR}/device/source/device_definition.c
         ${RSE_COMMON_DIR}/device/source/system_core_init.c
         ${RSE_COMMON_DIR}/native_drivers/integrity_checker_drv.c
-        $<$<BOOL:${PLATFORM_PSA_ADAC_SECURE_DEBUG}>:${PLATFORM_DIR}/ext/target/arm/drivers/kmu/kmu_drv.c>
+        ${PLATFORM_DIR}/ext/target/arm/drivers/kmu/kmu_drv.c
         ${PLATFORM_DIR}/ext/target/arm/drivers/lcm/lcm_drv.c
         ${PLATFORM_DIR}/ext/target/arm/drivers/sam/sam_drv.c
         ${RSE_COMMON_DIR}/platform_fatal_error.c
+        ${RSE_COMMON_DIR}/bl1/bl1_delay.c
         ${PLATFORM_DIR}/ext/common/tfm_fatal_error.c
         ${PLATFORM_DIR}/ext/common/tfm_assert.c
         $<$<BOOL:${CONFIG_GNU_SYSCALL_STUB_ENABLED}>:${CMAKE_SOURCE_DIR}/platform/ext/common/syscalls_stub.c>
@@ -134,6 +135,7 @@ target_sources(bl1_loader
 target_compile_definitions(bl1_loader
     PUBLIC
         $<$<BOOL:${BL1_LOADER_INIT_STDIO}>:BL1_LOADER_INIT_STDIO>
+        BL1_LOADER
         LOG_LEVEL=${BL1_LOADER_LOG_LEVEL}
         $<$<AND:$<BOOL:${CONFIG_TFM_BOOT_STORE_MEASUREMENTS}>,$<NOT:$<BOOL:${CONFIG_TFM_BOOT_STORE_ENCODED_MEASUREMENTS}>>>:TFM_MEASURED_BOOT_API>
         $<$<AND:$<BOOL:${TFM_LOG_FATAL_ERRORS}>,$<NOT:$<STREQUAL:${BL1_LOADER_LOG_LEVEL},"LOG_LEVEL_NONE">>>:LOG_FATAL_ERRORS>
@@ -160,8 +162,6 @@ target_include_directories(bl1_loader_psa_crypto_interface
 target_link_libraries(bl1_loader_psa_crypto_interface
     INTERFACE
         psa_interface
-        # below required by thin_psa_crypto_core.c to include fih.h
-        tfm_fih_headers
 )
 
 target_compile_definitions(bl1_loader_psa_crypto_interface
@@ -201,8 +201,6 @@ target_link_libraries(bl1_loader
         bl1_loader_psa_crypto
         tfm_log
         tfm_vprintf
-        # below required by rse_zero_count_regions.c. to include fih.h via tfm_hal_platform.h
-        tfm_fih_headers
         cmsis_stack_override
         cmsis
         tfm_helper_lib

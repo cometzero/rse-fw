@@ -6,6 +6,7 @@
  */
 
 #include <assert.h>
+#include <stdint.h>
 #include <string.h>
 
 #include "otp.h"
@@ -13,10 +14,10 @@
 #include "cc3xx_opaque_keys.h"
 #include "rse_boot_measurement.h"
 #include "device_definition.h"
+#include "fatal_error.h"
 #include "kmu_drv.h"
 #include "psa/crypto.h"
 #include "uart_stdout.h"
-#include "fih.h"
 #include "tfm_log.h"
 #include "bl1_log.h"
 #include "bl1_image_boot_keys.h"
@@ -31,6 +32,7 @@
 #include "rse_boot_self_tests.h"
 #include "rse_postcodes.h"
 #include "rse_bl1_main_helpers.h"
+#include "bl1_delay.h"
 #include "rse_bl1_random.h"
 #include "rse_rom_config.h"
 #include "rse_persistent_data.h"
@@ -63,7 +65,13 @@ __asm("  .global __ARM_use_no_argv\n");
 
 uint8_t computed_bl1_main_hash[32];
 
-static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image);
+static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image);
+
+static __NO_RETURN void bl1_panic(void)
+{
+    while (1) {
+    }
+}
 
 static inline bool bl1_main_image_is_insecure(const bl1_main_image_t *image)
 {
@@ -71,19 +79,19 @@ static inline bool bl1_main_image_is_insecure(const bl1_main_image_t *image)
 }
 
 #ifdef TFM_BL1_MAIN_IMAGE_BINDING
-static fih_ret bl1_main_record_binding_signer(uint8_t *binding_context,
-                                              size_t *binding_context_size,
-                                              size_t *successful_signer_count,
-                                              uint32_t signer_idx,
-                                              const uint8_t *rotpk_hash,
-                                              size_t rotpk_hash_size)
+static int bl1_main_record_binding_signer(uint8_t *binding_context,
+                                          size_t *binding_context_size,
+                                          size_t *successful_signer_count,
+                                          uint32_t signer_idx,
+                                          const uint8_t *rotpk_hash,
+                                          size_t rotpk_hash_size)
 {
     psa_hash_operation_t hash_op = PSA_HASH_OPERATION_INIT;
     psa_status_t status;
 
     status = psa_hash_setup(&hash_op, (psa_algorithm_t)TFM_BL1_MAIN_MEASUREMENT_HASH_ALG);
     if (status != PSA_SUCCESS) {
-        FIH_RET(fih_ret_encode_zero_equality(status));
+        return (int)status;
     }
 
     if (*successful_signer_count != 0U) {
@@ -97,7 +105,7 @@ static fih_ret bl1_main_record_binding_signer(uint8_t *binding_context,
     }
     if (status != PSA_SUCCESS) {
         (void)psa_hash_abort(&hash_op);
-        FIH_RET(fih_ret_encode_zero_equality(status));
+        return (int)status;
     }
 
     status = psa_hash_finish(&hash_op, binding_context,
@@ -105,17 +113,17 @@ static fih_ret bl1_main_record_binding_signer(uint8_t *binding_context,
                              binding_context_size);
     if (status != PSA_SUCCESS) {
         (void)psa_hash_abort(&hash_op);
-        FIH_RET(fih_ret_encode_zero_equality(status));
+        return (int)status;
     }
 
     (*successful_signer_count)++;
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 
-static fih_ret bl1_main_setup_binding_key(void)
+static int bl1_main_setup_binding_key(void)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    int rc;
     enum tfm_plat_err_t plat_err;
     uint8_t binding_context[TFM_BL1_MAIN_MEASUREMENT_HASH_MAX_SIZE];
     uint8_t rotpk_hash[TFM_BL1_MAIN_ROTPK_HASH_MAX_SIZE];
@@ -131,48 +139,48 @@ static fih_ret bl1_main_setup_binding_key(void)
 
     for (idx = 0; idx < TFM_BL1_MAIN_SIGNER_AMOUNT; idx++) {
 #ifdef TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES
-        FIH_CALL(bl1_otp_get_key_policy, fih_rc, TFM_BL1_KEY_ROTPK_0 + idx, &policy);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-            FIH_RET(fih_rc);
+        rc = bl1_otp_get_key_policy(TFM_BL1_KEY_ROTPK_0 + idx, &policy);
+        if (rc != 0) {
+            return rc;
         }
 #endif
 
-        FIH_CALL(bl1_otp_read_key, fih_rc, TFM_BL1_KEY_ROTPK_0 + idx,
-                 rotpk_hash, sizeof(rotpk_hash), &rotpk_hash_size);
+        rc = bl1_otp_read_key(TFM_BL1_KEY_ROTPK_0 + idx,
+                              rotpk_hash, sizeof(rotpk_hash), &rotpk_hash_size);
 #ifdef TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS) && FIH_EQ(policy, TFM_BL1_KEY_MIGHT_SIGN)) {
+        if ((rc != 0) && (policy == TFM_BL1_KEY_MIGHT_SIGN)) {
             continue;
         }
 #endif
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-            FIH_RET(fih_rc);
+        if (rc != 0) {
+            return rc;
         }
 
-        FIH_CALL(bl1_main_record_binding_signer, fih_rc,
-                 binding_context, &binding_context_size, &successful_signer_count,
-                 idx, rotpk_hash, rotpk_hash_size);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-            FIH_RET(fih_rc);
+        rc = bl1_main_record_binding_signer(binding_context, &binding_context_size,
+                                            &successful_signer_count, idx,
+                                            rotpk_hash, rotpk_hash_size);
+        if (rc != 0) {
+            return rc;
         }
     }
 
     if (successful_signer_count == 0U) {
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
     plat_err = rse_setup_image_binding_key(binding_context, binding_context_size);
-    FIH_RET(fih_ret_encode_zero_equality(plat_err));
+    return (int)plat_err;
 }
 #endif /* TFM_BL1_MAIN_IMAGE_BINDING */
 
-fih_int bl1_main_select_image(void)
+uint32_t bl1_main_select_image(void)
 {
-    FIH_RET(0);
+    return 0;
 }
 
-fih_int bl1_main_rollback_image(void)
+uint32_t bl1_main_rollback_image(void)
 {
-    FIH_RET(0);
+    return 0;
 }
 
 static int32_t bl1_main_crypto_init(void)
@@ -193,7 +201,7 @@ static int32_t bl1_main_crypto_init(void)
 
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_CRYPTO_INIT_COMPLETE);
 
-    fih_delay_init();
+    bl1_random_delay_init();
 
 #ifdef RSE_ENABLE_ROM_SELF_TESTS
     const rse_boot_self_test_ret_t self_tests = rse_boot_do_boot_self_tests();
@@ -264,12 +272,12 @@ static void collect_bl1_main_measurement(void)
     RSE_PERSISTENT_DATA->bl1_data.bl1_main_patch_version = 0;
 }
 
-static fih_ret add_signer_measurement(uint8_t *rotpk_hash, size_t rotpk_hash_size)
+static int add_signer_measurement(uint8_t *rotpk_hash, size_t rotpk_hash_size)
 {
     if (bl2_metadata.signer.signer_id_size == 0) {
         /* Store signer */
         if (sizeof(bl2_metadata.signer.signer_id) < rotpk_hash_size) {
-            FIH_RET(FIH_FAILURE);
+            return -1;
         }
 
         bl2_metadata.signer.signer_id_size = rotpk_hash_size;
@@ -277,11 +285,11 @@ static fih_ret add_signer_measurement(uint8_t *rotpk_hash, size_t rotpk_hash_siz
     } else {
         /* Store next countersigner */
         if (bl2_metadata.countersigner_amount >= COUNTERSIGNER_MAX_AMOUNT) {
-            FIH_RET(FIH_FAILURE);
+            return -1;
         }
 
         if (sizeof(bl2_metadata.countersigners[bl2_metadata.countersigner_amount].signer_id) < rotpk_hash_size) {
-            FIH_RET(FIH_FAILURE);
+            return -1;
         }
 
         bl2_metadata.countersigners[bl2_metadata.countersigner_amount].signer_id_size = rotpk_hash_size;
@@ -289,12 +297,11 @@ static fih_ret add_signer_measurement(uint8_t *rotpk_hash, size_t rotpk_hash_siz
         bl2_metadata.countersigner_amount++;
     }
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 
-static fih_ret submit_boot_measurement(const bl1_main_image_t *image)
+static int submit_boot_measurement(const bl1_main_image_t *image)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
     static uint8_t measurement_hash[TFM_BL1_MAIN_MEASUREMENT_HASH_MAX_SIZE];
     static size_t measurement_hash_size;
     psa_status_t status;
@@ -314,51 +321,51 @@ static fih_ret submit_boot_measurement(const bl1_main_image_t *image)
     if (status != PSA_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_SUBMIT_MEASUREMENT_HASH_COMPUTE_FAILED);
         ERROR("Boot measurement failed\n");
-        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_SUBMIT_MEASUREMENT_HASH_COMPUTE_FAILED));
+        return TFM_PLAT_ERR_BL1_MAIN_SUBMIT_MEASUREMENT_HASH_COMPUTE_FAILED;
     }
 
     bl2_metadata.version = image_version;
 
     /* Save the boot measurement of the BL2 image. */
-    fih_rc = fih_ret_encode_zero_equality(boot_store_measurement(BOOT_MEASUREMENT_SLOT_BL2,
-                                                                 measurement_hash,
-                                                                 measurement_hash_size,
-                                                                 &bl2_metadata, true));
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    if (boot_store_measurement(BOOT_MEASUREMENT_SLOT_BL2,
+                               measurement_hash,
+                               measurement_hash_size,
+                               &bl2_metadata, true) != 0) {
         WARN("Failed to store boot measurement of BL2\n");
     }
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 #endif /* TFM_MEASURED_BOOT_API */
 
-static fih_ret is_image_security_counter_valid(bl1_main_image_t *img)
+static int is_image_security_counter_valid(bl1_main_image_t *img)
 {
     uint32_t security_counter;
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
     enum tfm_plat_err_t plat_err;
 
     plat_err = tfm_plat_read_nv_counter(PLAT_NV_COUNTER_BL1_0,
                                         sizeof(security_counter),
                                         (uint8_t *)&security_counter);
-    fih_rc = fih_ret_encode_zero_equality(plat_err);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        FIH_RET(fih_rc);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return (int)plat_err;
     }
 
-    /* Encodes 0 to true and 1 to false, so the actual comparison is flipped */
-    FIH_RET(
-        fih_ret_encode_zero_equality(security_counter
-                                     > img->protected_values.security_counter));
+    /*
+     * Enforce anti-rollback using the stored monotonic NV counter.
+     * Accept the image when its authenticated security counter is greater than
+     * or equal to the stored counter, and reject it when the image counter is
+     * lower than the stored value.
+     */
+    return (security_counter <= img->protected_values.security_counter) ? 0 : -1;
 }
 
-static fih_ret validate_image_signature(bl1_main_image_t *img,
-                                        struct tfm_bl1_image_signature_t *sig,
-                                        enum tfm_bl1_key_id_t key_id,
-                                        uint8_t *measurement_hash,
-                                        size_t measurement_hash_size)
+static int validate_image_signature(bl1_main_image_t *img,
+                                    struct tfm_bl1_image_signature_t *sig,
+                                    enum tfm_bl1_key_id_t key_id,
+                                    uint8_t *measurement_hash,
+                                    size_t measurement_hash_size)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    int rc;
     uint8_t rotpk[TFM_BL1_MAIN_ROTPK_MAX_SIZE];
     uint8_t *p_rotpk;
     size_t rotpk_size;
@@ -370,22 +377,22 @@ static fih_ret validate_image_signature(bl1_main_image_t *img,
 
     if (sig->sig_len > sizeof(sig->sig)) {
         ERROR("Invalid signature length\n");
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
     assert(TFM_BL1_MAIN_ROTPK_MAX_SIZE >= TFM_BL1_MAIN_ROTPK_HASH_MAX_SIZE);
 
-    FIH_CALL(bl1_otp_read_key, fih_rc, key_id, rotpk, sizeof(rotpk), &rotpk_size);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = bl1_otp_read_key(key_id, rotpk, sizeof(rotpk), &rotpk_size);
+    if (rc != 0) {
         ERROR("ROTPK not provisioned\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
 
 #if defined(TFM_BL1_ENABLE_SHA256) && defined(TFM_BL1_ENABLE_SHA384)
-    FIH_CALL(bl1_otp_get_key_hash_alg, fih_rc, key_id, &key_hash_alg);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = bl1_otp_get_key_hash_alg(key_id, &key_hash_alg);
+    if (rc != 0) {
         ERROR("Key type lookup failure\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
 #elif defined(TFM_BL1_ENABLE_SHA256)
     key_hash_alg = TFM_BL1_HASH_ALG_SHA256;
@@ -399,7 +406,7 @@ static fih_ret validate_image_signature(bl1_main_image_t *img,
 
     if (sig->rotpk_len > sizeof(sig->rotpk)) {
         ERROR("Image ROTPK hash size mismatch\n");
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
     status = psa_hash_compute((psa_algorithm_t)key_hash_alg,
@@ -408,22 +415,22 @@ static fih_ret validate_image_signature(bl1_main_image_t *img,
     if (status != PSA_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_VALIDATE_IMAGE_EMBED_ROTPK_HASH_COMPUTE_FAILED);
         ERROR("Hash function failure\n");
-        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_VALIDATE_IMAGE_EMBED_ROTPK_HASH_COMPUTE_FAILED));
+        return TFM_PLAT_ERR_BL1_MAIN_VALIDATE_IMAGE_EMBED_ROTPK_HASH_COMPUTE_FAILED;
     }
 
     if (memcmp(rotpk, rotpk_hash, rotpk_size) != 0) {
         ERROR("Image ROTPK mismatch\n");
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
     p_rotpk = sig->rotpk;
     rotpk_size = sig->rotpk_len;
 
 #if defined(TFM_BL1_MAIN_ENABLE_ECDSA) && defined(TFM_BL1_MAIN_ENABLE_LMS) && defined(TFM_BL1_MAIN_ENABLE_MLDSA)
-    FIH_CALL(bl1_otp_get_key_type, fih_rc, key_id, &key_type);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = bl1_otp_get_key_type(key_id, &key_type);
+    if (rc != 0) {
         ERROR("Key type lookup failure\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
 #elif defined(TFM_BL1_MAIN_ENABLE_ECDSA)
     key_type = TFM_BL1_KEY_TYPE_ECDSA;
@@ -438,67 +445,75 @@ static fih_ret validate_image_signature(bl1_main_image_t *img,
     switch(key_type) {
     case TFM_BL1_KEY_TYPE_ECDSA:
 #ifdef TFM_BL1_MAIN_ENABLE_ECDSA
-        FIH_CALL(bl1_ecdsa_verify, fih_rc, TFM_BL1_MAIN_ECDSA_CURVE,
-                                           p_rotpk, rotpk_size,
-                                           measurement_hash,
-                                           measurement_hash_size,
-                                           sig->sig,
-                                           sig->sig_len);
+        rc = bl1_ecdsa_verify(TFM_BL1_MAIN_ECDSA_CURVE,
+                              p_rotpk, rotpk_size,
+                              measurement_hash,
+                              measurement_hash_size,
+                              sig->sig,
+                              sig->sig_len);
         break;
 #else
         ERROR("ECDSA key type but ECDSA support not enabled\n");
-        FIH_RET(FIH_FAILURE);
+        return -1;
 #endif
     case TFM_BL1_KEY_TYPE_LMS:
 #ifdef TFM_BL1_MAIN_ENABLE_LMS
-        FIH_CALL(pq_crypto_verify, fih_rc, p_rotpk, rotpk_size,
-                                           (uint8_t *)&img->protected_values,
-                                           sizeof(img->protected_values),
-                                           sig->sig,
-                                           sig->sig_len);
+        rc = pq_crypto_verify(p_rotpk, rotpk_size,
+                              (uint8_t *)&img->protected_values,
+                              sizeof(img->protected_values),
+                              sig->sig,
+                              sig->sig_len);
         break;
 #else
         ERROR("LMS key type but LMS support not enabled\n");
-        FIH_RET(FIH_FAILURE);
+        return -1;
 #endif
     case TFM_BL1_KEY_TYPE_MLDSA:
 #ifdef TFM_BL1_MAIN_ENABLE_MLDSA
         INFO("Starting ML-DSA verification\n");
-        FIH_CALL(mldsa_crypto_verify, fih_rc, p_rotpk,
-                sig->sig, sig->sig_len,
-                (uint8_t *)&img->protected_values,
-                sizeof(img->protected_values), 0);
+        rc = mldsa_crypto_verify(p_rotpk,
+                                 sig->sig, sig->sig_len,
+                                 (uint8_t *)&img->protected_values,
+                                 sizeof(img->protected_values), 0);
         break;
 #else
         ERROR("MLDSA key type but MLDSA support not enabled\n");
-        FIH_RET(FIH_FAILURE);
+        return -1;
 #endif
     default:
         ERROR("Unknown key type\n");
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    if (rc != 0) {
         ERROR("Signature validation failed\n");
-        FIH_RET(FIH_FAILURE);
+        return rc;
     }
 
 #ifdef TFM_MEASURED_BOOT_API
     /* At this point there is a valid and decrypted BL2 image in the RAM at
      * address BL2_IMAGE_START.
      */
-    FIH_CALL(add_signer_measurement, fih_rc, rotpk_hash, rotpk_hash_size);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        FIH_RET(fih_rc);
+#if !defined(TFM_BL1_MAIN_EMBED_ROTPK_IN_IMAGE)
+    status = psa_hash_compute((psa_algorithm_t)key_hash_alg,
+                               p_rotpk, rotpk_size,
+                               rotpk_hash, sizeof(rotpk_hash),
+                               &rotpk_hash_size);
+    if (status != PSA_SUCCESS) {
+        return (int)status;
+    }
+#endif
+    rc = add_signer_measurement(rotpk_hash, rotpk_hash_size);
+    if (rc != 0) {
+        return rc;
     }
 #endif /* TFM_MEASURED_BOOT_API */
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 
-static fih_ret is_image_signature_valid(bl1_main_image_t *img)
+static int is_image_signature_valid(bl1_main_image_t *img)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
     static uint8_t hash[TFM_BL1_MAIN_MEASUREMENT_HASH_MAX_SIZE];
     static size_t hash_size;
     uint32_t idx;
@@ -506,6 +521,7 @@ static fih_ret is_image_signature_valid(bl1_main_image_t *img)
     enum tfm_bl1_key_policy_t policy;
 #endif
     psa_status_t status;
+    int rc;
 
     /* Calculate the image hash for measured boot */
     status = psa_hash_compute((psa_algorithm_t)TFM_BL1_MAIN_MEASUREMENT_HASH_ALG,
@@ -516,90 +532,90 @@ static fih_ret is_image_signature_valid(bl1_main_image_t *img)
     if (status != PSA_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_IS_IMAGE_VALID_HASH_COMPUTE_FAILED);
         ERROR("Boot measurement failed\n");
-        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_IS_IMAGE_VALID_HASH_COMPUTE_FAILED));
+        return TFM_PLAT_ERR_BL1_MAIN_IS_IMAGE_VALID_HASH_COMPUTE_FAILED;
     }
 
     for (idx = 0; idx < TFM_BL1_MAIN_SIGNER_AMOUNT; idx++) {
 #ifdef TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES
-        FIH_CALL(bl1_otp_get_key_policy, fih_rc, TFM_BL1_KEY_ROTPK_0 + idx, &policy);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-            FIH_RET(fih_rc);
+        rc = bl1_otp_get_key_policy(TFM_BL1_KEY_ROTPK_0 + idx, &policy);
+        if (rc != 0) {
+            return rc;
         }
 #endif
 
-        FIH_CALL(validate_image_signature, fih_rc, img,
-                                                   &img->header.sigs[idx],
-                                                   TFM_BL1_KEY_ROTPK_0 + idx,
-                                                   hash, hash_size);
+        rc = validate_image_signature(img,
+                                      &img->header.sigs[idx],
+                                      TFM_BL1_KEY_ROTPK_0 + idx,
+                                      hash, hash_size);
 
 #ifdef TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES
-        if (FIH_EQ(policy, TFM_BL1_KEY_MIGHT_SIGN)) {
+        if (policy == TFM_BL1_KEY_MIGHT_SIGN) {
             continue;
         }
 #endif
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-            FIH_RET(fih_rc);
+        if (rc != 0) {
+            return rc;
         }
     }
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 
 #ifndef TEST_BL1_MAIN
 static
 #endif
-fih_ret bl1_main_validate_image_at_addr(bl1_main_image_t *image)
+int bl1_main_validate_image_at_addr(bl1_main_image_t *image)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    int rc;
 
-    FIH_CALL(is_image_signature_valid, fih_rc, image);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = is_image_signature_valid(image);
+    if (rc != 0) {
         ERROR("BL2 image signature failed to validate\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
 
-    FIH_CALL(is_image_security_counter_valid, fih_rc, image);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = is_image_security_counter_valid(image);
+    if (rc != 0) {
         ERROR("BL2 image security_counter failed to validate\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 
 #ifdef TFM_BL1_MAIN_IMAGE_BINDING
-static fih_ret bl1_main_finish_first_verified_boot(uint32_t image_id,
-                                                   bl1_main_image_t *image)
+static int bl1_main_finish_first_verified_boot(uint32_t image_id,
+                                               bl1_main_image_t *image)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    int rc;
 
-    FIH_CALL(bl1_main_setup_binding_key, fih_rc);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = bl1_main_setup_binding_key();
+    if (rc != 0) {
         ERROR("BL2 image binding key derivation failed\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
 
-    FIH_CALL(bl1_main_do_image_binding, fih_rc, image, image_id);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = bl1_main_do_image_binding(image, image_id);
+    if (rc != 0) {
         ERROR("BL2 image binding failed\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
     INFO("BL2 image binding completed successfully\n");
 
 #ifdef TFM_MEASURED_BOOT_API
-    FIH_CALL(submit_boot_measurement, fih_rc, image);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = submit_boot_measurement(image);
+    if (rc != 0) {
         ERROR("BL2 boot measurement submission failure\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
     INFO("BL2 boot measurement submitted successfully\n");
 #endif /* TFM_MEASURED_BOOT_API */
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 #endif /* TFM_BL1_MAIN_IMAGE_BINDING */
 
-fih_ret copy_image(uint32_t image_id, bl1_main_image_t *image)
+int copy_image(uint32_t image_id, bl1_main_image_t *image)
 {
 #ifdef TFM_BL1_MEMORY_MAPPED_FLASH
     bl1_main_image_t *image_to_copy;
@@ -622,12 +638,14 @@ fih_ret copy_image(uint32_t image_id, bl1_main_image_t *image)
     /* If the flash isn't memory-mapped, defer to the flash driver to copy the
      * entire block in to SRAM. We'll then do the decrypt in-place.
      */
-    bl1_image_copy_to_sram(image_id, (uint8_t *)image);
+    if (bl1_image_copy_to_sram(image_id, (uint8_t *)image) != 0) {
+        return -1;
+    }
 #endif /* TFM_BL1_MEMORY_MAPPED_FLASH */
 
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_LOAD_COMPLETE);
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 
 static inline struct boot_arm_vector_table *bl1_main_vector_table_from_image(bl1_main_image_t *image)
@@ -637,9 +655,8 @@ static inline struct boot_arm_vector_table *bl1_main_vector_table_from_image(bl1
 }
 
 #if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
-static fih_ret check_image_soc_unique_id(uint32_t image_id)
+static int check_image_soc_unique_id(uint32_t image_id)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
     uint32_t image_soc_unique_id[
         sizeof(((bl1_main_image_t *)0)->protected_values.soc_unique_id) /
         sizeof(uint32_t)];
@@ -651,47 +668,71 @@ static fih_ret check_image_soc_unique_id(uint32_t image_id)
          sizeof(uint32_t)) == 0,
         "SoC unique ID size must be word-aligned");
 
-    FIH_CALL(bl1_main_get_image_soc_unique_id, fih_rc, image_id,
-             (uint8_t *)image_soc_unique_id);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        FIH_RET(fih_rc);
+    int rc = bl1_main_get_image_soc_unique_id(image_id,
+                                              (uint8_t *)image_soc_unique_id);
+    if (rc != 0) {
+        return rc;
     }
 
     for (size_t idx = 0; idx < ARRAY_SIZE(image_soc_unique_id); idx++) {
         if (image_soc_unique_id[idx] != otp_soc_unique_id[idx]) {
-            FIH_RET(FIH_FAILURE);
+            return -1;
         }
     }
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
-static fih_ret bl1_main_check_insecure_image_soc_unique_id(uint32_t image_id,
-                                                           const bl1_main_image_t *image)
+static int bl1_main_check_insecure_image_soc_unique_id(uint32_t image_id,
+                                                       const bl1_main_image_t *image)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
-
     if (!bl1_main_image_is_insecure(image)) {
-        FIH_RET(FIH_SUCCESS);
+        return 0;
     }
 
-    FIH_CALL(check_image_soc_unique_id, fih_rc, image_id);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    if (check_image_soc_unique_id(image_id) != 0) {
         ERROR("BL2 insecure image is not SoC UID bound\n");
-        FIH_RET(fih_rc);
+        return -1;
     }
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 #else
-static fih_ret bl1_main_check_insecure_image_soc_unique_id(uint32_t image_id,
-                                                           const bl1_main_image_t *image)
+static int bl1_main_check_insecure_image_soc_unique_id(uint32_t image_id,
+                                                       const bl1_main_image_t *image)
 {
-    FIH_RET(FIH_SUCCESS);
+    (void)image_id;
+    (void)image;
+    return 0;
 }
 #endif /* defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER) */
 
-static fih_ret check_image_protected_values(uint32_t image_id,
-                                            uint32_t image_load_addr)
+static int bl1_setup_initial_keys_nonfih(void)
+{
+    int rc;
+
+    rc = bl1_setup_initial_keys();
+    return rc;
+}
+
+static int bl1_prepare_insecure_image_boot_nonfih(const bl1_main_image_t *image,
+                                                  bool setup_decryption_key)
+{
+    int rc;
+
+    rc = bl1_prepare_insecure_image_boot(image, setup_decryption_key);
+    return rc;
+}
+
+static int bl1_setup_remaining_keys_nonfih(const bl1_main_image_t *image)
+{
+    int rc;
+
+    rc = bl1_setup_remaining_keys(image);
+    return rc;
+}
+
+static int check_image_protected_values(uint32_t image_id,
+                                        uint32_t image_load_addr)
 {
     uintptr_t image_end;
     const uintptr_t bl1_code_end = BL1_MAIN_CODE_START + BL1_MAIN_CODE_SIZE;
@@ -699,7 +740,7 @@ static fih_ret check_image_protected_values(uint32_t image_id,
     const size_t image_size = BL1_MAIN_HEADER_SIZE + BL1_MAIN_LOAD_CODE_SIZE;
 
     if (image_load_addr > UINTPTR_MAX - image_size) {
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
     image_end = image_load_addr + image_size;
@@ -710,57 +751,55 @@ static fih_ret check_image_protected_values(uint32_t image_id,
      * overlap either region
      */
     if ((image_load_addr < bl1_code_end) || (image_end > loadable_vm_end)) {
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
 #if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    int rc = check_image_soc_unique_id(image_id);
 
-    FIH_CALL(check_image_soc_unique_id, fih_rc, image_id);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        FIH_RET(fih_rc);
+    if (rc != 0) {
+        return rc;
     }
 #endif /* defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER) */
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 
-static fih_ret attempt_image_boot(uint32_t image_id, uint32_t *image_load_addr)
+static int attempt_image_boot(uint32_t image_id, uint32_t *image_load_addr)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    int rc;
 
     INFO("Attempting to boot image %d\n", image_id);
 
-    fih_rc = fih_ret_encode_zero_equality(rse_bl1_main_pre_load(image_id));
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        rse_bl1_main_error_state(fih_rc);
-        FIH_PANIC;
+    rc = rse_bl1_main_pre_load(image_id);
+    if (rc != 0) {
+        rse_bl1_main_error_state(rc);
+        bl1_panic();
     }
 
-    FIH_CALL(bl1_main_get_image_load_addr, fih_rc, image_id, image_load_addr);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = bl1_main_get_image_load_addr(image_id, image_load_addr);
+    if (rc != 0) {
         ERROR("BL2 image load address read failed\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
 
-    FIH_CALL(check_image_protected_values, fih_rc, image_id, *image_load_addr);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = check_image_protected_values(image_id, *image_load_addr);
+    if (rc != 0) {
         ERROR("BL2 image protected values are invalid\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
 
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_LOAD_START);
-    FIH_CALL(bl1_main_validate_image, fih_rc, image_id,
-             (bl1_main_image_t *)*image_load_addr);
+    rc = bl1_main_validate_image(image_id, (bl1_main_image_t *)*image_load_addr);
 
-    FIH_RET(fih_rc);
+    return rc;
 }
 
 #ifdef TFM_BL1_MAIN_IMAGE_ENCRYPTION
 #ifndef TEST_BL1_MAIN
 static
 #endif
-fih_ret decrypt_image(uint32_t image_id, bl1_main_image_t *image)
+int decrypt_image(uint32_t image_id, bl1_main_image_t *image)
 {
     bl1_main_image_t *image_to_decrypt;
     uint32_t key_buf[32 / sizeof(uint32_t)];
@@ -784,13 +823,13 @@ fih_ret decrypt_image(uint32_t image_id, bl1_main_image_t *image)
      * it is the same as the max amount of signatures as a H=10 LMS key.
      */
     if (image->protected_values.security_counter >= 1024) {
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
     status = cc3xx_get_opaque_key(RSE_KMU_SLOT_CM_IMAGE_ENCRYPTION_KEY,
                                   &derivation_key_id);
     if (status != PSA_SUCCESS) {
-        FIH_RET(fih_ret_encode_zero_equality(status));
+        return (int)status;
     }
 
     /* The image security counter is used as a KDF input */
@@ -799,7 +838,7 @@ fih_ret decrypt_image(uint32_t image_id, bl1_main_image_t *image)
                             sizeof(image->protected_values.security_counter),
                             (uint8_t *)key_buf, sizeof(key_buf));
     if (status != PSA_SUCCESS) {
-        FIH_RET(fih_ret_encode_zero_equality(status));
+        return (int)status;
     }
 
     psa_set_key_type(&key_attr, PSA_KEY_TYPE_AES);
@@ -811,7 +850,7 @@ fih_ret decrypt_image(uint32_t image_id, bl1_main_image_t *image)
     status = psa_import_key(&key_attr, (uint8_t *)key_buf, key_size, &decryption_key_id);
     if (status != PSA_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_IMPORT_KEY_FAILED);
-        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_IMPORT_KEY_FAILED));
+        return TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_IMPORT_KEY_FAILED;
     }
 
     status = psa_cipher_decrypt(decryption_key_id,
@@ -828,162 +867,162 @@ fih_ret decrypt_image(uint32_t image_id, bl1_main_image_t *image)
          * See the FIH_CALL(bl1_main_validate_image, ...) call.
          */
         NONFATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_CIPHER_DECRYPT_FAILED);
-        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_CIPHER_DECRYPT_FAILED));
+        return TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_CIPHER_DECRYPT_FAILED;
     }
 
     if (output_length != sizeof(image->protected_values.encrypted_data)) {
         (void)psa_destroy_key(decryption_key_id);
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
     status = psa_destroy_key(decryption_key_id);
     if (status != PSA_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_DESTROY_KEY_FAILED);
-        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_DESTROY_KEY_FAILED));
+        return TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_DESTROY_KEY_FAILED;
     }
 
     if (image->protected_values.encrypted_data.decrypt_magic
             != TFM_BL1_MAIN_IMAGE_DECRYPT_MAGIC_EXPECTED) {
-        FIH_RET(FIH_FAILURE);
+        return -1;
     }
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 #endif /* TFM_BL1_MAIN_IMAGE_ENCRYPTION */
 
 #if !defined(TFM_BL1_MAIN_IMAGE_BINDING) && !defined(TFM_BL1_MAIN_IMAGE_ENCRYPTION)
 /* Binding - OFF,  Encryption - OFF */
-static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
+static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    int rc;
 
-    FIH_CALL(copy_image, fih_rc, image_id, image);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = copy_image(image_id, image);
+    if (rc != 0) {
         ERROR("BL2 image failed to copy\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
 
-    FIH_CALL(bl1_main_validate_image_at_addr, fih_rc, image);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = bl1_main_validate_image_at_addr(image);
+    if (rc != 0) {
         ERROR("BL2 image failed to validate\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
     INFO("BL2 image validated successfully\n");
 
-    FIH_CALL(bl1_main_check_insecure_image_soc_unique_id, fih_rc, image_id, image);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
+    if (rc != 0) {
         ERROR("BL2 image insecure-state transition failed\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
 
-    FIH_CALL(bl1_prepare_insecure_image_boot, fih_rc, image, false);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = bl1_prepare_insecure_image_boot_nonfih(image, false);
+    if (rc != 0) {
         ERROR("BL2 image insecure-state transition failed\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
 
 #ifdef TFM_MEASURED_BOOT_API
-    FIH_CALL(submit_boot_measurement, fih_rc, image);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = submit_boot_measurement(image);
+    if (rc != 0) {
         ERROR("BL2 boot measurement submission failure\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
     INFO("BL2 boot measurement submitted successfully\n");
 #endif /* TFM_MEASURED_BOOT_API */
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 #elif !defined(TFM_BL1_MAIN_IMAGE_BINDING) && defined(TFM_BL1_MAIN_IMAGE_ENCRYPTION)
 /* Binding - OFF,  Encryption - ON */
-static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
+static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    int rc;
 
-    FIH_CALL(copy_image, fih_rc, image_id, image);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = copy_image(image_id, image);
+    if (rc != 0) {
         ERROR("BL2 image failed to copy\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
 
-    FIH_CALL(bl1_main_validate_image_at_addr, fih_rc, image);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = bl1_main_validate_image_at_addr(image);
+    if (rc != 0) {
         ERROR("BL2 image failed to validate\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
     INFO("BL2 image validated successfully\n");
 
-    FIH_CALL(bl1_main_check_insecure_image_soc_unique_id, fih_rc, image_id, image);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
+    if (rc != 0) {
         ERROR("BL2 image insecure-state transition failed\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
 
-    FIH_CALL(bl1_prepare_insecure_image_boot, fih_rc, image, true);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = bl1_prepare_insecure_image_boot_nonfih(image, true);
+    if (rc != 0) {
         ERROR("BL2 image insecure-state transition failed\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
 
-    FIH_CALL(decrypt_image, fih_rc, image_id, image);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = decrypt_image(image_id, image);
+    if (rc != 0) {
         ERROR("BL2 image failed to decrypt\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
     INFO("BL2 image decrypted successfully\n");
 
 #ifdef TFM_MEASURED_BOOT_API
-    FIH_CALL(submit_boot_measurement, fih_rc, image);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = submit_boot_measurement(image);
+    if (rc != 0) {
         ERROR("BL2 boot measurement submission failure\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
     INFO("BL2 boot measurement submitted successfully\n");
 #endif /* TFM_MEASURED_BOOT_API */
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 
 #elif defined(TFM_BL1_MAIN_IMAGE_BINDING) && !defined(TFM_BL1_MAIN_IMAGE_ENCRYPTION)
 /* Binding - ON, Encryption - OFF */
-static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
+static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
 {
+    int rc;
     enum tfm_plat_err_t plat_err;
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
 
-    FIH_CALL(copy_image, fih_rc, image_id, image);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = copy_image(image_id, image);
+    if (rc != 0) {
         ERROR("BL2 image failed to copy\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
     INFO("BL2 image copied successfully\n");
 
-    FIH_CALL(is_binding_tag_present, fih_rc, image);
-    if (FIH_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = is_binding_tag_present(image);
+    if (rc == 0) {
         /* Subsequent boot */
         INFO("BL2 image binding tag present; Validate image binding\n");
-        FIH_CALL(bl1_main_check_insecure_image_soc_unique_id, fih_rc, image_id, image);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
+        if (rc != 0) {
             ERROR("BL2 image insecure-state transition failed\n");
-            FIH_RET(fih_rc);
+            return rc;
         }
-        FIH_CALL(bl1_prepare_insecure_image_boot, fih_rc, image, false);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        rc = bl1_prepare_insecure_image_boot_nonfih(image, false);
+        if (rc != 0) {
             ERROR("BL2 image insecure-state transition failed\n");
-            FIH_RET(fih_rc);
+            return rc;
         }
-        FIH_CALL(bl1_main_setup_binding_key, fih_rc);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        rc = bl1_main_setup_binding_key();
+        if (rc != 0) {
             ERROR("BL2 image binding key derivation failed\n");
-            FIH_RET(fih_rc);
+            return rc;
         }
-        FIH_CALL(bl1_main_validate_image_binding, fih_rc, image);
-        if (FIH_EQ(fih_rc, FIH_SUCCESS)) {
+        rc = bl1_main_validate_image_binding(image);
+        if (rc == 0) {
 
             INFO("BL2 image binding verified successfully\n");
-            FIH_CALL(is_image_security_counter_valid, fih_rc, image);
-            if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            rc = is_image_security_counter_valid(image);
+            if (rc != 0) {
                 ERROR("BL2 image security_counter failed to validate\n");
-                FIH_RET(fih_rc);
+                return rc;
             }
 
         } else {
@@ -992,71 +1031,66 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
             plat_err = bl1_invalidate_binding_key();
             if (plat_err != TFM_PLAT_ERR_SUCCESS) {
                 ERROR("BL2 image binding key invalidation failed\n");
-                FIH_RET(fih_ret_encode_zero_equality(plat_err));
+                return (int)plat_err;
             }
 
             /* Continue with asymmetric verification */
-            FIH_CALL(bl1_main_validate_image_at_addr, fih_rc, image);
-            if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            rc = bl1_main_validate_image_at_addr(image);
+            if (rc != 0) {
                 ERROR("BL2 image failed to validate\n");
-                FIH_RET(fih_rc);
+                return rc;
             }
-            FIH_CALL(bl1_main_check_insecure_image_soc_unique_id, fih_rc, image_id, image);
-            if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
+            if (rc != 0) {
                 ERROR("BL2 image insecure-state transition failed\n");
-                FIH_RET(fih_rc);
+                return rc;
             }
-            FIH_CALL(bl1_prepare_insecure_image_boot, fih_rc, image, false);
-            if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            rc = bl1_prepare_insecure_image_boot_nonfih(image, false);
+            if (rc != 0) {
                 ERROR("BL2 image insecure-state transition failed\n");
-                FIH_RET(fih_rc);
+                return rc;
             }
-            FIH_CALL(bl1_main_finish_first_verified_boot, fih_rc, image_id, image);
-            if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-                FIH_RET(fih_rc);
+            rc = bl1_main_finish_first_verified_boot(image_id, image);
+            if (rc != 0) {
+                return rc;
             }
         }
     } else {
         /* First boot */
         INFO("BL2 image binding tag not present; Verifying signature\n");
         /* Continue with asymmetric verification */
-        FIH_CALL(bl1_main_validate_image_at_addr, fih_rc, image);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        rc = bl1_main_validate_image_at_addr(image);
+        if (rc != 0) {
             ERROR("BL2 image failed to validate\n");
-            FIH_RET(fih_rc);
+            return rc;
         }
 
-        FIH_CALL(bl1_main_check_insecure_image_soc_unique_id, fih_rc, image_id, image);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
+        if (rc != 0) {
             ERROR("BL2 image insecure-state transition failed\n");
-            FIH_RET(fih_rc);
+            return rc;
         }
-        FIH_CALL(bl1_prepare_insecure_image_boot, fih_rc, image, false);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        rc = bl1_prepare_insecure_image_boot_nonfih(image, false);
+        if (rc != 0) {
             ERROR("BL2 image insecure-state transition failed\n");
-            FIH_RET(fih_rc);
+            return rc;
         }
 
         INFO("BL2 image signature validated; Bind the image \n");
-        FIH_CALL(bl1_main_finish_first_verified_boot, fih_rc, image_id, image);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-            FIH_RET(fih_rc);
+        rc = bl1_main_finish_first_verified_boot(image_id, image);
+        if (rc != 0) {
+            return rc;
         }
-
     }
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 
 #elif defined(TFM_BL1_MAIN_IMAGE_BINDING) && defined(TFM_BL1_MAIN_IMAGE_ENCRYPTION)
 /* Binding - ON,  Encryption - ON */
 
-static fih_ret copy_image_header(uint32_t image_id, struct bl1_main_image_t *image)
+static int copy_image_header(uint32_t image_id, struct bl1_main_image_t *image)
 {
-#ifndef TFM_BL1_MEMORY_MAPPED_FLASH
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
-#endif
-
 #ifdef TFM_BL1_MEMORY_MAPPED_FLASH
     struct bl1_main_image_t *image_to_copy;
 
@@ -1068,111 +1102,110 @@ static fih_ret copy_image_header(uint32_t image_id, struct bl1_main_image_t *ima
     /* If flash is not memory mapped, ask the flash driver to copy the image
      * header only.
      */
-    FIH_CALL(bl1_main_copy_image_header, fih_rc, image_id, image);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        FIH_RET(fih_rc);
+    int rc = bl1_main_copy_image_header(image_id, image);
+
+    if (rc != 0) {
+        return rc;
     }
 #endif /* TFM_BL1_MEMORY_MAPPED_FLASH */
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 
-static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
+static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    int rc;
 
-    FIH_CALL(copy_image_header, fih_rc, image_id, image);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = copy_image_header(image_id, image);
+    if (rc != 0) {
         ERROR("BL2 image failed to copy header\n");
-        FIH_RET(fih_rc);
+        return rc;
     }
 
-    FIH_CALL(is_binding_tag_present, fih_rc, image);
-    if (FIH_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = is_binding_tag_present(image);
+    if (rc == 0) {
         /* Subsequent boot */
         INFO("BL2 image binding tag present; Validate image binding\n");
-        FIH_CALL(copy_image, fih_rc, image_id, image);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        rc = copy_image(image_id, image);
+        if (rc != 0) {
             ERROR("BL2 image failed to copy\n");
-            FIH_RET(fih_rc);
+            return rc;
         }
-        FIH_CALL(bl1_main_check_insecure_image_soc_unique_id, fih_rc, image_id, image);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
+        if (rc != 0) {
             ERROR("BL2 image insecure-state transition failed\n");
-            FIH_RET(fih_rc);
+            return rc;
         }
-        FIH_CALL(bl1_prepare_insecure_image_boot, fih_rc, image, false);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        rc = bl1_prepare_insecure_image_boot_nonfih(image, false);
+        if (rc != 0) {
             ERROR("BL2 image insecure-state transition failed\n");
-            FIH_RET(fih_rc);
+            return rc;
         }
-        FIH_CALL(bl1_main_setup_binding_key, fih_rc);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        rc = bl1_main_setup_binding_key();
+        if (rc != 0) {
             ERROR("BL2 image binding key derivation failed\n");
-            FIH_RET(fih_rc);
+            return rc;
         }
-        FIH_CALL(bl1_main_validate_image_binding, fih_rc, image);
-        if (FIH_EQ(fih_rc, FIH_SUCCESS)) {
+        rc = bl1_main_validate_image_binding(image);
+        if (rc == 0) {
 
             INFO("BL2 image binding verified successfully\n");
-            FIH_CALL(is_image_security_counter_valid, fih_rc, image);
-            if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            rc = is_image_security_counter_valid(image);
+            if (rc != 0) {
                 ERROR("BL2 image security_counter failed to validate\n");
-                FIH_RET(fih_rc);
+                return rc;
             }
 
         } else {
             ERROR("BL2 image binding verification failed\n");
-            FIH_RET(fih_rc);
+            return rc;
         }
     } else {
         /* First boot */
-        FIH_CALL(copy_image, fih_rc, image_id, image);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        rc = copy_image(image_id, image);
+        if (rc != 0) {
             ERROR("BL2 image failed to copy\n");
-            FIH_RET(fih_rc);
+            return rc;
         }
 
-        FIH_CALL(bl1_main_validate_image_at_addr, fih_rc, image);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        rc = bl1_main_validate_image_at_addr(image);
+        if (rc != 0) {
             ERROR("BL2 image failed to validate\n");
-            FIH_RET(fih_rc);
+            return rc;
         }
 
-        FIH_CALL(bl1_main_check_insecure_image_soc_unique_id, fih_rc, image_id, image);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
+        if (rc != 0) {
             ERROR("BL2 image insecure-state transition failed\n");
-            FIH_RET(fih_rc);
+            return rc;
         }
-        FIH_CALL(bl1_prepare_insecure_image_boot, fih_rc, image, true);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        rc = bl1_prepare_insecure_image_boot_nonfih(image, true);
+        if (rc != 0) {
             ERROR("BL2 image insecure-state transition failed\n");
-            FIH_RET(fih_rc);
+            return rc;
         }
 
-        FIH_CALL(decrypt_image, fih_rc, image_id, image);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        rc = decrypt_image(image_id, image);
+        if (rc != 0) {
             ERROR("BL2 image failed to decrypt\n");
-            FIH_RET(fih_rc);
+            return rc;
         }
         INFO("BL2 image decrypted successfully\n");
 
-        FIH_CALL(bl1_main_finish_first_verified_boot, fih_rc, image_id, image);
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-            FIH_RET(fih_rc);
+        rc = bl1_main_finish_first_verified_boot(image_id, image);
+        if (rc != 0) {
+            return rc;
         }
-
     }
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 #endif
 
 int main(void)
 {
     int rc;
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
-    FIH_DECLARE(recovery_succeeded, FIH_FAILURE);
+    int recovery_rc;
     enum tfm_plat_err_t plat_err;
     bool provisioning_required;
     uint32_t image_id = 0xFFFF;
@@ -1182,10 +1215,10 @@ int main(void)
     rse_report_error_code(0);
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_PREMAIN_DONE);
 
-    fih_rc = fih_ret_encode_zero_equality(rse_bl1_main_platform_init());
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        rse_bl1_main_error_state(fih_rc);
-        FIH_PANIC;
+    rc = rse_bl1_main_platform_init();
+    if (rc != 0) {
+        rse_bl1_main_error_state(rc);
+        bl1_panic();
     }
 
     /* Clear boot data area so measured boot entries don't persist across boots. */
@@ -1200,7 +1233,7 @@ int main(void)
     if (rc != 0) {
         ERROR("BL1 main: crypto init failed 0x%08x\r\n", rc);
         rse_bl1_main_error_state(rc);
-        FIH_PANIC;
+        bl1_panic();
     }
     INFO("Starting TF-M BL1 main\n");
 
@@ -1208,7 +1241,7 @@ int main(void)
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         ERROR("BL1 main: SoC UID generation failed 0x%08x\r\n", plat_err);
         rse_bl1_main_error_state(plat_err);
-        FIH_PANIC;
+        bl1_panic();
     }
 
 #if defined(TEST_BL1_MAIN) && defined(PLATFORM_DEFAULT_BL1_TEST_EXECUTION)
@@ -1219,8 +1252,8 @@ int main(void)
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         ERROR("BL1 main: provisioning check failed 0x%08x\r\n", plat_err);
         ERROR("BL1 provision necessity check failed\n");
-        rse_bl1_main_error_state(plat_err);
-        FIH_PANIC;
+        rse_bl1_main_error_state((int)plat_err);
+        bl1_panic();
     }
     EXTRA_BL1_LOG_INFO("BL1 main: provisioning required=%u\n", provisioning_required ? 1u : 0u);
 
@@ -1230,8 +1263,8 @@ int main(void)
             (plat_err != TFM_PLAT_ERR_BL1_MAIN_PROVISIONING_NOT_REQUIRED)) {
             ERROR("BL1 main: provisioning perform failed 0x%08x\r\n", plat_err);
             ERROR("BL1 provisioning failed\n");
-            rse_bl1_main_error_state(plat_err);
-            FIH_PANIC;
+            rse_bl1_main_error_state((int)plat_err);
+            bl1_panic();
         }
     }
 
@@ -1242,24 +1275,25 @@ int main(void)
     if (rc != 0) {
         ERROR("BL1 main: post init failed 0x%08x\r\n", rc);
         rse_bl1_main_error_state(rc);
-        FIH_PANIC;
+        bl1_panic();
     }
     EXTRA_BL1_LOG_INFO("BL1 main: post init done\n");
 
-    FIH_CALL(bl1_setup_initial_keys, fih_rc);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = bl1_setup_initial_keys_nonfih();
+    if (rc != 0) {
         ERROR("BL2 initial image key setup failed\n");
-        rse_bl1_main_error_state(fih_rc);
-        FIH_PANIC;
+        rse_bl1_main_error_state(rc);
+        bl1_panic();
     }
 
     do {
-        FIH_CALL(bl1_main_select_image, image_id);
-        FIH_CALL(attempt_image_boot, fih_rc, image_id, &image_load_addr);
+        image_id = bl1_main_select_image();
+        rc = attempt_image_boot(image_id, &image_load_addr);
 
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-            rse_report_error_code(fih_ret_decode_zero_equality(fih_rc));
-            FIH_CALL(bl1_main_rollback_image, image_id);
+        if (rc != 0) {
+            rse_report_error_code((uint32_t)rc);
+            image_id = bl1_main_rollback_image();
+
             plat_err = TFM_PLAT_ERR_SUCCESS;
 #ifdef TFM_BL1_MAIN_IMAGE_BINDING
             plat_err = bl1_invalidate_binding_key();
@@ -1268,27 +1302,26 @@ int main(void)
             }
 #endif /* TFM_BL1_MAIN_IMAGE_BINDING */
             if (plat_err == TFM_PLAT_ERR_SUCCESS) {
-                fih_rc = fih_ret_encode_zero_equality(bl1_invalidate_decryption_keys());
-                if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+                rc = (int)bl1_invalidate_decryption_keys();
+                if (rc != 0) {
                     ERROR("BL2 image decryption key invalidation failed\n");
                 } else {
-                    FIH_CALL(attempt_image_boot, fih_rc, image_id, &image_load_addr);
-                    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-                        rse_report_error_code(fih_ret_decode_zero_equality(fih_rc));
+                    rc = attempt_image_boot(image_id, &image_load_addr);
+                    if (rc != 0) {
+                        rse_report_error_code((uint32_t)rc);
                     }
                 }
             }
         }
 
-        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-            recovery_succeeded = fih_ret_encode_zero_equality(
-                rse_bl1_main_initiate_recovery_mode(0));
-            if (FIH_NOT_EQ(recovery_succeeded, FIH_SUCCESS)) {
-                rse_bl1_main_error_state(recovery_succeeded);
-                FIH_PANIC;
+        if (rc != 0) {
+            recovery_rc = rse_bl1_main_initiate_recovery_mode(0);
+            if (recovery_rc != 0) {
+                rse_bl1_main_error_state(recovery_rc);
+                bl1_panic();
             }
         }
-    } while (FIH_NOT_EQ(fih_rc, FIH_SUCCESS));
+    } while (rc != 0);
 
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_HASH_CHECK_COMPLETE);
 
@@ -1297,21 +1330,21 @@ int main(void)
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         ERROR("BL2 image binding key invalidation failed\n");
         rse_bl1_main_error_state(plat_err);
-        FIH_PANIC;
+        bl1_panic();
     }
 #endif /* TFM_BL1_MAIN_IMAGE_BINDING */
 
-    FIH_CALL(bl1_setup_remaining_keys, fih_rc, (bl1_main_image_t *)image_load_addr);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = bl1_setup_remaining_keys_nonfih((bl1_main_image_t *)image_load_addr);
+    if (rc != 0) {
         ERROR("BL2 image boot key transition failed\n");
-        rse_bl1_main_error_state(fih_rc);
-        FIH_PANIC;
+        rse_bl1_main_error_state(rc);
+        bl1_panic();
     }
 
-    fih_rc = fih_ret_encode_zero_equality(rse_bl1_main_post_load(0));
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        rse_bl1_main_error_state(fih_rc);
-        FIH_PANIC;
+    rc = rse_bl1_main_post_load(0);
+    if (rc != 0) {
+        rse_bl1_main_error_state(rc);
+        bl1_panic();
     }
 
     INFO("Jumping to BL2\n");
@@ -1319,5 +1352,5 @@ int main(void)
         bl1_main_vector_table_from_image((bl1_main_image_t *)image_load_addr));
 
     rse_bl1_main_error_state(0);
-    FIH_PANIC;
+    bl1_panic();
 }

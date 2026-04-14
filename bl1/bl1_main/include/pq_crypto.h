@@ -11,7 +11,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "crypto_key_defs.h"
-#include "fih.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -30,11 +29,11 @@ extern "C" {
  *
  * \return FIH return code.
  */
-fih_ret pq_crypto_verify(const uint8_t *key, size_t key_size,
-                         const uint8_t *data,
-                         size_t data_length,
-                         const uint8_t *signature,
-                         size_t signature_length);
+int pq_crypto_verify(const uint8_t *key, size_t key_size,
+                     const uint8_t *data,
+                     size_t data_length,
+                     const uint8_t *signature,
+                     size_t signature_length);
 
 /**
  * \brief Get the hash of a stored public key.

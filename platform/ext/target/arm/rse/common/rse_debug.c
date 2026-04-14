@@ -14,6 +14,7 @@
 #include "kmu_drv.h"
 #include "tfm_log.h"
 #include "tfm_hal_platform.h"
+#include "fatal_error.h"
 #ifdef RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION
 #include "rse_kmu_slot_ids.h"
 #include "cc3xx_opaque_keys.h"

@@ -21,7 +21,6 @@ target_include_directories(bl1_main_shared_lib_interface
 target_link_libraries(bl1_main_shared_lib_interface
     INTERFACE
         psa_interface
-        tfm_fih_headers
         tfm_log_headers
         bl1_main_psa_crypto_interface
         $<$<BOOL:${TFM_BL1_MAIN_ENABLE_MLDSA}>:mldsa_native>
@@ -43,8 +42,6 @@ target_compile_options(bl1_main_shared_lib_interface
 target_compile_definitions(bl1_main_shared_lib_interface
     INTERFACE
         $<$<BOOL:${TEST_BL1_MAIN}>:TEST_BL1_MAIN>
-        $<$<BOOL:${TFM_BL1_FIH_ENABLE}>:TFM_FIH_PROFILE_ON>
-        $<$<BOOL:${TFM_BL1_FIH_ENABLE}>:TFM_FIH_PROFILE_CUSTOM_FILE="bl1_fih_config.h">
         $<$<BOOL:${TFM_BL1_MAIN_ENABLE_LMS}>:TFM_BL1_MAIN_ENABLE_LMS>
         $<$<BOOL:${TFM_BL1_MAIN_ENABLE_MLDSA}>:TFM_BL1_MAIN_ENABLE_MLDSA>
 )

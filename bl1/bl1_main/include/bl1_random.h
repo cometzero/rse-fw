@@ -7,7 +7,6 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include "fih.h"
 
 #ifndef __BL1_RANDOM_H__
 #define __BL1_RANDOM_H__

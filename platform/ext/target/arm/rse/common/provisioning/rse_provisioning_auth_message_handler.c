@@ -547,6 +547,7 @@ static fih_ret ecdsa_validate_and_unpack_message(const struct rse_provisioning_a
                                                  get_rotpk_func_t get_rotpk)
 {
     FIH_DECLARE(fih_rc, FIH_FAILURE);
+    int rc;
     FIH_RET_TYPE(enum tfm_plat_err_t) err;
     uint32_t blob_hash[RSE_PROVISIONING_HASH_SIZE / sizeof(uint32_t)];
     struct rse_provisioning_public_key_t public_key;
@@ -569,18 +570,20 @@ static fih_ret ecdsa_validate_and_unpack_message(const struct rse_provisioning_a
         FIH_RET(fih_ret_encode_zero_equality(err));
     }
 
-    FIH_CALL(bl1_internal_ecdsa_verify, fih_rc, RSE_PROVISIONING_CURVE, public_key.public_key_x,
-             public_key.public_key_x_size, public_key.public_key_y, public_key.public_key_y_size, blob_hash, hash_size,
-             (uint32_t *)header->signature, sig_point_len,
-             (uint32_t *)(header->signature + sig_point_len), sig_point_len);
-    if (fih_rc != FIH_SUCCESS) {
-        FIH_RET(fih_rc);
+    rc = bl1_internal_ecdsa_verify(RSE_PROVISIONING_CURVE, public_key.public_key_x,
+                                   public_key.public_key_x_size, public_key.public_key_y, public_key.public_key_y_size,
+                                   blob_hash, hash_size,
+                                   (uint32_t *)header->signature, sig_point_len,
+                                   (uint32_t *)(header->signature + sig_point_len),
+                                   sig_point_len);
+    if (rc != 0) {
+        FIH_RET(fih_ret_encode_zero_equality(rc));
     }
 
     if (used_zero_security_rotpk) {
         err = rse_enter_insecure_state();
         if (err != TFM_PLAT_ERR_SUCCESS) {
-            FIH_RET(fih_ret_encode_zero_equality(err));
+            return (int)err;
         }
     }
 
@@ -677,7 +680,7 @@ static fih_ret mldsa_validate_and_unpack_message(const struct rse_provisioning_a
     if (used_zero_security_rotpk) {
         err = rse_enter_insecure_state();
         if (err != TFM_PLAT_ERR_SUCCESS) {
-            FIH_RET(fih_ret_encode_zero_equality(err));
+            return (int)err;
         }
     }
 

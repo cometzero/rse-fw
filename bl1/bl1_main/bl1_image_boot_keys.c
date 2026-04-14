@@ -6,7 +6,6 @@
  */
 
 #include "bl1_image_boot_keys.h"
-
 #include "device_definition.h"
 #include "kmu_drv.h"
 #include "rse_kmu_keys.h"
@@ -46,29 +45,29 @@ static enum tfm_plat_err_t platform_requires_insecure_state(const bl1_main_image
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-fih_ret bl1_prepare_insecure_image_boot(const bl1_main_image_t *image, bool setup_decryption_key)
+int bl1_prepare_insecure_image_boot(const bl1_main_image_t *image, bool setup_decryption_key)
 {
     enum tfm_plat_err_t plat_err;
     bool requires_insecure_state;
 
     plat_err = platform_requires_insecure_state(image, &requires_insecure_state);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        FIH_RET(fih_ret_encode_zero_equality(plat_err));
+        return (int)plat_err;
     }
 
 #ifdef RSE_OTP_HAS_CM_IMAGE_ENCRYPTION_KEYS
     if (setup_decryption_key) {
         plat_err = rse_setup_cm_image_encryption_keys(requires_insecure_state);
         if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-            FIH_RET(fih_ret_encode_zero_equality(plat_err));
+            return (int)plat_err;
         }
     }
 #endif
 
-    FIH_RET(FIH_SUCCESS);
+    return (int)TFM_PLAT_ERR_SUCCESS;
 }
 
-fih_ret bl1_setup_initial_keys(void)
+int bl1_setup_initial_keys(void)
 {
     const bool insecure_state = !rse_is_in_secure_state();
     enum kmu_error_t kmu_err;
@@ -76,11 +75,11 @@ fih_ret bl1_setup_initial_keys(void)
     if (insecure_state) {
         kmu_err = kmu_invalidate_hardware_keys(&KMU_DEV_S);
         if ((kmu_err != KMU_ERROR_NONE) && (kmu_err != KMU_ERROR_SLOT_INVALIDATED)) {
-            FIH_RET(fih_ret_encode_zero_equality(kmu_err));
+            return (int)kmu_err;
         }
     }
 
-    FIH_RET(FIH_SUCCESS);
+    return (int)TFM_PLAT_ERR_SUCCESS;
 }
 
 enum tfm_plat_err_t bl1_invalidate_decryption_keys(void)
@@ -122,7 +121,7 @@ enum tfm_plat_err_t bl1_invalidate_binding_key(void)
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-fih_ret bl1_setup_remaining_keys(const bl1_main_image_t *image)
+int bl1_setup_remaining_keys(const bl1_main_image_t *image)
 {
     uint32_t vhuk_seed[8 * RSE_AMOUNT];
     size_t vhuk_seed_len;
@@ -197,5 +196,5 @@ fih_ret bl1_setup_remaining_keys(const bl1_main_image_t *image)
     plat_err = TFM_PLAT_ERR_SUCCESS;
 
 out:
-    FIH_RET(fih_ret_encode_zero_equality(plat_err));
+    return (int)plat_err;
 }

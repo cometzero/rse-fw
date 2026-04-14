@@ -18,7 +18,13 @@
 #include "rse_debug_config.h"
 #include "device_definition.h"
 #include "fatal_error.h"
+#if defined(BL1_LOADER) || defined(BL1_MAIN)
+#include "bl1_delay.h"
+#define LCM_RANDOM_DELAY() bl1_random_delay()
+#else
 #include "fih.h"
+#define LCM_RANDOM_DELAY() fih_delay()
+#endif
 
 #include <stddef.h>
 #include <stdint.h>
@@ -274,7 +280,7 @@ enum lcm_error_t lcm_get_tp_mode(struct lcm_dev_t *dev, enum lcm_tp_mode_t *mode
 
     *mode = (enum lcm_tp_mode_t)p_lcm->tp_mode;
 
-    (void)fih_delay();
+    (void)LCM_RANDOM_DELAY();
 
     double_check_mode = (enum lcm_tp_mode_t)p_lcm->tp_mode;
 
@@ -361,7 +367,7 @@ enum lcm_error_t lcm_get_sp_enabled(struct lcm_dev_t *dev, enum lcm_bool_t *enab
 
     *enabled = (enum lcm_bool_t)p_lcm->sp_enable;
 
-    (void)fih_delay();
+    (void)LCM_RANDOM_DELAY();
 
     double_check_sp_mode = (enum lcm_bool_t)p_lcm->sp_enable;
 
@@ -487,7 +493,7 @@ enum lcm_error_t lcm_get_lcs(struct lcm_dev_t *dev, enum lcm_lcs_t *lcs)
 
     *lcs = (enum lcm_lcs_t)p_lcm->lcs_value;
 
-    (void)fih_delay();
+    (void)LCM_RANDOM_DELAY();
 
     double_check_lcs = (enum lcm_lcs_t)p_lcm->lcs_value;
 
@@ -1100,7 +1106,7 @@ enum lcm_error_t lcm_otp_read(struct lcm_dev_t *dev, uint32_t offset,
     for (idx = 0; idx < len / sizeof(uint32_t); idx++) {
         p_buf_word[idx] = p_lcm->raw_otp[(offset / sizeof(uint32_t)) + idx];
 
-        (void)fih_delay();
+        (void)LCM_RANDOM_DELAY();
 
         /* Double read verify is done in hardware for addresses outside of the
          * LCM OTP user area. In that case, don't perform a software check.

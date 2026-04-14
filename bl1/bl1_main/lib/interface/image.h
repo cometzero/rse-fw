@@ -12,7 +12,6 @@
 #include <stdint.h>
 #include "cmsis_compiler.h"
 #include "mbedtls/lms.h"
-#include "fih.h"
 #include "image_layout_bl1_main.h"
 #include "Driver_Flash.h"
 
@@ -47,9 +46,9 @@ uint32_t bl1_image_get_flash_offset(uint32_t image_id);
  *
  * @param image_id
  * @param out
- * @return fih_int
+ * @return 0 on success, non-zero on error.
  */
-fih_ret bl1_image_copy_to_sram(uint32_t image_id, uint8_t *out);
+int bl1_image_copy_to_sram(uint32_t image_id, uint8_t *out);
 
 /**
  * @brief Reads the image load address recorded in the image metadata.
@@ -57,9 +56,9 @@ fih_ret bl1_image_copy_to_sram(uint32_t image_id, uint8_t *out);
  * @param[in]  image_id         Identifier of the image whose image load address is requested.
  * @param[out] image_load_addr  Output pointer for the image load address.
  *
- * @return fih_ret Status code indicating success or failure.
+ * @return 0 on success, non-zero on error.
  */
-fih_ret bl1_main_get_image_load_addr(uint32_t image_id, uint32_t *image_load_addr);
+int bl1_main_get_image_load_addr(uint32_t image_id, uint32_t *image_load_addr);
 
 /**
  * @brief Reads the SoC unique ID recorded in the image metadata.
@@ -67,30 +66,30 @@ fih_ret bl1_main_get_image_load_addr(uint32_t image_id, uint32_t *image_load_add
  * @param[in]  image_id        Identifier of the image whose SoC unique ID is requested.
  * @param[out] soc_unique_id   Output buffer for the SoC unique ID.
  *
- * @return fih_ret Status code indicating success or failure.
+ * @return 0 on success, non-zero on error.
  */
-fih_ret bl1_main_get_image_soc_unique_id(uint32_t image_id,
-                                         uint8_t *soc_unique_id);
+int bl1_main_get_image_soc_unique_id(uint32_t image_id,
+                                     uint8_t *soc_unique_id);
 
 /**
  * @brief Selects the active BL2 image
  *
- * @note This function must call FIH_PANIC if no active image is available.
- *       It must NOT return an invalid image index.
+ * @note This function must not return an invalid image index. If no active
+ *       image is available, it must halt.
  *
- * @return The active image index in fih_init type
+ * @return The active image index
  */
-fih_int bl1_main_select_image(void);
+uint32_t bl1_main_select_image(void);
 
 /**
  * @brief Rolls back to the previous BL2 image
  *
- * @note This function must call FIH_PANIC if it failed to roll back images.
- *       It must NOT return an invalid image index.
+ * @note This function must not return an invalid image index. If rollback
+ *       fails, it must halt.
  *
- * @return The image index in fih_init type
+ * @return The image index
  */
-fih_int bl1_main_rollback_image(void);
+uint32_t bl1_main_rollback_image(void);
 
 #if defined(TFM_BL1_MAIN_IMAGE_BINDING)
 
@@ -105,11 +104,11 @@ fih_int bl1_main_rollback_image(void);
  * @param image_id  Image index identifying the BL2 image
  * @param image     Pointer to the BL2 image structure associated with image_id
  * @param tag       16-byte image binding tag to store
- * @return FIH_SUCCESS on success; FIH_FAILURE on error
+ * @return 0 on success, non-zero on error
  */
-fih_ret bl1_main_store_image_binding_tag(uint32_t image_id,
-                                         bl1_main_image_t *image,
-                                         const uint8_t tag[16]);
+int bl1_main_store_image_binding_tag(uint32_t image_id,
+                                     bl1_main_image_t *image,
+                                     const uint8_t tag[16]);
 
 #ifdef TFM_BL1_MAIN_IMAGE_ENCRYPTION
 typedef struct {
@@ -171,9 +170,9 @@ int bl1_main_image_flash_bind_write(bl1_main_image_flash_bind_ctx_t *w,
  * @param[in]  image_id  Identifier of the image whose header is to be copied.
  * @param[out] image     Pointer to a bl1_main_image_t structure where the image header will be stored.
  *
- * @return fih_ret       Status code indicating the result of the copy operation.
+ * @return 0 on success, non-zero on error.
  */
-fih_ret bl1_main_copy_image_header(uint32_t image_id, bl1_main_image_t *image);
+int bl1_main_copy_image_header(uint32_t image_id, bl1_main_image_t *image);
 
 #endif /* TFM_BL1_MAIN_IMAGE_ENCRYPTION */
 #endif /* TFM_BL1_MAIN_IMAGE_BINDING */
