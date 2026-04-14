@@ -4,6 +4,9 @@
  * SPDX-License-Identifier: BSD-3-Clause
  *
  */
+
+#include <stddef.h>
+
 #include "rse_bl1_random.h"
 #include "bl1_crypto.h"
 #include "tfm_plat_otp.h"
@@ -19,7 +22,9 @@
 #include "rse_provisioning_message_handler.h"
 #include "rse_soc_uid.h"
 #include "tfm_plat_nv_counters.h"
-#include <stddef.h>
+#if !defined(RSE_CM_PROVISION_GUK)
+#include "cc3xx_opaque_keys.h"
+#endif /* !RSE_CM_PROVISION_GUK */
 
 /* Non secret provisioning values are placed directly after the
  * blob code DATA section
@@ -137,11 +142,13 @@ static enum tfm_plat_err_t provision_derived_key(enum kmu_hardware_keyslot_t inp
 {
     uint32_t key_buf[key_size / sizeof(uint32_t)];
     enum tfm_plat_err_t err;
-    cc3xx_err_t cc_err;
     enum lcm_tp_mode_t tp_mode;
     uint32_t all_zero_key[32 / sizeof(uint32_t)] = {0};
     enum lcm_error_t lcm_err;
     bool use_zero_key;
+    psa_status_t status;
+    psa_key_id_t psa_key_id;
+    bool imported_key = false;
 
     /* In LCM pre-RSE1.6 TCI mode the KRTL isn't available, so substitute for the all-zero key
      */
@@ -164,23 +171,53 @@ static enum tfm_plat_err_t provision_derived_key(enum kmu_hardware_keyslot_t inp
         input_key_buf = all_zero_key;
     }
 
-    cc_err = cc3xx_lowlevel_kdf_cmac(input_key, input_key_buf, CC3XX_AES_KEYSIZE_256,
-                                     label, label_len, context, context_len, key_buf,
-                                     sizeof(key_buf));
-    if (cc_err != CC3XX_ERR_SUCCESS) {
-        err = (enum tfm_plat_err_t)cc_err;
-        goto out;
+    if (input_key_buf != NULL) {
+        psa_key_attributes_t key_attr = PSA_KEY_ATTRIBUTES_INIT;
+
+        psa_set_key_type(&key_attr, PSA_KEY_TYPE_AES);
+        psa_set_key_bits(&key_attr, key_size * 8);
+        psa_set_key_usage_flags(&key_attr, PSA_KEY_USAGE_DERIVE);
+        psa_set_key_lifetime(&key_attr, PSA_KEY_LIFETIME_VOLATILE);
+
+        status = psa_import_key(&key_attr, (const uint8_t *)input_key_buf, key_size,
+                                &psa_key_id);
+        if (status != PSA_SUCCESS) {
+            err = (enum tfm_plat_err_t)status;
+            goto out;
+        }
+        imported_key = true;
+    } else {
+        psa_key_id = cc3xx_get_opaque_key(input_key);
+        if (CC3XX_IS_OPAQUE_KEY_INVALID(psa_key_id)) {
+            err = (enum tfm_plat_err_t)PSA_ERROR_INVALID_ARGUMENT;
+            goto out;
+        }
+    }
+
+    status = bl1_psa_derive_key(psa_key_id, label, label_len, context, context_len,
+                                (uint8_t *)key_buf, sizeof(key_buf));
+    if (status != PSA_SUCCESS) {
+        err = (enum tfm_plat_err_t)status;
+        goto out_destroy;
     }
 
     err = tfm_plat_otp_write(otp_id, key_size, (uint8_t *)key_buf);
     if (err != TFM_PLAT_ERR_SUCCESS) {
-        goto out;
+        goto out_destroy;
     }
 
     err = TFM_PLAT_ERR_SUCCESS;
 
+out_destroy:
+    if (imported_key) {
+        status = psa_destroy_key(psa_key_id);
+        if ((status != PSA_SUCCESS) && (err == TFM_PLAT_ERR_SUCCESS)) {
+            err = (enum tfm_plat_err_t)status;
+        }
+    }
+
 out:
-    rse_bl1_random_generate_fast((uint8_t *)key_buf, key_size);
+    (void)rse_bl1_random_generate_fast((uint8_t *)key_buf, key_size);
 
     return err;
 }

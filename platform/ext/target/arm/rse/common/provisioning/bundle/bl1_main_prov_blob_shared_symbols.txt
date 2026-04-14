@@ -1,5 +1,6 @@
 tfm_log
 tfm_vprintf
+lcm_get_tp_mode
 lcm_get_lcs
 lcm_otp_write
 tfm_plat_otp_write
@@ -32,3 +33,5 @@ psa_destroy_key
 psa_cipher_abort
 psa_destroy_key
 psa_generate_random
+cc3xx_get_opaque_key
+bl1_psa_derive_key
