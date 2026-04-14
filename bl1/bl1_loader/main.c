@@ -506,9 +506,16 @@ __attribute__((noreturn))
 int main(void)
 {
     enum tfm_plat_err_t plat_err;
+    psa_status_t status;
 
     plat_err = bl1_loader_platform_init();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        bl1_loader_panic();
+    }
+
+    status = psa_crypto_init();
+    if (status != PSA_SUCCESS) {
+        FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_CRYPTO_INIT_FAILED);
         bl1_loader_panic();
     }
 
