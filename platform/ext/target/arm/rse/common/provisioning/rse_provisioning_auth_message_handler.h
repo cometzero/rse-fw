@@ -19,14 +19,9 @@ extern "C" {
 #endif
 
 typedef enum tfm_plat_err_t (*setup_aes_key_func_t)(const struct rse_provisioning_authentication_header_t *, uint32_t *);
-#ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
-typedef enum tfm_plat_err_t (*get_rotpk_func_t)(const struct rse_provisioning_authentication_header_t *,
-                             uint32_t **, size_t *);
 
-#else
 typedef enum tfm_plat_err_t (*get_rotpk_func_t)(const struct rse_provisioning_authentication_header_t *,
-                             uint32_t **, size_t *, uint32_t **, size_t *);
-#endif
+                             struct rse_provisioning_public_key_t *);
 
 struct default_blob_authenticated_data_handler_ctx_t {
     setup_aes_key_func_t setup_aes_key;

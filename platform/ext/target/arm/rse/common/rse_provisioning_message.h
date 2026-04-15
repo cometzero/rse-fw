@@ -25,6 +25,18 @@ extern "C" {
 #define __PACKED_UNION union __attribute__((packed))
 #endif /* PACKED_UNION */
 
+struct rse_provisioning_public_key_t {
+#if defined(RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES)
+    uint32_t *public_key;
+    size_t public_key_size;
+#else
+    uint32_t *public_key_x;
+    size_t public_key_x_size;
+    uint32_t *public_key_y;
+    size_t public_key_y_size;
+#endif
+};
+
 enum rse_provisioning_message_type_t {
     RSE_PROVISIONING_MESSAGE_TYPE_BLOB                      = 0x1111B10B,
     RSE_PROVISIONING_MESSAGE_TYPE_CERTIFICATE               = 0x2222CE57,

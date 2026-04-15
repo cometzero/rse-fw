@@ -524,10 +524,7 @@ static fih_ret ecdsa_validate_and_unpack_message(const struct rse_provisioning_a
     FIH_DECLARE(fih_rc, FIH_FAILURE);
     FIH_RET_TYPE(enum tfm_plat_err_t) err;
     uint32_t blob_hash[RSE_PROVISIONING_HASH_SIZE / sizeof(uint32_t)];
-    uint32_t *public_key_x;
-    uint32_t *public_key_y;
-    size_t public_key_x_size;
-    size_t public_key_y_size;
+    struct rse_provisioning_public_key_t public_key;
     size_t sig_point_len = header->signature_size / 2;
     size_t hash_size;
     size_t code_and_data_secret_values_size = header->code_size +
@@ -541,13 +538,13 @@ static fih_ret ecdsa_validate_and_unpack_message(const struct rse_provisioning_a
         FIH_RET(fih_ret_encode_zero_equality(err));
     }
 
-    err = get_rotpk(header, &public_key_x, &public_key_x_size, &public_key_y, &public_key_y_size);
+    err = get_rotpk(header, &public_key);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         FIH_RET(fih_ret_encode_zero_equality(err));
     }
 
-    FIH_CALL(bl1_internal_ecdsa_verify, fih_rc, RSE_PROVISIONING_CURVE, public_key_x,
-             public_key_x_size, public_key_y, public_key_y_size, blob_hash, hash_size,
+    FIH_CALL(bl1_internal_ecdsa_verify, fih_rc, RSE_PROVISIONING_CURVE, public_key.public_key_x,
+             public_key.public_key_x_size, public_key.public_key_y, public_key.public_key_y_size, blob_hash, hash_size,
              (uint32_t *)header->signature, sig_point_len,
              (uint32_t *)(header->signature + sig_point_len), sig_point_len);
     if (fih_rc != FIH_SUCCESS) {
@@ -613,8 +610,7 @@ static fih_ret mldsa_validate_and_unpack_message(const struct rse_provisioning_a
     FIH_DECLARE(fih_rc, FIH_FAILURE);
     FIH_RET_TYPE(enum tfm_plat_err_t) err;
     uint8_t blob_hash[64];
-    uint32_t *public_key;
-    size_t public_key_size;
+    struct rse_provisioning_public_key_t public_key;
     size_t hash_size;
     size_t code_and_data_secret_values_size = header->code_size +
                                               header->data_size +
@@ -623,7 +619,7 @@ static fih_ret mldsa_validate_and_unpack_message(const struct rse_provisioning_a
 
     INFO("Validating blob with MLDSA\n");
 
-    err = get_rotpk(header, &public_key, &public_key_size);
+    err = get_rotpk(header, &public_key);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         FIH_RET(fih_ret_encode_zero_equality(err));
     }
@@ -631,13 +627,13 @@ static fih_ret mldsa_validate_and_unpack_message(const struct rse_provisioning_a
     err = mldsa_hash_blob(header,
                     code_and_data_and_secret_values,
                     code_and_data_secret_values_size,
-                    (uint8_t *) public_key,
+                    (uint8_t *) public_key.public_key,
                     blob_hash, sizeof(blob_hash), &hash_size);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         FIH_RET(fih_ret_encode_zero_equality(err));
     }
 
-    FIH_CALL(mldsa_crypto_verify, fih_rc, (uint8_t *) public_key, (uint8_t *) header->signature,
+    FIH_CALL(mldsa_crypto_verify, fih_rc, (uint8_t *) public_key.public_key, (uint8_t *) header->signature,
             header->signature_size, blob_hash, hash_size, 1);
 
     if (fih_rc != FIH_SUCCESS) {

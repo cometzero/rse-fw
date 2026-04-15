@@ -610,30 +610,21 @@ setup_provisioning_aes_key(const struct rse_provisioning_authentication_header_t
     return TFM_PLAT_ERR_SUCCESS;
 }
 
+static enum tfm_plat_err_t
+get_global_public_key(const struct rse_provisioning_authentication_header_t *header,
+                      struct rse_provisioning_public_key_t *public_key)
+{
 #ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
-static enum tfm_plat_err_t
-get_global_public_key(const struct rse_provisioning_authentication_header_t *header,
-                      uint32_t **public_key, size_t *public_key_size)
-{
-    *public_key = public_key_data.public_key;
-    *public_key_size = public_key_data.public_key_len;
-
-    return TFM_PLAT_ERR_SUCCESS;
-}
+    public_key->public_key = public_key_data.public_key;
+    public_key->public_key_size = public_key_data.public_key_len;
 #else
-static enum tfm_plat_err_t
-get_global_public_key(const struct rse_provisioning_authentication_header_t *header,
-                      uint32_t **public_key_x, size_t *public_key_x_size, uint32_t **public_key_y,
-                      size_t *public_key_y_size)
-{
-    *public_key_x = public_key_data.public_key_x;
-    *public_key_x_size = public_key_data.public_key_x_len;
-    *public_key_y = public_key_data.public_key_y;
-    *public_key_y_size = public_key_data.public_key_y_len;
-
+    public_key->public_key_x = public_key_data.public_key_x;
+    public_key->public_key_x_size = public_key_data.public_key_x_len;
+    public_key->public_key_y = public_key_data.public_key_y;
+    public_key->public_key_y_size = public_key_data.public_key_y_len;
+#endif
     return TFM_PLAT_ERR_SUCCESS;
 }
-#endif
 
 static enum tfm_plat_err_t
 init_test_image_sign_random_key(struct rse_provisioning_message_blob_t *blob,
@@ -839,39 +830,27 @@ void rse_bl1_provisioning_test_0003(struct test_result_t *ret)
 
 static const struct rse_provisioning_gen_key_data_t *invalid_keys[2];
 
+
+enum tfm_plat_err_t
+get_invalid_public_key(const struct rse_provisioning_authentication_header_t *blob,
+                       struct rse_provisioning_public_key_t *public_key)
+{
+    static size_t counter;
+    struct rse_provisioning_gen_key_data_t *key_data = (struct rse_provisioning_gen_key_data_t *) invalid_keys[counter++];
+
 #ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
-
-enum tfm_plat_err_t
-get_invalid_public_key(const struct rse_provisioning_authentication_header_t *blob,
-                       uint32_t **public_key, size_t *public_key_size)
-{
-    static size_t counter;
-    struct rse_provisioning_gen_key_data_t *mldsa_data = (struct rse_provisioning_gen_key_data_t *) invalid_keys[counter++];
-
-    *public_key = mldsa_data->public_key;
-    *public_key_size = mldsa_data->public_key_len;
-
-    return TFM_PLAT_ERR_SUCCESS;
-}
-
+    public_key->public_key = key_data->public_key;
+    public_key->public_key_size = key_data->public_key_len;
 #else
-
-enum tfm_plat_err_t
-get_invalid_public_key(const struct rse_provisioning_authentication_header_t *blob,
-                       uint32_t **public_key_x, size_t *public_key_x_size, uint32_t **public_key_y,
-                       size_t *public_key_y_size)
-{
-    static size_t counter;
-    struct rse_provisioning_gen_key_data_t *ecdsa_data = (struct rse_provisioning_gen_key_data_t *) invalid_keys[counter++];
-
-    *public_key_x = ecdsa_data->public_key_x;
-    *public_key_x_size = ecdsa_data->public_key_x_len;
-    *public_key_y = ecdsa_data->public_key_y;
-    *public_key_y_size = ecdsa_data->public_key_y_len;
+    public_key->public_key_x = key_data->public_key_x;
+    public_key->public_key_x_size = key_data->public_key_x_len;
+    public_key->public_key_y = key_data->public_key_y;
+    public_key->public_key_y_size = key_data->public_key_y_len;
+#endif
 
     return TFM_PLAT_ERR_SUCCESS;
 }
-#endif
+
 void rse_bl1_provisioning_test_0004(struct test_result_t *ret)
 {
     FIH_RET_TYPE(enum tfm_plat_err_t) plat_err;
