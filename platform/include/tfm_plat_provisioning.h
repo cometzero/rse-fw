@@ -41,6 +41,12 @@ enum tfm_plat_err_t tfm_plat_provisioning_is_required(bool *provisioning_require
  */
 enum tfm_plat_err_t tfm_plat_provisioning_perform(void);
 
+/**
+ * \brief           Request that the next provisioning attempt runs in
+ *                  recovery mode after image load failure.
+ */
+void tfm_plat_provisioning_request_recovery_mode(void);
+
 #ifdef __cplusplus
 }
 #endif

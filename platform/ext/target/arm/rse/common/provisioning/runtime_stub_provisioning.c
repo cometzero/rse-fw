@@ -26,3 +26,7 @@ enum tfm_plat_err_t tfm_plat_provisioning_perform(void)
 {
     return TFM_PLAT_ERR_SUCCESS;
 }
+
+void tfm_plat_provisioning_request_recovery_mode(void)
+{
+}

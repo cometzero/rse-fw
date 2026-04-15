@@ -26,6 +26,8 @@
 #include <assert.h>
 #include <string.h>
 
+static bool provisioning_requested_from_recovery;
+
 static inline bool blob_is_in_sram(const struct rse_provisioning_message_t *message, size_t size)
 {
     uintptr_t message_ptr = (uintptr_t)message;
@@ -37,6 +39,11 @@ static inline bool blob_is_in_sram(const struct rse_provisioning_message_t *mess
 void tfm_plat_provisioning_check_for_dummy_keys(void)
 {
     /* FixMe: Check for dummy key must be implemented */
+}
+
+void tfm_plat_provisioning_request_recovery_mode(void)
+{
+    provisioning_requested_from_recovery = true;
 }
 
 #ifdef RSE_ENABLE_DCSU_PROVISIONING_COMMS
@@ -95,6 +102,7 @@ static bool provisioning_required_from_bl1_main(enum lcm_lcs_t lcs)
 
 static enum tfm_plat_err_t
 get_provisioning_message(enum lcm_lcs_t lcs,
+                         bool recovery_requested,
                          const struct rse_provisioning_message_t **provisioning_message,
                          size_t *provisioning_message_size)
 {
@@ -135,7 +143,8 @@ get_provisioning_message(enum lcm_lcs_t lcs,
     /* Poll DCSU for message, while continually checking that we are in a state
      * where provisioning is required
      */
-    while (provisioning_required_from_bl1_main(lcs) || provisioning_required_without_flash(lcs)) {
+    while (recovery_requested || provisioning_required_from_bl1_main(lcs) ||
+           provisioning_required_without_flash(lcs)) {
         enum tx_response_type_handled tx_response;
         enum rx_command_type_handled rx_handled;
 
@@ -202,6 +211,7 @@ enum tfm_plat_err_t tfm_plat_provisioning_perform(void)
     enum tfm_plat_err_t err;
     enum lcm_error_t lcm_err;
     enum lcm_lcs_t lcs;
+    const bool recovery_requested = provisioning_requested_from_recovery;
     const struct rse_provisioning_message_t *provisioning_message =
         (const struct rse_provisioning_message_t *)PROVISIONING_MESSAGE_START;
     size_t provisioning_message_size = RSE_PROVISIONING_MESSAGE_MAX_SIZE;
@@ -221,12 +231,15 @@ enum tfm_plat_err_t tfm_plat_provisioning_perform(void)
         .message_is_chainloaded = false,
     };
 
+    provisioning_requested_from_recovery = false;
+
     lcm_err = lcm_get_lcs(&LCM_DEV_S, &lcs);
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }
 
-    err = get_provisioning_message(lcs, &provisioning_message, &provisioning_message_size);
+    err = get_provisioning_message(lcs, recovery_requested, &provisioning_message,
+                                   &provisioning_message_size);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }

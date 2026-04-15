@@ -635,7 +635,10 @@ int rse_bl1_main_post_load(uint32_t image_id)
 
 int rse_bl1_main_initiate_recovery_mode(uint32_t image_id)
 {
+    (void)image_id;
+
     /* Unconditionally perform provisioning. This function
      * will check if provisioning is actually allowed/required */
+    tfm_plat_provisioning_request_recovery_mode();
     return tfm_plat_provisioning_perform();
 }
