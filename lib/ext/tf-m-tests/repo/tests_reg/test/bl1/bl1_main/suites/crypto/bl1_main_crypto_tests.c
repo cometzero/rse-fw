@@ -12,7 +12,6 @@
 #include <string.h>
 #include <assert.h>
 
-#include "fih.h"
 #include "test_framework_helpers.h"
 #include "bl1_crypto.h"
 #include "psa/crypto.h"
@@ -37,11 +36,11 @@ struct sha256_test_vector_t {
     uint8_t hash[SHA256_LEN];
 };
 
-fih_int aes_256_ctr_decrypt(const uint8_t *key_buf,
-                            const uint8_t *counter,
-                            const uint8_t *ciphertext,
-                            size_t ciphertext_length,
-                            uint8_t *plaintext)
+int aes_256_ctr_decrypt(const uint8_t *key_buf,
+                        const uint8_t *counter,
+                        const uint8_t *ciphertext,
+                        size_t ciphertext_length,
+                        uint8_t *plaintext)
 {
     const size_t key_size = 32; /* 256-bit key size */
     const size_t counter_size = 16; /* 128-bit key size */
@@ -62,20 +61,20 @@ fih_int aes_256_ctr_decrypt(const uint8_t *key_buf,
 
     status = psa_import_key(&key_attr, (uint8_t *)key_buf, key_size, &psa_key_id);
     if (status != PSA_SUCCESS) {
-        FIH_RET(fih_ret_encode_zero_equality(status));
+        return (int)status;
     }
 
     status = psa_cipher_decrypt_setup(&op, psa_key_id, PSA_ALG_CTR);
     if (status != PSA_SUCCESS) {
         (void)psa_destroy_key(psa_key_id);
-        FIH_RET(fih_ret_encode_zero_equality(status));
+        return (int)status;
     }
 
     status = psa_cipher_set_iv(&op, counter, counter_size);
     if (status != PSA_SUCCESS) {
         (void)psa_cipher_abort(&op);
         (void)psa_destroy_key(psa_key_id);
-        FIH_RET(fih_ret_encode_zero_equality(status));
+        return (int)status;
     }
 
     status = psa_cipher_update(&op,
@@ -87,7 +86,7 @@ fih_int aes_256_ctr_decrypt(const uint8_t *key_buf,
     if (status != PSA_SUCCESS) {
         (void)psa_cipher_abort(&op);
         (void)psa_destroy_key(psa_key_id);
-        FIH_RET(fih_ret_encode_zero_equality(status));
+        return (int)status;
     }
 
     if (unaligned_encryption_size > 0) {
@@ -114,7 +113,7 @@ fih_int aes_256_ctr_decrypt(const uint8_t *key_buf,
         if (status != PSA_SUCCESS) {
             (void)psa_cipher_abort(&op);
             (void)psa_destroy_key(psa_key_id);
-            FIH_RET(fih_ret_encode_zero_equality(status));
+            return (int)status;
         }
 
         memcpy(plaintext + aligned_encryption_size,
@@ -128,15 +127,15 @@ fih_int aes_256_ctr_decrypt(const uint8_t *key_buf,
                                &output_length);
     if (status != PSA_SUCCESS) {
         (void)psa_destroy_key(psa_key_id);
-        FIH_RET(fih_ret_encode_zero_equality(status));
+        return (int)status;
     }
 
     status = psa_destroy_key(psa_key_id);
     if (status != PSA_SUCCESS) {
-        FIH_RET(fih_ret_encode_zero_equality(status));
+        return (int)status;
     }
 
-    FIH_RET(FIH_SUCCESS);
+    return 0;
 }
 
 static void sha256_vector_test(struct test_result_t *ret,
@@ -271,10 +270,10 @@ static void aes_256_vector_test(struct test_result_t *ret,
 
         memcpy(counter, vec->iv, CTR_IV_LEN);
 
-        FIH_CALL(aes_256_ctr_decrypt, rc, vec->key,
-                                     counter, vec->ciphertext,
-                                     vec->len, plaintext_out);
-        if (FIH_NOT_EQ(rc, FIH_SUCCESS)) {
+        rc = aes_256_ctr_decrypt(vec->key,
+                                 counter, vec->ciphertext,
+                                 vec->len, plaintext_out);
+        if (rc != 0) {
             TEST_FAIL("\nAES operation failed");
             return;
         }
@@ -561,18 +560,16 @@ static void tfm_bl1_crypto_test_2012(struct test_result_t *ret)
 
     memcpy(counter, vec->iv, CTR_IV_LEN);
 
-    FIH_CALL(aes_256_ctr_decrypt, rc, vec->key, counter,
-                                 NULL,
-                                 vec->len, plaintext_out);
-    if (FIH_EQ(rc, FIH_SUCCESS)) {
+    rc = aes_256_ctr_decrypt(vec->key, counter, NULL, vec->len, plaintext_out);
+    if (rc == 0) {
         TEST_FAIL("AES operation return success when ciphertext was NULL");
         return;
     }
 
-    FIH_CALL(aes_256_ctr_decrypt, rc, vec->key, NULL,
-                                 vec->ciphertext,
-                                 vec->len, plaintext_out);
-    if (FIH_EQ(rc, FIH_SUCCESS)) {
+    rc = aes_256_ctr_decrypt(vec->key, NULL,
+                             vec->ciphertext,
+                             vec->len, plaintext_out);
+    if (rc == 0) {
         TEST_FAIL("AES operation return success when counter was NULL");
         return;
     }
@@ -590,10 +587,10 @@ static void tfm_bl1_crypto_test_2013(struct test_result_t *ret)
 
     memcpy(counter, vec->iv, CTR_IV_LEN);
 
-    FIH_CALL(aes_256_ctr_decrypt, rc, vec->key, counter,
-                                 vec->ciphertext,
-                                 vec->len, NULL);
-    if (FIH_EQ(rc, FIH_SUCCESS)) {
+    rc = aes_256_ctr_decrypt(vec->key, counter,
+                             vec->ciphertext,
+                             vec->len, NULL);
+    if (rc == 0) {
         TEST_FAIL("AES operation return success");
         return;
     }

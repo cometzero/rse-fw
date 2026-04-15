@@ -14,7 +14,6 @@
 extern "C" {
 #endif
 
-#include "fih.h"
 #include "mldsa_crypto_psa.h"
 
 #if defined(RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES)

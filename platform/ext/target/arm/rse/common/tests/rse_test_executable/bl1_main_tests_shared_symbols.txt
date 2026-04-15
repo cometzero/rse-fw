@@ -115,7 +115,6 @@ psa_destroy_key
 psa_generate_random
 psa_hash_compute
 psa_import_key
-_fih_ret_mask
 default_plain_data_handler
 SAM_DEV_S
 KMU_DEV_S
@@ -123,7 +122,6 @@ LCM_DEV_S
 stdio_output_string
 __assert_func
 default_authenticated_plain_data_handler
-fih_delay_platform
 ATU_DEV_S
 ATU_LIB_S
 INTEGRITY_CHECKER_DEV_S

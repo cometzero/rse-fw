@@ -34,7 +34,6 @@
 #include "psa/crypto.h"
 #include "tfm_plat_nv_counters.h"
 #include "tfm_utils.h"
-#include "fih.h"
 #include "mldsa_crypto_psa.h"
 #include "tfm_log.h"
 
@@ -79,12 +78,12 @@ bool message_needs_code_data_decryption(
 bool message_needs_secret_decryption(const struct rse_provisioning_authentication_header_t *header);
 cc3xx_ec_curve_id_t bl1_curve_to_cc3xx_curve(enum tfm_bl1_ecdsa_curve_t bl1_curve);
 
-fih_ret validate_and_unpack_message(const struct rse_provisioning_authentication_header_t *header,
-                                    const uint8_t *code_and_data_and_secret_values, size_t msg_size,
-                                    void *code_output, size_t code_output_size, void *data_output,
-                                    size_t data_output_size, void *values_output,
-                                    size_t values_output_size, setup_aes_key_func_t setup_aes_key,
-                                    get_rotpk_func_t get_rotpk);
+int validate_and_unpack_message(const struct rse_provisioning_authentication_header_t *header,
+                                const uint8_t *code_and_data_and_secret_values, size_t msg_size,
+                                void *code_output, size_t code_output_size, void *data_output,
+                                size_t data_output_size, void *values_output,
+                                size_t values_output_size, setup_aes_key_func_t setup_aes_key,
+                                get_rotpk_func_t get_rotpk);
 
 enum tfm_plat_err_t get_asn1_from_raw_ec(const uint8_t *x, size_t x_size, const uint8_t *y,
                                          size_t y_size, enum tfm_bl1_ecdsa_curve_t curve_id,
@@ -402,21 +401,21 @@ sign_test_image(struct rse_provisioning_authentication_header_t *header,
                       const uint32_t *private_key, size_t private_key_size)
 {
 #ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
-
     const uint32_t authed_header_offset =
         offsetof(struct rse_provisioning_message_blob_t, header.metadata);
     const size_t authed_header_size =
         offsetof(struct rse_provisioning_message_blob_t, code_and_data_and_secret_values) -
         authed_header_offset;
+    int rc;
     size_t signature_size = header->signature_size;
 
-    FIH_CALL(mldsa_crypto_sign, fih_rc, (const uint8_t *) private_key,
-            (uint8_t *)header + authed_header_offset,
-            authed_header_size + header->code_size + header->data_size + header->secret_values_size,
-            header->signature, (size_t *) &signature_size);
+    rc = mldsa_crypto_sign((const uint8_t *)private_key,
+                           (uint8_t *)header + authed_header_offset,
+                           authed_header_size + header->code_size + header->data_size +
+                               header->secret_values_size,
+                           header->signature, (size_t *)&signature_size);
     header->signature_size = signature_size;
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    if (rc != 0) {
         return TFM_PLAT_ERR_SYSTEM_ERR;
     }
     return TFM_PLAT_ERR_SUCCESS;
@@ -478,10 +477,10 @@ static enum tfm_plat_err_t
 initialise_key_data(struct rse_provisioning_gen_key_data_t *data)
 {
 #ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    int rc;
 
-    FIH_CALL(mldsa_generate_keypair, fih_rc, data->public_key_bytes, data->private_key_bytes);
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = mldsa_generate_keypair(data->public_key_bytes, data->private_key_bytes);
+    if (rc != 0) {
         return TFM_PLAT_ERR_SYSTEM_ERR;
     }
 
@@ -668,8 +667,7 @@ init_test_image_sign_random_key(struct rse_provisioning_message_blob_t *blob,
 
 void rse_bl1_provisioning_test_0001(struct test_result_t *ret)
 {
-    FIH_RET_TYPE(enum tfm_plat_err_t) plat_err;
-
+    enum tfm_plat_err_t plat_err;
     bool code_data_encrypted[] = { false, true };
 
     enum rse_provisioning_auth_msg_signature_config_t signature_config[] = {
@@ -689,14 +687,14 @@ void rse_bl1_provisioning_test_0001(struct test_result_t *ret)
             TEST_SETUP(init_test_image_sign_random_key(test_blob, &public_key_data,
                                                        signature_config[signature_idx], CODE_SIZE, DATA_SIZE, SECRET_VALUES_SIZE,
                                                        code_data_encrypted[encryption_idx], true));
-            FIH_CALL(validate_and_unpack_message, plat_err, &test_blob->header,
+            plat_err = validate_and_unpack_message(&test_blob->header,
                      test_blob->code_and_data_and_secret_values, get_blob_size(test_blob),
                      (void *)blob_code_buffer, sizeof(blob_code_buffer),
                      (void *)blob_data_buffer, sizeof(blob_data_buffer),
                      (void *)blob_secret_values_buffer, sizeof(blob_secret_values_buffer),
                      setup_provisioning_aes_key, get_global_public_key);
 
-            TEST_ASSERT(plat_err == FIH_SUCCESS, "Signature validation failed\r\n");
+            TEST_ASSERT(plat_err == 0, "Signature validation failed\r\n");
 
             TEST_TEARDOWN(test_teardown(RSE_KMU_SLOT_PROVISIONING_KEY, test_blob));
         }
@@ -708,8 +706,7 @@ void rse_bl1_provisioning_test_0001(struct test_result_t *ret)
 
 void rse_bl1_provisioning_test_0002(struct test_result_t *ret)
 {
-    FIH_RET_TYPE(enum tfm_plat_err_t) plat_err;
-
+    enum tfm_plat_err_t plat_err;
     uint8_t *corruption_ptrs[] = {
         (uint8_t *)&test_blob->header.metadata,
         (uint8_t *)&test_blob->header.purpose,
@@ -748,14 +745,17 @@ void rse_bl1_provisioning_test_0002(struct test_result_t *ret)
                      (uintptr_t)corruption_ptrs[idx] - (uintptr_t)&test_blob, idx + 1,
                      ARRAY_SIZE(corruption_ptrs));
 
-            FIH_CALL(validate_and_unpack_message, plat_err, &test_blob->header,
-                     test_blob->code_and_data_and_secret_values, original_msg_size,
-                     (void *)blob_code_buffer, sizeof(blob_code_buffer),
-                     (void *)blob_data_buffer, sizeof(blob_data_buffer),
-                     (void *)blob_secret_values_buffer, sizeof(blob_secret_values_buffer),
-                     setup_provisioning_aes_key, get_global_public_key);
+            plat_err = validate_and_unpack_message(&test_blob->header,
+                                                   test_blob->code_and_data_and_secret_values,
+                                                   original_msg_size,
+                                                   (void *)blob_code_buffer, sizeof(blob_code_buffer),
+                                                   (void *)blob_data_buffer, sizeof(blob_data_buffer),
+                                                   (void *)blob_secret_values_buffer,
+                                                   sizeof(blob_secret_values_buffer),
+                                                   setup_provisioning_aes_key,
+                                                   get_global_public_key);
 
-            TEST_ASSERT(plat_err != FIH_SUCCESS,
+            TEST_ASSERT(plat_err != 0,
                         "Signature validation succeeded when it should have failed\r\n");
 
             TEST_TEARDOWN(test_teardown(RSE_KMU_SLOT_PROVISIONING_KEY, test_blob));
@@ -804,20 +804,22 @@ void rse_bl1_provisioning_test_0003(struct test_result_t *ret)
         test_blob, NULL, RSE_PROVISIONING_AUTH_MSG_SIGNATURE_KRTL_DERIVATIVE, CODE_SIZE, DATA_SIZE, SECRET_VALUES_SIZE, false, true));
 
     for (int idx = 0; idx < ARRAY_SIZE(invalid_kmu_keys); idx++) {
-        FIH_DECLARE(fih_rc, FIH_FAILURE);
         psa_status_t status;
+        int rc;
 
         TEST_LOG(" > testing invalid key %d (%d of %d):\r\n", invalid_kmu_keys[idx], idx + 1,
                  ARRAY_SIZE(invalid_kmu_keys));
 
-        FIH_CALL(validate_and_unpack_message, fih_rc, &test_blob->header,
-                 test_blob->code_and_data_and_secret_values, get_blob_size(test_blob),
-                 (void *)blob_code_buffer, sizeof(blob_code_buffer),
-                 (void *)blob_data_buffer, sizeof(blob_data_buffer),
-                 (void *)blob_secret_values_buffer, sizeof(blob_secret_values_buffer),
-                 setup_invalid_aes_key, NULL);
+        rc = validate_and_unpack_message(&test_blob->header,
+                                         test_blob->code_and_data_and_secret_values,
+                                         get_blob_size(test_blob),
+                                         (void *)blob_code_buffer, sizeof(blob_code_buffer),
+                                         (void *)blob_data_buffer, sizeof(blob_data_buffer),
+                                         (void *)blob_secret_values_buffer,
+                                         sizeof(blob_secret_values_buffer),
+                                         setup_invalid_aes_key, NULL);
 
-        status = fih_ret_decode_zero_equality(fih_rc);
+        status = (psa_status_t)rc;
         TEST_ASSERT(((status == PSA_ERROR_INVALID_ARGUMENT) ||
                      (status == TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_AEAD_UPDATE_HEADER_AD_FAILED) ||
                      (status == TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_AEAD_VERIFY_FAILED)),
@@ -861,7 +863,7 @@ get_invalid_public_key(const struct rse_provisioning_authentication_header_t *bl
 
 void rse_bl1_provisioning_test_0004(struct test_result_t *ret)
 {
-    FIH_RET_TYPE(enum tfm_plat_err_t) plat_err;
+    enum tfm_plat_err_t plat_err;
 
     /* Not setup at all */
     invalid_keys[0] = &invalid_key;
@@ -877,14 +879,14 @@ void rse_bl1_provisioning_test_0004(struct test_result_t *ret)
     for (int idx = 0; idx < ARRAY_SIZE(invalid_keys); idx++) {
         TEST_LOG(" > testing invalid key %d (%d of %d):\r\n", invalid_keys[idx], idx + 1,
                  ARRAY_SIZE(invalid_keys));
-        FIH_CALL(validate_and_unpack_message, plat_err, &test_blob->header,
+        plat_err = validate_and_unpack_message(&test_blob->header,
                  test_blob->code_and_data_and_secret_values, get_blob_size(test_blob),
                  (void *)blob_code_buffer, sizeof(blob_code_buffer),
                  (void *)blob_data_buffer, sizeof(blob_data_buffer),
                  (void *)blob_secret_values_buffer, sizeof(blob_secret_values_buffer),
                  setup_provisioning_aes_key, get_invalid_public_key);
 
-        TEST_ASSERT(fih_ret_decode_zero_equality(plat_err) != TFM_PLAT_ERR_SUCCESS,
+        TEST_ASSERT(plat_err != TFM_PLAT_ERR_SUCCESS,
                     "Signature check succeeded when it should have failed\r\n");
     }
 

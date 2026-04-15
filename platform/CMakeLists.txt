@@ -291,6 +291,7 @@ if(BL1 AND PLATFORM_DEFAULT_BL1)
 
     target_compile_definitions(platform_bl1_main_interface
         INTERFACE
+            BL1_MAIN
             LOG_LEVEL=${TFM_BL1_LOG_LEVEL}
             $<$<BOOL:${PLATFORM_DEFAULT_OTP}>:PLATFORM_DEFAULT_OTP>
             $<$<BOOL:${OTP_NV_COUNTERS_RAM_EMULATION}>:OTP_NV_COUNTERS_RAM_EMULATION=1>

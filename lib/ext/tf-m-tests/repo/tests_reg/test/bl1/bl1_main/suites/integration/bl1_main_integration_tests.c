@@ -12,12 +12,11 @@
 
 #include "bl1_main_image.h"
 #include "flash_layout.h"
-#include "fih.h"
 #include "region_defs.h"
 #include "rse_bl1_main_helpers.h"
 #include "test_framework_helpers.h"
 
-extern fih_ret bl1_main_validate_image_at_addr(bl1_main_image_t *image);
+extern int bl1_main_validate_image_at_addr(bl1_main_image_t *image);
 
 static bl1_main_image_t test_image;
 
@@ -37,15 +36,15 @@ static int setup_test_image(bl1_main_image_t **image)
            BL2_CODE_SIZE + BL1_MAIN_HEADER_SIZE);
     return 0;
 #else
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    int rc;
 
-    FIH_CALL(bl1_image_copy_to_sram, fih_rc, 0, (uint8_t *)*image);
-    if (FIH_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = bl1_image_copy_to_sram(0, (uint8_t *)*image);
+    if (rc == 0) {
         return 0;
     }
 
-    FIH_CALL(bl1_image_copy_to_sram, fih_rc, 1, (uint8_t *)*image);
-    if (FIH_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = bl1_image_copy_to_sram(1, (uint8_t *)*image);
+    if (rc == 0) {
         return 0;
     }
 #endif
@@ -55,18 +54,18 @@ static int setup_test_image(bl1_main_image_t **image)
 
 static void tfm_bl1_integration_test_5001(struct test_result_t *ret)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
     bl1_main_image_t *image;
+    int rc;
 
-    if(setup_test_image(&image)) {
+    if (setup_test_image(&image)) {
         TEST_FAIL("Test image setup failed");
         return;
     }
 
     memset(image, 0, sizeof(bl1_main_image_t));
 
-    FIH_CALL(bl1_main_validate_image_at_addr, fih_rc, image);
-    if (FIH_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = bl1_main_validate_image_at_addr(image);
+    if (rc == 0) {
         TEST_FAIL("Bad image was successfully validated");
         return;
     }
@@ -76,18 +75,18 @@ static void tfm_bl1_integration_test_5001(struct test_result_t *ret)
 
 static void tfm_bl1_integration_test_5002(struct test_result_t *ret)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
     bl1_main_image_t *image;
+    int rc;
 
-    if(setup_test_image(&image)) {
+    if (setup_test_image(&image)) {
         TEST_FAIL("Test image setup failed");
         return;
     }
 
     image->protected_values.encrypted_data.data[0] ^= 0xFF;
 
-    FIH_CALL(bl1_main_validate_image_at_addr, fih_rc, image);
-    if (FIH_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = bl1_main_validate_image_at_addr(image);
+    if (rc == 0) {
         TEST_FAIL("Bad image was successfully validated");
         return;
     }
@@ -97,18 +96,18 @@ static void tfm_bl1_integration_test_5002(struct test_result_t *ret)
 
 static void tfm_bl1_integration_test_5003(struct test_result_t *ret)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
     bl1_main_image_t *image;
+    int rc;
 
-    if(setup_test_image(&image)) {
+    if (setup_test_image(&image)) {
         TEST_FAIL("Test image setup failed");
         return;
     }
 
     image->protected_values.encrypted_data.data[IMAGE_BL2_CODE_SIZE - 1] ^= 0xFF;
 
-    FIH_CALL(bl1_main_validate_image_at_addr, fih_rc, image);
-    if (FIH_EQ(fih_rc, FIH_SUCCESS)) {
+    rc = bl1_main_validate_image_at_addr(image);
+    if (rc == 0) {
         TEST_FAIL("Bad image was successfully validated");
         return;
     }
