@@ -65,12 +65,20 @@ def create_persistent_data_state(
     defines: list[str],
     region_defines_config,
 ) -> PersistentDataState:
+    parse_defines = list(defines)
+
+    if not any(define.startswith("__ARM_ACLE=") for define in parse_defines):
+        parse_defines.append("__ARM_ACLE=200")
+
+    if not any(define.startswith("__ARM_ARCH_PROFILE=") for define in parse_defines):
+        parse_defines.append("__ARM_ARCH_PROFILE='M'")
+
     persistent_data = c_struct.C_struct.from_h_file(
         layout_h_file,
-        "test_rse_persistent_data",
+        "rse_persistent_data",
         compiler,
         includes,
-        defines,
+        parse_defines,
     )
 
     config = C_macro.from_h_file(config_tfm_target_h_file, includes, defines)

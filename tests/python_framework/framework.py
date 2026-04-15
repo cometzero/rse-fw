@@ -727,7 +727,8 @@ def main(requires_probe : bool = False):
     parser.add_argument("--rse_persistent_data_layout_h_file",
                         required=False,
                         default=os.path.join(default_source_dir,
-                                             "tests", "python_framework", "rse_persistent_data_layout.h"))
+                                             "platform", "ext", "target", "arm", "rse", "common",
+                                             "rse_persistent_data_layout.h"))
     parser.add_argument("--config_tfm_target_h_file",
                         required=False,
                         default=_resolve_header_from_compile_includes(
