@@ -43,6 +43,7 @@
 #include "rse_boot_hal_bl1_main.h"
 #endif /* RSE_SUBPLATFORM_BOOT_HAL_HOOKS */
 #include "tfm_plat_shared_measurement_data.h"
+#include "lcm_drv.h"
 #ifdef TFM_MEASURED_BOOT_API
 #include "tfm_boot_measurement.h"
 #include "tfm_boot_status.h"
@@ -160,6 +161,27 @@ static enum tfm_plat_err_t rse_caliptra_init(void)
         }
     }
 #endif /* RSE_HAS_CALIPTRA */
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
+static enum tfm_plat_err_t rse_should_setup_dm_keys(bool *setup_dm_keys)
+{
+    *setup_dm_keys = true;
+
+#if defined(RSE_BOOT_IN_DM_LCS)
+    enum lcm_lcs_t lcs;
+    enum lcm_error_t lcm_err;
+
+    lcm_err = lcm_get_lcs(&LCM_DEV_S, &lcs);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    if (lcs == LCM_LCS_DM) {
+        *setup_dm_keys = false;
+    }
+#endif /* RSE_BOOT_IN_DM_LCS */
 
     return TFM_PLAT_ERR_SUCCESS;
 }
@@ -372,6 +394,7 @@ int32_t rse_bl1_main_platform_init(void)
 int32_t rse_bl1_main_platform_post_init(void)
 {
     enum tfm_plat_err_t plat_err;
+    bool setup_dm_keys;
 
     uint32_t vhuk_seed[8 * RSE_AMOUNT];
     size_t vhuk_seed_len;
@@ -422,9 +445,16 @@ int32_t rse_bl1_main_platform_post_init(void)
         return plat_err;
     }
 
-    plat_err = rse_setup_dm_authentication_key();
-    if (plat_err) {
+    plat_err = rse_should_setup_dm_keys(&setup_dm_keys);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
+    }
+
+    if (setup_dm_keys) {
+        plat_err = rse_setup_dm_authentication_key();
+        if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+            return plat_err;
+        }
     }
 
 #ifdef RSE_OTP_HAS_CM_IMAGE_ENCRYPTION_KEYS
@@ -435,9 +465,11 @@ int32_t rse_bl1_main_platform_post_init(void)
 #endif /* RSE_OTP_HAS_CM_IMAGE_ENCRYPTION_KEYS */
 
 #ifdef RSE_OTP_HAS_DM_IMAGE_ENCRYPTION_KEYS
-    plat_err = rse_setup_dm_image_encryption_keys();
-    if (plat_err) {
-        return plat_err;
+    if (setup_dm_keys) {
+        plat_err = rse_setup_dm_image_encryption_keys();
+        if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+            return plat_err;
+        }
     }
 #endif /* RSE_OTP_HAS_DM_IMAGE_ENCRYPTION_KEYS */
 
