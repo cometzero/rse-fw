@@ -98,6 +98,9 @@ that is not optional must be included:
 - **Signer ID**: Optional claim, but required in order to be compliant with
       the PSA-SM. It represents the hash of a signing authority public key.
       Value is encoded as byte string.
+- **Countersigners**: Optional claim. It represents additional signer IDs for
+      the same software component. Value is encoded as an array of byte
+      strings.
 - **Measurement description**: Optional claim. It represents the way in
       which the measurement value of the software component is computed. Value
       is encoded as text string containing an abbreviated description (name)
@@ -359,6 +362,24 @@ Overall structure of shared data:
 |                         Raw data                            |
 ---------------------------------------------------------------
 ```
+
+In the current RSE implementation the software component claims are populated
+from Measured Boot slots. Each populated `struct rse_boot_measurement_t` entry
+is encoded as one software component claim set with the following mapping:
+
+| Measured boot field | Attestation claim | Claim label |
+|---------------------|-------------------|-------------|
+| `metadata.sw_type` | measurement type | `IAT_SW_COMPONENT_MEASUREMENT_TYPE` |
+| `value.hash_buf` | measurement value | `IAT_SW_COMPONENT_MEASUREMENT_VALUE` |
+| `metadata.version` | version | `IAT_SW_COMPONENT_VERSION` |
+| `metadata.signer_id` | signer ID | `IAT_SW_COMPONENT_SIGNER_ID` |
+| `metadata.countersigners[]` | optional countersigners | `IAT_SW_COMPONENT_COUNTERSIGNERS` |
+| `metadata.measurement_algo` | measurement description text | `IAT_SW_COMPONENT_MEASUREMENT_DESC` |
+
+If `metadata.countersigner_amount` is zero then the countersigners claim is
+omitted. Empty individual countersigner entries are skipped during encoding.
+The measurement description is currently emitted as text such as `sha-256`,
+`sha-384`, or `sha-512`.
 
 ## Crypto interface
 

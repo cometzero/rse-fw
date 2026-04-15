@@ -69,7 +69,10 @@ services within TF-M:
   keys. It derives a signing key on request.
 - Initial Attestation service: Provides the initial attestation token.
 - Measured boot: Provides the firmware measurements and associated metadata.
-  They are used to compute the input for the key derivation.
+  They are used to compute the input for the key derivation. In the current RSE
+  implementation the delegated attestation boot state is also built from the
+  populated measured boot slots, including optional countersigner IDs when
+  present.
 
 ```restructuredtext
                                                         +-------------------+
@@ -161,10 +164,10 @@ tfm_delegated_attest_get_token(const uint8_t *dak_pub_hash,
   secure partition and its services, its value should be ON. By default, it is
   switched OFF.
 
-- `TFM_EXTRA_MANIFEST_LIST_FILES`: <tf-m-extras-repo>/partitions/
+- `TFM_EXTRA_MANIFEST_LIST_FILES`: `<tf-m-extras-repo>/partitions/`
   delegated_attestation/delegated_attestation_manifest_list.yaml
 
-- `TFM_EXTRA_PARTITION_PATHS`: <tf-m-extras-repo>/partitions/
+- `TFM_EXTRA_PARTITION_PATHS`: `<tf-m-extras-repo>/partitions/`
   delegated_attestation
 
 - `DELEG_ATTEST_DUMP_TOKEN_AND_KEY`: If turned ON then the derived delegated

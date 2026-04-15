@@ -31,6 +31,34 @@ measurements which are extended and read by Measured Boot services.
   encoded as text string containing an abbreviated description (name) of
   the measurement method.
 
+In the current RSE implementation Measured Boot stores one
+`struct rse_boot_measurement_t` per slot. The main fields are:
+
+- `value.hash_buf` and `value.hash_buf_size`: measurement value.
+- `metadata.signer_id` and `metadata.signer_id_size`: primary signer ID.
+- `metadata.countersigners[]`: optional extra signer IDs.
+- `metadata.countersigner_amount`: number of valid countersigner entries.
+- `metadata.version`: software version information.
+- `metadata.measurement_algo`: measurement hash algorithm.
+- `metadata.sw_type`: short software component type text.
+
+The maximum number of countersigners is controlled by
+`COUNTERSIGNER_MAX_AMOUNT`, which defaults to `4`.
+
+Measured Boot data is consumed by both Initial Attestation and Delegated
+Attestation. Each populated slot is encoded as one software component entry in
+the attestation boot state, and the measurement description is derived from
+`metadata.measurement_algo`.
+
+Slot definitions live in:
+
+- `platform/include/tfm_boot_measurement.h`
+- `platform/ext/target/arm/rse/common/boot_measurement/tfm_plat_boot_measurement.h`
+
+The `boot_measurement_sw_type` tables define the default `sw_type` strings
+associated with those slots. Measured Boot stores up to
+`NUM_OF_MEASUREMENT_SLOTS` entries, currently `32`.
+
 ## Code structure
 
 The TF-M Measured Boot Service source and header files are located in current
@@ -80,10 +108,13 @@ found in tf-m-extras repository.
 - `MEASURED_BOOT_HASH_ALG`: This option selects the hash algorithm used
   for extension of measurement hashes. Its default value is PSA_ALG_SHA_256.
 
-- `TFM_EXTRA_MANIFEST_LIST_FILES`: <tf-m-extras-repo>/partitions/
+- `TFM_EXTRA_MANIFEST_LIST_FILES`: `<tf-m-extras-repo>/partitions/`
   measured_boot/measured_boot_manifest_list.yaml
 
-- `TFM_EXTRA_PARTITION_PATHS`: <tf-m-extras-repo>/partitions/measured_boot
+- `TFM_EXTRA_PARTITION_PATHS`: `<tf-m-extras-repo>/partitions/measured_boot`
+
+- `COUNTERSIGNER_MAX_AMOUNT`: Maximum number of countersigner IDs stored in a
+  measurement entry. Its default value is `4`.
 
 ## Verification
 
