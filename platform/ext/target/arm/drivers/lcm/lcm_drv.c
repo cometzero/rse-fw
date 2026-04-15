@@ -19,8 +19,8 @@
 #include "device_definition.h"
 #include "fatal_error.h"
 #if defined(BL1_LOADER) || defined(BL1_MAIN)
-#include "bl1_delay.h"
-#define LCM_RANDOM_DELAY() bl1_random_delay()
+#include "lfsr_delay.h"
+#define LCM_RANDOM_DELAY() lfsr_delay_random()
 #else
 #include "fih.h"
 #define LCM_RANDOM_DELAY() fih_delay()

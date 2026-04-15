@@ -20,6 +20,11 @@
 #include "rse_subplatform_persistent_data.h"
 #endif /* RSE_SUBPLATFORM_PAL_PERSISTENT_DATA */
 
+struct rse_lfsr_delay_state_t {
+    uint32_t state;
+    uint32_t count;
+};
+
 /*
  * Data in this struct is expected to persist over multiple RSE cold resets,
  * stored in SRAM.
@@ -33,6 +38,7 @@ struct rse_persistent_data {
         /* BL1 loader stored verified BL1 main hash */
         uint8_t bl1_main_hash[RSE_OTP_CONFIG_BL1_MAIN_HASH_SIZE];
         uint32_t bl1_main_patch_version;
+        struct rse_lfsr_delay_state_t lfsr_delay_state;
         /* Used to keep track of the provisioning message which is staged */
         uint8_t provisioning_staging_status;
         /*

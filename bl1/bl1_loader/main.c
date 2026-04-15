@@ -26,6 +26,7 @@
 #include "psa/crypto.h"
 #include "bl1_main_hash_rom.h"
 #include "bl1_log.h"
+#include "lfsr_delay.h"
 #include "lcm_drv.h"
 #include "boot_hal.h"
 
@@ -136,6 +137,7 @@ static void bl1_loader_panic(void)
 
 static enum lcm_lcs_t bl1_loader_lcs = LCM_LCS_INVALID;
 static uint8_t bl1_main_hash[RSE_OTP_CONFIG_BL1_MAIN_HASH_SIZE];
+extern volatile uint32_t bl1_loader_lfsr_delay_seed;
 #ifdef RSE_OTP_HAS_BL1_MAIN_HASH
 static uint32_t hash_sram_area[RSE_OTP_CONFIG_BL1_MAIN_HASH_SIZE / sizeof(uint32_t)];
 #endif
@@ -420,18 +422,7 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
     enum tfm_plat_err_t plat_err;
 #endif /* PLATFORM_PSA_ADAC_SECURE_DEBUG */
     uint32_t sam_err;
-
-    /* Initialize LCM and verify permanent disable status. */
-    lcm_err = lcm_init(&LCM_DEV_S);
-    if (lcm_err != LCM_ERROR_NONE) {
-        FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_LCM_INIT_FAILED);
-        return TFM_PLAT_ERR_BL1_LOADER_LCM_INIT_FAILED;
-    }
-
-    if ((P_RSE_OTP_HEADER->device_status & RSE_OTP_DEVICE_STATUS_ERROR_MASK) != 0) {
-        FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_DEVICE_STATUS_INVALID);
-        return TFM_PLAT_ERR_BL1_LOADER_DEVICE_STATUS_INVALID;
-    }
+    uint32_t delay_seed;
 
     /* Enable system reset requests for CPU0 during early boot. */
     struct rse_sysctrl_t *rse_sysctrl = (void *)RSE_SYSCTRL_BASE_S;
@@ -450,7 +441,21 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
 #endif /* RSE_ENABLE_BRINGUP_HELPERS */
 
     rse_setup_persistent_data();
+    delay_seed = bl1_loader_lfsr_delay_seed;
+    lfsr_delay_seed((const uint8_t *)&delay_seed, sizeof(delay_seed));
     RSE_PERSISTENT_DATA->bl1_data.bl1_main_patch_version = 0;
+
+    /* Initialize LCM and verify permanent disable status. */
+    lcm_err = lcm_init(&LCM_DEV_S);
+    if (lcm_err != LCM_ERROR_NONE) {
+        FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_LCM_INIT_FAILED);
+        return TFM_PLAT_ERR_BL1_LOADER_LCM_INIT_FAILED;
+    }
+
+    if ((P_RSE_OTP_HEADER->device_status & RSE_OTP_DEVICE_STATUS_ERROR_MASK) != 0) {
+        FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_DEVICE_STATUS_INVALID);
+        return TFM_PLAT_ERR_BL1_LOADER_DEVICE_STATUS_INVALID;
+    }
 
 #ifdef PLATFORM_PSA_ADAC_SECURE_DEBUG
     /* Enable RSE debug if required */
@@ -518,7 +523,6 @@ int main(void)
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_CRYPTO_INIT_FAILED);
         bl1_loader_panic();
     }
-
     plat_err = bl1_loader_prepare_bl1_main();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         bl1_loader_panic();

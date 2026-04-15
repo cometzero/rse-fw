@@ -712,7 +712,7 @@ set(RSE_BL1_PLATFORM_COMMON_SOURCES
     ./platform_fatal_error.c
     ./rse_security_state.c
     ${CMAKE_CURRENT_SOURCE_DIR}/bl1/cc3xx/cc3xx_rom_crypto.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/bl1/bl1_delay.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/lfsr_delay.c
     ${CMAKE_CURRENT_SOURCE_DIR}/bl1/cc3xx/cc3xx_rom_random.c
     $<$<BOOL:${RSE_OTP_TRNG}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_trng.c>
     ${PLATFORM_DIR}/ext/target/arm/drivers/sam/sam_drv.c
@@ -894,7 +894,6 @@ foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
         PRIVATE
             $<$<BOOL:${PLATFORM_PSA_ADAC_SECURE_DEBUG}>:PLATFORM_PSA_ADAC_SECURE_DEBUG>
             $<$<BOOL:${RSE_RECORD_DEBUG_OPENED_IN_OTP}>:RSE_RECORD_DEBUG_OPENED_IN_OTP>
-            $<$<BOOL:${RSE_ENABLE_FIH_SW_DELAY}>:RSE_ENABLE_FIH_SW_DELAY>
             $<$<BOOL:${RSE_ENABLE_ROM_SELF_TESTS}>:RSE_ENABLE_ROM_SELF_TESTS>
             $<$<BOOL:${RSE_ENABLE_ECDSA_SELF_TEST}>:RSE_ENABLE_ECDSA_SELF_TEST>
             $<$<BOOL:${RSE_ENABLE_MLDSA_SELF_TEST}>:RSE_ENABLE_MLDSA_SELF_TEST>

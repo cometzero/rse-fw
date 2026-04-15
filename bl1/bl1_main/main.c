@@ -32,7 +32,7 @@
 #include "rse_boot_self_tests.h"
 #include "rse_postcodes.h"
 #include "rse_bl1_main_helpers.h"
-#include "bl1_delay.h"
+#include "lfsr_delay.h"
 #include "rse_bl1_random.h"
 #include "rse_rom_config.h"
 #include "rse_persistent_data.h"
@@ -187,6 +187,7 @@ static int32_t bl1_main_crypto_init(void)
 {
     enum kmu_error_t kmu_err;
     psa_status_t status;
+    uint8_t delay_seed[16];
     uint8_t prbg_seed[KMU_PRBG_SEED_LEN];
     enum tfm_plat_err_t plat_err;
 
@@ -201,7 +202,13 @@ static int32_t bl1_main_crypto_init(void)
 
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_CRYPTO_INIT_COMPLETE);
 
-    bl1_random_delay_init();
+    status = psa_generate_random(delay_seed, sizeof(delay_seed));
+    if (status != PSA_SUCCESS) {
+        FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_CRYPTO_INIT_FAILED);
+        return TFM_PLAT_ERR_BL1_MAIN_CRYPTO_INIT_FAILED;
+    }
+
+    lfsr_delay_seed(delay_seed, sizeof(delay_seed));
 
 #ifdef RSE_ENABLE_ROM_SELF_TESTS
     const rse_boot_self_test_ret_t self_tests = rse_boot_do_boot_self_tests();

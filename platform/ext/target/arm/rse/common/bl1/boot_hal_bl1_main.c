@@ -42,7 +42,7 @@
 #include "sku_se_dev.h"
 #include "tfm_utils.h"
 #include "rse_postcodes.h"
-#include "bl1_delay.h"
+#include "lfsr_delay.h"
 #ifdef RSE_SUBPLATFORM_BOOT_HAL_HOOKS
 #include "rse_boot_hal_bl1_main.h"
 #endif /* RSE_SUBPLATFORM_BOOT_HAL_HOOKS */
@@ -501,7 +501,7 @@ void rse_bl1_main_start_next_image(struct boot_arm_vector_table *vt)
     stdio_uninit();
 #endif /* LOGGING_ENABLED */
 
-    (void)bl1_random_delay();
+    lfsr_delay_random();
 
     disable_rom_execution();
 
@@ -530,7 +530,7 @@ void rse_bl1_main_error_state(uint32_t error)
 
 int rse_bl1_main_pre_load(uint32_t image_id)
 {
-    (void)bl1_random_delay();
+    lfsr_delay_random();
     (void)image_id;
 
 #ifdef RSE_USE_HOST_FLASH

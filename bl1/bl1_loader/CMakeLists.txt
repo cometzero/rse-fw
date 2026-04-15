@@ -118,7 +118,7 @@ target_sources(bl1_loader
         ${PLATFORM_DIR}/ext/target/arm/drivers/lcm/lcm_drv.c
         ${PLATFORM_DIR}/ext/target/arm/drivers/sam/sam_drv.c
         ${RSE_COMMON_DIR}/platform_fatal_error.c
-        ${RSE_COMMON_DIR}/bl1/bl1_delay.c
+        ${RSE_COMMON_DIR}/lfsr_delay.c
         ${PLATFORM_DIR}/ext/common/tfm_fatal_error.c
         ${PLATFORM_DIR}/ext/common/tfm_assert.c
         $<$<BOOL:${CONFIG_GNU_SYSCALL_STUB_ENABLED}>:${CMAKE_SOURCE_DIR}/platform/ext/common/syscalls_stub.c>
@@ -143,6 +143,7 @@ target_compile_definitions(bl1_loader
         $<$<BOOL:${RSE_OTP_HAS_BL1_MAIN_HASH}>:RSE_OTP_HAS_BL1_MAIN_HASH>
         $<$<BOOL:${PLATFORM_PSA_ADAC_SECURE_DEBUG}>:PLATFORM_PSA_ADAC_SECURE_DEBUG>
         $<$<BOOL:${RSE_RECORD_DEBUG_OPENED_IN_OTP}>:RSE_RECORD_DEBUG_OPENED_IN_OTP>
+        LFSR_DELAY_NO_RESEED
 )
 
 add_library(bl1_loader_psa_crypto_interface INTERFACE)

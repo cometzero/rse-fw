@@ -43,6 +43,8 @@ extern __NO_RETURN void __PROGRAM_START(void);
  *----------------------------------------------------------------------------*/
 __NO_RETURN void Reset_Handler(void);
 
+__NO_INIT volatile uint32_t bl1_loader_lfsr_delay_seed;
+
 /*----------------------------------------------------------------------------
   Exception / Interrupt Handler
  *----------------------------------------------------------------------------*/
@@ -232,6 +234,7 @@ static inline void __attribute__ ((always_inline)) setup_tram_encryption(void)
 
     startup_dma_double_word_memset(DTCM_CPU0_BASE_S, DTCM_SIZE, P_CC3XX->rng.ehr_data[4]);
     wait_for_dma_operation_complete();
+    bl1_loader_lfsr_delay_seed = P_CC3XX->rng.ehr_data[5];
 
     startup_dma_double_word_memset(ITCM_CPU0_BASE_S, ITCM_SIZE, 0x0);
     wait_for_dma_operation_complete();

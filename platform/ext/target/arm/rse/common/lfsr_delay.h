@@ -1,0 +1,27 @@
+#ifndef RSE_LFSR_DELAY_H
+#define RSE_LFSR_DELAY_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+/**
+ * @brief Seed the LFSR delay generator state
+ *
+ * Stores the delay generator state in RSE persistent data. If the supplied
+ * seed is NULL, empty, or resolves to an all-zero internal state, a built-in
+ * non-zero default seed is used instead.
+ *
+ * @param[in] seed      Buffer containing seed bytes
+ * @param[in] seed_len  Size in bytes of the @p seed buffer
+ */
+void lfsr_delay_seed(const uint8_t *seed, size_t seed_len);
+
+/**
+ * @brief Insert a bounded pseudo-random delay
+ *
+ * Advances the internal generator state and inserts a short busy-wait delay
+ * derived from it.
+ */
+void lfsr_delay_random(void);
+
+#endif /* RSE_LFSR_DELAY_H */

@@ -135,6 +135,12 @@ SECTIONS
     } > RAM AT > FLASH
     __data_load__ = LOADADDR(.data);
 
+    .noinit (NOLOAD) : ALIGN(4)
+    {
+        *(.noinit*)
+        *(.bss.noinit*)
+    } > RAM
+
     .bss (NOLOAD) : ALIGN(4)
     {
         __bss_start__ = .;
