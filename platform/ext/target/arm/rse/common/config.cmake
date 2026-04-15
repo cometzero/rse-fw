@@ -99,7 +99,7 @@ set(TFM_PARTITION_SCMI_COMMS            OFF        CACHE BOOL     "Enable SCMI C
 
 ################# ATTESTATION ##################################################
 
-set(TFM_ATTESTATION_SCHEME              "PSA"      CACHE STRING "Attestation scheme to use [OFF, PSA, CCA, DPE]")
+set(TFM_ATTESTATION_SCHEME              "PSA"      CACHE STRING "Attestation scheme to use [OFF, PSA, CCA, DPE, AP_NS]")
 
 set(MEASURED_BOOT_HASH_ALG              SHA256     CACHE STRING "Hash algorithm used by Measured boot services")
 
@@ -124,6 +124,11 @@ elseif (TFM_ATTESTATION_SCHEME  STREQUAL "DPE")
     set(RSE_USE_SDS_LIB                     ON)
     # Temporarily only 256-bit IAK is allowed when DPE is enabled
     set(ATTEST_KEY_BITS                     256     CACHE STRING    "The size of the initial attestation key in bits" FORCE)
+elseif (TFM_ATTESTATION_SCHEME  STREQUAL "AP_NS")
+    set(TFM_PARTITION_INITIAL_ATTESTATION   ON      CACHE BOOL  "Enable Initial Attestation partition")
+    set(TFM_PARTITION_DELEGATED_ATTESTATION OFF     CACHE BOOL  "Enable Delegated Attestation partition")
+    set(TFM_PARTITION_DPE                   OFF     CACHE BOOL  "Enable DICE Protection Environment partition")
+    set(TFM_PARTITION_MEASURED_BOOT         ON      CACHE BOOL  "Enable Measured Boot partition")
 else()
     # Disable attestation
     set(TFM_PARTITION_INITIAL_ATTESTATION   OFF     CACHE BOOL  "Enable Initial Attestation partition")
@@ -457,4 +462,4 @@ set(RBS_MCUBOOT_RIV_BACKEND_SUPPORT_IMAGE_BINDING       OFF        CACHE BOOL "W
 
 ########################## Attestation #########################################
 
-set_property(CACHE TFM_ATTESTATION_SCHEME PROPERTY STRINGS "OFF;PSA;CCA;DPE")
+set_property(CACHE TFM_ATTESTATION_SCHEME PROPERTY STRINGS "OFF;PSA;CCA;DPE;AP_NS")
