@@ -725,6 +725,8 @@ static psa_status_t psa_sp800_108_counter_cmac_input(psa_sp800_108_cmac_key_deri
                                                      size_t data_length)
 {
     assert(kdf->state < SP800_108_COUNTER_CMAC_STATE_CONTEXT_PROVIDED);
+    assert((step == PSA_KEY_DERIVATION_INPUT_LABEL) ||
+           (step == PSA_KEY_DERIVATION_INPUT_CONTEXT));
 
     /* Inputs must be passed in this order key -> label -> context */
     switch (step) {
@@ -741,10 +743,8 @@ static psa_status_t psa_sp800_108_counter_cmac_input(psa_sp800_108_cmac_key_deri
         size_t *ctx_input_length = (step == PSA_KEY_DERIVATION_INPUT_LABEL) ?
                                             &kdf->label_length :
                                             &kdf->context_length;
-        if ((step == PSA_KEY_DERIVATION_INPUT_CONTEXT) &&
-            (kdf->state != SP800_108_COUNTER_CMAC_STATE_LABELED)) {
-            FIH_RET(PSA_ERROR_BAD_STATE);
-        }
+        assert((step != PSA_KEY_DERIVATION_INPUT_CONTEXT) ||
+               (kdf->state == SP800_108_COUNTER_CMAC_STATE_LABELED));
 
         assert(data_length <= ctx_input_max_size);
         (void)ctx_input_max_size;
@@ -832,9 +832,7 @@ EXTERNAL_PSA_API(psa_key_derivation_input_key,
     }
 #endif /* CC3XX_CRYPTO_OPAQUE_KEYS */
 
-    if (status == PSA_ERROR_INVALID_HANDLE) {
-        goto exit;
-    }
+    assert(status != PSA_ERROR_INVALID_HANDLE);
 
 #if defined(MBEDTLS_PSA_BUILTIN_ALG_SP800_108_COUNTER_CMAC)
     if (PSA_ALG_IS_SP800_108_COUNTER_CMAC(operation->alg)) {
