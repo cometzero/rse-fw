@@ -12,7 +12,10 @@
 
 #include "attest_token.h"
 #include "config_tfm.h"
+#include "platform_error_codes.h"
 #include "qcbor/qcbor.h"
+#include "tfm_attest_hal.h"
+#include "tfm_utils.h"
 #ifdef SYMMETRIC_INITIAL_ATTESTATION
 #include "t_cose/t_cose_mac_compute.h"
 #else
@@ -23,7 +26,8 @@
 #include "psa/crypto.h"
 #include "attest_key.h"
 #include "tfm_crypto_defs.h"
-
+#include "tfm_log.h"
+#include "rse_asn1_encoding.h"
 
 /**
  * \file attest_token_encode.c
@@ -221,18 +225,103 @@ Done:
  * - Close CBOR array holding the \c COSE_Sign1
  */
 
+static enum psa_attest_err_t attest_map_hash_alg_to_cose_id(psa_algorithm_t hash_alg,
+                                                            int32_t *cose_alg_id)
+{
+    if (cose_alg_id == NULL) {
+        return PSA_ATTEST_ERR_INVALID_INPUT;
+    }
+
+    switch (hash_alg) {
+    case PSA_ALG_SHA_256:
+        *cose_alg_id = T_COSE_ALGORITHM_SHA_256;
+        return PSA_ATTEST_ERR_SUCCESS;
+    case PSA_ALG_SHA_384:
+        *cose_alg_id = T_COSE_ALGORITHM_SHA_384;
+        return PSA_ATTEST_ERR_SUCCESS;
+    case PSA_ALG_SHA_512:
+        *cose_alg_id = T_COSE_ALGORITHM_SHA_512;
+        return PSA_ATTEST_ERR_SUCCESS;
+    default:
+        return PSA_ATTEST_ERR_INVALID_INPUT;
+    }
+}
+
+static enum attest_token_err_t
+encode_x509_cert(struct attest_token_encode_ctx *me,
+                 uint32_t *endorsement_cert_size, const uint8_t **endorsement_cert_buf,
+                 struct q_useful_buf_c *x509_cert_chain, size_t x509_cert_chain_len,
+                 struct q_useful_buf_c *x5t, uint8_t *endorsement_cert_hash_buf,
+                 size_t endorsement_cert_hash_buf_size, struct t_cose_x5chain_ctx *x5chain_ctx,
+                 struct t_cose_parameter *x5chain_param, struct t_cose_parameter *x5t_param)
+{
+    enum psa_attest_err_t attest_ret;
+    enum tfm_plat_err_t plat_ret;
+    psa_status_t status;
+    size_t cert_hash_size;
+    int32_t cose_hash_alg_id;
+    uint32_t endorsement_cert_len;
+
+    attest_ret = attest_map_hash_alg_to_cose_id(MEASURED_BOOT_HASH_ALG, &cose_hash_alg_id);
+    if (attest_ret) {
+        return attest_ret;
+    }
+
+    plat_ret = tfm_attest_hal_get_endorsement_certificate(&endorsement_cert_len,
+                                                          endorsement_cert_buf);
+    if (plat_ret != TFM_PLAT_ERR_SUCCESS) {
+        return ATTEST_TOKEN_ERR_GENERAL;
+    }
+
+    status = psa_hash_compute(MEASURED_BOOT_HASH_ALG, *endorsement_cert_buf,
+                              endorsement_cert_len,
+                              endorsement_cert_hash_buf,
+                              endorsement_cert_hash_buf_size,
+                              &cert_hash_size);
+    if (status != PSA_SUCCESS) {
+        return ATTEST_TOKEN_ERR_GENERAL;
+    }
+
+    *endorsement_cert_size = endorsement_cert_len;
+
+    x509_cert_chain->ptr = *endorsement_cert_buf;
+    x509_cert_chain->len = endorsement_cert_len;
+
+    x5t->ptr = endorsement_cert_hash_buf;
+    x5t->len = cert_hash_size;
+
+    x5chain_ctx->x5chain_data.cert_chain = x509_cert_chain;
+    x5chain_ctx->x5chain_data.cert_chain_in_len = x509_cert_chain_len;
+
+    x5chain_ctx->x5t_data.hash.ptr = x5t->ptr;
+    x5chain_ctx->x5t_data.hash.len = x5t->len;
+    x5chain_ctx->x5t_data.hash_alg_id = cose_hash_alg_id;
+
+    t_cose_param_make_x5chain_x5t(x5chain_ctx, x5chain_param, x5t_param);
+
+    /* x5t_param an element in x5chain_param linked list  */
+    t_cose_sign_add_body_header_params(&(me->signer_ctx.me2), x5chain_param);
+
+    return ATTEST_TOKEN_ERR_SUCCESS;
+}
+
 /*
  * Public function. See attest_token.h
  */
-enum attest_token_err_t
-attest_token_encode_start(struct attest_token_encode_ctx *me,
-                          int32_t key_select,
-                          int32_t cose_alg_id,
-                          const struct q_useful_buf *out_buf)
+enum attest_token_err_t attest_token_encode_start(struct attest_token_encode_ctx *me,
+                                                  int32_t key_select, int32_t cose_alg_id,
+                                                  const struct q_useful_buf *out_buf)
 {
+    enum attest_token_err_t token_ret;
     enum psa_attest_err_t attest_ret;
     enum t_cose_err_t cose_ret;
     struct t_cose_key attest_key;
+    uint32_t endorsement_cert_len;
+    struct q_useful_buf_c x509_cert_chain[1];
+    struct q_useful_buf_c x5t;
+    uint8_t endorsement_cert_hash_buf[PSA_HASH_LENGTH(MEASURED_BOOT_HASH_ALG)];
+
+    const uint8_t *endorsement_cert_buf = NULL;
     psa_key_id_t private_key = TFM_BUILTIN_KEY_ID_IAK;
     struct q_useful_buf_c attest_key_id = NULL_Q_USEFUL_BUF_C;
 
@@ -247,11 +336,17 @@ attest_token_encode_start(struct attest_token_encode_ctx *me,
 
     t_cose_sign1_sign_init(&(me->signer_ctx), 0, cose_alg_id);
 
+    token_ret = encode_x509_cert(me, &endorsement_cert_len, &endorsement_cert_buf, x509_cert_chain,
+                                 ARRAY_SIZE(x509_cert_chain), &x5t, endorsement_cert_hash_buf,
+                                 sizeof(endorsement_cert_hash_buf), &me->x5chain_ctx,
+                                 &me->x5chain_param, &me->x5t_param);
+    if (token_ret != ATTEST_TOKEN_ERR_SUCCESS) {
+        return token_ret;
+    }
+
     attest_key.key.handle = (uint64_t)private_key;
 
-    t_cose_sign1_set_signing_key(&(me->signer_ctx),
-                                 attest_key,
-                                 attest_key_id);
+    t_cose_sign1_set_signing_key(&(me->signer_ctx), attest_key, attest_key_id);
 
     /* Spin up the CBOR encoder */
     QCBOREncode_Init(&(me->cbor_enc_ctx), *out_buf);
@@ -259,8 +354,7 @@ attest_token_encode_start(struct attest_token_encode_ctx *me,
     /* This will cause the cose headers to be encoded and written into
      *  out_buf using me->cbor_enc_ctx
      */
-    cose_ret = t_cose_sign1_encode_parameters(&(me->signer_ctx),
-                                              &(me->cbor_enc_ctx));
+    cose_ret = t_cose_sign1_encode_parameters(&(me->signer_ctx), &(me->cbor_enc_ctx));
     if (cose_ret) {
         return t_cose_err_to_attest_err(cose_ret);
     }

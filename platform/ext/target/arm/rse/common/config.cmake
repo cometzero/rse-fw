@@ -138,7 +138,7 @@ if (TFM_PARTITION_MEASURED_BOOT OR TFM_PARTITION_DPE)
 endif()
 
 set(ATTEST_KEY_BITS                     384        CACHE STRING   "The size of the initial attestation key in bits")
-set(PSA_INITIAL_ATTEST_MAX_TOKEN_SIZE   0x800      CACHE STRING    "The maximum possible size of a token")
+set(PSA_INITIAL_ATTEST_MAX_TOKEN_SIZE   0x1050     CACHE STRING   "The maximum possible size of a token")
 
 ######################### BL1 ##################################################
 

@@ -114,6 +114,9 @@ struct attest_token_encode_ctx {
     struct t_cose_mac_calculate_ctx  mac_ctx;
 #else
     struct t_cose_sign1_sign_ctx     signer_ctx;
+    struct t_cose_parameter          x5chain_param;
+    struct t_cose_parameter          x5t_param;
+    struct t_cose_x5chain_ctx        x5chain_ctx;
 #endif
 };
 
