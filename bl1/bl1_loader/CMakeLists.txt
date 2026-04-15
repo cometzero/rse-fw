@@ -13,7 +13,9 @@ if (NOT PLATFORM_DIR)
     set(PLATFORM_DIR ${CMAKE_SOURCE_DIR}/platform)
 endif()
 set(RSE_COMMON_DIR ${PLATFORM_DIR}/ext/target/arm/rse/common)
-set(BL1_CC3XX_DRIVER_PATH ${PLATFORM_DIR}/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx)
+set(BL1_CC3XX_DRIVER_PATH
+    ${PLATFORM_DIR}/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx
+    CACHE PATH "BL1 CC3XX Crypto driver path")
 
 set_target_properties(bl1_loader
     PROPERTIES
