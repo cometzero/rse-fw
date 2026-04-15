@@ -46,10 +46,6 @@
 #include "cc3xx_opaque_keys.h"
 #endif
 
-#ifndef FATAL_ERR
-#define FATAL_ERR(x)
-#endif /* FATAL_ERR */
-
 /* In order to avoid the classic macro-token-pasting vs renamed API clash. */
 #define _INTERNAL_NAME(name) __internal_##name
 #define INTERNAL_NAME(name)  _INTERNAL_NAME(name)
@@ -453,9 +449,6 @@ EXTERNAL_PSA_API(psa_hash_compute,
                                              hash,
                                              hash_size,
                                              hash_length);
-    if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
-    }
 
     FIH_RET(status);
 }
@@ -475,9 +468,6 @@ EXTERNAL_PSA_API(psa_hash_abort,
 
     status = psa_driver_wrapper_hash_abort(operation);
     operation->id = 0;
-    if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
-    }
 
     FIH_RET(status);
 }
@@ -499,9 +489,6 @@ EXTERNAL_PSA_API(psa_hash_setup,
     memset(&operation->ctx, 0, sizeof(operation->ctx));
 
     status = psa_driver_wrapper_hash_setup(operation, alg);
-    if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
-    }
 
     FIH_RET(status);
 }
@@ -525,9 +512,6 @@ EXTERNAL_PSA_API(psa_hash_update,
     assert(input != NULL);
 
     status = psa_driver_wrapper_hash_update(operation, input, input_length);
-    if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
-    }
 
     FIH_RET(status);
 }
@@ -547,9 +531,6 @@ EXTERNAL_PSA_API(psa_hash_finish,
 
     status = psa_driver_wrapper_hash_finish(operation, hash, hash_size, hash_length);
     (void)psa_hash_abort(operation);
-    if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
-    }
 
     FIH_RET(status);
 }
@@ -571,7 +552,6 @@ EXTERNAL_PSA_API(psa_hash_verify,
                              sizeof(hash_produced),
                              &hash_produced_length);
     if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
         FIH_RET(status);
     }
 
@@ -853,7 +833,6 @@ EXTERNAL_PSA_API(psa_key_derivation_input_key,
 #endif /* CC3XX_CRYPTO_OPAQUE_KEYS */
 
     if (status == PSA_ERROR_INVALID_HANDLE) {
-        FATAL_ERR(status);
         goto exit;
     }
 
@@ -1163,7 +1142,6 @@ psa_status_t psa_export_key(psa_key_id_t key,
     if (is_key_builtin(key)) {
         status = get_builtin_key(key);
         if (status != PSA_SUCCESS) {
-            FATAL_ERR(status);
             return status;
         }
     } else {
@@ -1221,7 +1199,6 @@ psa_status_t psa_verify_hash(psa_key_id_t key,
     if (is_key_builtin(key)) {
         status = get_builtin_key(key);
         if (status != PSA_SUCCESS) {
-            FATAL_ERR(status);
             return status;
         }
     } else {
@@ -1234,11 +1211,6 @@ psa_status_t psa_verify_hash(psa_key_id_t key,
                                             g_key_slot.buf, g_key_slot.len,
                                             alg, hash, hash_length,
                                             signature, signature_length);
-    if ((status != PSA_SUCCESS) &&
-        (status != PSA_ERROR_INVALID_SIGNATURE)) {
-            FATAL_ERR(status);
-    }
-
     return status;
 }
 
@@ -1269,11 +1241,6 @@ out:
     mbedtls_lms_public_free(&ctx);
 
     status = mbedtls_to_psa_error(rc);
-    if ((status != PSA_SUCCESS) &&
-        (status != PSA_ERROR_INVALID_SIGNATURE)) {
-            FATAL_ERR(status);
-    }
-
     return status;
 }
 #endif /* PSA_WANT_ALG_LMS */
@@ -1304,7 +1271,6 @@ psa_status_t psa_verify_message(psa_key_id_t key,
     status = psa_driver_wrapper_hash_compute(hash_alg, message, message_length,
                                              hash, sizeof(hash), &hash_length);
     if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
         return status;
     }
 
@@ -1360,20 +1326,17 @@ EXTERNAL_PSA_API(psa_generate_random,
                                              output, output_size,
                                              &output_length);
     if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
         FIH_RET(status);
     }
     /* Breaking up a request into smaller chunks is currently not supported
      * for the external RNG interface.
      */
     if (output_length != output_size) {
-        FATAL_ERR(PSA_ERROR_INSUFFICIENT_ENTROPY);
         FIH_RET(PSA_ERROR_INSUFFICIENT_ENTROPY);
     }
 
     FIH_RET(PSA_SUCCESS);
 #else /* MBEDTLS_PSA_CRYPTO_EXTERNAL_RNG */
-    FATAL_ERR(PSA_ERROR_NOT_SUPPORTED);
     FIH_RET(PSA_ERROR_NOT_SUPPORTED);
 #endif /* MBEDTLS_PSA_CRYPTO_EXTERNAL_RNG */
 }
@@ -1395,15 +1358,9 @@ psa_status_t psa_verify_hash_builtin(
                                         key_buffer, key_buffer_size,
                                         alg, hash, hash_length,
                                         signature, signature_length);
-            if ((status != PSA_SUCCESS) &&
-                (status != PSA_ERROR_INVALID_SIGNATURE)) {
-                    FATAL_ERR(status);
-            }
-
             return status;
 #endif /* defined(MBEDTLS_PSA_BUILTIN_ALG_RSA_PSS) */
         } else {
-            FATAL_ERR(PSA_ERROR_INVALID_ARGUMENT);
             return PSA_ERROR_INVALID_ARGUMENT;
         }
     }
@@ -1417,17 +1374,11 @@ psa_status_t psa_verify_hash_builtin(
                                         key_buffer, key_buffer_size,
                                         alg, hash, hash_length,
                                         signature, signature_length);
-            if ((status != PSA_SUCCESS) &&
-                (status != PSA_ERROR_INVALID_SIGNATURE)) {
-                    FATAL_ERR(status);
-            }
-
             return status;
 #endif /* defined(MBEDTLS_PSA_BUILTIN_ALG_ECDSA) ||
         * defined(MBEDTLS_PSA_BUILTIN_ALG_DETERMINISTIC_ECDSA)
         */
         } else {
-            FATAL_ERR(PSA_ERROR_INVALID_ARGUMENT);
             return PSA_ERROR_INVALID_ARGUMENT;
         }
     }
@@ -1439,8 +1390,6 @@ psa_status_t psa_verify_hash_builtin(
     (void) hash_length;
     (void) signature;
     (void) signature_length;
-
-    FATAL_ERR(PSA_ERROR_NOT_SUPPORTED);
     return PSA_ERROR_NOT_SUPPORTED;
 }
 
@@ -1524,7 +1473,6 @@ static psa_status_t psa_cipher_setup(psa_cipher_operation_t *operation,
     }
 
     if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
         psa_cipher_abort(operation);
     }
 
@@ -1552,7 +1500,6 @@ EXTERNAL_PSA_API(psa_cipher_update,
     if (status != PSA_SUCCESS) {
         *output_length = 0;
         (void)psa_cipher_abort(operation);
-        FATAL_ERR(status);
         FIH_RET(status);
     }
 
@@ -1615,7 +1562,6 @@ EXTERNAL_PSA_API(psa_cipher_decrypt,
     FIH_RET(PSA_SUCCESS);
 
 error_exit:
-    FATAL_ERR(status);
     *output_length = 0;
     FIH_RET(status);
 }
@@ -1637,7 +1583,6 @@ EXTERNAL_PSA_API(psa_cipher_set_iv,
                                               iv_length);
     if (status != PSA_SUCCESS) {
         (void)psa_cipher_abort(operation);
-        FATAL_ERR(status);
         FIH_RET(status);
     }
 
@@ -1664,13 +1609,11 @@ EXTERNAL_PSA_API(psa_cipher_finish,
     if (status != PSA_SUCCESS) {
         *output_length = 0;
         (void)psa_cipher_abort(operation);
-        FATAL_ERR(status);
         FIH_RET(status);
     }
 
     status = psa_cipher_abort(operation);
     if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
         FIH_RET(status);
     }
 
@@ -1710,7 +1653,6 @@ psa_status_t psa_unwrap_key(const psa_key_attributes_t *attributes,
     if (is_key_builtin(wrapping_key)) {
         status = get_symmetric_builtin_key(wrapping_key, alg);
         if (status != PSA_SUCCESS) {
-            FATAL_ERR(status);
             return status;
         }
     } else {
@@ -1721,13 +1663,11 @@ psa_status_t psa_unwrap_key(const psa_key_attributes_t *attributes,
         wrapping_key, MBEDTLS_KW_MODE_KW, data, data_length,
         g_symkey_data, sizeof(g_symkey_data), &output_length);
     if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
         return status;
     }
 
     status = psa_import_key(attributes, g_symkey_data, output_length, key);
     if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
         return status;
     }
 
@@ -1763,13 +1703,11 @@ EXTERNAL_PSA_API(psa_aead_encrypt_setup,
                                                    key_buffer_size,
                                                    alg);
     if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
         FIH_RET(status);
     }
 
     FIH_RET(PSA_SUCCESS);
 #else
-    FATAL_ERR(PSA_ERROR_NOT_SUPPORTED);
     FIH_RET(PSA_ERROR_NOT_SUPPORTED);
 #endif /* CC3XX_CRYPTO_OPAQUE_KEYS */
 }
@@ -1802,13 +1740,11 @@ EXTERNAL_PSA_API(psa_aead_decrypt_setup,
                                                    key_buffer_size,
                                                    alg);
     if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
         FIH_RET(status);
     }
 
     FIH_RET(PSA_SUCCESS);
 #else
-    FATAL_ERR(PSA_ERROR_NOT_SUPPORTED);
     FIH_RET(PSA_ERROR_NOT_SUPPORTED);
 #endif /* CC3XX_CRYPTO_OPAQUE_KEYS */
 }
@@ -1829,7 +1765,6 @@ EXTERNAL_PSA_API(psa_aead_set_nonce,
                                                nonce,
                                                nonce_length);
     if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
         FIH_RET(status);
     }
 
@@ -1850,7 +1785,6 @@ EXTERNAL_PSA_API(psa_aead_set_lengths,
                                                  ad_length,
                                                  plaintext_length);
     if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
         FIH_RET(status);
     }
 
@@ -1872,7 +1806,6 @@ EXTERNAL_PSA_API(psa_aead_update_ad,
                                                input,
                                                input_length);
     if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
         FIH_RET(status);
     }
 
@@ -1899,7 +1832,6 @@ EXTERNAL_PSA_API(psa_aead_update,
                                             output_size,
                                             output_length);
     if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
         FIH_RET(status);
     }
 
@@ -1929,7 +1861,6 @@ EXTERNAL_PSA_API(psa_aead_finish,
                                             tag_size,
                                             tag_length);
     if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
         FIH_RET(status);
     }
 
@@ -1957,11 +1888,6 @@ EXTERNAL_PSA_API(psa_aead_verify,
                                             plaintext_length,
                                             tag,
                                             tag_length);
-    if ((status != PSA_SUCCESS) &&
-        (status != PSA_ERROR_INVALID_SIGNATURE)) {
-            FATAL_ERR(status);
-    }
-
     FIH_RET(status);
 }
 
@@ -1976,7 +1902,6 @@ EXTERNAL_PSA_API(psa_aead_abort,
 
     status = psa_driver_wrapper_aead_abort(operation);
     if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
         FIH_RET(status);
     }
 
@@ -2010,13 +1935,11 @@ EXTERNAL_PSA_API(psa_aead_encrypt,
     if (g_key_slot.is_valid && (g_key_slot.key_id == key)) {
         status = psa_get_key_attributes(key, &attributes);
         if (status != PSA_SUCCESS) {
-            FATAL_ERR(status);
             FIH_RET(status);
         }
         key_buffer      = g_key_slot.buf;
         key_buffer_size = g_key_slot.len;
     } else {
-        FATAL_ERR(PSA_ERROR_INVALID_HANDLE);
         FIH_RET(PSA_ERROR_INVALID_HANDLE);
     }
 
@@ -2027,10 +1950,6 @@ EXTERNAL_PSA_API(psa_aead_encrypt,
                                              additional_data, additional_data_length,
                                              plaintext, plaintext_length,
                                              ciphertext, ciphertext_size, ciphertext_length);
-    if (status != PSA_SUCCESS) {
-        FATAL_ERR(status);
-    }
-
     FIH_RET(status);
 }
 
@@ -2062,13 +1981,11 @@ EXTERNAL_PSA_API(psa_aead_decrypt,
     if (g_key_slot.is_valid && (g_key_slot.key_id == key)) {
         status = psa_get_key_attributes(key, &attributes);
         if (status != PSA_SUCCESS) {
-            FATAL_ERR(status);
             FIH_RET(status);
         }
         key_buffer      = g_key_slot.buf;
         key_buffer_size = g_key_slot.len;
     } else {
-        FATAL_ERR(PSA_ERROR_INVALID_HANDLE);
         FIH_RET(PSA_ERROR_INVALID_HANDLE);
     }
 
@@ -2079,11 +1996,6 @@ EXTERNAL_PSA_API(psa_aead_decrypt,
                                              additional_data, additional_data_length,
                                              ciphertext, ciphertext_length,
                                              plaintext, plaintext_size, plaintext_length);
-    if ((status != PSA_SUCCESS) &&
-        (status != PSA_ERROR_INVALID_SIGNATURE)) {
-        FATAL_ERR(status);
-    }
-
     FIH_RET(status);
 }
 /*!@}*/
