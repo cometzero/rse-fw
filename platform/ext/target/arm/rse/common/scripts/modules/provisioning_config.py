@@ -411,7 +411,9 @@ class Provisioning_config:
     def set_routing_tables(self,
                            idx : int,
                            routing_tables : Routing_tables):
-        self.non_secret_dm_layout.dm.routing_tables.set_value_from_bytes(routing_tables.get_rse_routing_table_bytes(idx))
+        self.non_secret_cm_layout.cm.routing_tables.set_value_from_bytes(
+            routing_tables.get_rse_routing_table_bytes(idx)
+        )
 
 script_description = """
 This script takes an instance of rse_provisioning_layout.h, rse_rotpk_policy.h,

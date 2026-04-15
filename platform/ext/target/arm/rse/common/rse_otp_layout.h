@@ -149,6 +149,10 @@ __PACKED_STRUCT rse_otp_cm_area_t {
     struct rse_otp_subplatform_cm_area_t subplatform;
 #endif
 
+#ifdef RSE_OTP_HAS_ROUTING_TABLES
+    struct rse_single_node_routing_tables_t routing_tables;
+#endif
+
 #ifdef RSE_OTP_HAS_CC_TRNG_CONFIG
     struct rse_otp_cc_trng_config_t cc_trng_config;
 #endif
@@ -194,10 +198,6 @@ __PACKED_STRUCT rse_otp_dm_area_t {
     uint32_t zero_count;
     uint32_t provisioning_blob_version;
     uint32_t dm_policies;
-
-#ifdef RSE_OTP_HAS_ROUTING_TABLES
-    struct rse_single_node_routing_tables_t routing_tables;
-#endif
 
     __PACKED_STRUCT rse_otp_dm_secret_keys_area_t secret_keys;
 

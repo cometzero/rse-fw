@@ -143,7 +143,7 @@ struct otp_mapping_t{
     [PLAT_OTP_ID_RSE_ID] = USER_AREA_MAPPING(cm, rse_id),
 #endif
 #ifdef RSE_OTP_HAS_ROUTING_TABLES
-    [PLAT_OTP_ID_RSE_TO_RSE_ROUTING_TABLE] = USER_AREA_MAPPING(dm, routing_tables.routing_table),
+    [PLAT_OTP_ID_RSE_TO_RSE_ROUTING_TABLE] = USER_AREA_MAPPING(cm, routing_tables.routing_table),
 #endif
 };
 
