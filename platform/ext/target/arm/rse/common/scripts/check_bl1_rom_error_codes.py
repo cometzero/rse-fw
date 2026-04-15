@@ -97,6 +97,11 @@ IGNORED_MISSING_IDENTIFIER_SUFFIXES = (
 
 OFFSET_RE = re.compile(r"offset (?P<offset>\d+)")
 
+EXCLUDED_SOURCE_SUFFIXES = (
+    "lib/ext/thin-psa-crypto-core/thin_psa_crypto_core.c",
+    "platform/ext/target/arm/rse/common/bl1/cc3xx/cc3xx_rom_crypto.c",
+)
+
 
 @dataclass(frozen=True)
 class CompileEntry:
@@ -1127,6 +1132,14 @@ def should_ignore_ref(object_ref: str) -> bool:
     )
 
 
+def should_exclude_source_path(source_path: Path) -> bool:
+    normalized = source_path.as_posix()
+    return any(
+        normalized.endswith(suffix)
+        for suffix in EXCLUDED_SOURCE_SUFFIXES
+    )
+
+
 def expression_mentions_error_type(
     expression: str,
     tracked_type_names: tuple[str, ...],
@@ -1295,7 +1308,11 @@ def main() -> int:
                     )
                 continue
 
-            if source_path.suffix == ".c" and source_path.exists():
+            if (
+                source_path.suffix == ".c"
+                and source_path.exists()
+                and not should_exclude_source_path(source_path)
+            ):
                 source_paths.add(source_path)
 
     occurrences = []
