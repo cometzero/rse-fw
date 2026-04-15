@@ -26,6 +26,7 @@
 #include "cc3xx_rng.h"
 #include "cmsis.h"
 #include "dpa_hardened_word_copy.h"
+#include "fatal_error.h"
 #include "sfcp.h"
 #include "rse_get_rse_id.h"
 #include "psa/crypto.h"
