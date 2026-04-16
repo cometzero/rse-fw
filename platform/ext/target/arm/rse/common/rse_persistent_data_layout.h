@@ -49,25 +49,37 @@ struct rse_persistent_data {
          * provisioning mode.
          */
         uint32_t soc_uid_generation_request_cookie;
-        // FIXME: rse_provisioning_reply_t might not get resolved in BL2/runtime
+        /*
+         * FIXME: rse_provisioning_reply_t might not get resolved in
+         * BL2/runtime.
+         */
         /* This stores ~200B of COD reply in SRAM instead of wasting BL1 DATA
          * region
          */
         struct {
-            __ALIGNED(4) struct rse_provisioning_reply_t cod_reply; /*!< Stored COD reply in SRAM */
-            bool cod_reply_is_valid;                   /*!< Whether COD reply is valid */
+            __ALIGNED(4)
+            struct rse_provisioning_reply_t cod_reply;
+            /*!< Stored COD reply in SRAM */
+            bool cod_reply_is_valid; /*!< Whether COD reply is valid */
         };
     } bl1_data;
 
 #ifdef RSE_SUBPLATFORM_PAL_PERSISTENT_DATA
-    /* Subplatform-defined data structure for communication between boot stages and runtime software */
+    /*
+     * Subplatform-defined data structure for communication between boot stages
+     * and runtime software.
+     */
     struct rse_subplatform_persistent_data subplatform_data;
 #endif /* RSE_SUBPLATFORM_PAL_PERSISTENT_DATA */
 
     /* Data shared between bootloaders and runtime */
     struct rse_persistent_shared_data {
-        uint32_t shared_boot_measurement[SHARED_BOOT_MEASUREMENT_SIZE / sizeof(uint32_t)];
-        uint32_t runtime_to_boot_data[RUNTIME_SERVICE_TO_BOOT_SHARED_REGION_SIZE / sizeof(uint32_t)];
+        uint32_t
+            shared_boot_measurement[SHARED_BOOT_MEASUREMENT_SIZE /
+                                    sizeof(uint32_t)];
+        uint32_t
+            runtime_to_boot_data[RUNTIME_SERVICE_TO_BOOT_SHARED_REGION_SIZE /
+                                 sizeof(uint32_t)];
     } shared_data;
 
 #ifndef RSE_PERSISTENT_DATA_FLAG_REG_ADDR
