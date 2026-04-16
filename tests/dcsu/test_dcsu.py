@@ -294,7 +294,7 @@ def test_file_with_checksum(test_state: TestState):
     with tempfile.NamedTemporaryFile() as tmp_file:
         tmp_file.write(random_bytes)
         tmp_file.flush()
-        status = dcsu_protocol.import_data(data=random_bytes, offset=0x0, checksum=True)
+        status = dcsu_protocol.import_data(data_file=tmp_file.name, offset=0x0, checksum=True)
         _expect_status(
             status,
             dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,

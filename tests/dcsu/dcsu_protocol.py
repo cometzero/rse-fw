@@ -53,6 +53,16 @@ def _normalize_data(data: bytes) -> bytes:
     return data_bytes
 
 
+def _read_import_data(data: bytes | None = None, data_file: str | None = None) -> bytes:
+    assert (data is None) != (data_file is None), "Exactly one of data or data_file must be set"
+
+    if data_file is not None:
+        with open(data_file, "rb") as f:
+            return _normalize_data(f.read())
+
+    return _normalize_data(data)
+
+
 class dcsu_tx_command(Enum):
     DCSU_TX_COMMAND_GENERATE_SOC_UNIQUE_ID = 0x1
     DCSU_TX_COMMAND_WRITE_SOC_FAMILY_ID = 0x2
@@ -317,10 +327,11 @@ def read_soc_cfg_data(offset: int, size: int, byte_order: str = "little"):
     return res, None
 
 
-def import_data(data: bytes, offset: int = 0,
-                byte_order: str = "little", checksum: bool = False):
+def import_data(data: bytes | None = None, offset: int = 0,
+                byte_order: str = "little", checksum: bool = False,
+                data_file: str | None = None):
     probe = _get_probe()
-    data_bytes = _normalize_data(data)
+    data_bytes = _read_import_data(data=data, data_file=data_file)
     data_chunks = _chunk_bytes(data_bytes, 16)
     command = (
         dcsu_tx_command.DCSU_TX_COMMAND_IMPORT_DATA_CHECKSUM
@@ -568,10 +579,14 @@ def _make_command_match():
             lambda args: read_soc_cfg_data(offset=args.offset, size=args.size,
                                            byte_order=args.byte_order),
         dcsu_tx_command.DCSU_TX_COMMAND_IMPORT_DATA_NO_CHECKSUM.name:
-            lambda args: import_data(data=args.data, offset=args.offset,
+            lambda args: import_data(data=args.data,
+                                     data_file=getattr(args, "data_file", None),
+                                     offset=args.offset,
                                      byte_order=args.byte_order, checksum=False),
         dcsu_tx_command.DCSU_TX_COMMAND_IMPORT_DATA_CHECKSUM.name:
-            lambda args: import_data(data=args.data, offset=args.offset,
+            lambda args: import_data(data=args.data,
+                                     data_file=getattr(args, "data_file", None),
+                                     offset=args.offset,
                                      byte_order=args.byte_order, checksum=True),
         dcsu_tx_command.DCSU_TX_COMMAND_COMPLETE_IMPORT_DATA.name:
             lambda args: complete_import(),
