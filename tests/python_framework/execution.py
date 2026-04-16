@@ -178,6 +178,9 @@ def start_execution(state: BeforeState,
 
     probe = get_probe()
     if probe:
+        # Probe-driven tests control target execution themselves, so the run
+        # wrapper must keep the model alive until the framework tears it down.
+        env["PROBE_RUN"] = "1"
         env |= probe.get_env(start_paused, probe_args)
 
     process = subprocess.Popen(

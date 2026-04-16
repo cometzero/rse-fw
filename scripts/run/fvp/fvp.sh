@@ -446,9 +446,13 @@ cleanup() {
 
 trap cleanup EXIT
 
-if test -n "${TRACE:-}"
+if test -n "${TRACE:-}" || test -n "${IRIS:-}" || test -n "${IRIS_PORT:-}" || test -n "${IRIS_START_PAUSED:-}"
 then
-    set_default IRIS_START_PAUSED 1
+    if test -n "${TRACE:-}"
+    then
+        set_default IRIS_START_PAUSED 1
+    fi
+
     if test -z "${IRIS_PORT:-}"
     then
         IRIS_PORT=$(get_unused_port)
@@ -497,7 +501,10 @@ then
     fi
 fi
 
-if test -z "${INTERACTIVE_COMPANION_SCRIPT}"
+if test -n "${PROBE_RUN:-}"
+then
+    wait "${FVP_PGRP}"
+elif test -z "${INTERACTIVE_COMPANION_SCRIPT}"
 then
     wait_until_end "${UART_LOG_DIR}"
 fi
