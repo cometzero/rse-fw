@@ -139,6 +139,7 @@ set(TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES     ON         CACHE STRING    "Whether t
 set(RSE_DMA_ICS_CONFIG_PATH             ${CMAKE_CURRENT_LIST_DIR}/bl1/scripts/dma_config.yaml CACHE FILEPATH "Path to DMA ICS config")
 set(RSE_ENABLE_ROM_SELF_TESTS           OFF        CACHE BOOL "Whether the ROM will run the self tests early during boot")
 set(RSE_ENABLE_ECDSA_SELF_TEST          ON         CACHE BOOL "Whether the ECDSA self test is enabled when RSE_ENABLE_ROM_SELF_TESTS is set")
+set(RSE_ENABLE_MLDSA_SELF_TEST          ON         CACHE BOOL "Whether the MLDSA self test is enabled when RSE_ENABLE_ROM_SELF_TESTS is set")
 set(RSE_ENABLE_KDF_CMAC_SELF_TEST       ON         CACHE BOOL "Whether the AES-CMAC KDF self test is enabled when RSE_ENABLE_ROM_SELF_TESTS is set")
 set(RSE_ENABLE_CHIP_OUTPUT_DATA         OFF        CACHE BOOL "Whether the Chip Output Data (COD) is produced during CM provisioning")
 set(RSE_HAS_SE_DEV_SOFT_LCS             OFF        CACHE BOOL "Whether RSE has support for software defined SE-DEV LCS")
