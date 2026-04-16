@@ -438,6 +438,7 @@ class C_variable:
         c_type = c_type.replace("volatile", "")
         c_type = c_type.replace("const", "")
         c_type = c_type.replace("static", "")
+        c_type = c_type.replace("_Bool", "bool")
 
         if "[" in c_type:
             return C_array.from_cl_cursor(cursor, name)
@@ -634,7 +635,8 @@ class C_struct:
         return _c_struct_or_union_str(self, "struct")
 
 def _parse_field_dec(cursor):
-    return list(cursor.get_children())[0], cursor.spelling
+    children = [child for child in cursor.get_children() if not child.kind.is_attribute()]
+    return children[0], cursor.spelling
 
 def _parse_type_ref(cursor, name):
     return cursor.get_definition(), name
@@ -650,10 +652,15 @@ def _c_from_cl_cursor(cursor, name = ""):
         return C_variable.from_cl_cursor(cursor, name)
 
     elif cursor.kind == cl.CursorKind.FIELD_DECL:
+        children = [child for child in cursor.get_children() if not child.kind.is_attribute()]
+
+        if not children:
+            return C_variable.from_cl_cursor(cursor, cursor.spelling)
+
         if cursor.type.kind == cl.TypeKind.CONSTANTARRAY:
             return C_variable.from_cl_cursor(cursor, cursor.spelling)
 
-        return _c_from_cl_cursor(*_parse_field_dec(cursor))
+        return _c_from_cl_cursor(children[0], cursor.spelling)
 
     elif cursor.kind == cl.CursorKind.TYPE_REF:
         return _c_from_cl_cursor(*_parse_type_ref(cursor, name))
