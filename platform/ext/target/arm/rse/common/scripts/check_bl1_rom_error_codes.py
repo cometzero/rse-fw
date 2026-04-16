@@ -27,6 +27,8 @@ The deterministic checks implemented here are:
   generated valid error-code type,
 - a direct return of a CSV error code must have a matching
   FATAL_ERR()/NONFATAL_ERR() earlier in the same lexical block.
+- a PSA Crypto API consumer must emit a valid FATAL_ERR()/NONFATAL_ERR() in
+  the same failure branch that handles a checked PSA failure.
 
 Anything that looks ROM-facing but cannot be classified confidently is reported
 as unresolved rather than guessed.
@@ -48,6 +50,7 @@ IDENTIFIER_RE = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*\b")
 MAP_ARCHIVE_RE = re.compile(r"\S+\.a\([^()]+\.o\)")
 MAP_OBJECT_RE = re.compile(r"\S+\.o\b")
 MACRO_RE = re.compile(r"\b(FATAL_ERR|NONFATAL_ERR)\s*\(")
+IF_RE = re.compile(r"\bif\s*\(")
 RETURN_RE = re.compile(r"\breturn\b")
 CAST_PREFIX_RE = re.compile(
     r"^\(\s*(?:enum\s+)?[A-Za-z_][A-Za-z0-9_\s\*]*\)\s*")
@@ -97,9 +100,24 @@ IGNORED_MISSING_IDENTIFIER_SUFFIXES = (
 
 OFFSET_RE = re.compile(r"offset (?P<offset>\d+)")
 
+"""
+  The following does not match:
+  - bare calls with no assignment
+  - wrappers/macros around PSA calls e.g FIH
+  - more complex forms like foo = bar(psa_hash_compute(...))
+"""
+PSA_STATUS_ASSIGN_RE = re.compile(
+    r"(?P<lhs>\b[A-Za-z_][A-Za-z0-9_]*\b)\s*=\s*"
+    r"(?P<api>(?:psa_[a-z0-9_]+|bl1_psa_[a-z0-9_]+))\s*\(",
+)
+
 EXCLUDED_SOURCE_SUFFIXES = (
     "lib/ext/thin-psa-crypto-core/thin_psa_crypto_core.c",
     "platform/ext/target/arm/rse/common/bl1/cc3xx/cc3xx_rom_crypto.c",
+)
+EXCLUDED_PSA_FAILURE_CHECK_PATH_PREFIXES = (
+    "lib/ext/tf-psa-crypto",
+    "platform/ext/target/arm/drivers/cc3xx/",
 )
 
 
@@ -138,6 +156,20 @@ class FunctionContext:
     tracked_function: bool
     tracked_names: frozenset[str]
     tracked_log_names: frozenset[str]
+
+
+@dataclass(frozen=True)
+class PsaFailureCheck:
+    """One checked PSA failure branch tied to a specific API call."""
+    source_path: Path
+    line: int
+    offset: int
+    api_name: str
+    status_name: str
+    condition: str
+    function_name: str | None
+    block_start: int
+    block_end: int
 
 
 @dataclass(frozen=True)
@@ -1041,6 +1073,122 @@ def extract_occurrences(
     return occurrences
 
 
+def condition_checks_psa_failure(
+    condition: str,
+    status_name: str,
+) -> bool:
+    escaped_name = re.escape(status_name)
+    return bool(
+        re.search(rf"\b{escaped_name}\b\s*!=\s*PSA_SUCCESS\b", condition)
+        or re.search(rf"\bPSA_SUCCESS\b\s*!=\s*\b{escaped_name}\b", condition)
+    )
+
+
+def extract_psa_failure_checks(
+    source_path: Path,
+    tracked_type_names: tuple[str, ...],
+) -> list[PsaFailureCheck]:
+    """
+    Find immediate checked PSA failure branches.
+
+    The intent is conservative: only match the common caller pattern
+    `status = psa_foo(...); if (status != PSA_SUCCESS) { ... }`
+    (or the BL1 PSA wrapper equivalent) when the `if` immediately follows the
+    call statement apart from whitespace/comments.
+    """
+    original = source_path.read_text(encoding="utf-8", errors="replace")
+    sanitized = sanitize_source(original)
+    line_starts = build_line_starts(original)
+    try:
+        contexts = parse_function_contexts(sanitized, tracked_type_names)
+    except ValueError as err:
+        raise build_source_parse_error(
+            source_path,
+            original,
+            line_starts,
+            extract_offset(str(err), 0),
+            f"Could not parse function structure ({err})",
+        ) from err
+
+    checks = []
+    for match in PSA_STATUS_ASSIGN_RE.finditer(sanitized):
+        context = find_function_context(contexts, match.start())
+        open_index = match.end() - 1
+        try:
+            close_index = find_matching_paren(sanitized, open_index)
+            statement_end = find_statement_end(sanitized, close_index + 1)
+        except ValueError as err:
+            raise build_source_parse_error(
+                source_path,
+                original,
+                line_starts,
+                match.start(),
+                f"Could not parse PSA call statement ({err})",
+            ) from err
+
+        index = statement_end + 1
+        while index < len(sanitized) and sanitized[index].isspace():
+            index += 1
+
+        if_match = IF_RE.match(sanitized, index)
+        if if_match is None:
+            continue
+
+        condition_open = if_match.end() - 1
+        try:
+            condition_close = find_matching_paren(sanitized, condition_open)
+        except ValueError as err:
+            raise build_source_parse_error(
+                source_path,
+                original,
+                line_starts,
+                if_match.start(),
+                f"Could not parse PSA failure condition ({err})",
+            ) from err
+
+        condition = original[condition_open + 1:condition_close].strip()
+        status_name = match.group("lhs")
+        if not condition_checks_psa_failure(condition, status_name):
+            continue
+
+        body_start = condition_close + 1
+        while body_start < len(sanitized) and sanitized[body_start].isspace():
+            body_start += 1
+
+        if body_start >= len(sanitized):
+            continue
+
+        try:
+            if sanitized[body_start] == "{":
+                body_end = find_matching_brace(sanitized, body_start) + 1
+            else:
+                body_end = find_statement_end(sanitized, body_start) + 1
+        except ValueError as err:
+            raise build_source_parse_error(
+                source_path,
+                original,
+                line_starts,
+                body_start,
+                f"Could not parse PSA failure handler ({err})",
+            ) from err
+
+        checks.append(
+            PsaFailureCheck(
+                source_path=source_path,
+                line=offset_to_line(line_starts, if_match.start()),
+                offset=if_match.start(),
+                api_name=match.group("api"),
+                status_name=status_name,
+                condition=condition,
+                function_name=context.name if context else None,
+                block_start=body_start,
+                block_end=body_end,
+            )
+        )
+
+    return checks
+
+
 def strip_outer_parentheses(expression: str) -> str:
     expr = expression.strip()
     while expr.startswith("(") and expr.endswith(")"):
@@ -1140,6 +1288,22 @@ def should_exclude_source_path(source_path: Path) -> bool:
     )
 
 
+def should_exclude_psa_failure_check_path(
+    source_path: Path,
+    repo_root: Path,
+) -> bool:
+    try:
+        relative_path = source_path.resolve().relative_to(repo_root)
+    except ValueError:
+        return False
+
+    normalized = relative_path.as_posix()
+    return any(
+        normalized.startswith(prefix)
+        for prefix in EXCLUDED_PSA_FAILURE_CHECK_PATH_PREFIXES
+    )
+
+
 def expression_mentions_error_type(
     expression: str,
     tracked_type_names: tuple[str, ...],
@@ -1210,6 +1374,19 @@ def has_matching_log_before_return(
     )
 
 
+def has_valid_log_in_psa_failure_block(
+    check: PsaFailureCheck,
+    acceptable_log_occurrences: dict[
+        tuple[Path, str | None], list[Occurrence]
+    ],
+) -> bool:
+    key = (check.source_path, check.function_name)
+    return any(
+        check.block_start <= occurrence.offset < check.block_end
+        for occurrence in acceptable_log_occurrences.get(key, [])
+    )
+
+
 def is_relevant_occurrence(
     occurrence: Occurrence,
     expression: str,
@@ -1254,6 +1431,17 @@ def report_occurrence(prefix: str, occurrence: Occurrence) -> str:
             f"{occurrence.macro}({occurrence.expression})"
         )
     return f"{prefix}{location}: return {occurrence.expression};"
+
+
+def report_psa_failure_check(
+    prefix: str,
+    check: PsaFailureCheck,
+) -> str:
+    location = f"{check.source_path}:{check.line}"
+    return (
+        f"{prefix}{location}: "
+        f"{check.api_name}() failure branch `{check.condition}`"
+    )
 
 
 def main() -> int:
@@ -1316,20 +1504,28 @@ def main() -> int:
                 source_paths.add(source_path)
 
     occurrences = []
+    psa_failure_checks = []
     for source_path in sorted(source_paths):
         occurrences.extend(
             extract_occurrences(
                 source_path,
                 tracked_type_names))
+        if not should_exclude_psa_failure_check_path(source_path, repo_root):
+            psa_failure_checks.extend(
+                extract_psa_failure_checks(
+                    source_path,
+                    tracked_type_names))
 
     # Deterministic failures are separated from unresolved results so the build
     # can fail only on violations we can justify confidently.
     missing_code_occurrences: list[tuple[Occurrence, str]] = []
     invalid_macro_occurrences: list[Occurrence] = []
     missing_log_for_return_occurrences: list[tuple[Occurrence, str]] = []
+    missing_log_for_psa_failures: list[PsaFailureCheck] = []
     unresolved_occurrences: list[Occurrence] = []
     used_codes = defaultdict(list)
     logged_code_occurrences = defaultdict(lambda: defaultdict(list))
+    acceptable_log_occurrences = defaultdict(list)
 
     classified_occurrences = []
     for occurrence in occurrences:
@@ -1344,6 +1540,19 @@ def main() -> int:
 
         if occurrence.kind != "log":
             continue
+
+        if (
+            not unknown_prefixed
+            and not is_invalid_macro_usage(
+                occurrence,
+                referenced_codes,
+                unknown_prefixed,
+                direct_identifier,
+            )
+        ):
+            acceptable_log_occurrences[
+                (occurrence.source_path, occurrence.function_name)
+            ].append(occurrence)
 
         if direct_identifier and direct_identifier in error_codes:
             logged_code_occurrences[
@@ -1423,6 +1632,13 @@ def main() -> int:
 
         unresolved_occurrences.append(occurrence)
 
+    for check in psa_failure_checks:
+        if not has_valid_log_in_psa_failure_block(
+            check,
+            acceptable_log_occurrences,
+        ):
+            missing_log_for_psa_failures.append(check)
+
     duplicate_value_groups = []
     codes_by_value = defaultdict(set)
     for code_name in used_codes:
@@ -1439,6 +1655,7 @@ def main() -> int:
         missing_code_occurrences
         or invalid_macro_occurrences
         or missing_log_for_return_occurrences
+        or missing_log_for_psa_failures
         or duplicate_value_groups
     )
     has_unresolved_failures = args.fail_on_unresolved and bool(
@@ -1511,6 +1728,23 @@ def main() -> int:
             for occurrence in missing_log_by_code[code_name]:
                 print(report_occurrence("    ", occurrence))
 
+    if missing_log_for_psa_failures:
+        print(
+            "\nPSA Crypto failure branches without a matching "
+            "FATAL_ERR()/NONFATAL_ERR() in the same failure block:"
+        )
+        missing_psa_by_api = defaultdict(list)
+        for check in missing_log_for_psa_failures:
+            missing_psa_by_api[check.api_name].append(check)
+
+        for api_name in sorted(missing_psa_by_api):
+            print(
+                f"  {api_name}: {len(missing_psa_by_api[api_name])} "
+                "use(s)"
+            )
+            for check in missing_psa_by_api[api_name]:
+                print(report_psa_failure_check("    ", check))
+
     if unresolved_occurrences and args.verbose:
         label = "Unresolved log/return expressions"
         if args.fail_on_unresolved:
@@ -1562,6 +1796,7 @@ def main() -> int:
         + len(missing_code_occurrences)
         + len(invalid_macro_occurrences)
         + len(missing_log_for_return_occurrences)
+        + len(missing_log_for_psa_failures)
     )
     unresolved_finding_count = (
         len(unresolved_occurrences) + len(resolution_failures)
@@ -1580,6 +1815,10 @@ def main() -> int:
     print(
         "  Direct returns missing FATAL_ERR()/NONFATAL_ERR(): "
         f"{len(missing_log_for_return_occurrences)}"
+    )
+    print(
+        "  PSA failure branches missing FATAL_ERR()/NONFATAL_ERR(): "
+        f"{len(missing_log_for_psa_failures)}"
     )
     print(f"  Total findings: {deterministic_finding_count}")
     if args.verbose:
