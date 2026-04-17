@@ -186,7 +186,7 @@ fih_ret boot_plat_check_key_policy(uint8_t image_index,
                                    const int *verified_keys,
                                    uint8_t verified_cnt)
 {
-    bool cm_must, dm_must;
+    bool cm_must = false, dm_must = false;
     enum tfm_bl2_key_policy_t policy;
     enum tfm_otp_element_id_t cm_id = rse_cm_get_bl2_rotpk(image_index);
     enum tfm_otp_element_id_t dm_id = rse_dm_get_bl2_rotpk(image_index);
