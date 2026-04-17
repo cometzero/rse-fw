@@ -348,8 +348,7 @@ enum caliptra_error_t caliptra_mailbox_send_cmd(struct caliptra_dev_t *dev,
     enum caliptra_error_t err = CALIPTRA_ERROR_FATAL_ERROR;
     uint32_t checksum  = 0;
     uint32_t timeout = 0;
-    uint32_t initial_mbox_fsm_ps =
-        (p_caliptra->mailbox.status >> MBOX_FSM_PS_SHIFT) & MBOX_FSM_PS_VALUE;
+    uint32_t initial_mbox_fsm_ps = 0;
 
     if ((dev == NULL) || (datain == NULL) || (dataout == NULL) || (dataout_len == NULL)) {
         return CALIPTRA_ERROR_INVALID_ARGUMENT;
@@ -360,6 +359,8 @@ enum caliptra_error_t caliptra_mailbox_send_cmd(struct caliptra_dev_t *dev,
     if (dev->is_initialized == false) {
         return CALIPTRA_ERROR_NOT_INITIALIZED;
     }
+
+    initial_mbox_fsm_ps = (p_caliptra->mailbox.status >> MBOX_FSM_PS_SHIFT) & MBOX_FSM_PS_VALUE;
 
     if ((initial_mbox_fsm_ps != MBOX_IDLE) &&
         (initial_mbox_fsm_ps != MBOX_RDY_FOR_CMD)) {
