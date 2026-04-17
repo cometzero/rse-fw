@@ -28,18 +28,17 @@ extern uint8_t tfm_bl1_key_test_2_buf[];
 static bool bl1_key_id_to_rotpk(enum tfm_bl1_key_id_t key_id, bool *is_cm,
                                 uint32_t *rotpk_idx)
 {
-    switch (key_id) {
-    case TFM_BL1_KEY_ROTPK_0:
+    if (key_id == TFM_BL1_KEY_ROTPK_0) {
         *is_cm = true;
         *rotpk_idx = rse_cm_get_bl1_rotpk();
         return true;
 #if TFM_BL1_MAIN_SIGNER_AMOUNT == 2
-    case TFM_BL1_KEY_ROTPK_0 + 1:
+    } else if (key_id == (TFM_BL1_KEY_ROTPK_0 + 1)) {
         *is_cm = false;
         *rotpk_idx = rse_dm_get_bl1_rotpk();
         return true;
-#endif
-    default:
+#endif /* TFM_BL1_MAIN_SIGNER_AMOUNT */
+    } else {
         return false;
     }
 }
