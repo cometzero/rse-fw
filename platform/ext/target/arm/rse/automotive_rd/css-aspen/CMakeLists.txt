@@ -268,6 +268,26 @@ target_sources(platform_s
         ${PLATFORM_DIR}/ext/common/scmi/protocols/scmi_system_power.c
 )
 
+if (TFM_PLATFORM_VARIANT STREQUAL "rtl")
+    function(aspen_replace_nv_counters_source target_name)
+        get_target_property(target_sources_list ${target_name} SOURCES)
+        list(FILTER target_sources_list EXCLUDE REGEX "/nv_counters\\.c$")
+        set_property(TARGET ${target_name} PROPERTY SOURCES "${target_sources_list}")
+
+        target_sources(${target_name}
+            PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}/nv_counters_aspen_rtl.c
+        )
+    endfunction()
+
+    aspen_replace_nv_counters_source(platform_s)
+    aspen_replace_nv_counters_source(platform_bl2)
+
+    foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
+        aspen_replace_nv_counters_source(${bl1_main_target})
+    endforeach()
+endif()
+
 target_compile_definitions(platform_s
     PUBLIC
         SFCP_ATU_REGION_SIZE=${SFCP_ATU_REGION_SIZE}
