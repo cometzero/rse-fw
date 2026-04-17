@@ -325,6 +325,43 @@ def _get_restart_timeout(timeout: timedelta, current_probe) -> timedelta:
     return timeout + getattr(current_probe, "setup_time", timedelta())
 
 
+def _halt_on_assert(args, current_probe, phase: str):
+    if not getattr(args, "halt_on_assert", False):
+        return
+
+    if current_probe is None:
+        logging.warning("Cannot halt on assert during %s without a probe backend", phase)
+        return
+
+    try:
+        current_probe.halt_execution()
+    except Exception:
+        logging.exception("Failed to halt target after test assertion during %s", phase)
+        return
+
+    print(ansi_colors.red(f"  Target halted due to test failure ({phase})."))
+
+    if getattr(args, "gdb", False):
+        gdb_port = os.environ.get("GDB_PORT")
+        if gdb_port:
+            print(ansi_colors.yellow(f"  GDB server: 127.0.0.1:{gdb_port}"))
+            print(ansi_colors.yellow(f"  Inside gdb: target extended-remote 127.0.0.1:{gdb_port}"))
+        else:
+            print(ansi_colors.yellow("  GDB mode is enabled. Use the GDB port printed by scripts/gdb.sh."))
+
+    if hasattr(args, "iris_host") and hasattr(args, "iris_port"):
+        print(ansi_colors.yellow(f"  IRIS server: {args.iris_host}:{args.iris_port}"))
+        print(ansi_colors.yellow("  Attach with Arm DS or another IRIS client."))
+
+    print(ansi_colors.yellow("  Press Ctrl-C in this shell to clean up the halted run."))
+    while True:
+        try:
+            signal.pause()
+        except KeyboardInterrupt:
+            print(ansi_colors.normal("  Cleaning up halted framework run."))
+            return
+
+
 def _persistent_data_state_differs(requested_state: BeforeState, running_state: BeforeState | None) -> bool:
     if running_state is None:
         return requested_state.persistent_data_state is not None
@@ -583,6 +620,7 @@ def run_test(
             )
         except TestAssertionError as e:
             companion_result = e.result
+            _halt_on_assert(args, current_probe, "companion phase")
         except TestTimeoutError:
             companion_result = _timeout_test_result(test)
             timed_out = True
@@ -599,6 +637,7 @@ def run_test(
                 )
             except TestAssertionError as e:
                 validate_result = e.result
+                _halt_on_assert(args, current_probe, "final-state validation")
             except TestTimeoutError:
                 validate_result = _timeout_test_result(test)
                 timed_out = True
@@ -613,7 +652,11 @@ def run_test(
             result = _timeout_test_result(test)
             timed_out = True
         else:
-            result = _run_validate_final_state(test.validate_final_state, after_state, test_state)
+            try:
+                result = _run_validate_final_state(test.validate_final_state, after_state, test_state)
+            except TestAssertionError as e:
+                result = e.result
+                _halt_on_assert(args, current_probe, "final-state validation")
 
     if timed_out and execution_context is not None and current_probe is None:
         execution_helpers.terminate_execution(execution_context, AfterState)
@@ -689,6 +732,8 @@ def main(requires_probe : bool = False):
                         help="Only run the selected test case ID")
     parser.add_argument("--gdb", action="store_true",
                         help="Use scripts/gdb.sh and always show FVP output")
+    parser.add_argument("--halt_on_assert", action="store_true",
+                        help="Halt the target on test_assert() failure and keep the run alive until Ctrl-C")
     parser.add_argument("--flash_image", type=arg_type_bytes,
                         default=os.path.join(default_build_dir, "bin", "flash.bin"))
     parser.add_argument("--otp_image", type=arg_type_bytes, required=False, default=bytes(16384))
