@@ -783,12 +783,14 @@ static fih_ret bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *imag
     FIH_RET(FIH_SUCCESS);
 }
 
-#elif defined(TFM_BL1_MAIN_IMAGE_BINDING) && defined(TFM_BL1_MAIN_IMAGE_BINDING)
+#elif defined(TFM_BL1_MAIN_IMAGE_BINDING) && defined(TFM_BL1_MAIN_IMAGE_ENCRYPTION)
 /* Binding - ON,  Encryption - ON */
 
 static fih_ret copy_image_header(uint32_t image_id, struct bl1_main_image_t *image)
 {
+#ifndef TFM_BL1_MEMORY_MAPPED_FLASH
     FIH_DECLARE(fih_rc, FIH_FAILURE);
+#endif
 
 #ifdef TFM_BL1_MEMORY_MAPPED_FLASH
     struct bl1_main_image_t *image_to_copy;

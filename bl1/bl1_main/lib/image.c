@@ -171,10 +171,9 @@ fih_ret bl1_main_store_image_binding_tag(uint32_t image_id,
 {
     int rc;
     uint8_t flash_bytes[16], confirm_bytes[16];
-    uint32_t sector_start, sector_end, sector_size, offset_in_sector;
+    uint32_t sector_start, sector_size, offset_in_sector;
     ARM_DRIVER_FLASH *flash = &FLASH_DEV_NAME_BL1;
     const ARM_FLASH_INFO *flash_info = flash->GetInfo();
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
 
     if (!image || !tag) {
         FIH_RET(FIH_FAILURE);
@@ -225,7 +224,6 @@ fih_ret bl1_main_store_image_binding_tag(uint32_t image_id,
     /* Sector erase and rewrite */
     sector_size = flash_info->sector_size;
     sector_start = field_flash_off - (field_flash_off % sector_size);
-    sector_end = sector_start + sector_size;
     offset_in_sector = field_flash_off - sector_start;
     /* Read entire sector into RAM buffer */
     rc = flash->ReadData(sector_start, sector_buf, sector_size);
