@@ -46,17 +46,10 @@ extern char boot_measurement_sw_type[BOOT_MEASUREMENT_SLOT_RT_2 + 1][SW_TYPE_LEN
 #include "tfm_plat_boot_measurement.h"
 #endif /* PLATFORM_DEFAULT_MEASUREMENT_SLOTS */
 
-#ifdef PLAT_ROTPK_MEASUREMENT_CNT
-#define ROTPK_MEASUREMENT_COUNT PLAT_ROTPK_MEASUREMENT_CNT
-#else
-#define ROTPK_MEASUREMENT_COUNT 0
-#endif /* PLAT_OTP_ROTPK_MEASUREMENT_CNT */
-
-/* 2 measurements from the BL1 stages, 1 measurement per image from BL2 and
- * measurements for RoTPKs.
+/* 2 measurements from the BL1 stages and 1 measurement per image from BL2
  */
 #define MAX_SHARED_BOOT_DATA_LENGTH \
-    ((2 + MCUBOOT_IMAGE_NUMBER + ROTPK_MEASUREMENT_COUNT) * SHARED_BOOT_MEASUREMENT_SIZE)
+    ((2 + MCUBOOT_IMAGE_NUMBER) * SHARED_BOOT_MEASUREMENT_SIZE)
 
 #ifdef TFM_PARTITION_DTPM_CLIENT
 

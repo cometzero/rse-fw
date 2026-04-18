@@ -17,14 +17,6 @@ enum boot_measurement_slot_t {
     BOOT_MEASUREMENT_SLOT_RT_1,
     BOOT_MEASUREMENT_SLOT_RT_2,
     BOOT_MEASUREMENT_SLOT_RT_3,
-    BOOT_MEASUREMENT_SLOT_CM_ROTPK_0,
-    BOOT_MEASUREMENT_SLOT_CM_ROTPK_1,
-    BOOT_MEASUREMENT_SLOT_CM_ROTPK_2,
-    BOOT_MEASUREMENT_SLOT_CM_ROTPK_3,
-    BOOT_MEASUREMENT_SLOT_DM_ROTPK_0,
-    BOOT_MEASUREMENT_SLOT_DM_ROTPK_1,
-    BOOT_MEASUREMENT_SLOT_DM_ROTPK_2,
-    BOOT_MEASUREMENT_SLOT_DM_ROTPK_3,
     BOOT_MEASUREMENT_SLOT_MAX = 32,
     BOOT_MEASUREMENT_SLOT_MAX_THEORETICAL = 63  /* Slot index is stored in
                                                  * 6 bits in the shared
@@ -32,8 +24,6 @@ enum boot_measurement_slot_t {
                                                  */
 };
 
-extern char boot_measurement_sw_type[BOOT_MEASUREMENT_SLOT_DM_ROTPK_3 + 1][SW_TYPE_LEN];
-
-#define PLAT_ROTPK_MEASUREMENT_CNT CM_ROTPK_CNT + DM_ROTPK_CNT
+extern char boot_measurement_sw_type[BOOT_MEASUREMENT_SLOT_RT_3 + 1][SW_TYPE_LEN];
 
 #endif /* __BOOT_MEASUREMENT_H__ */
