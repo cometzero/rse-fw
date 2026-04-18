@@ -497,7 +497,8 @@ then
             stdbuf -o L bash -c "${COMPANION_SCRIPT}" | stdbuf -o 0 awk '{print "\033[36m[Script]: " $0 "\033[0m"}'&
             PGRPS+=("$!")
     else
-        bash -c "${COMPANION_SCRIPT}"
+        bash -c "${COMPANION_SCRIPT}" &
+        PGRPS+=("$!")
     fi
 fi
 
