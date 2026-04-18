@@ -121,7 +121,7 @@ static enum psa_attest_err_t attest_add_all_sw_components(struct attest_token_en
     enum psa_attest_err_t err;
 
     if (token_ctx == NULL) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+        return PSA_ATTEST_ERR_INVALID_INPUT;
     }
 
     cbor_encode_ctx = attest_token_encode_borrow_cbor_cntxt(token_ctx);
@@ -165,7 +165,7 @@ attest_add_implementation_id_claim(struct attest_token_encode_ctx *token_ctx)
     struct q_useful_buf_c claim_value;
 
     if (token_ctx == NULL) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+        return PSA_ATTEST_ERR_INVALID_INPUT;
     }
 
     res_plat = tfm_plat_get_implementation_id(implementation_id, sizeof(implementation_id), &size);
@@ -193,18 +193,18 @@ attest_add_implementation_id_claim(struct attest_token_encode_ctx *token_ctx)
 static enum psa_attest_err_t attest_add_instance_id_claim(struct attest_token_encode_ctx *token_ctx)
 {
     struct q_useful_buf_c claim_value;
-    enum psa_attest_err_t err;
+    enum tfm_plat_err_t err;
     uint32_t instance_id_size;
     uint8_t *instance_id_buf;
 
     if (token_ctx == NULL) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+        return PSA_ATTEST_ERR_INVALID_INPUT;
     }
 
     /* Leave the first byte for UEID type byte */
     err = tfm_plat_get_instance_id(&instance_id_size, &instance_id_buf);
-    if (err != PSA_ATTEST_ERR_SUCCESS) {
-        return err;
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return PSA_ATTEST_ERR_INVALID_INPUT;
     }
 
     if (instance_id_buf == NULL || instance_id_buf[0] != 0x1) {
@@ -232,7 +232,7 @@ attest_add_security_lifecycle_claim(struct attest_token_encode_ctx *token_ctx)
     enum tfm_security_lifecycle_t security_lifecycle;
 
     if (token_ctx == NULL) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+        return PSA_ATTEST_ERR_INVALID_INPUT;
     }
 
     /* Use callback function to get it from runtime SW */
@@ -267,7 +267,7 @@ attest_add_profile_definition(struct attest_token_encode_ctx *token_ctx)
     enum tfm_plat_err_t err;
 
     if (token_ctx == NULL) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+        return PSA_ATTEST_ERR_INVALID_INPUT;
     }
 
     err = tfm_attest_hal_get_profile_definition(&size, (uint8_t *)buf);
@@ -313,7 +313,7 @@ attest_add_verification_service(struct attest_token_encode_ctx *token_ctx)
     enum tfm_plat_err_t err;
 
     if (token_ctx == NULL) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+        return PSA_ATTEST_ERR_INVALID_INPUT;
     }
 
     err = tfm_attest_hal_get_verification_service(&size, buf);
@@ -440,7 +440,7 @@ static enum psa_attest_err_t attest_add_hash_algo_claim(struct attest_token_enco
     enum tfm_plat_err_t err;
 
     if (token_ctx == NULL) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+        return PSA_ATTEST_ERR_INVALID_INPUT;
     }
 
     err = tfm_attest_hal_get_platform_hash_algo(&size, &buf);
@@ -479,7 +479,7 @@ attest_add_platform_config_claim(struct attest_token_encode_ctx *token_ctx)
     struct q_useful_buf_c claim_value;
 
     if (token_ctx == NULL) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+        return PSA_ATTEST_ERR_INVALID_INPUT;
     }
 
     res = tfm_attest_hal_get_platform_config(&size, plat_config);
