@@ -191,6 +191,7 @@ def start_execution(state: BeforeState,
         stdout=None if show_fvp_output else subprocess.DEVNULL,
         stderr=None if show_fvp_output else subprocess.DEVNULL,
         shell=False,
+        start_new_session=True,
     )
 
     if probe and probe_args is not None:
@@ -337,7 +338,7 @@ def terminate_execution(execution_context: ExecutionContext,
         probe.disconnect()
 
     try:
-        os.kill(execution_context.pid, signal.SIGTERM)
+        os.killpg(os.getpgid(execution_context.pid), signal.SIGTERM)
     except ProcessLookupError:
         pass
 
