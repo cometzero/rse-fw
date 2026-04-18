@@ -27,6 +27,7 @@ GDB_PARAMS=$(
 set remotetimeout 60
 set confirm off
 set architecture armv8.1-m.main
+set pagination off
 EOF
   gen_workspace_subst 3 12   # example: generate ../../../workspace through ../../../../../../../../workspace
 )
