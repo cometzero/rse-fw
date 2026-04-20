@@ -11,10 +11,13 @@
 #include <stddef.h>
 
 #include "config_tfm.h"
-#include "cmsis_compiler.h"
 #include "region_defs.h"
 #include "rse_provisioning_message.h"
 #include "rse_otp_config.h"
+
+#ifndef __ALIGNED
+#define __ALIGNED(x) __attribute__((aligned(x)))
+#endif
 
 #ifdef RSE_SUBPLATFORM_PAL_PERSISTENT_DATA
 #include "rse_subplatform_persistent_data.h"
