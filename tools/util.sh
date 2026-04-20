@@ -42,7 +42,7 @@ setup_python_venv() {
     python3 -m uv pip install -r "${SOURCE_DIR}/tools/requirements.txt"
     if test "$#" -gt 0
     then
-        python3 -m uv pip install "$@"
+        python3 -m uv pip install -e "$@"
     fi
 }
 
