@@ -10,9 +10,11 @@ import clang.cindex as cl
 import struct
 from collections import Counter
 import os
+import re
 import subprocess
 import platform
 import sys
+import ast
 
 import logging
 logger = logging.getLogger("TF-M.{}".format(__name__))
@@ -28,6 +30,7 @@ format_chars = {
     'uint32_t'    : 'I',
     'uint64_t'    : 'Q',
     'bool'        : '?',
+    '_Bool'       : '?',
     'char'        : 'b',
     'short'       : 'H',
     'int'         : 'I',
@@ -39,6 +42,123 @@ format_chars = {
     'double'      : 'd',
     'long double' : 'd',
 }
+
+_SOURCE_CACHE = {}
+
+_COMMENTS_RE = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
+_ALIGNMENT_RES = [
+    re.compile(r"\b__ALIGNED\s*\(\s*([^)]+?)\s*\)"),
+    re.compile(r"\b__aligned\s*\(\s*([^)]+?)\s*\)"),
+    re.compile(r"__attribute__\s*\(\(\s*aligned\s*\(\s*([^)]+?)\s*\)\s*\)\)"),
+]
+_PACKED_RE = re.compile(r"\b__PACKED\b|__attribute__\s*\(\(\s*packed(?:\s*,\s*aligned\s*\(\s*1\s*\))?\s*\)\)|\bpacked\b")
+
+
+def _align_up(value, alignment):
+    alignment = max(alignment, 1)
+    return (value + alignment - 1) & -alignment
+
+
+def _load_source(path):
+    if path not in _SOURCE_CACHE:
+        with open(path, "r", encoding="utf-8") as source_file:
+            _SOURCE_CACHE[path] = source_file.read()
+
+    return _SOURCE_CACHE[path]
+
+
+def _get_cursor_source(cursor):
+    source_file = cursor.extent.start.file or cursor.location.file
+    if source_file is None:
+        return ""
+
+    source = _load_source(source_file.name)
+    return source[cursor.extent.start.offset:cursor.extent.end.offset]
+
+
+def _strip_comments(source):
+    return _COMMENTS_RE.sub("", source)
+
+
+def _eval_integer_expr(expr):
+    def _eval(node):
+        if isinstance(node, ast.Constant) and isinstance(node.value, int):
+            return node.value
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub, ast.Invert)):
+            value = _eval(node.operand)
+            if isinstance(node.op, ast.UAdd):
+                return value
+            if isinstance(node.op, ast.USub):
+                return -value
+            return ~value
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult,
+                                                                ast.FloorDiv, ast.Mod,
+                                                                ast.LShift, ast.RShift,
+                                                                ast.BitAnd, ast.BitOr, ast.BitXor)):
+            lhs = _eval(node.left)
+            rhs = _eval(node.right)
+            if isinstance(node.op, ast.Add):
+                return lhs + rhs
+            if isinstance(node.op, ast.Sub):
+                return lhs - rhs
+            if isinstance(node.op, ast.Mult):
+                return lhs * rhs
+            if isinstance(node.op, ast.FloorDiv):
+                return lhs // rhs
+            if isinstance(node.op, ast.Mod):
+                return lhs % rhs
+            if isinstance(node.op, ast.LShift):
+                return lhs << rhs
+            if isinstance(node.op, ast.RShift):
+                return lhs >> rhs
+            if isinstance(node.op, ast.BitAnd):
+                return lhs & rhs
+            if isinstance(node.op, ast.BitOr):
+                return lhs | rhs
+            return lhs ^ rhs
+        raise ValueError(f"Unsupported integer expression: {expr}")
+
+    return _eval(ast.parse(expr, mode="eval").body)
+
+
+def _parse_explicit_alignment(source):
+    source = _strip_comments(source)
+    for alignment_re in _ALIGNMENT_RES:
+        match = alignment_re.search(source)
+        if match is None:
+            continue
+
+        expr = match.group(1).strip()
+        try:
+            return int(expr, 0)
+        except ValueError:
+            try:
+                return _eval_integer_expr(expr)
+            except ValueError:
+                return None
+
+    return None
+
+
+def _parse_packed_attr(source):
+    return _PACKED_RE.search(_strip_comments(source)) is not None
+
+
+def _field_alignment(field, parent_packed=False):
+    alignment = field.get_alignment()
+    if parent_packed or getattr(field, "_field_packed", False):
+        alignment = 1
+
+    if getattr(field, "_field_alignment", None) is not None:
+        alignment = max(alignment, field._field_alignment)
+
+    return max(alignment, 1)
+
+
+def _apply_field_attrs(field, cursor):
+    field._field_alignment = _parse_explicit_alignment(_get_cursor_source(cursor))
+    field._field_packed = _parse_packed_attr(_get_cursor_source(cursor))
+    return field
 
 def get_compiler_system_includes(compiler):
     """Return include directories discovered from the compiler's verbose search list.
@@ -110,7 +230,9 @@ def _c_struct_or_union_from_cl_cursor(cursor, name, f):
         duplicate_types = [k for k,v in duplicate_types.items() if v > 1]
         fields = [f for f in fields if f.c_type not in duplicate_types or f.name != ""]
 
-        return f(name, c_type, fields, packed)
+        explicit_alignment = _parse_explicit_alignment(_get_cursor_source(cursor).split("{", 1)[0])
+
+        return f(name, c_type, fields, packed, explicit_alignment)
 
 def _pad_lines(text, size):
     lines = text.split("\n")
@@ -283,10 +405,13 @@ class C_enum_member:
         return self.name
 
 class C_array:
-    def __init__(self, name, c_type, members):
+    def __init__(self, name, c_type, members, alignment=None):
         self.name = name
         self.c_type = c_type
         self._members = members
+        self._alignment = alignment if alignment is not None else (members[0].get_alignment() if members else 1)
+        self._field_alignment = None
+        self._field_packed = False
 
         if self._members:
             self._dimensions = [len(self._members)]
@@ -295,7 +420,7 @@ class C_array:
         else:
             self._dimensions = [0]
 
-        self._size = struct.calcsize(self._get_format_string());
+        self._size = sum(member.get_size() for member in self._members)
 
     @staticmethod
     def from_h_file(h_file, name, compiler, includes = [], defines = []):
@@ -392,6 +517,9 @@ class C_array:
     def get_size(self):
         return self._size
 
+    def get_alignment(self):
+        return self._alignment
+
     def get_value_str(self):
         string = ""
         if self.to_bytes() != bytes(self.get_size()):
@@ -425,6 +553,9 @@ class C_variable:
         self.c_type = c_type
         self._format_string = self._get_format_string()
         self._size = struct.calcsize(self._format_string)
+        self._alignment = self._size
+        self._field_alignment = None
+        self._field_packed = False
         self.value = value
 
     @staticmethod
@@ -481,6 +612,9 @@ class C_variable:
     def get_size(self):
         return self._size
 
+    def get_alignment(self):
+        return self._alignment
+
     def get_value_str(self):
         value = self.value or 0
         return f"0x{value:02x}"
@@ -495,13 +629,15 @@ class C_variable:
         return string
 
 class C_union:
-    def __init__(self, name="", c_type="", fields=[], packed=False):
+    def __init__(self, name="", c_type="", fields=[], packed=False, alignment=None):
         self.name = name
         self.c_type = c_type.replace("union ", "")
         self._fields = fields
         self._packed = packed
-        self._format_strings = self._get_format_strings()
-        self._size = max(map(struct.calcsize, self._format_strings))
+        self._explicit_alignment = alignment
+        self._field_alignment = None
+        self._field_packed = False
+        self._size, self._alignment = self._get_layout()
         self._actual_value = bytes(self._size)
         self.__dict__.update({f.name:f for f in _c_struct_or_union_get_direct_members(self)})
 
@@ -526,9 +662,13 @@ class C_union:
         for f in self._fields:
             f.set_value_from_bytes(self._actual_value[:f._size])
 
-    def _get_format_strings(self):
-        format_endianness = "<" if self._packed else "@"
-        return ["{}{}".format(format_endianness, _binary_format_string(f._size)) for f in self._fields]
+    def _get_layout(self):
+        size = max((field.get_size() for field in self._fields), default=0)
+        alignment = max((_field_alignment(field, self._packed) for field in self._fields), default=1)
+        if self._explicit_alignment is not None:
+            alignment = max(alignment, self._explicit_alignment)
+
+        return _align_up(size, alignment), alignment
 
     def set_value_from_bytes(self, value):
         for f in self._fields:
@@ -561,6 +701,9 @@ class C_union:
     def get_size(self):
         return self._size
 
+    def get_alignment(self):
+        return self._alignment
+
     def get_value_str(self):
         self._ensure_consistency()
         return _c_struct_or_union_get_value_str(self, "union")
@@ -570,13 +713,15 @@ class C_union:
         return _c_struct_or_union_str(self, "union")
 
 class C_struct:
-    def __init__(self, name="", c_type="", fields=[], packed=False):
+    def __init__(self, name="", c_type="", fields=[], packed=False, alignment=None):
         self.name = name
         self.c_type = c_type.replace("struct ", "")
         self._fields = fields
         self._packed = packed
-        self._format_string = self._get_format_string()
-        self._size = struct.calcsize(self._format_string)
+        self._explicit_alignment = alignment
+        self._field_alignment = None
+        self._field_packed = False
+        self._field_offsets, self._size, self._alignment = self._get_layout()
         self.__dict__.update({f.name:f for f in _c_struct_or_union_get_direct_members(self)})
 
     @staticmethod
@@ -587,16 +732,28 @@ class C_struct:
     def from_cl_cursor(cursor, name=""):
         return _c_struct_or_union_from_cl_cursor(cursor, name, C_struct)
 
-    def _get_format_string(self):
-        format_endianness = "<" if self._packed else "@"
-        return format_endianness + "".join([_c_struct_or_union_field_to_bytes(f)[0] for f in self._fields])
+    def _get_layout(self):
+        field_offsets = []
+        size = 0
+        alignment = 1
+
+        for field in self._fields:
+            field_align = _field_alignment(field, self._packed)
+            alignment = max(alignment, field_align)
+            size = _align_up(size, field_align)
+            field_offsets.append(size)
+            size += field.get_size()
+
+        if self._explicit_alignment is not None:
+            alignment = max(alignment, self._explicit_alignment)
+
+        return field_offsets, _align_up(size, alignment), alignment
 
     def set_value_from_bytes(self, value):
-        value_used = 0
-        for f in self._fields:
-            f.set_value_from_bytes(value[value_used:value_used + f.get_size()])
-            value_used += f.get_size()
-        assert(value_used == len(value))
+        assert len(value) == self._size
+
+        for field, field_offset in zip(self._fields, self._field_offsets):
+            field.set_value_from_bytes(value[field_offset:field_offset + field.get_size()])
 
     def set_value(self, field_path, value):
         self.get_field(field_path).set_value(value)
@@ -611,19 +768,18 @@ class C_struct:
         return _c_struct_or_union_get_field(self, field_path)
 
     def to_bytes(self):
-        format_endianness = "<" if self._packed else "@"
-        format_str = ""
-        values = []
+        value = bytearray(self._size)
+        for field, field_offset in zip(self._fields, self._field_offsets):
+            field_bytes = field.to_bytes()
+            value[field_offset:field_offset + len(field_bytes)] = field_bytes
 
-        for f in self._fields:
-            field_string, field_data = _c_struct_or_union_field_to_bytes(f)
-            format_str += field_string
-            values.append(field_data)
-
-        return struct.pack(format_str, *values)
+        return bytes(value)
 
     def get_size(self):
         return self._size
+
+    def get_alignment(self):
+        return self._alignment
 
     def get_docs_table(self):
         return _c_struct_or_union_get_docs_table(self)
@@ -636,6 +792,9 @@ class C_struct:
 
 def _parse_field_dec(cursor):
     children = [child for child in cursor.get_children() if not child.kind.is_attribute()]
+    if not children:
+        return None
+
     return children[0], cursor.spelling
 
 def _parse_type_ref(cursor, name):
@@ -652,15 +811,14 @@ def _c_from_cl_cursor(cursor, name = ""):
         return C_variable.from_cl_cursor(cursor, name)
 
     elif cursor.kind == cl.CursorKind.FIELD_DECL:
-        children = [child for child in cursor.get_children() if not child.kind.is_attribute()]
-
-        if not children:
-            return C_variable.from_cl_cursor(cursor, cursor.spelling)
-
         if cursor.type.kind == cl.TypeKind.CONSTANTARRAY:
-            return C_variable.from_cl_cursor(cursor, cursor.spelling)
+            return _apply_field_attrs(C_variable.from_cl_cursor(cursor, cursor.spelling), cursor)
 
-        return _c_from_cl_cursor(children[0], cursor.spelling)
+        field_dec = _parse_field_dec(cursor)
+        if field_dec is None:
+            return _apply_field_attrs(C_variable.from_cl_cursor(cursor, cursor.spelling), cursor)
+
+        return _apply_field_attrs(_c_from_cl_cursor(*field_dec), cursor)
 
     elif cursor.kind == cl.CursorKind.TYPE_REF:
         return _c_from_cl_cursor(*_parse_type_ref(cursor, name))
