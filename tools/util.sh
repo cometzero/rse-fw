@@ -373,3 +373,5 @@ then
         TFM_PLATFORM="$(echo "${PLATFORM_DIR}" | sed "s~${TARGET_DIR}~~g")"
     fi
 fi
+
+set_default FLASH_IMAGE ${BUILD_DIR}/bin/flash.bin
