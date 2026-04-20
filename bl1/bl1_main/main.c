@@ -691,7 +691,7 @@ static inline struct boot_arm_vector_table *bl1_main_vector_table_from_image(bl1
 }
 
 #if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
-static int check_image_soc_unique_id(uint32_t image_id)
+static int check_image_soc_unique_id(uint32_t image_id, bool unset_is_allowed)
 {
     uint32_t image_soc_unique_id[
         sizeof(((bl1_main_image_t *)0)->protected_values.soc_unique_id) /
@@ -713,13 +713,15 @@ static int check_image_soc_unique_id(uint32_t image_id)
     }
 
     for (size_t idx = 0; idx < ARRAY_SIZE(image_soc_unique_id); idx++) {
-        if (image_soc_unique_id[idx] != otp_soc_unique_id[idx]) {
+        if ((!(image_soc_unique_id[idx] == 0 && unset_is_allowed))
+             && image_soc_unique_id[idx] != otp_soc_unique_id[idx]) {
             return -1;
         }
     }
 
     return 0;
 }
+
 static int bl1_main_check_insecure_image_soc_unique_id(uint32_t image_id,
                                                        const bl1_main_image_t *image)
 {
@@ -727,7 +729,7 @@ static int bl1_main_check_insecure_image_soc_unique_id(uint32_t image_id,
         return 0;
     }
 
-    if (check_image_soc_unique_id(image_id) != 0) {
+    if (check_image_soc_unique_id(image_id, false) != 0) {
         ERROR("BL2 insecure image is not SoC UID bound\n");
         return -1;
     }
@@ -795,8 +797,7 @@ static int check_image_protected_values(uint32_t image_id,
     }
 
 #if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
-    int rc = check_image_soc_unique_id(image_id);
-
+    int rc = check_image_soc_unique_id(image_id, false);
     if (rc != 0) {
         return rc;
     }
@@ -907,9 +908,7 @@ int decrypt_image(uint32_t image_id, bl1_main_image_t *image)
                                 &output_length);
     if (status != PSA_SUCCESS) {
         (void)psa_destroy_key(decryption_key_id);
-        /* Image decryption failure is non-fatal: BL1 will enter recovery mode.
-         * See the FIH_CALL(bl1_main_validate_image, ...) call.
-         */
+        /* Image decryption failure is non-fatal: BL1 will enter recovery mode */
         NONFATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_CIPHER_DECRYPT_FAILED);
         return TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_CIPHER_DECRYPT_FAILED;
     }
