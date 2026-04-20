@@ -313,6 +313,15 @@ enum tfm_plat_err_t do_cm_provision(void) {
     }
 #endif
 
+#ifdef RSE_OTP_HAS_HIGH_VALUE_DCU_MASK
+    err = tfm_plat_otp_write(PLAT_OTP_ID_HIGH_VALUE_DCU_MASK,
+                             sizeof(values->high_value_dcu_mask),
+                             (uint8_t *)values->high_value_dcu_mask);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+#endif
+
     /* The OTP system hasn't got the area_infos set up yet, so this has to
      * bypass the OTP HAL and directly use the LCM.
      */

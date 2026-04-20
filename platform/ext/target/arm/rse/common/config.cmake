@@ -61,6 +61,10 @@ set(RSE_HAS_LSIO_ATU                    OFF        CACHE BOOL       "Whether the
 set(CC3XX_CLOCK_DIVIDER_SELECT          0          CACHE STRING "CC3XX clock divider select field (0=1/1,1=1/2,2=1/3,3=1/4)")
 
 set(RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION    OFF        CACHE BOOL       "Whether debug requests to open high-value DCU ports must be authenticated")
+set(RSE_HIGH_VALUE_DCU_MASK
+    "0x00000000;0x00000000;0x00000000;0x00005545"
+    CACHE STRING
+    "Raw OTP words for DCU ports that require high-value debug authentication")
 
 ################# Partitions ###################################################
 

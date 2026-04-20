@@ -50,20 +50,6 @@
 #undef LCM_DCU_PAIR_COUNT
 #define LCM_DCU_PAIR_COUNT 48
 
-/* The TAP should not be enabled without Arm permission */
-#undef RSE_DEBUG_CONFIG_HIGH_VALUE_DEBUG_MASK
-#define RSE_DEBUG_CONFIG_HIGH_VALUE_DEBUG_MASK \
-{ \
-    0x00000000, 0x00000000, 0x00000000, \
-    RSE_DCU_WORD3_CONF_TEST_ENABLE | \
-    RSE_DCU_WORD3_SECRET_TEST_ENABLE | \
-    RSE_DCU_WORD3_JTAG_ENABLE | \
-    RSE_DCU_WORD3_SCAN_ENABLE | \
-    RSE_DCU_WORD3_TRACE_ENABLE | \
-    RSE_DCU_WORD3_SCAN_DUMP_ENABLE | \
-    RSE_DCU_WORD3_MBIST_ENABLE \
-}
-
 /* Debug domains which are in the Root or Realm PASes, or can issue transactions for those PASes */
 #undef RSE_DEBUG_CONFIG_RESET_REQUIRED_MASK
 #define RSE_DEBUG_CONFIG_RESET_REQUIRED_MASK \

@@ -13,9 +13,9 @@
 #include "rse_otp_config.h"
 #include "lcm_otp_layout.h"
 #include "rse_routing_tables.h"
-#ifdef RSE_OTP_HAS_PLATFORM_DEBUG_STATE_OVERRIDE
+#if defined(RSE_OTP_HAS_PLATFORM_DEBUG_STATE_OVERRIDE) || defined(RSE_OTP_HAS_HIGH_VALUE_DCU_MASK)
 #include "lcm_drv.h"
-#endif /* RSE_OTP_HAS_PLATFORM_DEBUG_STATE_OVERRIDE */
+#endif /* RSE_OTP_HAS_PLATFORM_DEBUG_STATE_OVERRIDE || RSE_OTP_HAS_HIGH_VALUE_DCU_MASK */
 
 #ifdef __cplusplus
 extern "C" {
@@ -86,9 +86,12 @@ __PACKED_STRUCT rse_otp_header_area_t {
     struct rse_soc_id_area_t soc_id_area;
 #endif
 
-    /* This OTP field should ALWAYS be the last in the OTP header */
+    /* These two OTP fields should ALWAYS be the last in the OTP header */
 #ifdef RSE_OTP_HAS_PLATFORM_DEBUG_STATE_OVERRIDE
    uint32_t platform_debug_state_override[LCM_DCU_WIDTH_IN_WORDS];
+#endif
+#ifdef RSE_OTP_HAS_HIGH_VALUE_DCU_MASK
+   uint32_t high_value_dcu_mask[LCM_DCU_WIDTH_IN_WORDS];
 #endif
 };
 

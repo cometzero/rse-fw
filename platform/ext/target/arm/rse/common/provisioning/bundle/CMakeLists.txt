@@ -459,6 +459,27 @@ foreach(RSE_ID RANGE ${RSE_AMOUNT_LOOP_RANGE})
         unset(RSE_PLATFORM_DEBUG_STATE_OVERRIDE_BYTES)
     endif()
 
+    if (RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION)
+        list(LENGTH RSE_HIGH_VALUE_DCU_MASK _high_value_debug_vector_len)
+        if (NOT _high_value_debug_vector_len EQUAL 4)
+            message(FATAL_ERROR
+                "RSE_HIGH_VALUE_DCU_MASK must contain exactly 4 integers "
+                "(one per LCM DCU word), got ${_high_value_debug_vector_len}"
+            )
+        endif()
+
+        set(RSE_HIGH_VALUE_DCU_MASK_BYTES "")
+        foreach(_idx RANGE 0 3)
+            list(GET RSE_HIGH_VALUE_DCU_MASK ${_idx}
+                 _high_value_debug_vector_word)
+            u32_to_hex_bytes_le(${_high_value_debug_vector_word} _high_value_debug_vector_word_le)
+            string(APPEND RSE_HIGH_VALUE_DCU_MASK_BYTES
+                   "${_high_value_debug_vector_word_le}")
+        endforeach()
+    else()
+        unset(RSE_HIGH_VALUE_DCU_MASK_BYTES)
+    endif()
+
     # Extract TRNG config
     if(RSE_PROVISION_TRNG_CONFIG)
         list(LENGTH RSE_TRNG_CONFIG _len)
@@ -505,6 +526,7 @@ foreach(RSE_ID RANGE ${RSE_AMOUNT_LOOP_RANGE})
         $<$<BOOL:${RSE_PROVISION_SP800_90B_ENTROPY_PARAMS}>:--non_secret_cm:cm.entropy_config.high_threshold=${RSE_ENTROPY_SP800_90B_HIGH_THRESHOLD}>
         $<$<BOOL:${RSE_PROVISION_SP800_90B_ENTROPY_PARAMS}>:--non_secret_cm:cm.entropy_config.repetition_count=${RSE_ENTROPY_SP800_90B_REPETITION_COUNT}>
         $<$<BOOL:${RSE_SUBPLATFORM_OVERRIDE_DEBUG_STATE_HOOKS}>:--non_secret_cm:platform_debug_state_override=${RSE_PLATFORM_DEBUG_STATE_OVERRIDE_BYTES}>
+        $<$<BOOL:${RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION}>:--non_secret_cm:high_value_dcu_mask=${RSE_HIGH_VALUE_DCU_MASK_BYTES}>
     )
 
     set(DM_BUNDLE_SCRIPT_ARGS_TEMP

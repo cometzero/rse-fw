@@ -28,9 +28,12 @@ struct __attribute__((__packed__)) rse_non_secret_cm_provisioning_values_t {
     uint8_t otp_dma_ics[RSE_OTP_DMA_ICS_SIZE];
     uint32_t otp_dma_ics_size;
 
-    /* This OTP field should ALWAYS be the last in the OTP header */
+    /* These OTP fields should ALWAYS be the last in the OTP header */
 #ifdef RSE_OTP_HAS_PLATFORM_DEBUG_STATE_OVERRIDE
    uint32_t platform_debug_state_override[LCM_DCU_WIDTH_IN_WORDS];
+#endif
+#ifdef RSE_OTP_HAS_HIGH_VALUE_DCU_MASK
+   uint32_t high_value_dcu_mask[LCM_DCU_WIDTH_IN_WORDS];
 #endif
 
     struct rse_otp_cm_area_t cm;
