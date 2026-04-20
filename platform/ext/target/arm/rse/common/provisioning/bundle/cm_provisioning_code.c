@@ -187,9 +187,9 @@ static enum tfm_plat_err_t provision_derived_key(enum kmu_hardware_keyslot_t inp
         }
         imported_key = true;
     } else {
-        psa_key_id = cc3xx_get_opaque_key(input_key);
-        if (CC3XX_IS_OPAQUE_KEY_INVALID(psa_key_id)) {
-            err = (enum tfm_plat_err_t)PSA_ERROR_INVALID_ARGUMENT;
+        status = cc3xx_get_opaque_key(input_key, &psa_key_id);
+        if (status != PSA_SUCCESS) {
+            err = (enum tfm_plat_err_t)status;
             goto out;
         }
     }

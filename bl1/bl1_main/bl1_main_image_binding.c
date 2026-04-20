@@ -18,10 +18,11 @@
 #include "tfm_plat_otp.h"
 #include "rse_kmu_slot_ids.h"
 #include "cc3xx_opaque_keys.h"
+#include "psa/crypto.h"
 
-static inline psa_key_id_t get_binding_key(void)
+static inline psa_status_t get_binding_key(psa_key_id_t *key_id)
 {
-    return cc3xx_get_opaque_key(RSE_KMU_SLOT_SECURE_BINDING_KEY);
+    return cc3xx_get_opaque_key(RSE_KMU_SLOT_SECURE_BINDING_KEY, key_id);
 }
 
 FIH_RET_TYPE(int) is_binding_tag_present(const bl1_main_image_t *image)
@@ -75,8 +76,10 @@ static FIH_RET_TYPE(int) compute_binding_tag(const bl1_main_image_t *image,
     }
 
     psa_mac_operation_t mac_op = PSA_MAC_OPERATION_INIT;
-    psa_key_id_t key_id = get_binding_key();
-    if (key_id == PSA_KEY_ID_NULL) {
+    psa_key_id_t key_id = PSA_KEY_ID_NULL;
+
+    st = get_binding_key(&key_id);
+    if (st != PSA_SUCCESS) {
         ERROR("Failed to get binding key\n");
         memset(hash, 0, sizeof(hash));
         FIH_RET(FIH_FAILURE);
@@ -178,6 +181,8 @@ FIH_RET_TYPE(int) bl1_main_do_image_binding(bl1_main_image_t *image,
     uint8_t sector_buf[FLASH_SECTOR_SIZE];
     size_t out_len, tag_len;
     psa_key_id_t key_id = PSA_KEY_ID_NULL;
+    psa_aead_operation_t op = PSA_AEAD_OPERATION_INIT;
+    psa_status_t st;
 
     /* Encrypt entire protected region which include payload, counter and version */
     const uint8_t *plaintext  = pv_start(image);
@@ -194,13 +199,12 @@ FIH_RET_TYPE(int) bl1_main_do_image_binding(bl1_main_image_t *image,
     }
     memcpy(nonce, image->protected_values.ctr_iv, CCM_NONCE_LEN);
 
-    key_id = get_binding_key();
-    if (key_id == PSA_KEY_ID_NULL) {
+    st = get_binding_key(&key_id);
+    if (st != PSA_SUCCESS) {
         ERROR("Failed to get binding key\n");
         FIH_RET(FIH_FAILURE);
     }
-    psa_aead_operation_t op = PSA_AEAD_OPERATION_INIT;
-    psa_status_t st;
+
     st = psa_aead_encrypt_setup(&op, key_id, PSA_ALG_CCM);
     if (st != PSA_SUCCESS) {
         ERROR("BL1 main binding: CCM setup failed (%d)", (int)st);
@@ -313,8 +317,8 @@ FIH_RET_TYPE(int) bl1_main_validate_image_binding(bl1_main_image_t *image)
     total = sizeof(image->protected_values);
 
     /* Derive AEAD key (same as bind-time) */
-    key_id = get_binding_key();
-    if (key_id == PSA_KEY_ID_NULL) {
+    st = get_binding_key(&key_id);
+    if (st != PSA_SUCCESS) {
         ERROR("Failed to get binding key\n");
         FIH_RET(FIH_FAILURE);
     }

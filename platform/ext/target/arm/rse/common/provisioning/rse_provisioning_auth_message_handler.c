@@ -322,10 +322,9 @@ static enum tfm_plat_err_t aes_generic_message_operation(psa_algorithm_t alg,
             return err;
         }
 
-        psa_key_id = cc3xx_get_opaque_key(kmu_slot);
-        if (CC3XX_IS_OPAQUE_KEY_INVALID(psa_key_id)) {
+        status = cc3xx_get_opaque_key(kmu_slot, &psa_key_id);
+        if (status != PSA_SUCCESS) {
             ERROR("Invalid key\r\n");
-            status = PSA_ERROR_INVALID_ARGUMENT;
             goto psa_abort;
         }
 

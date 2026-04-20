@@ -94,16 +94,21 @@ static enum tfm_plat_err_t mac_op(const uint32_t *request, uint32_t *tag, bool i
 {
     psa_status_t status;
     psa_mac_operation_t operation = PSA_MAC_OPERATION_INIT;
-    const psa_key_id_t key_id = cc3xx_get_opaque_key(RSE_KMU_SLOT_CM_AUTHENTICATION_KEY);
+    psa_key_id_t key_id = PSA_KEY_ID_NULL;
 
-    if (CC3XX_IS_OPAQUE_KEY_INVALID(key_id)) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+    status = cc3xx_get_opaque_key(RSE_KMU_SLOT_CM_AUTHENTICATION_KEY, &key_id);
+    if (status != PSA_SUCCESS) {
+        return (enum tfm_plat_err_t)status;
     }
 
     if (is_check) {
-        status = psa_mac_verify_setup(&operation, key_id, PSA_ALG_CMAC);
+        status = psa_mac_verify_setup(&operation,
+                                      mbedtls_svc_key_id_make(0, key_id),
+                                      PSA_ALG_CMAC);
     } else {
-        status = psa_mac_sign_setup(&operation, key_id, PSA_ALG_CMAC);
+        status = psa_mac_sign_setup(&operation,
+                                    mbedtls_svc_key_id_make(0, key_id),
+                                    PSA_ALG_CMAC);
     }
     if (status != PSA_SUCCESS) {
         return (enum tfm_plat_err_t)status;

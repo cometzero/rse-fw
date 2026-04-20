@@ -275,9 +275,9 @@ static enum tfm_plat_err_t aes_encrypt_sign_test_image(psa_algorithm_t alg,
     data_size_to_auth = actual_blob_size - data_size_to_encrypt - authed_header_offset;
 
     if ((alg == PSA_ALG_CCM) || (data_size_to_encrypt != 0)) {
-        psa_key_id = cc3xx_get_opaque_key(key);
-        if (CC3XX_IS_OPAQUE_KEY_INVALID(psa_key_id)) {
-            return TFM_PLAT_ERR_INVALID_INPUT;
+        status = cc3xx_get_opaque_key(key, &psa_key_id);
+        if (status != PSA_SUCCESS) {
+            return (enum tfm_plat_err_t)status;
         }
 
         status = psa_aead_encrypt_setup(&operation, psa_key_id, alg);

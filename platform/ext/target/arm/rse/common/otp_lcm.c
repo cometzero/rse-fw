@@ -173,13 +173,13 @@ static psa_status_t otp_encrypt_decrypt(enum kmu_hardware_keyslot_t key,
                                         size_t output_size)
  {
      psa_cipher_operation_t op = psa_cipher_operation_init();
-     mbedtls_svc_key_id_t psa_key_id;
+     psa_key_id_t psa_key_id;
      size_t output_length = 0;
      psa_status_t status;
 
-     psa_key_id = cc3xx_get_opaque_key(key);
-     if (CC3XX_IS_OPAQUE_KEY_INVALID(psa_key_id)) {
-         return PSA_ERROR_INVALID_ARGUMENT;
+     status = cc3xx_get_opaque_key(key, &psa_key_id);
+     if (status != PSA_SUCCESS) {
+         return status;
      }
 
      /**
@@ -187,7 +187,7 @@ static psa_status_t otp_encrypt_decrypt(enum kmu_hardware_keyslot_t key,
       * the IV before the data to encrypt, thus use multi-part CTR.
       */
      status = psa_cipher_decrypt_setup(&op,
-                                       psa_key_id,
+                                       mbedtls_svc_key_id_make(0, psa_key_id),
                                        PSA_ALG_CTR);
      if (status != PSA_SUCCESS) {
          return status;
