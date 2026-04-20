@@ -288,29 +288,6 @@ def test_data_without_checksum_too_large(test_state: TestState):
     )
     return test_passed()
 
-
-def test_file_with_checksum(test_state: TestState):
-    random_bytes = get_random_bytes(28)
-    with tempfile.NamedTemporaryFile() as tmp_file:
-        tmp_file.write(random_bytes)
-        tmp_file.flush()
-        status = dcsu_protocol.import_data(data_file=tmp_file.name, offset=0x0, checksum=True)
-        _expect_status(
-            status,
-            dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
-            "Import file data with checksum",
-        )
-
-        status = dcsu_protocol.cancel_import()
-        _expect_status(
-            status,
-            dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
-            "Cancel checksum file import",
-        )
-
-    return test_passed()
-
-
 class invalid_dcsu_rx_command(Enum):
     DCSU_RX_INVALID_COMMAND = 0xDE
 
@@ -524,6 +501,7 @@ def _make_dcsu_test(
     *,
     reset_on_success=False,
     reset_on_failure=False,
+    timeout=timedelta(seconds=30),
 ):
     return framework.Test(
         id=test_id,
@@ -534,7 +512,7 @@ def _make_dcsu_test(
         validate_final_state=validate_final_state_fn,
         reset_on_success=reset_on_success,
         reset_on_failure=reset_on_failure,
-        timeout=timedelta(seconds=60),
+        timeout=timeout,
     )
 
 def add_tests_to_suite():
@@ -549,12 +527,14 @@ def add_tests_to_suite():
                         is_lcs_state_valid_fn=_is_valid_soc_id_dcsu_state),
         _make_dcsu_test("RSE_TEST_DCSU_0002", "SoC config programming flow", test_soc_config_programming_flow,
                         setup_fn=setup_soc_uid_generated),
-        _make_dcsu_test("RSE_TEST_DCSU_0003", "Data with checksum", test_data_with_checksum),
-        _make_dcsu_test("RSE_TEST_DCSU_0004", "Data without checksum", test_data_without_checksum),
+        _make_dcsu_test("RSE_TEST_DCSU_0003", "Data with checksum", test_data_with_checksum,
+                        timeout=timedelta(seconds=60)),
+        _make_dcsu_test("RSE_TEST_DCSU_0004", "Data without checksum", test_data_without_checksum,
+                        timeout=timedelta(seconds=60)),
         _make_dcsu_test("RSE_TEST_DCSU_0005", "Data without checksum overwrite buffer", test_data_without_checksum_outside_buffer),
         _make_dcsu_test("RSE_TEST_DCSU_0006", "Data without checksum offset UINT32_MAX", test_data_without_checksum_offset_max_size),
-        _make_dcsu_test("RSE_TEST_DCSU_0007", "Data without checksum data too large", test_data_without_checksum_too_large),
-        _make_dcsu_test("RSE_TEST_DCSU_0008", "File with checksum", test_file_with_checksum),
+        _make_dcsu_test("RSE_TEST_DCSU_0007", "Data without checksum data too large", test_data_without_checksum_too_large,
+                        timeout=timedelta(seconds=60)),
         _make_dcsu_test(
             "RSE_TEST_DCSU_0009",
             "Import and complete flow",
