@@ -9,10 +9,23 @@
 #define __RSE_POSTCODES_H__
 
 #include <stdint.h>
+#include <assert.h>
+#include "platform_base_address.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+#define DCSU_BOOT_INFO_OFFSET   0xF4
+#define DCSU_BOOT_INFO          (*(volatile uint32_t *)(DCSU_BASE_S + DCSU_BOOT_INFO_OFFSET))
+
+/* BOOT_INFO[31:24] is POSTCODE_MAJ */
+#define POSTCODE_MAJ_OFFSET 24
+#define POSTCODE_MAJ_MASK 0xFF
+
+/* BOOT_INFO[23:0] is POSTCODE_MIN */
+#define POSTCODE_MIN_OFFSET 0
+#define POSTCODE_MIN_MASK 0xFFFFFF
 
 /**
  * \brief Generic RSE major postcodes.
@@ -68,11 +81,45 @@ _Static_assert(sizeof(enum rse_major_postcode_t) == sizeof(uint8_t),
                "Major postcode values must not be larger than 1 byte");
 
 /**
+ * \brief Minor postcodes for early BL1 startup.
+ *
+ * These values mark milestones from reset through the handoff into BL1 main.
+ */
+enum rse_startup_minor_postcode_t {
+    RSE_MINOR_POSTCODE_RESET = 0x0,
+    RSE_MINOR_POSTCODE_RESET_HANDLER_START,
+    RSE_MINOR_POSTCODE_TRAM_SETUP_DONE,
+    RSE_MINOR_POSTCODE_VM_ERASE_DONE,
+    RSE_MINOR_POSTCODE_STACK_LIMIT_SET,
+    RSE_MINOR_POSTCODE_SYSTEM_INIT_DONE,
+    RSE_MINOR_POSTCODE_PREMAIN_DONE,
+
+    _RSE_MINOR_POSTCODE_MAX = RSE_MINOR_POSTCODE_PREMAIN_DONE,
+};
+
+_Static_assert(_RSE_MINOR_POSTCODE_MAX <= POSTCODE_MIN_MASK,
+               "Minor postcode values must fit in the 24-bit BOOT_INFO field");
+
+/**
  * \brief This function sets the major postcode value.
  *
- * \param[in] major_postcode  The major postcode to write.
+ * \param[in] postcode  The major postcode to write.
  */
-void rse_set_major_postcode(uint8_t major_postcode);
+static inline __attribute__ ((always_inline))
+void rse_set_major_postcode(uint8_t postcode)
+{
+#ifdef RSE_ENABLE_DCSU_PROVISIONING_COMMS
+    /* Postcode major cannot be one of the
+     * HW or DMA ICS reserved values
+     */
+    assert(postcode >= RSE_MAJOR_POSTCODE_ROM_BOOT_START);
+
+    DCSU_BOOT_INFO = (DCSU_BOOT_INFO & ~(POSTCODE_MAJ_MASK << POSTCODE_MAJ_OFFSET))
+                        | ((postcode & POSTCODE_MAJ_MASK) << POSTCODE_MAJ_OFFSET);
+#else
+    (void)postcode;
+#endif /* RSE_ENABLE_DCSU_PROVISIONING_COMMS */
+}
 
 /**
  * \brief This function sets the minor postcode value.
@@ -80,9 +127,20 @@ void rse_set_major_postcode(uint8_t major_postcode);
  * Platforms can use this to indicate their own custom
  * locations within the RSE boot.
  *
- * \param[in] minor_postcode  The minor postcode to write.
+ * \param[in] postcode  The minor postcode to write.
  */
-void rse_set_minor_postcode(uint32_t minor_postcode);
+static inline __attribute__ ((always_inline))
+void rse_set_minor_postcode(uint32_t postcode)
+{
+#ifdef RSE_ENABLE_DCSU_PROVISIONING_COMMS
+    assert(postcode <= POSTCODE_MIN_MASK);
+
+    DCSU_BOOT_INFO = (DCSU_BOOT_INFO & ~(POSTCODE_MIN_MASK << POSTCODE_MIN_OFFSET))
+                        | ((postcode & POSTCODE_MIN_MASK) << POSTCODE_MIN_OFFSET);
+#else
+    (void)postcode;
+#endif /* RSE_ENABLE_DCSU_PROVISIONING_COMMS */
+}
 
 #ifdef __cplusplus
 }

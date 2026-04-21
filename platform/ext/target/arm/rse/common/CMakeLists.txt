@@ -521,7 +521,6 @@ if (BL2)
             $<$<BOOL:${MCUBOOT_IMAGE_BINDING}>:${CMAKE_CURRENT_SOURCE_DIR}/image_binding/rse_binding_keys.c>
             $<$<AND:$<BOOL:${MCUBOOT_IMAGE_BINDING}>,$<NOT:$<BOOL:${MCUBOOT_ENC_IMAGES}>>>:${CMAKE_CURRENT_SOURCE_DIR}/image_binding/rse_binding_cmac.c>
             $<$<AND:$<BOOL:${MCUBOOT_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_ENC_IMAGES}>>:${CMAKE_CURRENT_SOURCE_DIR}/image_binding/rse_binding_ccm.c>
-            ./rse_postcodes.c
             $<$<BOOL:${RSE_PROVISION_RSE_ID}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_get_rse_id.c>
     )
 
@@ -658,7 +657,6 @@ set(RSE_BL1_PLATFORM_COMMON_SOURCES
     $<$<BOOL:${RSE_ENABLE_ROM_SELF_TESTS}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_boot_self_tests.c>
     ${CMAKE_CURRENT_SOURCE_DIR}/rse_chip_output_data.c
     ${CMAKE_CURRENT_SOURCE_DIR}/bl1/sku_se_dev.c
-    ./rse_postcodes.c
     $<$<BOOL:${RSE_PROVISION_RSE_ID}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_get_rse_id.c>
 )
 
