@@ -897,6 +897,8 @@ int main(void)
     uint32_t image_id = 0xFFFF;
     uint32_t image_load_addr = 0;
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_PREMAIN_DONE);
+
     fih_rc = fih_ret_encode_zero_equality(rse_bl1_main_platform_init());
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
         rse_bl1_main_error_state(fih_rc);

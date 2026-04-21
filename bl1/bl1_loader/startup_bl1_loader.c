@@ -23,6 +23,7 @@
 #include "sam_interrupts.h"
 #include "tfm_hal_device_header.h"
 #include "region_defs.h"
+#include "rse_postcodes.h"
 #include "startup_bl1_helpers.h"
 #include "system_core_init.h"
 #include "rse_persistent_data.h"
@@ -260,19 +261,25 @@ static inline void __attribute__ ((always_inline)) erase_vm0_and_vm1(void)
  *----------------------------------------------------------------------------*/
 void __NO_RETURN Reset_Handler(void)
 {
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_RESET_HANDLER_START);
+
     /* Disable No-Write Allocate mode for the DCache to avoid DCache being
      * bypassed when streaming mode is detected, e.g. during memset()
      */
     ICB->ACTLR |= ICB_ACTLR_DISNWAMODE_Msk;
 
     setup_tram_encryption();
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_TRAM_SETUP_DONE);
 
 #if !defined(RSE_BL1_TEST_BINARY)
     erase_vm0_and_vm1();
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_VM_ERASE_DONE);
 #endif
 
     __set_MSPLIM((uint32_t)(&__STACK_LIMIT));
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_STACK_LIMIT_SET);
 
     SystemInit();                    /* CMSIS System Initialization */
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_SYSTEM_INIT_DONE);
     __PROGRAM_START();               /* Enter PreMain (C library entry point) */
 }
