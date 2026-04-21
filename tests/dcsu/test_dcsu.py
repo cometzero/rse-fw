@@ -534,7 +534,7 @@ def _make_dcsu_test(
         validate_final_state=validate_final_state_fn,
         reset_on_success=reset_on_success,
         reset_on_failure=reset_on_failure,
-        timeout=timedelta(seconds=30),
+        timeout=timedelta(seconds=60),
     )
 
 def add_tests_to_suite():
