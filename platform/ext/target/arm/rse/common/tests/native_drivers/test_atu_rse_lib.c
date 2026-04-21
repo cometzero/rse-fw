@@ -373,7 +373,7 @@ static void test_natdrv_atu_static_phys_addr_alignment_fail(struct test_result_t
 
     err = atu_rse_drv_init(&ATU_LIB_S, &ATU_DEV_S, ATU_DOMAIN_ROOT,
                            atu_regions_static_unaligned_phys_addr, 1);
-    TEST_ASSERT(err == ATU_ERR_INIT_REGION_INVALID_ADDRESS, "Expected atu alignment error");
+    TEST_ASSERT(err == ATU_ERR_INIT_REGION_UNALIGNED_ADDRESS, "Expected atu alignment error");
 
     set_default_region_state();
 
@@ -396,7 +396,7 @@ static void test_natdrv_atu_static_log_addr_alignment_fail(struct test_result_t 
 
     err = atu_rse_drv_init(&ATU_LIB_S, &ATU_DEV_S, ATU_DOMAIN_ROOT,
                            atu_regions_static_unaligned_log_addr, 1);
-    TEST_ASSERT(err == ATU_ERR_INIT_REGION_INVALID_ADDRESS, "Expected atu alignment error");
+    TEST_ASSERT(err == ATU_ERR_INIT_REGION_UNALIGNED_ADDRESS, "Expected atu alignment error");
 
     set_default_region_state();
 
@@ -419,7 +419,7 @@ static void test_natdrv_atu_static_size_alignment_fail(struct test_result_t *ret
 
     err = atu_rse_drv_init(&ATU_LIB_S, &ATU_DEV_S, ATU_DOMAIN_ROOT,
                            atu_regions_static_unaligned_size, 1);
-    TEST_ASSERT(err == ATU_ERR_INIT_REGION_INVALID_ADDRESS, "Expected atu alignment error");
+    TEST_ASSERT(err == ATU_ERR_INIT_REGION_UNALIGNED_ADDRESS, "Expected atu alignment error");
 
     set_default_region_state();
 
@@ -440,7 +440,7 @@ static void test_natdrv_atu_dyn_phys_addr_alignment_fail(struct test_result_t *r
 
     err = atu_rse_map_addr_automatically(&ATU_LIB_S, ATU_DUMMY_SLOT_PHY_ADDR + 0x1,
                                          ATU_DUMMY_SLOT_SIZE, 0, &log_addr, &size);
-    TEST_ASSERT(err == ATU_ERR_INIT_REGION_INVALID_ADDRESS, "Expected atu alignment error");
+    TEST_ASSERT(err == ATU_ERR_INIT_REGION_UNALIGNED_ADDRESS, "Expected atu alignment error");
 
     set_default_region_state();
 

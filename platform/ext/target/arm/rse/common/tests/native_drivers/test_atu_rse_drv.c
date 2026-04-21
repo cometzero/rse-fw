@@ -108,19 +108,19 @@ static void test_natdrv_atu_rse_initialize_region_errors(struct test_result_t *r
 
     /* Test logical address alignment */
     err = atu_rse_initialize_region(&ATU_DEV_S, MIN_TEST_REGION, PAGE_SIZE - 1, 0, 0);
-    TEST_ASSERT(err == ATU_ERR_INIT_REGION_INVALID_ADDRESS, "Expected region initialization logical address alignment error");
+    TEST_ASSERT(err == ATU_ERR_INIT_REGION_ADDRESS_OVERFLOW, "Expected region initialization logical address alignment error");
 
     /* Test logical address alignment */
     err = atu_rse_initialize_region(&ATU_DEV_S, MIN_TEST_REGION, UINT32_MAX, 0, 0);
-    TEST_ASSERT(err == ATU_ERR_INIT_REGION_INVALID_ADDRESS, "Expected region initialization logical address overflow");
+    TEST_ASSERT(err == ATU_ERR_INIT_REGION_ADDRESS_OVERFLOW, "Expected region initialization logical address overflow");
 
     /* Test physical address alignment */
     err = atu_rse_initialize_region(&ATU_DEV_S, MIN_TEST_REGION, 0, PAGE_SIZE - 1, 0);
-    TEST_ASSERT(err == ATU_ERR_INIT_REGION_INVALID_ADDRESS, "Expected region initialization physical address alignment error");
+    TEST_ASSERT(err == ATU_ERR_INIT_REGION_UNALIGNED_ADDRESS, "Expected region initialization physical address alignment error");
 
     /* Test size alignment */
     err = atu_rse_initialize_region(&ATU_DEV_S, MIN_TEST_REGION, 0, 0, PAGE_SIZE - 1);
-    TEST_ASSERT(err == ATU_ERR_INIT_REGION_INVALID_ADDRESS, "Expected region initialization size alignment error");
+    TEST_ASSERT(err == ATU_ERR_INIT_REGION_UNALIGNED_ADDRESS, "Expected region initialization size alignment error");
 
     deinit_test_regions();
 

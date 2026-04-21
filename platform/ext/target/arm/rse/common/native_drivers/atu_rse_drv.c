@@ -11,6 +11,7 @@
 
 #include "atu_rse_drv_internal.h"
 #include "atu_rse_drv.h"
+#include "fatal_error.h"
 
 static enum atu_error_t is_aligned_to_page(struct atu_dev_t *dev, uint64_t address)
 {
@@ -212,7 +213,8 @@ enum atu_error_t atu_rse_initialize_region(struct atu_dev_t *dev, uint8_t region
     }
 
     if (log_addr > UINT32_MAX - (size - 1)) {
-        return ATU_ERR_INIT_REGION_INVALID_ADDRESS;
+        FATAL_ERR(ATU_ERR_INIT_REGION_ADDRESS_OVERFLOW);
+        return ATU_ERR_INIT_REGION_ADDRESS_OVERFLOW;
     }
 
     end_log_addr = log_addr + size;
@@ -222,7 +224,8 @@ enum atu_error_t atu_rse_initialize_region(struct atu_dev_t *dev, uint8_t region
     if ( !is_aligned_to_page(dev, phys_addr) ||
          !is_aligned_to_page(dev, (uint64_t)log_addr) ||
          !is_aligned_to_page(dev, (uint64_t)size) ) {
-        return ATU_ERR_INIT_REGION_INVALID_ADDRESS;
+        FATAL_ERR(ATU_ERR_INIT_REGION_UNALIGNED_ADDRESS);
+        return ATU_ERR_INIT_REGION_UNALIGNED_ADDRESS;
     }
 
     err = atu_rse_set_start_logical_address(dev, region, log_addr);
