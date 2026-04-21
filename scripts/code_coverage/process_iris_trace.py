@@ -447,6 +447,13 @@ def rate(covered: int, valid: int) -> float:
     return 1.0 if valid == 0 else covered / valid
 
 
+def write_xml_tree_atomic(tree: ET.ElementTree, output_path: Path) -> None:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = output_path.with_name(f".{output_path.name}.tmp")
+    tree.write(temp_path, encoding="utf-8", xml_declaration=True)
+    os.replace(temp_path, output_path)
+
+
 def build_cobertura_xml(
     source_dir: Path,
     output_path: Path,
@@ -536,10 +543,9 @@ def build_cobertura_xml(
     coverage.set("lines-covered", str(total_covered))
     coverage.set("lines-valid", str(total_valid))
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
     tree = ET.ElementTree(coverage)
     ET.indent(tree, space="  ")
-    tree.write(output_path, encoding="utf-8", xml_declaration=True)
+    write_xml_tree_atomic(tree, output_path)
 
     return total_covered, total_valid
 
