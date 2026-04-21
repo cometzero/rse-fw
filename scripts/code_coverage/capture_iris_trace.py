@@ -646,6 +646,9 @@ def main() -> int:
                     )
                     session.live_parser.finish()
 
+            for session in reversed(sessions):
+                session.close()
+
             if args.coverage_xml:
                 covered, valid, elf_trace_hits = generate_cobertura_from_pc_hits(
                     Path(args.source_dir).resolve(),
