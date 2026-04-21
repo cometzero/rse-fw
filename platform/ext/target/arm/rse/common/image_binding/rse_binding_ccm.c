@@ -31,14 +31,20 @@ static inline void build_ad_buf(uuid_t uuid, const struct image_header *hdr, uin
     const size_t version_len = 8;
     const size_t flags_len = 4;
     const size_t sec_cnt_len = 4;
-    const size_t total_fixed_len = label_len + version_len + flags_len + sec_cnt_len;
+    const size_t total_len = uuid_len + label_len + version_len + flags_len + sec_cnt_len;
     int i;
     uint8_t *ad_ptr = out;
 
     assert(hdr != NULL);
     assert(out != NULL);
     assert(out_len != NULL);
-    assert(out_size >= total_fixed_len + uuid_len);
+    assert(out_size >= total_len);
+    if (!hdr || out_size < total_len) {
+        if (out_len) {
+            *out_len = 0;
+        }
+        return;
+    }
 
     memcpy(ad_ptr, &uuid, uuid_len);
     ad_ptr += uuid_len;
