@@ -16,6 +16,9 @@
 /* Whether uint32_t accesses must be strictly 4-byte aligned */
 /* CC3XX_CONFIG_STRICT_UINT32_T_ALIGNMENT */
 
+/* Whether platform fatal error reporting is enabled */
+#define CC3XX_CONFIG_ENABLE_FATAL_ERROR
+
 /* Whether the SHA256 hash support is enabled */
 #define CC3XX_CONFIG_HASH_SHA256_ENABLE
 

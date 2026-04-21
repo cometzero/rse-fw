@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -12,7 +12,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "boot_hal.h"
+#include "rse_boot_measurement.h"
 #include "tfm_boot_measurement.h"
 #include "dice_protection_environment.h"
 #include "dpe_context_mngr.h"
@@ -83,7 +83,7 @@ static DiceMode get_dice_mode(void)
  *
  * \return Returns 0 on success, -1 on failure.
  */
-static int measurement_to_dice_inputs(const struct boot_measurement_metadata *metadata,
+static int measurement_to_dice_inputs(const struct rse_boot_measurement_metadata_t *metadata,
                                       const uint8_t *measurement,
                                       size_t measurement_len,
                                       DiceInputValues *dice_inputs)
@@ -103,27 +103,27 @@ static int measurement_to_dice_inputs(const struct boot_measurement_metadata *me
     memcpy(dice_inputs->code_hash, measurement, measurement_len);
 
     /* Code descriptor */
-    dice_inputs->code_descriptor = (uint8_t *)&metadata->measurement_type;
-    dice_inputs->code_descriptor_size = sizeof(metadata->measurement_type);
+    dice_inputs->code_descriptor = (uint8_t *)&metadata->measurement_algo;
+    dice_inputs->code_descriptor_size = sizeof(metadata->measurement_algo);
 
     /* Config value */
     dice_inputs->config_type = kDiceConfigTypeInline;
     cfg_p = dice_inputs->config_value;
 
-    memcpy(cfg_p, &metadata->sw_version.build_num,
-           sizeof(metadata->sw_version.build_num));
-    cfg_p += sizeof(metadata->sw_version.build_num);
+    memcpy(cfg_p, &metadata->version.build_num,
+           sizeof(metadata->version.build_num));
+    cfg_p += sizeof(metadata->version.build_num);
 
-    memcpy(cfg_p, &metadata->sw_version.revision,
-           sizeof(metadata->sw_version.revision));
-    cfg_p += sizeof(metadata->sw_version.revision);
+    memcpy(cfg_p, &metadata->version.revision,
+           sizeof(metadata->version.revision));
+    cfg_p += sizeof(metadata->version.revision);
 
-    memcpy(cfg_p, &metadata->sw_version.minor,
-           sizeof(metadata->sw_version.minor));
-    cfg_p += sizeof(metadata->sw_version.minor);
+    memcpy(cfg_p, &metadata->version.minor,
+           sizeof(metadata->version.minor));
+    cfg_p += sizeof(metadata->version.minor);
 
-    memcpy(cfg_p, &metadata->sw_version.major,
-           sizeof(metadata->sw_version.major));
+    memcpy(cfg_p, &metadata->version.major,
+           sizeof(metadata->version.major));
 
     /* Authority hash */
     memcpy(dice_inputs->authority_hash, metadata->signer_id,
@@ -161,12 +161,12 @@ static int get_measurement_for_slot_cond(slot_cond_t slot_cond,
                                          void **itr,
                                          DiceInputValues *dice_inputs)
 {
-    struct boot_measurement_metadata *metadata;
-    uint8_t *measurement;
+    const struct rse_boot_measurement_metadata_t *metadata;
+    const uint8_t *measurement;
     size_t measurement_len;
     struct shared_data_tlv_entry tlv_entry;
     uint8_t *tlv_curr;
-    uint8_t *tlv_end;
+    const uint8_t *tlv_end;
     uint8_t slot;
     uint8_t claim;
 
@@ -177,7 +177,7 @@ static int get_measurement_for_slot_cond(slot_cond_t slot_cond,
 
     /* Get the boundaries of TLV section where to lookup. */
     tlv_curr = (*itr == NULL) ? boot_measurements.data : (uint8_t *)*itr;
-    tlv_end = (uint8_t *)&boot_measurements
+    tlv_end = (const uint8_t *)&boot_measurements
               + boot_measurements.header.tlv_tot_len;
 
     while (tlv_curr < tlv_end) {
@@ -187,12 +187,12 @@ static int get_measurement_for_slot_cond(slot_cond_t slot_cond,
 
         if ((*slot_cond)(slot)) {
             if ((GET_MBS_CLAIM(tlv_entry.tlv_type) != SW_MEASURE_METADATA) ||
-                (tlv_entry.tlv_len != sizeof(struct boot_measurement_metadata))) {
+                (tlv_entry.tlv_len != sizeof(struct rse_boot_measurement_metadata_t))) {
                 /* Boot measurement information is malformed. */
                 return -1;
             }
 
-            metadata = (struct boot_measurement_metadata *)
+            metadata = (const struct rse_boot_measurement_metadata_t *)
                        (tlv_curr + SHARED_DATA_ENTRY_HEADER_SIZE);
 
             /* Copy next TLV entry header - it must belong to the measurement. */

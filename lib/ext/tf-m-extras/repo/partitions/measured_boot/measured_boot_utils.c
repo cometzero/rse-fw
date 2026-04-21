@@ -28,7 +28,7 @@ static void print_byte_array(const uint8_t *array, size_t len)
             if ((i & 0xFu) == 0xFu) {
                 VERBOSE_UNPRIV_RAW("\n");
                 if (i < (len - 1)) {
-                    VERBOSE_UNPRIV_RAW("               :");
+                    VERBOSE_UNPRIV_RAW("                        :");
                 }
             }
         }
@@ -44,30 +44,29 @@ static inline void add_null_terminator(uint8_t *dest,
 }
 
 void log_extend_measurement(uint8_t index,
-                            const uint8_t *signer_id,
-                            size_t signer_id_size,
-                            const uint8_t *version,
-                            uint8_t version_size,
-                            uint32_t measurement_algo,
-                            const uint8_t *sw_type,
-                            uint8_t sw_type_size,
-                            const uint8_t *measurement_value,
-                            size_t measurement_value_size,
+                            const struct rse_boot_measurement_metadata_t *metadata,
+                            const struct rse_boot_measurement_value_t *measurement,
                             uint8_t lock_measurement)
 {
-    uint8_t string_buf[((SW_TYPE_MAX_SIZE > VERSION_MAX_SIZE) ?
-                         SW_TYPE_MAX_SIZE : VERSION_MAX_SIZE) + 1];
+    uint8_t string_buf[((SW_TYPE_MAX_SIZE > sizeof(struct rse_boot_measurement_version)) ?
+                         SW_TYPE_MAX_SIZE : sizeof(struct rse_boot_measurement_version)) + 1];
 
     VERBOSE_UNPRIV_RAW("Measured Boot : store and extend measurement:\n");
-    VERBOSE_UNPRIV_RAW(" - slot        : %u\n", index);
-    VERBOSE_UNPRIV_RAW(" - signer_id   :");
-    print_byte_array(signer_id, signer_id_size);
-    add_null_terminator(string_buf, version, version_size);
-    VERBOSE_UNPRIV_RAW(" - version     : %s\n", string_buf);
-    VERBOSE_UNPRIV_RAW(" - algorithm   : %x\n", measurement_algo);
-    add_null_terminator(string_buf, sw_type, sw_type_size);
-    VERBOSE_UNPRIV_RAW(" - sw_type     : %s\n", string_buf);
-    VERBOSE_UNPRIV_RAW(" - measurement :");
-    print_byte_array(measurement_value, measurement_value_size);
-    VERBOSE_UNPRIV_RAW(" - locking     : %s\n", lock_measurement ? "true" : "false");
+    VERBOSE_UNPRIV_RAW(" - slot                 : %u\n", index);
+    VERBOSE_UNPRIV_RAW(" - signer_id            :");
+    print_byte_array(metadata->signer_id, metadata->signer_id_size);
+    for (uint8_t i = 0; i < metadata->additional_signer_amount; i++) {
+        VERBOSE_UNPRIV_RAW(" - additional_signer_id :", i);
+        print_byte_array(metadata->additional_signers[i].signer_id, metadata->additional_signers[i].signer_id_size);
+    }
+    VERBOSE_UNPRIV_RAW(" - version              : %u:%u:%u %u\n", metadata->version.major,
+                                                         metadata->version.minor,
+                                                         metadata->version.revision,
+                                                         metadata->version.build_num);
+    VERBOSE_UNPRIV_RAW(" - algorithm            : %x\n", metadata->measurement_algo);
+    add_null_terminator(string_buf, metadata->sw_type, metadata->sw_type_size);
+    VERBOSE_UNPRIV_RAW(" - sw_type              : %s\n", string_buf);
+    VERBOSE_UNPRIV_RAW(" - measurement          :");
+    print_byte_array(measurement->hash_buf, measurement->hash_buf_size);
+    VERBOSE_UNPRIV_RAW(" - locking              : %s\n", lock_measurement ? "true" : "false");
 }

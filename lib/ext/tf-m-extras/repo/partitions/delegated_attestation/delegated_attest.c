@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2025, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  * Copyright (c) 2018-2023, Laurence Lundblade.
  *
  * SPDX-License-Identifier: BSD-3-Clause
@@ -20,6 +20,7 @@
 #include "t_cose/t_cose_standard_constants.h"
 #include "tfm_attest_iat_defs.h"
 #include "tfm_crypto_defs.h"
+#include "rse_boot_measurement.h"
 
 
 /**
@@ -50,6 +51,88 @@ static uint8_t boot_state_buffer[TFM_ATTEST_BOOT_RECORDS_MAX_SIZE];
  * the platform attestation token).
  */
 static psa_algorithm_t dak_pub_hash_algo = PSA_ALG_NONE;
+
+/**
+ * \brief Format an unsigned integer value into the pointed-to string.
+ *
+ * \param[out] str  Pointer to string
+ * \param[in]  end  Pointer to end of string
+ * \param[in]  val  Unsigned integer value
+ *
+ * \return Number of characters written (or would be written).
+ */
+static size_t format_uint(uint8_t **str, const uint8_t *const end, uint32_t val)
+{
+    uint8_t digits[10];
+    size_t num = 0;
+
+    do {
+        digits[num++] = '0' + (val % 10U);
+        val /= 10U;
+    } while (val > 0U);
+
+    for (size_t i = 0; i < num; i++) {
+        if (*str < end) {
+            *(*str)++ = digits[num - i - 1U];
+        }
+    }
+
+    return num;
+}
+
+/**
+ * \brief Format the version into a string "major.minor.revision+build".
+ *
+ * \param[out] str       Version string
+ * \param[in]  size      Size of version string
+ * \param[in]  major     Major version
+ * \param[in]  minor     Minor version
+ * \param[in]  revision  Revison version
+ * \param[in]  build     Build number
+ *
+ * \return Number of characters written (or would be written, if size is too
+ *         small), excluding the NULL terminator.
+ */
+static size_t format_version_string(
+    uint8_t *str,
+    size_t size,
+    const struct rse_boot_measurement_version *version)
+{
+    uint8_t *const start = str;
+    const uint8_t *const end = str + size;
+    size_t num = 0;
+
+    num += format_uint(&str, end, version->major);
+
+    if (str < end) {
+        *str++ = '.';
+    }
+    num++;
+
+    num += format_uint(&str, end, version->minor);
+
+    if (str < end) {
+        *str++ = '.';
+    }
+    num++;
+
+    num += format_uint(&str, end, version->revision);
+
+    if (str < end) {
+        *str++ = '+';
+    }
+    num++;
+
+    num += format_uint(&str, end, version->build_num);
+
+    if (str < end) {
+        *str = '\0';
+    } else if (size > 0U) {
+        start[size - 1U] = '\0';
+    }
+
+    return num;
+}
 
 /**
  * \brief Static function to verify the hash of the public DAK
@@ -220,14 +303,16 @@ get_platform_boot_state(uint8_t *boot_state, size_t *boot_state_len)
     };
     struct q_useful_buf_c boot_state_buf_c = NULL_Q_USEFUL_BUF_C;
     struct q_useful_buf_c measurement_desc = NULL_Q_USEFUL_BUF_C;
-    Q_USEFUL_BUF_MAKE_STACK_UB(measurement_buf, MEASUREMENT_VALUE_MAX_SIZE);
-    Q_USEFUL_BUF_MAKE_STACK_UB(signer_id_buf, SIGNER_ID_MAX_SIZE);
-    Q_USEFUL_BUF_MAKE_STACK_UB(sw_version_buf, VERSION_MAX_SIZE);
-    Q_USEFUL_BUF_MAKE_STACK_UB(sw_type_buf, SW_TYPE_MAX_SIZE);
-    uint32_t measurement_algo;
+    struct q_useful_buf_c signer_id = NULL_Q_USEFUL_BUF_C;
+    struct q_useful_buf_c sw_version = NULL_Q_USEFUL_BUF_C;
+    struct q_useful_buf_c sw_type = NULL_Q_USEFUL_BUF_C;
+    struct q_useful_buf_c measurement_value = NULL_Q_USEFUL_BUF_C;
+    Q_USEFUL_BUF_MAKE_STACK_UB(measurement_buf, sizeof(struct rse_boot_measurement_t));
+    uint8_t version_buf[VERSION_MAX_SIZE];
     uint32_t measurement_cnt;
     uint8_t slot_index;
     bool is_locked;
+    struct rse_boot_measurement_t *meas_ptr = measurement_buf.ptr;
 
     if (q_useful_buf_is_null_or_empty(boot_state_buf)) {
         return PSA_ERROR_INVALID_ARGUMENT;
@@ -242,23 +327,27 @@ get_platform_boot_state(uint8_t *boot_state, size_t *boot_state_len)
     measurement_cnt = 0;
     for (slot_index = 0; slot_index < NUM_OF_MEASUREMENT_SLOTS; slot_index++) {
         status = tfm_measured_boot_read_measurement(slot_index,
-                                                    signer_id_buf.ptr,
-                                                    signer_id_buf.len,
-                                                    &signer_id_buf.len,
-                                                    sw_version_buf.ptr,
-                                                    sw_version_buf.len,
-                                                    &sw_version_buf.len,
-                                                    &measurement_algo,
-                                                    sw_type_buf.ptr,
-                                                    sw_type_buf.len,
-                                                    &sw_type_buf.len,
-                                                    measurement_buf.ptr,
-                                                    measurement_buf.len,
-                                                    &measurement_buf.len,
+                                                    meas_ptr,
                                                     &is_locked);
         if (status != PSA_SUCCESS) {
             continue;
         }
+
+        signer_id.ptr = meas_ptr->metadata.signer_id;
+        signer_id.len = meas_ptr->metadata.signer_id_size;
+
+        sw_version.ptr = version_buf;
+        sw_version.len = format_version_string(version_buf, sizeof(version_buf),
+                                               &meas_ptr->metadata.version);
+        if (sw_version.len >= sizeof(version_buf)) {
+            return PSA_ERROR_GENERIC_ERROR;
+        }
+
+        sw_type.ptr = meas_ptr->metadata.sw_type;
+        sw_type.len = meas_ptr->metadata.sw_type_size;
+
+        measurement_value.ptr = meas_ptr->value.hash_buf;
+        measurement_value.len = meas_ptr->value.hash_buf_size;
 
         measurement_cnt++;
         if (measurement_cnt == 1) {
@@ -271,20 +360,19 @@ get_platform_boot_state(uint8_t *boot_state, size_t *boot_state_len)
 
         /* Get the string representation of the measurement algorithm. */
         status = get_firmware_measurement_description(
-                                            (psa_algorithm_t)measurement_algo,
+                                            (psa_algorithm_t)meas_ptr->metadata.measurement_algo,
                                             &measurement_desc);
         if (status != PSA_SUCCESS) {
             /* The boot state cannot be completed. */
             return PSA_ERROR_GENERIC_ERROR;
         }
 
-        status = encode_firmware_measurement(
-                                    &encode_context,
-                                    (struct q_useful_buf_c *)&signer_id_buf,
-                                    (struct q_useful_buf_c *)&sw_version_buf,
-                                    (struct q_useful_buf_c *)&sw_type_buf,
-                                    &measurement_desc,
-                                    (struct q_useful_buf_c *)&measurement_buf);
+        status = encode_firmware_measurement(&encode_context,
+                                             &signer_id,
+                                             &sw_version,
+                                             &sw_type,
+                                             &measurement_desc,
+                                             &measurement_value);
         if (status != PSA_SUCCESS) {
             return status;
         }

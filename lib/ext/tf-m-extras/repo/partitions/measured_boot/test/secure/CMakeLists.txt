@@ -10,12 +10,12 @@
 cmake_policy(SET CMP0079 NEW)
 
 string(REPLACE "SHA" "PSA_ALG_SHA_" PSA_MEASUREMENT_HASH_ALG ${MEASURED_BOOT_HASH_ALG})
-if(${PSA_MEASUREMENT_HASH_ALG} STREQUAL "PSA_ALG_SHA_512")
-    set(MEASUREMENT_VALUE_SIZE 64)
+if(${PSA_MEASUREMENT_HASH_ALG} STREQUAL "PSA_ALG_SHA_384")
+    set(MEASUREMENT_VALUE_SIZE 48)
 elseif(${PSA_MEASUREMENT_HASH_ALG} STREQUAL "PSA_ALG_SHA_256")
     set(MEASUREMENT_VALUE_SIZE 32)
 else()
-    message(FATAL_ERROR "Unknown hash algorithm")
+    message(FATAL_ERROR "Measured boot tests support only SHA256 and SHA384")
 endif()
 
 target_sources(tfm_test_suite_extra_s

@@ -87,6 +87,7 @@ function(rse_setup_bl1_main_target target_name platform_lib map_file)
             ${CMAKE_CURRENT_SOURCE_DIR}/include
             ${PLATFORM_DIR}/ext/target/arm/rse/common/bl1
             ${PLATFORM_DIR}/ext/target/arm/rse/common/bl1/cc3xx
+            ${TFM_EXTRAS_REPO_PATH}/partitions/measured_boot/interface/include
     )
 
     target_compile_definitions(${target_name}

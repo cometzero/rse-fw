@@ -12,7 +12,7 @@
 #include "platform/tpm_platform.h"
 
 #include "measured_boot_api.h"
-#include "measurement_metadata.h"
+#include "rse_boot_measurement.h"
 
 #include "psa/crypto.h"
 
@@ -74,51 +74,12 @@ static psa_status_t tpm_ret_to_psa(enum tpm_ret_value val)
     }
 }
 
-static void initialise_measurement(struct measurement_t *measurement)
+static void initialise_measurement(struct rse_boot_measurement_t *measurement)
 {
-    (void)memset(measurement, 0, (sizeof(struct measurement_t)));
+    (void)memset(measurement, 0, (sizeof(struct rse_boot_measurement_t)));
     measurement->value.hash_buf_size = MEASUREMENT_VALUE_MAX_SIZE;
     measurement->metadata.signer_id_size = SIGNER_ID_MAX_SIZE;
-    measurement->metadata.version_size = VERSION_MAX_SIZE;
     measurement->metadata.sw_type_size = SW_TYPE_MAX_SIZE;
-}
-
-static psa_status_t read_mb_measurement(uint8_t slot_index,
-                              struct measurement_t *measurement,
-                              bool *is_locked)
-{
-    psa_status_t status;
-    size_t signer_id_len, version_len, sw_type_len;
-    size_t measurement_value_len;
-
-    status = tfm_measured_boot_read_measurement(
-                                    slot_index,
-                                    &measurement->metadata.signer_id[0],
-                                    measurement->metadata.signer_id_size,
-                                    &signer_id_len,
-                                    &measurement->metadata.version[0],
-                                    measurement->metadata.version_size,
-                                    &version_len,
-                                    &measurement->metadata.measurement_algo,
-                                    &measurement->metadata.sw_type[0],
-                                    measurement->metadata.sw_type_size,
-                                    &sw_type_len,
-                                    &measurement->value.hash_buf[0],
-                                    measurement->value.hash_buf_size,
-                                    &measurement_value_len,
-                                    is_locked);
-
-    if (status != PSA_SUCCESS) {
-        return status;
-    }
-
-    /* update to reflect correct sizes */
-    measurement->metadata.signer_id_size = signer_id_len;
-    measurement->metadata.version_size = version_len;
-    measurement->metadata.sw_type_size = sw_type_len;
-    measurement->value.hash_buf_size = measurement_value_len;
-
-    return PSA_SUCCESS;
 }
 
 static psa_status_t dtpm_startup(void)
@@ -322,13 +283,14 @@ static psa_status_t hash_platform_config_data(const uint8_t *serialized_config_d
 
 }
 
-static psa_status_t form_event_log_name(struct measurement_t *measurement, char *event_name,
+static psa_status_t form_event_log_name(struct rse_boot_measurement_t *measurement,
+                                        char *event_name,
                                         size_t event_name_size)
 {
     size_t index = 0;
 
-    if (measurement->metadata.sw_type_size > 0 && measurement->metadata.version_size > 0) {
-        if (measurement->metadata.sw_type_size + strlen("-v") +  measurement->metadata.version_size
+    if (measurement->metadata.sw_type_size > 0) {
+        if (measurement->metadata.sw_type_size + strlen("-v") +  sizeof(measurement->metadata.version)
                 + 1 > event_name_size) {
             return PSA_ERROR_BUFFER_TOO_SMALL;
         }
@@ -338,8 +300,8 @@ static psa_status_t form_event_log_name(struct measurement_t *measurement, char 
 
         APPEND_TO_EVENT_NAME(event_name, "-v", strlen("-v"), index);
 
-        APPEND_TO_EVENT_NAME(event_name, measurement->metadata.version,
-                            measurement->metadata.version_size, index);
+        APPEND_TO_EVENT_NAME(event_name, &measurement->metadata.version,
+                            sizeof(measurement->metadata.version), index);
 
         event_name[index] = 0;
     } else {
@@ -441,7 +403,7 @@ psa_status_t tfm_dtpm_client_init(void)
 
     psa_status_t status;
     int event_log_status, plat_hal_status;
-    struct measurement_t measurement;
+    struct rse_boot_measurement_t measurement;
     bool is_locked;
     int8_t pcr_index;
     uint16_t hash_alg;
@@ -452,7 +414,7 @@ psa_status_t tfm_dtpm_client_init(void)
     uint16_t supported_algs[1];
 
     /* <SW_TYPE_STR>-v<VERSION_STR>\0 */
-    char event_name[SW_TYPE_MAX_SIZE + VERSION_MAX_SIZE + 3] = {0};
+    char event_name[SW_TYPE_MAX_SIZE + sizeof(struct rse_boot_measurement_version) + 3] = {0};
     uint8_t security_config_digest_buf[MAX_DIGEST_SIZE] = {0};
     uint8_t serialized_security_config_data_buf[sizeof(struct security_config_data)] = {0};
     static const char dtpm_startup_err[] = "dTPM hardware error during startup";
@@ -523,7 +485,7 @@ psa_status_t tfm_dtpm_client_init(void)
         }
 
         initialise_measurement(&measurement);
-        status = read_mb_measurement(slot, &measurement, &is_locked);
+        status = tfm_measured_boot_read_measurement(slot, &measurement, &is_locked);
         if (status != PSA_SUCCESS) {
             if (status == PSA_ERROR_DOES_NOT_EXIST) {
                 INFO("Measurement not found at slot %d\n", slot);

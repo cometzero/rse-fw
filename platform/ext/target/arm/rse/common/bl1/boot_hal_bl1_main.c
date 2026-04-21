@@ -6,6 +6,7 @@
  */
 #include <string.h>
 #include "boot_hal.h"
+#include "rse_boot_measurement.h"
 #include "region.h"
 #include "device_definition.h"
 #include "Driver_Flash.h"
@@ -50,6 +51,8 @@
 #endif /* TFM_MEASURED_BOOT_API */
 #ifdef RSE_HAS_CALIPTRA
 #include "caliptra_drv.h"
+#include "caliptra_mailbox_lib.h"
+#include "device_definition.h"
 #endif /* RSE_HAS_CALIPTRA */
 #include "psa/crypto.h"
 
@@ -260,12 +263,20 @@ static int boot_add_data_to_shared_area(uint8_t major_type,
 int boot_store_measurement(uint8_t index,
                            const uint8_t *measurement,
                            size_t measurement_size,
-                           const struct boot_measurement_metadata *metadata,
+                           const struct rse_boot_measurement_metadata_t *metadata,
                            bool lock_measurement)
 {
     uint16_t minor_type;
     uint8_t claim;
     int rc;
+
+#ifdef RSE_HAS_CALIPTRA
+    enum caliptra_error_t caliptra_err;
+    uint32_t sw_type_value = ((uint32_t)metadata->sw_type[0])       |
+                             ((uint32_t)metadata->sw_type[1] << 8)  |
+                             ((uint32_t)metadata->sw_type[2] << 16) |
+                             ((uint32_t)metadata->sw_type[3] << 24);
+#endif /* RSE_HAS_CALIPTRA */
 
     if (index >= BOOT_MEASUREMENT_SLOT_MAX) {
         return -1;
@@ -274,7 +285,7 @@ int boot_store_measurement(uint8_t index,
     minor_type = SET_MBS_MINOR(index, SW_MEASURE_METADATA);
     rc = boot_add_data_to_shared_area(TLV_MAJOR_MBS,
                                       minor_type,
-                                      sizeof(struct boot_measurement_metadata),
+                                      sizeof(struct rse_boot_measurement_metadata_t),
                                       (const uint8_t *)metadata);
     if (rc) {
         return rc;
@@ -283,10 +294,24 @@ int boot_store_measurement(uint8_t index,
     claim = lock_measurement ? SW_MEASURE_VALUE_NON_EXTENDABLE
                              : SW_MEASURE_VALUE;
     minor_type = SET_MBS_MINOR(index, claim);
-    return boot_add_data_to_shared_area(TLV_MAJOR_MBS,
-                                        minor_type,
-                                        measurement_size,
-                                        measurement);
+    rc = boot_add_data_to_shared_area(TLV_MAJOR_MBS,
+        minor_type,
+        measurement_size,
+        measurement);
+
+#ifdef RSE_HAS_CALIPTRA
+    caliptra_err = caliptra_stash_measurement(&CALIPTRA_DEV_S, sw_type_value,
+                                              (uint8_t *)measurement, measurement_size,
+                                              (uint8_t *)metadata->signer_id,
+                                              sizeof(metadata->signer_id),
+                                              0);
+    if (caliptra_err != CALIPTRA_ERROR_NONE) {
+        return caliptra_err;
+    }
+#endif /* RSE_HAS_CALIPTRA */
+
+    return rc;
+
 }
 #endif /* TFM_MEASURED_BOOT_API */
 

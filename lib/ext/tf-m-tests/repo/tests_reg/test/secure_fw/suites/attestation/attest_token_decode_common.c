@@ -359,7 +359,7 @@ Done:
  * Public function. See attest_token_decode.h
  */
 enum attest_token_err_t
-attest_token_get_num_sw_components(struct attest_token_decode_context *me,
+attest_token_get_num_sw_components(const struct attest_token_decode_context *me,
                                    uint32_t *num_sw_components)
 {
     enum attest_token_err_t return_value;
@@ -532,7 +532,7 @@ Done:
  * Public function. See attest_token_decode.h
  */
 enum attest_token_err_t
-attest_token_get_sw_component(struct attest_token_decode_context *me,
+attest_token_get_sw_component(const struct attest_token_decode_context *me,
                               uint32_t requested_index,
                               struct attest_token_sw_component_t *sw_components)
 {

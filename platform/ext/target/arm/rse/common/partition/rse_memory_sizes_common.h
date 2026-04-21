@@ -54,12 +54,11 @@
 
 /* Memory allocated to storing persistent data */
 #ifndef PERSISTENT_DATA_SIZE
-#define PERSISTENT_DATA_SIZE (0xC00)
+#define PERSISTENT_DATA_SIZE (0x2400)
 #endif
 
-
 #ifndef SHARED_BOOT_MEASUREMENT_SIZE
-#define SHARED_BOOT_MEASUREMENT_SIZE (0x800)
+#define SHARED_BOOT_MEASUREMENT_SIZE (0x1800)
 #endif
 
 #ifndef RUNTIME_SERVICE_TO_BOOT_SHARED_REGION_SIZE

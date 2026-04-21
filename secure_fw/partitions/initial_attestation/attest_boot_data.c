@@ -15,6 +15,7 @@
 #ifdef TFM_PARTITION_MEASURED_BOOT
 #include "measured_boot_api.h"
 #include "tfm_boot_measurement.h"
+#include "rse_boot_measurement.h"
 #include "psa/crypto.h"
 #endif /* TFM_PARTITION_MEASURED_BOOT */
 
@@ -215,15 +216,12 @@ attest_encode_sw_components_array(QCBOREncodeContext *encode_ctx,
 #ifdef TFM_PARTITION_MEASURED_BOOT
     uint8_t slot_index;
 
-    Q_USEFUL_BUF_MAKE_STACK_UB(measurement_buf, MEASUREMENT_VALUE_MAX_SIZE);
-    Q_USEFUL_BUF_MAKE_STACK_UB(signer_id_buf, SIGNER_ID_MAX_SIZE);
-    Q_USEFUL_BUF_MAKE_STACK_UB(sw_version_buf, VERSION_MAX_SIZE);
-    Q_USEFUL_BUF_MAKE_STACK_UB(sw_type_buf, SW_TYPE_MAX_SIZE);
+    Q_USEFUL_BUF_MAKE_STACK_UB(measurement_buf, sizeof(struct rse_boot_measurement_t));
     struct q_useful_buf_c measurement_desc = NULL_Q_USEFUL_BUF_C;
-    uint32_t measurement_algo;
     bool is_locked;
     enum psa_attest_err_t err;
     psa_status_t status;
+    struct rse_boot_measurement_t *meas_ptr = measurement_buf.ptr;
 
     if ((encode_ctx == NULL) || (cnt == NULL)) {
         return PSA_ATTEST_ERR_INVALID_INPUT;
@@ -235,25 +233,8 @@ attest_encode_sw_components_array(QCBOREncodeContext *encode_ctx,
      * which are accessible to the Attestation partition.
      */
     for (slot_index = 0; slot_index < NUM_OF_MEASUREMENT_SLOTS; slot_index++) {
-        measurement_buf.len = MEASUREMENT_VALUE_MAX_SIZE;
-        signer_id_buf.len   = SIGNER_ID_MAX_SIZE;
-        sw_version_buf.len  = VERSION_MAX_SIZE;
-        sw_type_buf.len     = SW_TYPE_MAX_SIZE;
-
         status = tfm_measured_boot_read_measurement(slot_index,
-                                                    signer_id_buf.ptr,
-                                                    signer_id_buf.len,
-                                                    &signer_id_buf.len,
-                                                    sw_version_buf.ptr,
-                                                    sw_version_buf.len,
-                                                    &sw_version_buf.len,
-                                                    &measurement_algo,
-                                                    sw_type_buf.ptr,
-                                                    sw_type_buf.len,
-                                                    &sw_type_buf.len,
-                                                    measurement_buf.ptr,
-                                                    measurement_buf.len,
-                                                    &measurement_buf.len,
+                                                    meas_ptr,
                                                     &is_locked);
         if (status != PSA_SUCCESS) {
             continue;
@@ -269,16 +250,16 @@ attest_encode_sw_components_array(QCBOREncodeContext *encode_ctx,
             }
         }
 
-        err = get_measurement_description(measurement_algo, &measurement_desc);
+        err = get_measurement_description(meas_ptr->metadata.measurement_algo, &measurement_desc);
         if (err != PSA_ATTEST_ERR_SUCCESS) {
             return PSA_ATTEST_ERR_GENERAL;
         }
 
         err = attest_encode_sw_component(
                             encode_ctx,
-                            (struct q_useful_buf_c *)&signer_id_buf,
-                            (struct q_useful_buf_c *)&sw_version_buf,
-                            (struct q_useful_buf_c *)&sw_type_buf,
+                            (struct q_useful_buf_c *)&meas_ptr->metadata.signer_id,
+                            (struct q_useful_buf_c *)&meas_ptr->metadata.version,
+                            (struct q_useful_buf_c *)&meas_ptr->metadata.sw_type,
                             &measurement_desc,
                             (struct q_useful_buf_c *)&measurement_buf);
         if (err != PSA_ATTEST_ERR_SUCCESS) {

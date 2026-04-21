@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -9,6 +9,7 @@
 #define __TFM_MEASURED_BOOT_DEFS_H__
 
 #include "measured_boot_api.h"
+#include "rse_boot_measurement.h"
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -21,25 +22,21 @@ extern "C" {
 
 struct measured_boot_read_iovec_in_t {
     uint8_t index;
-    uint8_t sw_type_size;
-    uint8_t version_size;
 };
 
 struct measured_boot_read_iovec_out_t {
     uint8_t  is_locked;
-    uint32_t measurement_algo;
-    uint8_t  sw_type[SW_TYPE_MAX_SIZE];
-    uint8_t  sw_type_len;
-    uint8_t  version[VERSION_MAX_SIZE];
-    uint8_t  version_len;
+    struct rse_boot_measurement_t measurement;
 };
 
 struct measured_boot_extend_iovec_t {
     uint8_t  index;
     uint8_t  lock_measurement;
     uint32_t measurement_algo;
+    struct rse_boot_measurement_version version;
     uint8_t  sw_type[SW_TYPE_MAX_SIZE];
     uint8_t  sw_type_size;
+    uint32_t additional_signer_amount;
 };
 
 #ifdef __cplusplus

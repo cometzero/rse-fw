@@ -31,6 +31,14 @@ extern "C" {
 int rse_clock_config(void);
 
 /**
+ * \brief Configure the subplatform SYSPLL before the common divider and mux
+ *        programming switches RSE and Crypto to the divided SYSPLL clock path.
+ *
+ * \return Returns 0 on success, -1 on failure.
+ */
+int rse_subplatform_pll_config(void);
+
+/**
  * \brief Get the current RSE SYSCLK/CPU0CLK.
  *
  * \return Returns SYSCLK value.

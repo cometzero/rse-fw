@@ -1,5 +1,5 @@
 #-------------------------------------------------------------------------------
-# Copyright (c) 2022-2024, Arm Limited. All rights reserved.
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
@@ -111,5 +111,5 @@ install(FILES       ${INTERFACE_SRC_DIR}/measured_boot_api.c
 
 install(FILES       ${INTERFACE_INC_DIR}/measured_boot_api.h
                     ${INTERFACE_INC_DIR}/measured_boot_defs.h
-                    ${INTERFACE_INC_DIR}/measurement_metadata.h
+                    ${INTERFACE_INC_DIR}/rse_boot_measurement.h
         DESTINATION ${INSTALL_INTERFACE_INC_DIR})

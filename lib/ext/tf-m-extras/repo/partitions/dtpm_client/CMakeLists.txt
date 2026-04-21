@@ -36,6 +36,7 @@ add_dependencies(tfm_psa_rot_partition_dtpm_client manifest_tool)
 target_include_directories(tfm_psa_rot_partition_dtpm_client
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
+        ${TFM_EXTRAS_REPO_PATH}/partitions/measured_boot/interface/include
     PUBLIC
         ${CMAKE_BINARY_DIR}/generated/secure_fw/partitions/dtpm_client
 )

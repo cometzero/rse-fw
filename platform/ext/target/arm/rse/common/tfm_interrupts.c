@@ -293,6 +293,12 @@ enum tfm_hal_status_t adac_request_irq_init(void *p_pt,
     sdc_irq.p_ildi = p_ildi;
     sdc_irq.p_pt = p_pt;
 
+    /* SDC is a secure peripheral, so the interrupt must target Secure state. */
+    NVIC_SetPriority(ADAC_REQUEST_IRQ, DEFAULT_IRQ_PRIORITY);
+    NVIC_ClearTargetState(ADAC_REQUEST_IRQ);
+    NVIC_ClearPendingIRQ(ADAC_REQUEST_IRQ);
+    NVIC_DisableIRQ(ADAC_REQUEST_IRQ);
+
     return TFM_HAL_SUCCESS;
 }
 #endif /* PLATFORM_PSA_ADAC_SECURE_DEBUG */

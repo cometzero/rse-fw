@@ -8,11 +8,10 @@
 #include "measured_boot.h"
 #include "measured_boot_utils.h"
 #include "measured_boot_api.h"
-#include "measurement_metadata.h"
+#include "rse_boot_measurement.h"
 #include "psa/crypto.h"
 #include "tfm_boot_status.h"
 #include "tfm_boot_measurement.h"
-#include "boot_hal.h"
 #include "service_api.h"
 #include "tfm_string.h"
 #include "tfm_log_unpriv.h"
@@ -27,7 +26,7 @@
 #ifndef SHARED_BOOT_MEASUREMENT_SIZE
 #define SHARED_BOOT_MEASUREMENT_SIZE                                           \
                             ((2 * SHARED_DATA_ENTRY_HEADER_SIZE)               \
-                             + sizeof(struct boot_measurement_metadata)        \
+                             + sizeof(struct rse_boot_measurement_metadata_t)  \
                              + MEASUREMENT_VALUE_MAX_SIZE)
 #endif /* SHARED_BOOT_MEASUREMENT_SIZE */
 
@@ -62,7 +61,7 @@ struct measured_boot_slot_t {
     bool is_locked;
     bool is_populated;
     bool is_common;
-    struct measurement_t measurement;
+    struct rse_boot_measurement_t measurement;
 };
 
 static struct measured_boot_slot_t measurement_slot[NUM_OF_MEASUREMENT_SLOTS];
@@ -71,7 +70,7 @@ static bool is_signer_id_different(uint8_t index,
                                    const uint8_t *signer_id,
                                    size_t signer_id_size)
 {
-    uint8_t *stored_signer_id =
+    const uint8_t *stored_signer_id =
                      &measurement_slot[index].measurement.metadata.signer_id[0];
     uint8_t stored_signer_id_size =
                     measurement_slot[index].measurement.metadata.signer_id_size;
@@ -91,7 +90,7 @@ static bool is_sw_type_different(uint8_t index,
                                  const uint8_t *sw_type,
                                  size_t sw_type_size)
 {
-    uint8_t *stored_sw_type =
+    const uint8_t *stored_sw_type =
                      &measurement_slot[index].measurement.metadata.sw_type[0];
     uint8_t stored_sw_type_size =
                     measurement_slot[index].measurement.metadata.sw_type_size;
@@ -148,96 +147,43 @@ static inline bool is_measurement_slot_populated(const uint8_t index)
 }
 
 psa_status_t measured_boot_read_measurement(uint8_t index,
-                                            uint8_t *signer_id,
-                                            size_t signer_id_size,
-                                            size_t *signer_id_len,
-                                            uint8_t *version,
-                                            size_t version_size,
-                                            uint8_t *version_len,
-                                            uint32_t *measurement_algo,
-                                            uint8_t *sw_type,
-                                            size_t sw_type_size,
-                                            uint8_t *sw_type_len,
-                                            uint8_t *measurement_value,
-                                            size_t measurement_value_size,
-                                            size_t *measurement_value_len,
+                                            struct rse_boot_measurement_t *measurement,
                                             uint8_t *is_locked)
 {
-    struct measurement_t *src_measurement =
-        &measurement_slot[index].measurement;
-
     if (is_read_access_prohibited(index)) {
         return PSA_ERROR_NOT_PERMITTED;
     }
 
-    if (is_measurement_slot_populated(index)) {
-        if ((version_size < src_measurement->metadata.version_size) ||
-            (sw_type_size < src_measurement->metadata.sw_type_size) ||
-            (signer_id_size < src_measurement->metadata.signer_id_size) ||
-            (measurement_value_size < src_measurement->value.hash_buf_size)) {
-            /* The size of one of the arguments is incorrect */
-            return PSA_ERROR_INVALID_ARGUMENT;
-        }
-
-        *signer_id_len = src_measurement->metadata.signer_id_size;
-        memcpy(signer_id, src_measurement->metadata.signer_id, *signer_id_len);
-
-        *version_len = src_measurement->metadata.version_size;
-        memcpy(version, src_measurement->metadata.version, *version_len);
-
-        *sw_type_len = src_measurement->metadata.sw_type_size;
-        memcpy(sw_type, src_measurement->metadata.sw_type, *sw_type_len);
-
-        *measurement_algo = src_measurement->metadata.measurement_algo;
-
-        *measurement_value_len = src_measurement->value.hash_buf_size;
-        memcpy(measurement_value, src_measurement->value.hash_buf,
-               *measurement_value_len);
-
-        *is_locked = measurement_slot[index].is_locked;
-    } else {
-        /* Measurement slot is not populated. */
+    if (!is_measurement_slot_populated(index)) {
         return PSA_ERROR_DOES_NOT_EXIST;
     }
+
+    memcpy(measurement, &measurement_slot[index].measurement, sizeof(struct rse_boot_measurement_t));
+    *is_locked = measurement_slot[index].is_locked;
 
     return PSA_SUCCESS;
 }
 
 static void update_metadata(const uint8_t index,
-                            const uint8_t *signer_id,
-                            const size_t signer_id_size,
-                            const uint8_t *version,
-                            const size_t version_size,
-                            const uint32_t measurement_algo,
-                            const uint8_t *sw_type,
-                            const size_t sw_type_size)
+                            const struct rse_boot_measurement_metadata_t *metadata)
 {
-    struct measurement_metadata_t *dest_metadata =
+    struct rse_boot_measurement_metadata_t *dest_metadata =
         &measurement_slot[index].measurement.metadata;
 
-    /* Copy metadata for corresponding measurement slot */
-    dest_metadata->signer_id_size = signer_id_size;
-    dest_metadata->version_size = version_size;
-    dest_metadata->sw_type_size = sw_type_size;
-
-    memcpy(dest_metadata->signer_id, signer_id, signer_id_size);
-    memcpy(dest_metadata->version, version, version_size);
-    dest_metadata->measurement_algo = measurement_algo;
-    memcpy(dest_metadata->sw_type, sw_type, sw_type_size);
+    memcpy(dest_metadata, metadata, sizeof(struct rse_boot_measurement_metadata_t));
 }
 
 static void extend_metadata(const uint8_t index,
-                            const uint8_t *version,
-                            const size_t version_size)
+                            const struct rse_boot_measurement_version *version)
 {
-    struct measurement_metadata_t *dest_metadata =
+    struct rse_boot_measurement_metadata_t *dest_metadata =
         &measurement_slot[index].measurement.metadata;
 
     /* Do not update Signer ID as it should be the same */
     /* Do not update Measurement algo as it should be the same */
     /* Do not update SW-type as it should be the same */
     /* Update version info to the latest value */
-    memcpy(dest_metadata->version, version, version_size);
+    memcpy(&dest_metadata->version, version, sizeof(struct rse_boot_measurement_version));
 }
 
 static void store_measurement_value(const uint8_t index,
@@ -264,8 +210,7 @@ static inline void get_stored_measurement_value(const uint8_t index,
 }
 
 static psa_status_t extend_measurement_value(const uint8_t index,
-                                             const uint8_t *measurement,
-                                             const size_t measurement_size,
+                                             const struct rse_boot_measurement_value_t *measurement,
                                              uint8_t *hash_result,
                                              size_t *hash_len)
 {
@@ -276,8 +221,8 @@ static psa_status_t extend_measurement_value(const uint8_t index,
     get_stored_measurement_value(index, temp_buffer, MEASUREMENT_VALUE_SIZE);
 
     /* concatenate new measurement */
-    memcpy(&temp_buffer[MEASUREMENT_VALUE_SIZE], measurement, measurement_size);
-    total_size = measurement_size + MEASUREMENT_VALUE_SIZE;
+    memcpy(&temp_buffer[MEASUREMENT_VALUE_SIZE], &measurement->hash_buf, measurement->hash_buf_size);
+    total_size = measurement->hash_buf_size + MEASUREMENT_VALUE_SIZE;
 
     /* Perform hash calculation */
     return psa_hash_compute(TFM_MEASURED_BOOT_HASH_ALG, temp_buffer,
@@ -299,29 +244,16 @@ static inline void mark_slot_as_occupied(const uint8_t index)
  * metadata / boot-record (if provided).
  */
 psa_status_t measured_boot_extend_measurement(uint8_t index,
-                                              const uint8_t *signer_id,
-                                              size_t signer_id_size,
-                                              const uint8_t *version,
-                                              uint8_t version_size,
-                                              uint32_t measurement_algo,
-                                              const uint8_t *sw_type,
-                                              uint8_t sw_type_size,
-                                              const uint8_t *measurement_value,
-                                              size_t measurement_value_size,
+                                              const struct rse_boot_measurement_metadata_t *metadata,
+                                              const struct rse_boot_measurement_value_t *measurement,
                                               uint8_t lock_measurement)
 {
     psa_status_t status = PSA_SUCCESS;
     uint8_t hash_result[MEASUREMENT_VALUE_SIZE] = {0};
     size_t hash_len;
 
-    INFO_UNPRIV("MeasuredBoot: Extending measurement for sw_type: %s\r\n", sw_type);
-    log_extend_measurement(index,
-                           signer_id, signer_id_size,
-                           version, version_size,
-                           measurement_algo,
-                           sw_type, sw_type_size,
-                           measurement_value, measurement_value_size,
-                           lock_measurement);
+    INFO_UNPRIV("MeasuredBoot: Extending measurement for sw_type: %s\r\n", metadata->sw_type);
+    log_extend_measurement(index, metadata, measurement, lock_measurement);
 
     if (is_measurement_slot_locked(index)) {
         /* Cannot write to measurement slot once locked */
@@ -332,32 +264,27 @@ psa_status_t measured_boot_extend_measurement(uint8_t index,
     /* Check how metadata needs updating for the requested slot */
     if (is_measurement_slot_populated(index)) {
         if (is_slot_access_prohibited(index,
-                                      signer_id,
-                                      signer_id_size,
-                                      measurement_algo,
-                                      sw_type,
-                                      sw_type_size)) {
+                                      metadata->signer_id,
+                                      metadata->signer_id_size,
+                                      metadata->measurement_algo,
+                                      metadata->sw_type,
+                                      metadata->sw_type_size)) {
             status = PSA_ERROR_NOT_PERMITTED;
             goto error;
         }
 
         /* Extend metadata */
-        extend_metadata(index, version, version_size);
+        extend_metadata(index, &metadata->version);
     } else {
         /* Store the corresponding metadata */
-        update_metadata(index,
-                        signer_id, signer_id_size,
-                        version, version_size,
-                        measurement_algo,
-                        sw_type, sw_type_size);
+        update_metadata(index, metadata);
         /* Indicate that the slot is not empty anymore */
         mark_slot_as_occupied(index);
     }
 
     /* Extend current measurement with new measured value */
     status = extend_measurement_value(index,
-                                      measurement_value,
-                                      measurement_value_size,
+                                      measurement,
                                       hash_result, &hash_len);
     if (status != PSA_SUCCESS) {
         goto error;
@@ -393,7 +320,7 @@ void initialise_all_measurements(void)
 
         /* Clear all metadata for corresponding measurement slot */
         (void)memset(&measurement_slot[i].measurement.metadata, 0,
-                     sizeof(struct measurement_metadata_t));
+                     sizeof(struct rse_boot_measurement_metadata_t));
         /* Initialise measurement values to default pattern */
         (void)memset(&measurement_slot[i].measurement.value.hash_buf[0],
                      MEASUREMENT_VALUE_INIT_PATTERN,
@@ -486,12 +413,13 @@ static size_t format_version_string(uint8_t *str, size_t size,
 psa_status_t collect_shared_measurements(void)
 {
     struct shared_data_tlv_entry tlv_entry;
-    struct boot_measurement_metadata *metadata_ptr;
-    uint8_t *tlv_end;
+    const struct rse_boot_measurement_metadata_t *metadata_ptr;
+    struct rse_boot_measurement_value_t measurement;
+    const uint8_t *tlv_end;
     uint8_t *tlv_curr;
     uint8_t claim;
     psa_status_t status = PSA_ERROR_GENERIC_ERROR;
-    uint8_t version[VERSION_MAX_SIZE];
+    uint8_t version[sizeof(struct rse_boot_measurement_version)];
     size_t version_size;
 
     /* Collect the measurements from the shared data area and store them. */
@@ -516,13 +444,13 @@ psa_status_t collect_shared_measurements(void)
         /* Copy TLV entry header - the measurement metadata must come first. */
         (void)memcpy(&tlv_entry, tlv_curr, SHARED_DATA_ENTRY_HEADER_SIZE);
         if ((GET_MBS_CLAIM(tlv_entry.tlv_type) != SW_MEASURE_METADATA) ||
-            (tlv_entry.tlv_len != sizeof(struct boot_measurement_metadata))) {
+            (tlv_entry.tlv_len != sizeof(struct rse_boot_measurement_metadata_t))) {
             /* Boot measurement information is malformed. */
             status = PSA_ERROR_GENERIC_ERROR;
             break;
         }
 
-        metadata_ptr = (struct boot_measurement_metadata *)
+        metadata_ptr = (struct rse_boot_measurement_metadata_t *)
                        (tlv_curr + SHARED_DATA_ENTRY_HEADER_SIZE);
 
         /* Copy next TLV entry header - it must belong to the measurement. */
@@ -539,37 +467,36 @@ psa_status_t collect_shared_measurements(void)
             /* Validate size limits of metadata items (if applicable) and
              * the size limits of measurement value before storing it.
              */
-            if ((metadata_ptr->signer_id_size < SIGNER_ID_MIN_SIZE) ||
+            if (
+#if SIGNER_ID_MIN_SIZE > 0
+                (metadata_ptr->signer_id_size < SIGNER_ID_MIN_SIZE) ||
+#endif /* SIGNER_ID_MIN_SIZE > 0 */
                 (metadata_ptr->signer_id_size > SIGNER_ID_MAX_SIZE) ||
-                (tlv_entry.tlv_len < MEASUREMENT_VALUE_MIN_SIZE)    ||
+#if MEASUREMENT_VALUE_MIN_SIZE > 0
+                (tlv_entry.tlv_len < MEASUREMENT_VALUE_MIN_SIZE) ||
+#endif /* MEASUREMENT_VALUE_MIN_SIZE > 0 */
                 (tlv_entry.tlv_len > MEASUREMENT_VALUE_MAX_SIZE)) {
                 status = PSA_ERROR_GENERIC_ERROR;
                 break;
             }
 
             version_size = format_version_string(version, sizeof(version),
-                                                 metadata_ptr->sw_version.major,
-                                                 metadata_ptr->sw_version.minor,
-                                                 metadata_ptr->sw_version.revision,
-                                                 metadata_ptr->sw_version.build_num);
+                                                 metadata_ptr->version.major,
+                                                 metadata_ptr->version.minor,
+                                                 metadata_ptr->version.revision,
+                                                 metadata_ptr->version.build_num);
             if (version_size >= sizeof(version)) {
                 status = PSA_ERROR_GENERIC_ERROR;
                 break;
             }
 
+            memcpy(&measurement.hash_buf, tlv_curr + SHARED_DATA_ENTRY_HEADER_SIZE, tlv_entry.tlv_len);
+            measurement.hash_buf_size = tlv_entry.tlv_len;
             /* Store the measurement and associated metadata. */
             status = measured_boot_extend_measurement(
                     (uint8_t)GET_MBS_SLOT(tlv_entry.tlv_type),
-                    metadata_ptr->signer_id,
-                    metadata_ptr->signer_id_size,
-                    version,
-                    version_size,
-                    metadata_ptr->measurement_type,
-                    (const uint8_t*)metadata_ptr->sw_type,
-                    strnlen(metadata_ptr->sw_type,
-                                sizeof(metadata_ptr->sw_type)),
-                    tlv_curr + SHARED_DATA_ENTRY_HEADER_SIZE,
-                    tlv_entry.tlv_len,
+                    metadata_ptr,
+                    &measurement,
                     (claim == SW_MEASURE_VALUE_NON_EXTENDABLE) ? true : false);
             if (status != PSA_SUCCESS) {
                 /* Failed to store measurement. */

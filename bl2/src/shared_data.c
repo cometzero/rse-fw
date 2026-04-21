@@ -14,7 +14,7 @@
 #include "tfm_utils.h"
 
 #ifdef TFM_MEASURED_BOOT_API
-#include "boot_hal.h"
+#include "rse_boot_measurement.h"
 #include "tfm_boot_measurement.h"
 #include "bootutil/crypto/sha.h"
 #include "bootutil_priv.h"
@@ -77,7 +77,7 @@ extern int boot_add_data_to_shared_area(uint8_t        major_type,
 static int collect_image_measurement_and_metadata(
                                     const struct image_header *hdr,
                                     const struct flash_area *fap,
-                                    struct boot_measurement_metadata *metadata,
+                                    struct rse_boot_measurement_metadata_t *metadata,
                                     uint8_t *measurement_buf,
                                     size_t   measurement_buf_size)
 {
@@ -93,10 +93,10 @@ static int collect_image_measurement_and_metadata(
     int rc;
 
     /* Copy the software version information from the image header. */
-    metadata->sw_version.major = hdr->ih_ver.iv_major;
-    metadata->sw_version.minor = hdr->ih_ver.iv_minor;
-    metadata->sw_version.revision = hdr->ih_ver.iv_revision;
-    metadata->sw_version.build_num = hdr->ih_ver.iv_build_num;
+    metadata->version.major = hdr->ih_ver.iv_major;
+    metadata->version.minor = hdr->ih_ver.iv_minor;
+    metadata->version.revision = hdr->ih_ver.iv_revision;
+    metadata->version.build_num = hdr->ih_ver.iv_build_num;
 
     /* Traverse through all of the TLVs for the required items. */
     rc = bootutil_tlv_iter_begin(&it, hdr, fap, IMAGE_TLV_ANY, false);
@@ -118,6 +118,7 @@ static int collect_image_measurement_and_metadata(
                 return -1;
             }
             rc = LOAD_IMAGE_DATA(hdr, fap, off, measurement_buf, len);
+            /* cppcheck-suppress knownConditionTrueFalse -- rc is always 0 in memcpy-based configs */
             if (rc) {
                 return -1;
             }
@@ -131,6 +132,7 @@ static int collect_image_measurement_and_metadata(
                 continue;
             }
             rc = LOAD_IMAGE_DATA(hdr, fap, off, key_buf, len);
+            /* cppcheck-suppress knownConditionTrueFalse -- rc is always 0 in memcpy-based configs */
             if (rc) {
                 /* Proceed without this piece of data. */
                 continue;
@@ -193,12 +195,12 @@ int boot_save_shared_data(const struct image_header *hdr,
 #ifdef TFM_MEASURED_BOOT_API
     enum boot_measurement_slot_t slot_id;
     uint8_t image_hash[MCUBOOT_HASH_SIZE];
-    struct boot_measurement_metadata metadata = {
-        .measurement_type = MCUBOOT_HASH_ALG,
+    struct rse_boot_measurement_metadata_t metadata = {
+        .measurement_algo = MCUBOOT_HASH_ALG,
         .signer_id = { 0 },
         .signer_id_size = 0,
         .sw_type = "",
-        .sw_version = { 0 },
+        .version = { 0 },
     };
 #endif /* TFM_MEASURED_BOOT_API */
 

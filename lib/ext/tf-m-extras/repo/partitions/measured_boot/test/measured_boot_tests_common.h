@@ -25,7 +25,7 @@ void tfm_measured_boot_test_common_001(struct test_result_t *ret);
 
 /**
  * \brief Interface test: Test Extend and Read Measurement API with valid
- *                        SHA512 measurement value and it should return without
+ *                        SHA384 measurement value and it should return without
  *                        any error.
  *
  * \param[out] ret        Test result
@@ -76,15 +76,6 @@ void tfm_measured_boot_test_common_006(struct test_result_t *ret);
  * \param[out] ret        Test result
  */
 void tfm_measured_boot_test_common_007(struct test_result_t *ret);
-
-/**
- * \brief Interface test: Test Extend Measurement API with invalid version
- *                        size and it should return
- *                        PSA_ERROR_INVALID_ARGUMENT.
- *
- * \param[out] ret        Test result
- */
-void tfm_measured_boot_test_common_008(struct test_result_t *ret);
 
 /**
  * \brief Interface test: Test Read Measurement API with invalid version

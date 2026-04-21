@@ -194,8 +194,7 @@ initialise_rbs_boot_measurements(struct rse_boot_measurement_t *boot_measurement
     if (version_size >= sizeof(measurement->metadata.version)) {
         return RSE_BOOTLOADER_BACKEND_ERROR_INSUFFICIENT_SPACE;
     }
-    memcpy(measurement->metadata.version, version, version_size);
-    measurement->metadata.version_size = version_size;
+    memcpy(&measurement->metadata.version, version, version_size);
 
     sw_type_size = strnlen((const char *)key_config->sw_type, sizeof(key_config->sw_type));
     memcpy(measurement->metadata.sw_type, key_config->sw_type, sw_type_size);
@@ -720,11 +719,7 @@ static enum rse_bootloader_backend_error_t populate_submit_boot_measurement_for_
     }
 
     status = tfm_measured_boot_extend_measurement(
-        image_config->key_configs[0].boot_measurement_slot, boot_measurement->metadata.signer_id,
-        boot_measurement->metadata.signer_id_size, boot_measurement->metadata.version,
-        boot_measurement->metadata.version_size, boot_measurement->metadata.measurement_algo,
-        boot_measurement->metadata.sw_type, boot_measurement->metadata.sw_type_size,
-        boot_measurement->value.hash_buf, boot_measurement->value.hash_buf_size, false);
+        image_config->key_configs[0].boot_measurement_slot, boot_measurement, false);
     if (status != PSA_SUCCESS) {
         return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_MEASUREMENT_FAILED;
     }
@@ -748,7 +743,7 @@ rse_bootloader_backend_load_image(uuid_t uuid, uint32_t flash_offset, size_t fla
     uint32_t image_verification_measurement_size;
     size_t image_verify_size;
     size_t image_load_size;
-    uint8_t version[VERSION_MAX_SIZE];
+    uint8_t version[sizeof(struct rse_boot_measurement_version)];
     size_t version_size;
     struct rse_image_verification_data_t *verification_data =
         (struct rse_image_verification_data_t *)image_verification_data_buf;

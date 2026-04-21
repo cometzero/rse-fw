@@ -44,6 +44,7 @@ target_sources(tfm_partitions
 target_include_directories(tfm_app_rot_partition_dpe
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
+        ${TFM_EXTRAS_REPO_PATH}/partitions/measured_boot/interface/include
     PUBLIC
         ${CMAKE_BINARY_DIR}/generated/secure_fw/partitions/dice_protection_environment
 )

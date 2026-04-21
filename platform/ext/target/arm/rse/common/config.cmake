@@ -15,7 +15,28 @@ set(RSE_HAS_EXPANSION_PERIPHERALS       OFF        CACHE BOOL     "Whether RSE h
 
 set(RSE_ENABLE_DCSU_PROVISIONING_COMMS  OFF        CACHE BOOL     "Whether the RSE uses the DCSU provisioning comms")
 
-set(RSE_DEFAULT_CLOCK_CONFIG            ON         CACHE BOOL "Use default RSE clock config implementation")
+set(RSE_SUBPLATFORM_PLL_CONFIG_HOOK     OFF        CACHE BOOL "Provide a subplatform-specific SYSPLL configuration hook used by rse_clock_config()")
+
+# Clock divider selection for the RSE clock path:
+# 0: 1/1    (No division)
+# 1: 1/2
+# 2: 1/3
+# 3: 1/4
+set(RSE_CLOCK_DIVIDER_SELECT            0          CACHE STRING "RSE clock divider select field (0=1/1,1=1/2,2=1/3,3=1/4)")
+
+# Clock divider for the Crypto block clock path:
+# 0: 1/1    (No division)
+# 1: 1/2
+# 2: 1/3
+# 3: 1/4
+set(CC3XX_CLOCK_DIVIDER_SELECT          0          CACHE STRING "CC3XX clock divider select field (0=1/1,1=1/2,2=1/3,3=1/4)")
+
+# Clock divider for the Caliptra clock path:
+# 0: 1/1    (No division)
+# 1: 1/2
+# 2: 1/3
+# 3: 1/4
+set(CALIPTRA_CLOCK_DIVIDER_SELECT       0          CACHE STRING "Caliptra clock divider select field (0=1/1,1=1/2,2=1/3,3=1/4)")
 
 set(RSE_USE_DEFAULT_RUNTIME_ATU_CONFIG      ON     CACHE BOOL "Use default runtime ATU config")
 
@@ -50,17 +71,11 @@ set(RSE_SUBPLATFORM_FLASH_READY_HOOK            OFF        CACHE BOOL      "Prov
 set(RSE_SUBPLATFORM_OVERRIDE_DEBUG_STATE_HOOKS  OFF        CACHE BOOL      "Provide a subplatform-specific BL1 hook to override the debug state")
 
 set(LCM_VERSION                         0          CACHE STRING    "The version of the LCM driver to use [0 (RSE100/RSE1.5), 1 (RSE1.6)]")
+set(RSE_ILCU_VERSION                    0          CACHE STRING    "The ILCU register layout version [0 (RSE100/RSE1.5), 1 (RSE1.6)]")
 
 set(PLATFORM_DEFAULT_BL2_ENC_KEY_SELECT ON         CACHE BOOL      "Use default BL2 image encryption key selection implementation")
 
 set(RSE_HAS_LSIO_ATU                    OFF        CACHE BOOL       "Whether the RSE LSIO subsystem is behind an ATU that needs to be configured")
-
-# Clock divider for CC3XX:
-# 0: 1/1    (No division)
-# 1: 1/2
-# 2: 1/3
-# 3: 1/4
-set(CC3XX_CLOCK_DIVIDER_SELECT          0          CACHE STRING "CC3XX clock divider select field (0=1/1,1=1/2,2=1/3,3=1/4)")
 
 set(RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION    OFF        CACHE BOOL       "Whether debug requests to open high-value DCU ports must be authenticated")
 set(RSE_HIGH_VALUE_DCU_MASK

@@ -11,6 +11,7 @@
 #include "psa/error.h"
 #include <stddef.h>
 #include <stdint.h>
+#include "rse_boot_measurement.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -21,25 +22,7 @@ extern "C" {
  *
  * \param[in]  index                     Slot number from which measurement is
  *                                       to be retrieved.
- * \param[out] signer_id                 Pointer to \p signer_id buffer.
- * \param[in]  signer_id_size            Size of the \p signer_id buffer in
- *                                       bytes.
- * \param[out] signer_id_len             On success, number of bytes that make
- *                                       up \p signer_id.
- * \param[out] version                   Pointer to \p version buffer.
- * \param[in]  version_size              Size of the \p version buffer in bytes.
- * \param[out] version_len               On success, number of bytes that make
- *                                       up the \p version.
- * \param[out] measurement_algo          Pointer to \p measurement_algo.
- * \param[out] sw_type                   Pointer to \p sw_type buffer.
- * \param[in]  sw_type_size              Size of the \p sw_type buffer in bytes.
- * \param[out] sw_type_len               On success, number of bytes that make
- *                                       up the \p sw_type.
- * \param[out] measurement_value         Pointer to \p measurement_value buffer.
- * \param[in]  measurement_value_size    Size of the \p measurement_value
- *                                       buffer in bytes.
- * \param[out] measurement_value_len     On success, number of bytes that make
- *                                       up the \p measurement_value.
+ * \param[out] measurement               Pointer to \p measurement buffer.
  * \param[out] is_locked                 Pointer to lock status of requested
  *                                       measurement slot.
  *
@@ -53,19 +36,7 @@ extern "C" {
  *         The requested slot is empty, does not contain a measurement.
  */
 psa_status_t measured_boot_read_measurement(uint8_t index,
-                                            uint8_t *signer_id,
-                                            size_t signer_id_size,
-                                            size_t *signer_id_len,
-                                            uint8_t *version,
-                                            size_t version_size,
-                                            uint8_t *version_len,
-                                            uint32_t *measurement_algo,
-                                            uint8_t *sw_type,
-                                            size_t sw_type_size,
-                                            uint8_t *sw_type_len,
-                                            uint8_t *measurement_value,
-                                            size_t measurement_value_size,
-                                            size_t *measurement_value_len,
+                                            struct rse_boot_measurement_t *measurement,
                                             uint8_t *is_locked);
 
 /**
@@ -73,18 +44,8 @@ psa_status_t measured_boot_read_measurement(uint8_t index,
  *
  * \param[in] index                      Slot number in which measurement is
  *                                       to be stored.
- * \param[in] signer_id                  Pointer to \p signer_id buffer.
- * \param[in] signer_id_size             Size of the \p signer_id buffer in
- *                                       bytes.
- * \param[in] version                    Pointer to \p version buffer.
- * \param[in] version_size               Size of the \p version buffer in bytes.
- * \param[in] measurement_algo           Algorithm identifier used for
- *                                       measurement.
- * \param[in] sw_type                    Pointer to \p sw_type buffer.
- * \param[in] sw_type_size               Size of the \p sw_type buffer in bytes.
- * \param[in] measurement_value          Pointer to \p measurement_value buffer.
- * \param[in] measurement_value_size     Size of the \p measurement_value
- *                                       buffer in bytes.
+ * \param[in] metadata                   Pointer to \p metadata buffer.
+ * \param[in] measurement                Pointer to \p measurement value buffer.
  * \param[in] lock_measurement           Flag requesting whether the
  *                                       measurement is to be locked.
  *
@@ -96,15 +57,8 @@ psa_status_t measured_boot_read_measurement(uint8_t index,
  *         When the requested slot is not accessible to the caller.
  */
 psa_status_t measured_boot_extend_measurement(uint8_t index,
-                                              const uint8_t *signer_id,
-                                              size_t signer_id_size,
-                                              const uint8_t *version,
-                                              uint8_t version_size,
-                                              uint32_t measurement_algo,
-                                              const uint8_t *sw_type,
-                                              uint8_t sw_type_size,
-                                              const uint8_t *measurement_value,
-                                              size_t measurement_value_size,
+                                              const struct rse_boot_measurement_metadata_t *metadata,
+                                              const struct rse_boot_measurement_value_t *measurement,
                                               uint8_t lock_measurement);
 
 /**

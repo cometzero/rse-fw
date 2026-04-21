@@ -302,14 +302,7 @@ static enum rse_verification_service_err_t extend_measured_boot_measurement(
 
     psa_status = tfm_measured_boot_extend_measurement(
         boot_measurement->measurement_slot,
-        boot_measurement->measurement.metadata.signer_id,
-        boot_measurement->measurement.metadata.signer_id_size,
-        boot_measurement->measurement.metadata.version,
-        boot_measurement->measurement.metadata.version_size,
-        boot_measurement->measurement.metadata.measurement_algo,
-        boot_measurement->measurement.metadata.sw_type,
-        boot_measurement->measurement.metadata.sw_type_size, image_hash,
-        hash_len, false);
+        &boot_measurement->measurement, false);
 
     if (psa_status != PSA_SUCCESS) {
         return RSE_VERIFICATION_SERVICE_ERR_MEASUREMENT_FAILED;

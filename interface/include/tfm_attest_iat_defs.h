@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -76,12 +76,17 @@ extern "C" {
 #error "Attestation token profile is incorrect"
 #endif
 
-#define IAT_SW_COMPONENT_MEASUREMENT_TYPE  (1)
-#define IAT_SW_COMPONENT_MEASUREMENT_VALUE (2)
-/* Reserved                                (3) */
-#define IAT_SW_COMPONENT_VERSION           (4)
-#define IAT_SW_COMPONENT_SIGNER_ID         (5)
-#define IAT_SW_COMPONENT_MEASUREMENT_DESC  (6)
+/*
+ * Reference:
+ * https://github.com/SimonFrost-Arm/draft-ffm-rats-cca-token/blob/main/cddl/platform/arm-platform-software-components.cddl
+ */
+#define IAT_SW_COMPONENT_MEASUREMENT_TYPE   (1)
+#define IAT_SW_COMPONENT_MEASUREMENT_VALUE  (2)
+/* Reserved                                 (3) */
+#define IAT_SW_COMPONENT_VERSION            (4)
+#define IAT_SW_COMPONENT_SIGNER_ID          (5)
+#define IAT_SW_COMPONENT_MEASUREMENT_DESC   (6)
+#define IAT_SW_COMPONENT_LIVE_FW_ACTIVATION (7)
 
 #define IAT_ARM_ROTPK_HASH_ORIGIN                   (1)
 #define IAT_ARM_ROTPK_ACTIVE_ROTPK_ARR              (2)

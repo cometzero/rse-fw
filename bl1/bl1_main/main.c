@@ -11,6 +11,7 @@
 #include "otp.h"
 #include "boot_hal.h"
 #include "cc3xx_opaque_keys.h"
+#include "rse_boot_measurement.h"
 #include "device_definition.h"
 #include "kmu_drv.h"
 #include "psa/crypto.h"
@@ -223,23 +224,27 @@ static int32_t bl1_main_crypto_init(void)
 }
 
 #ifdef TFM_MEASURED_BOOT_API
-static struct boot_measurement_metadata bl2_metadata = {
-    .measurement_type = TFM_BL1_MAIN_MEASUREMENT_HASH_ALG,
+static struct rse_boot_measurement_metadata_t bl2_metadata = {
+    .measurement_algo = TFM_BL1_MAIN_MEASUREMENT_HASH_ALG,
     .sw_type = "BL2",
 };
 
 static void collect_bl1_main_measurement(void)
 {
-    struct boot_measurement_metadata bl1_main_metadata = {
-        .measurement_type = TFM_BL1_MAIN_MEASUREMENT_HASH_ALG,
+    struct rse_boot_measurement_metadata_t bl1_main_metadata = {
+        .measurement_algo = TFM_BL1_MAIN_MEASUREMENT_HASH_ALG,
         .signer_id = { 0 },
         .signer_id_size = 0,
         .sw_type = "BL1_MAIN",
-        .sw_version = { 0 },
+        .sw_type_size = sizeof("BL1_MAIN") - 1,
+        .version = { 0 },
+        .additional_signer_amount = 0,
     };
 
+    memset(&bl1_main_metadata.additional_signers, 0, sizeof(bl1_main_metadata.additional_signers));
+
     /* Use the OTP patch version as the BL1 main measurement revision */
-    bl1_main_metadata.sw_version = (struct boot_measurement_version){
+    bl1_main_metadata.version = (struct rse_boot_measurement_version){
         TFM_BL1_MAIN_VERSION_MAJOR,
         TFM_BL1_MAIN_VERSION_MINOR,
         (uint16_t)(RSE_PERSISTENT_DATA->bl1_data.bl1_main_patch_version & 0xFFu),
@@ -258,18 +263,28 @@ static void collect_bl1_main_measurement(void)
 
 static fih_ret add_signer_measurement(uint8_t *rotpk_hash, size_t rotpk_hash_size)
 {
-    if (sizeof(bl2_metadata.signer_id) < rotpk_hash_size) {
-        FIH_RET(FIH_FAILURE);
-    }
+    if (bl2_metadata.signer_id_size == 0) {
+        /* Store signer */
+        if (sizeof(bl2_metadata.signer_id) < rotpk_hash_size) {
+            FIH_RET(FIH_FAILURE);
+        }
 
-    /* FIXME support multiple signers instead of just the first one */
-    if (bl2_metadata.signer_id_size != 0) {
-        FIH_RET(FIH_SUCCESS);
-    }
+        bl2_metadata.signer_id_size = rotpk_hash_size;
+        memcpy(bl2_metadata.signer_id, rotpk_hash, rotpk_hash_size);
+    } else {
+        /* Store next additional signer */
+        if (bl2_metadata.additional_signer_amount >= ADDITIONAL_SIGNER_MAX_AMOUNT) {
+            FIH_RET(FIH_FAILURE);
+        }
 
-    /* Use the ROTPK hash as the signer ID */
-    bl2_metadata.signer_id_size = rotpk_hash_size;
-    memcpy(bl2_metadata.signer_id, rotpk_hash, rotpk_hash_size);
+        if (sizeof(bl2_metadata.additional_signers[bl2_metadata.additional_signer_amount].signer_id) < rotpk_hash_size) {
+            FIH_RET(FIH_FAILURE);
+        }
+
+        bl2_metadata.additional_signers[bl2_metadata.additional_signer_amount].signer_id_size = rotpk_hash_size;
+        memcpy(bl2_metadata.additional_signers[bl2_metadata.additional_signer_amount].signer_id, rotpk_hash, rotpk_hash_size);
+        bl2_metadata.additional_signer_amount++;
+    }
 
     FIH_RET(FIH_SUCCESS);
 }
@@ -280,7 +295,7 @@ static fih_ret submit_boot_measurement(const bl1_main_image_t *image)
     static uint8_t measurement_hash[TFM_BL1_MAIN_MEASUREMENT_HASH_MAX_SIZE];
     static size_t measurement_hash_size;
     psa_status_t status;
-    struct boot_measurement_version image_version = {
+    struct rse_boot_measurement_version image_version = {
         image->protected_values.version.major,
         image->protected_values.version.minor,
         image->protected_values.version.revision,
@@ -299,7 +314,7 @@ static fih_ret submit_boot_measurement(const bl1_main_image_t *image)
         FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_SUBMIT_MEASUREMENT_HASH_COMPUTE_FAILED));
     }
 
-    bl2_metadata.sw_version = image_version;
+    bl2_metadata.version = image_version;
 
     /* Save the boot measurement of the BL2 image. */
     fih_rc = fih_ret_encode_zero_equality(boot_store_measurement(BOOT_MEASUREMENT_SLOT_BL2,

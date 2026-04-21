@@ -538,7 +538,7 @@ struct attest_token_sw_component_t {
  * is 1, and the SW Components array is absent.
  */
 enum attest_token_err_t
-attest_token_get_num_sw_components(struct attest_token_decode_context *me,
+attest_token_get_num_sw_components(const struct attest_token_decode_context *me,
                                    uint32_t *num_sw_components);
 
 
@@ -558,7 +558,7 @@ attest_token_get_num_sw_components(struct attest_token_decode_context *me,
  *         The claim labeled to contain SW components is not an array.
  */
 enum attest_token_err_t
-attest_token_get_sw_component(struct attest_token_decode_context *me,
+attest_token_get_sw_component(const struct attest_token_decode_context *me,
                        uint32_t requested_index,
                        struct attest_token_sw_component_t *sw_components);
 

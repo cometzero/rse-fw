@@ -120,6 +120,7 @@ target_compile_definitions(platform_region_defs
         $<$<OR:$<BOOL:${TFM_BL1_MAIN_IMAGE_BINDING}>,$<BOOL:${MCUBOOT_IMAGE_BINDING}>,$<BOOL:${RBS_MCUBOOT_RIV_BACKEND_SUPPORT_IMAGE_BINDING}>>:RSE_BOOT_KEYS_BINDING>
         TFM_UNIQUE_ERROR_CODES=1
         LCM_VERSION=${LCM_VERSION}
+        RSE_ILCU_VERSION=${RSE_ILCU_VERSION}
         RSE_TP_MODE=LCM_TP_MODE_${RSE_TP_MODE}
         $<$<STREQUAL:${RSE_TP_MODE},TCI>:RSE_TP_MODE_IS_TEST>
         RSE_TESTS_TP_MODE=LCM_TP_MODE_${RSE_TESTS_TP_MODE}
@@ -154,6 +155,10 @@ target_compile_definitions(platform_region_defs
         $<$<BOOL:${RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION}>:RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION>
         $<$<BOOL:${RSE_SUBPLATFORM_FLASH_READY_HOOK}>:RSE_SUBPLATFORM_FLASH_READY_HOOK>
         $<$<BOOL:${RSE_SUBPLATFORM_OVERRIDE_DEBUG_STATE_HOOKS}>:RSE_SUBPLATFORM_OVERRIDE_DEBUG_STATE_HOOKS>
+        $<$<BOOL:${RSE_SUBPLATFORM_PLL_CONFIG_HOOK}>:RSE_SUBPLATFORM_PLL_CONFIG_HOOK>
+        $<$<BOOL:${RSE_SUBPLATFORM_PLL_CONFIG_HOOK}>:RSE_CLOCK_DIVIDER_SELECT=${RSE_CLOCK_DIVIDER_SELECT}>
+        $<$<BOOL:${RSE_SUBPLATFORM_PLL_CONFIG_HOOK}>:CC3XX_CLOCK_DIVIDER_SELECT=${CC3XX_CLOCK_DIVIDER_SELECT}>
+        $<$<BOOL:${RSE_SUBPLATFORM_PLL_CONFIG_HOOK}>:CALIPTRA_CLOCK_DIVIDER_SELECT=${CALIPTRA_CLOCK_DIVIDER_SELECT}>
 )
 
 target_link_options(platform_region_defs
@@ -322,7 +327,7 @@ target_sources(platform_s
         ${TEST_ROTPK_STUBS_SRC}
         cmsis_drivers/Driver_MPC.c
         device/source/device_definition.c
-        $<$<BOOL:${RSE_DEFAULT_CLOCK_CONFIG}>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/rse_clocks.c>
+        ${CMAKE_CURRENT_SOURCE_DIR}/device/source/rse_clocks.c
         $<$<BOOL:${RSE_GPT_SUPPORT}>:${CMAKE_CURRENT_SOURCE_DIR}/fip_parser/gpt.c>
         device/source/system_core_init.c
         $<$<BOOL:${TFM_PARTITION_DPE}>:${CMAKE_CURRENT_SOURCE_DIR}/dpe/dpe_plat.c>
@@ -412,7 +417,6 @@ target_compile_definitions(platform_s
         $<$<BOOL:${PLATFORM_SVC_HANDLERS}>:PLATFORM_SVC_HANDLERS>
         $<$<BOOL:${RSE_USE_SDS_LIB}>:RSE_USE_SDS_LIB>
         RSE_SUBPLATFORM_PAL_DEFAULT_IOCTL=${RSE_SUBPLATFORM_PAL_DEFAULT_IOCTL}
-        CC3XX_CLOCK_DIVIDER_SELECT=${CC3XX_CLOCK_DIVIDER_SELECT}
     PUBLIC
         $<$<BOOL:${TFM_PARTITION_DTPM_CLIENT}>:CS_GPIO=${CS_GPIO}>
         $<$<BOOL:${TFM_PARTITION_DTPM_CLIENT}>:MISO_GPIO=${MISO_GPIO}>
@@ -539,7 +543,7 @@ if (BL2)
             tfm_hal_platform_reset.c
             device/source/device_definition.c
             $<$<BOOL:${RSE_GPT_SUPPORT}>:${CMAKE_CURRENT_SOURCE_DIR}/fip_parser/gpt.c>
-            $<$<BOOL:${RSE_DEFAULT_CLOCK_CONFIG}>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/rse_clocks.c>
+            ${CMAKE_CURRENT_SOURCE_DIR}/device/source/rse_clocks.c
             device/source/system_core_init.c
             $<$<BOOL:${PLATFORM_HAS_NOC_S3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/noc_s3/apu/noc_s3_apu_drv.c>
             $<$<BOOL:${PLATFORM_HAS_NOC_S3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/noc_s3/discovery/noc_s3_discovery_drv.c>
@@ -643,7 +647,6 @@ if (BL2)
         PUBLIC
             $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:PLATFORM_HAS_BOOT_DMA>
             $<$<BOOL:${PLATFORM_BOOT_DMA_MIN_SIZE_REQ}>:BOOT_DMA_MIN_SIZE_REQ=${PLATFORM_BOOT_DMA_MIN_SIZE_REQ}>
-            CC3XX_CLOCK_DIVIDER_SELECT=${CC3XX_CLOCK_DIVIDER_SELECT}
         PRIVATE
             $<$<BOOL:${TFM_PARTITION_DELEGATED_ATTESTATION}>:RSE_BOOT_KEYS_CCA>
             $<$<BOOL:${TFM_PARTITION_DPE}>:RSE_BOOT_KEYS_DPE>
@@ -677,7 +680,7 @@ endif()
 set(RSE_BL1_PLATFORM_COMMON_SOURCES
     ${TEST_ROTPK_STUBS_SRC}
     ./device/source/device_definition.c
-    $<$<BOOL:${RSE_DEFAULT_CLOCK_CONFIG}>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/rse_clocks.c>
+    ${CMAKE_CURRENT_SOURCE_DIR}/device/source/rse_clocks.c
     ./device/source/system_core_init.c
     ./native_drivers/atu_rse_drv.c
     ./native_drivers/atu_rse_lib.c
@@ -899,7 +902,6 @@ foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
             $<$<BOOL:${RSE_ENABLE_KDF_CMAC_SELF_TEST}>:RSE_ENABLE_KDF_CMAC_SELF_TEST>
             $<$<BOOL:${RSE_SUBPLATFORM_BOOT_HAL_HOOKS}>:RSE_SUBPLATFORM_BOOT_HAL_HOOKS>
             ${PLAT_RSE_SKU_SE_DEV_DEFS}
-            CC3XX_CLOCK_DIVIDER_SELECT=${CC3XX_CLOCK_DIVIDER_SELECT}
     )
 endforeach()
 
@@ -1303,7 +1305,7 @@ install(FILES       ${CMAKE_CURRENT_BINARY_DIR}/config/error_codes_mapping.csv
 
 if (TFM_LOAD_NS_IMAGE)
     install(FILES       device/source/device_definition.c
-                        $<$<BOOL:${RSE_DEFAULT_CLOCK_CONFIG}>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/rse_clocks.c>
+                        ${CMAKE_CURRENT_SOURCE_DIR}/device/source/rse_clocks.c
                         device/source/startup_rse.c
                         device/source/system_core_init.c
             DESTINATION ${INSTALL_PLATFORM_NS_DIR}/device/source

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -35,7 +35,7 @@ struct test_measurement_data_t  {
  * \param[out]  measurement    Pointer to \p measurement where test data is to
  *                             be loaded.
  */
-void load_default_valid_test_data(struct measurement_t *measurement);
+void load_default_valid_test_data(struct rse_boot_measurement_t *measurement);
 
 /**
  * \brief Load test measurement value.
@@ -43,9 +43,11 @@ void load_default_valid_test_data(struct measurement_t *measurement);
  * \param[in]  test_data_ptr   Pointer to \p test_data_ptr.
  * \param[out  measurement     Pointer to \p measurement.
  * \param[out] slot_index      Pointer to \p slot_index.
+ *
+ * \return Returns if loading was successful (0) or not (-1).
  */
-void load_test_measurement_data(struct test_measurement_data_t *test_data_ptr,
-                                struct measurement_t *measurement,
+int load_test_measurement_data(struct test_measurement_data_t *test_data_ptr,
+                                struct rse_boot_measurement_t *measurement,
                                 uint8_t *slot_index);
 
 /**
@@ -58,7 +60,7 @@ void load_test_measurement_data(struct test_measurement_data_t *test_data_ptr,
  * \return Returns values as specified by the \ref psa_status_t
  */
 psa_status_t extend_measurement(uint8_t slot_index,
-                                struct measurement_t *measurement,
+                                struct rse_boot_measurement_t *measurement,
                                 bool lock_measurement);
 
 /**
@@ -66,7 +68,7 @@ psa_status_t extend_measurement(uint8_t slot_index,
  *
  * \param[in] measurement      Pointer to \p measurement.
  */
-void initialise_measurement(struct measurement_t *measurement);
+void initialise_measurement(struct rse_boot_measurement_t *measurement);
 
 /**
  * \brief Read measurement for a given slot.
@@ -78,7 +80,7 @@ void initialise_measurement(struct measurement_t *measurement);
  * \return Returns values as specified by the \ref psa_status_t
  */
 psa_status_t read_measurement(uint8_t slot_index,
-                              struct measurement_t *measurement,
+                              struct rse_boot_measurement_t *measurement,
                               bool *is_locked);
 
 #ifdef __cplusplus

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2023, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -16,25 +16,31 @@ extern struct test_measurement_data_t expected_test_data[TEST_DATA_COUNT];
 static psa_status_t run_core_functionality_test(uint8_t test_data_array_index)
 {
     psa_status_t status;
-    struct measurement_t input_measurement, output_measurement;
-    struct measurement_t expected_measurement;
+    struct rse_boot_measurement_t input_measurement, output_measurement;
+    struct rse_boot_measurement_t expected_measurement;
     bool is_locked;
     uint8_t slot_index;
     int rc;
 
     /* Clear all buffers */
-    (void)memset(&input_measurement, 0, (sizeof(struct measurement_t)));
-    (void)memset(&expected_measurement, 0, (sizeof(struct measurement_t)));
+    (void)memset(&input_measurement, 0, (sizeof(struct rse_boot_measurement_t)));
+    (void)memset(&expected_measurement, 0, (sizeof(struct rse_boot_measurement_t)));
 
     /* Load test measurement and metadata values */
-    load_test_measurement_data(&input_test_data[test_data_array_index],
+    rc = load_test_measurement_data(&input_test_data[test_data_array_index],
                                &input_measurement,
                                &slot_index);
+    if (rc != 0) {
+        return PSA_ERROR_BUFFER_TOO_SMALL;
+    }
+
     /* Load expected measurement and metadata values */
-    load_test_measurement_data(&expected_test_data[test_data_array_index],
+    rc = load_test_measurement_data(&expected_test_data[test_data_array_index],
                                &expected_measurement,
                                &slot_index);
-
+    if (rc != 0) {
+        return PSA_ERROR_BUFFER_TOO_SMALL;
+    }
 
     /* Request to extend and store loaded test metadata & measurement values */
     status = extend_measurement(slot_index, &input_measurement, false);
@@ -50,7 +56,7 @@ static psa_status_t run_core_functionality_test(uint8_t test_data_array_index)
 
     rc = memcmp((uint8_t *)&output_measurement,
                 (uint8_t *)&expected_measurement,
-                sizeof(struct measurement_t));
+                sizeof(struct rse_boot_measurement_t));
     if (rc != 0) {
         return PSA_ERROR_SERVICE_FAILURE;
     }
@@ -91,14 +97,14 @@ void tfm_measured_boot_test_common_002(struct test_result_t *ret)
 
     status = run_core_functionality_test(2);
     if (status != PSA_SUCCESS) {
-        TEST_FAIL("Extend/Read measurement with input SHA512 value - Part1 "
+        TEST_FAIL("Extend/Read measurement with input SHA384 value - Part1 "
                   "should not fail");
         return;
     }
 
     status = run_core_functionality_test(3);
     if (status != PSA_SUCCESS) {
-        TEST_FAIL("Extend/Read measurement with input SHA512 value - Part2 "
+        TEST_FAIL("Extend/Read measurement with input SHA384 value - Part2 "
                   "should not fail");
         return;
     }
@@ -112,7 +118,7 @@ void tfm_measured_boot_test_common_002(struct test_result_t *ret)
 void tfm_measured_boot_test_common_003(struct test_result_t *ret)
 {
     psa_status_t status;
-    struct measurement_t measurement, output_measurement;
+    struct rse_boot_measurement_t measurement, output_measurement;
     bool is_locked;
     /* Set invalid slot_index */
     uint8_t slot_index = TEST_1003_SLOT_INDEX;
@@ -142,7 +148,7 @@ void tfm_measured_boot_test_common_003(struct test_result_t *ret)
 void tfm_measured_boot_test_common_004(struct test_result_t *ret)
 {
     psa_status_t status;
-    struct measurement_t measurement;
+    struct rse_boot_measurement_t measurement;
     uint8_t slot_index = TEST_1004_SLOT_INDEX;
 
     /* Load test measurement and metadata values */
@@ -175,8 +181,7 @@ void tfm_measured_boot_test_common_004(struct test_result_t *ret)
 void tfm_measured_boot_test_common_005(struct test_result_t *ret)
 {
     psa_status_t status;
-    struct measurement_t measurement;
-    bool is_locked;
+    struct rse_boot_measurement_t measurement;
     uint8_t slot_index = TEST_1005_SLOT_INDEX;
 
     /* Load test measurement and metadata values */
@@ -189,16 +194,6 @@ void tfm_measured_boot_test_common_005(struct test_result_t *ret)
         return;
     }
 
-    /* Set invalid smaller measurement value size */
-    measurement.value.hash_buf_size =  measurement.value.hash_buf_size - 1;
-
-    status = read_measurement(slot_index, &measurement, &is_locked);
-    if (status != PSA_ERROR_INVALID_ARGUMENT) {
-        TEST_FAIL("Read measurement should fail with invalid input"
-                  "measurement value buffer size");
-        return;
-    }
-
     ret->val = TEST_PASSED;
 }
 
@@ -208,7 +203,7 @@ void tfm_measured_boot_test_common_005(struct test_result_t *ret)
 void tfm_measured_boot_test_common_006(struct test_result_t *ret)
 {
     psa_status_t status;
-    struct measurement_t measurement;
+    struct rse_boot_measurement_t measurement;
     uint8_t slot_index = TEST_1006_SLOT_INDEX;
 
     /* Load test measurement and metadata values */
@@ -233,8 +228,7 @@ void tfm_measured_boot_test_common_006(struct test_result_t *ret)
 void tfm_measured_boot_test_common_007(struct test_result_t *ret)
 {
     psa_status_t status;
-    struct measurement_t measurement;
-    bool is_locked;
+    struct rse_boot_measurement_t measurement;
     uint8_t slot_index = TEST_1007_SLOT_INDEX;
 
     /* Load test measurement and metadata values */
@@ -247,42 +241,6 @@ void tfm_measured_boot_test_common_007(struct test_result_t *ret)
         return;
     }
 
-    /* Set invalid input smaller signer id size */
-    measurement.metadata.signer_id_size =
-                                        measurement.metadata.signer_id_size - 1;
-
-    status = read_measurement(slot_index, &measurement, &is_locked);
-    if (status != PSA_ERROR_INVALID_ARGUMENT) {
-        TEST_FAIL("Read measurement should fail with invalid signer id"
-                  "buffer size");
-        return;
-    }
-
-    ret->val = TEST_PASSED;
-}
-
-/*
- * Public function. See measured_boot_tests_common.h
- */
-void tfm_measured_boot_test_common_008(struct test_result_t *ret)
-{
-    psa_status_t status;
-    struct measurement_t measurement;
-    uint8_t slot_index = TEST_1008_SLOT_INDEX;
-
-    /* Load test measurement and metadata values */
-    load_default_valid_test_data(&measurement);
-
-    /* Set invalid input larger version size */
-    measurement.metadata.version_size = VERSION_MAX_SIZE + 1;
-
-    status = extend_measurement(slot_index, &measurement, false);
-    if (status != PSA_ERROR_INVALID_ARGUMENT) {
-        TEST_FAIL("Extend measurement should fail with invalid larger"
-                  "version size");
-        return;
-    }
-
     ret->val = TEST_PASSED;
 }
 
@@ -292,7 +250,7 @@ void tfm_measured_boot_test_common_008(struct test_result_t *ret)
 void tfm_measured_boot_test_common_009(struct test_result_t *ret)
 {
     psa_status_t status;
-    struct measurement_t measurement;
+    struct rse_boot_measurement_t measurement;
     bool is_locked;
     uint8_t slot_index = TEST_1009_SLOT_INDEX;
 
@@ -305,13 +263,10 @@ void tfm_measured_boot_test_common_009(struct test_result_t *ret)
         return;
     }
 
-    /* Set invalid input smaller version buffer size */
-    measurement.metadata.version_size = measurement.metadata.version_size - 1;
-
+    /* Read measurement */
     status = read_measurement(slot_index, &measurement, &is_locked);
-    if (status != PSA_ERROR_INVALID_ARGUMENT) {
-        TEST_FAIL("Read measurement should fail with invalid version"
-                  "buffer size");
+    if (status != PSA_SUCCESS) {
+        TEST_FAIL("Read measurement should not fail with valid version size");
         return;
     }
 
@@ -324,7 +279,7 @@ void tfm_measured_boot_test_common_009(struct test_result_t *ret)
 void tfm_measured_boot_test_common_010(struct test_result_t *ret)
 {
     psa_status_t status;
-    struct measurement_t measurement;
+    struct rse_boot_measurement_t measurement;
     uint8_t slot_index = TEST_1010_SLOT_INDEX;
 
     /* Load test measurement and metadata values */
@@ -349,8 +304,7 @@ void tfm_measured_boot_test_common_010(struct test_result_t *ret)
 void tfm_measured_boot_test_common_011(struct test_result_t *ret)
 {
     psa_status_t status;
-    struct measurement_t measurement;
-    bool is_locked;
+    struct rse_boot_measurement_t measurement;
     uint8_t slot_index = TEST_1011_SLOT_INDEX;
 
     /* Load test measurement and metadata values */
@@ -359,16 +313,6 @@ void tfm_measured_boot_test_common_011(struct test_result_t *ret)
     status = extend_measurement(slot_index, &measurement, false);
     if (status != PSA_SUCCESS) {
         TEST_FAIL("Extend measurement should not fail with valid sw_type size");
-        return;
-    }
-
-    /* Set invalid input smaller software type size */
-    measurement.metadata.sw_type_size = measurement.metadata.sw_type_size - 1;
-
-    status = read_measurement(slot_index, &measurement, &is_locked);
-    if (status != PSA_ERROR_INVALID_ARGUMENT) {
-        TEST_FAIL("Read measurement should fail with invalid smaller"
-                  "software type buffer size");
         return;
     }
 
@@ -382,7 +326,7 @@ void tfm_measured_boot_test_common_012(struct test_result_t *ret)
 {
     psa_status_t status;
     uint8_t slot_index;
-    struct measurement_t measurement;
+    struct rse_boot_measurement_t measurement;
 
     /* Load test measurement and metadata values */
     load_default_valid_test_data(&measurement);
@@ -409,7 +353,7 @@ void tfm_measured_boot_test_common_012(struct test_result_t *ret)
 void tfm_measured_boot_test_common_013(struct test_result_t *ret)
 {
     psa_status_t status;
-    struct measurement_t measurement;
+    struct rse_boot_measurement_t measurement;
     uint8_t slot_index = TEST_1013_SLOT_INDEX;
     uint8_t temp_valid_data;
 
@@ -447,7 +391,7 @@ void tfm_measured_boot_test_common_013(struct test_result_t *ret)
 void tfm_measured_boot_test_common_014(struct test_result_t *ret)
 {
     psa_status_t status;
-    struct measurement_t measurement;
+    struct rse_boot_measurement_t measurement;
     uint8_t slot_index = TEST_1014_SLOT_INDEX;
     uint32_t temp_valid_data;
 
@@ -487,7 +431,7 @@ void tfm_measured_boot_test_common_014(struct test_result_t *ret)
 void tfm_measured_boot_test_common_015(struct test_result_t *ret)
 {
     psa_status_t status;
-    struct measurement_t measurement;
+    struct rse_boot_measurement_t measurement;
     uint8_t slot_index = TEST_1015_SLOT_INDEX;
     uint8_t temp_valid_data;
 

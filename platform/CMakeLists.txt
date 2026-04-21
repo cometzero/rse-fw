@@ -200,6 +200,7 @@ if(BL2)
             ${CMAKE_CURRENT_SOURCE_DIR}/ext/accelerator/interface
             ${MCUBOOT_PATH}/boot/bootutil/include
             ${CMAKE_SOURCE_DIR}/bl2/ext/mcuboot/include
+            ${TFM_EXTRAS_REPO_PATH}/partitions/measured_boot/interface/include
     )
 
     target_sources(platform_bl2
@@ -311,6 +312,7 @@ if(BL1 AND PLATFORM_DEFAULT_BL1)
                 .
                 include
                 ext/driver
+                ${TFM_EXTRAS_REPO_PATH}/partitions/measured_boot/interface/include
             PUBLIC
                 ${CMAKE_SOURCE_DIR}/bl1/bl1_main/include
                 ${CMAKE_SOURCE_DIR}/interface/include

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  * Copyright (c) 2020 STMicroelectronics. All rights reserved.
  *
  * SPDX-License-Identifier: BSD-3-Clause
@@ -19,26 +19,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-#ifndef MEASUREMENT_VALUE_MIN_SIZE
-/* Minimum measurement value size that can be requested to store */
-#define MEASUREMENT_VALUE_MIN_SIZE          32U
-#endif /* MEASUREMENT_VALUE_MIN_SIZE */
-
-#ifndef SIGNER_ID_MIN_SIZE
-/* Minimum signer id size that can be requested to store */
-#define SIGNER_ID_MIN_SIZE   MEASUREMENT_VALUE_MIN_SIZE
-#endif /* SIGNER_ID_MIN_SIZE */
-
-#ifndef MEASUREMENT_VALUE_MAX_SIZE
-/* Maximum measurement value size that can be requested to store */
-#define MEASUREMENT_VALUE_MAX_SIZE          64U
-#endif /* MEASUREMENT_VALUE_MAX_SIZE */
-
-#ifndef SIGNER_ID_MAX_SIZE
-/* Maximum signer id size that can be requested to store */
-#define SIGNER_ID_MAX_SIZE   MEASUREMENT_VALUE_MAX_SIZE
-#endif /* SIGNER_ID_MAX_SIZE */
 
 
 struct boot_arm_vector_table {
@@ -132,53 +112,6 @@ int boot_platform_post_load(uint32_t image_id);
  * \return Returns true if image should be loaded, false otherwise
  */
 bool boot_platform_should_load_image(uint32_t image_id);
-
-/**
- * Version of a SW component, to be encoded as "major.minor.revision+build_num".
- */
-struct boot_measurement_version {
-    uint8_t major;
-    uint8_t minor;
-    uint16_t revision;
-    uint32_t build_num;
-};
-
-struct boot_measurement_metadata {
-    uint32_t measurement_type;  /* Identifier of the measurement method
-                                 * used to compute the measurement value.
-                                 */
-    uint8_t signer_id[64];      /* Signer identity (hash of public key). */
-    size_t  signer_id_size;     /* Size of the signer's ID in bytes. */
-    char sw_type[10];           /* Representing the role of the SW component. */
-    struct boot_measurement_version sw_version; /* Version of the SW component */
-};
-
-/**
- * \brief Stores single boot measurement and associated metadata in a
- *        non-persistent storage to a known location.
- *
- * \note  The measurement values and associated metadata are stored at a known
- *        location where they can be accessed later at runtime from secure
- *        software.
- *
- * \param[in] index                 In which measurement slot to store,
- *                                  the largest allowed index is 63 (0x3F).
- * \param[in] measurement           Pointer to buffer that stores the
- *                                  measurement value.
- * \param[in] measurement_size      Size of the measurement value in bytes.
- * \param[in] metadata              Pointer to a structure, containing the
- *                                  associated metadata.
- * \param[in] lock_measurement      If true, it locks the measurement slot and
- *                                  it is not allowed the extend it anymore with
- *                                  additional measurement values.
- *
- * \return Returns 0 on success, non-zero otherwise.
- */
-int boot_store_measurement(uint8_t index,
-                           const uint8_t *measurement,
-                           size_t measurement_size,
-                           const struct boot_measurement_metadata *metadata,
-                           bool lock_measurement);
 
 /**
  * \brief Run when boot has failed to load any images. Allows for a

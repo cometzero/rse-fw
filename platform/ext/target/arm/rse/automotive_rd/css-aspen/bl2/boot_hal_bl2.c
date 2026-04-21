@@ -8,6 +8,7 @@
 #include "atu_rse_lib.h"
 #include "bl2_image_id.h"
 #include "boot_hal.h"
+#include "rse_boot_measurement.h"
 #include "tfm_plat_boot_measurement.h"
 #include "bootutil/bootutil_log.h"
 #include "device_definition.h"
@@ -143,7 +144,7 @@ static int boot_add_data_to_shared_area(uint8_t        major_type,
 int boot_store_measurement(uint8_t index,
                            const uint8_t *measurement,
                            size_t measurement_size,
-                           const struct boot_measurement_metadata *metadata,
+                           const struct rse_boot_measurement_metadata_t *metadata,
                            bool lock_measurement)
 {
     uint16_t minor_type;
@@ -158,7 +159,7 @@ int boot_store_measurement(uint8_t index,
     minor_type = SET_MBS_MINOR(index, SW_MEASURE_METADATA);
     rc = boot_add_data_to_shared_area(TLV_MAJOR_MBS,
                                       minor_type,
-                                      sizeof(struct boot_measurement_metadata),
+                                      sizeof(struct rse_boot_measurement_metadata_t),
                                       (const uint8_t *)metadata);
     if (rc) {
         return rc;

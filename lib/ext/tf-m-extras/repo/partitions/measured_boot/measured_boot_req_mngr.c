@@ -14,6 +14,7 @@
 #include "psa_manifest/pid.h"
 #include "psa/crypto.h"
 #include "psa_manifest/tfm_measured_boot.h"
+#include "rse_boot_measurement.h"
 
 #define MIN(x, y) (((x) < (y)) ? (x) : (y))
 
@@ -24,19 +25,11 @@ static psa_status_t read_measurements(const psa_msg_t *msg)
 {
     struct measured_boot_read_iovec_in_t read_iov_in;
     struct measured_boot_read_iovec_out_t read_iov_out;
-    size_t signer_id_len, measurement_value_len;
     size_t num;
-    size_t signer_id_size, measurement_value_size;
-    uint8_t signer_id[SIGNER_ID_MAX_SIZE] = {0};
-    uint8_t measurement_value[MEASUREMENT_VALUE_SIZE] = {0};
     psa_status_t status;
 
     /* store the client ID here for later use in service */
     g_measured_boot_caller_id = msg->client_id;
-
-    /* Limit requested sizes to the size of the local buffers */
-    signer_id_size = MIN(msg->out_size[1], sizeof(signer_id));
-    measurement_value_size = MIN(msg->out_size[2], sizeof(measurement_value));
 
     /* Check input parameter */
     if ((msg->in_size[0] != sizeof(struct measured_boot_read_iovec_in_t)) ||
@@ -57,25 +50,11 @@ static psa_status_t read_measurements(const psa_msg_t *msg)
     memset(&read_iov_out, 0, sizeof(read_iov_out));
 
     status = measured_boot_read_measurement(read_iov_in.index,
-                                            &signer_id[0],
-                                            signer_id_size,
-                                            &signer_id_len,
-                                            &read_iov_out.version[0],
-                                            read_iov_in.version_size,
-                                            &read_iov_out.version_len,
-                                            &read_iov_out.measurement_algo,
-                                            &read_iov_out.sw_type[0],
-                                            read_iov_in.sw_type_size,
-                                            &read_iov_out.sw_type_len,
-                                            &measurement_value[0],
-                                            measurement_value_size,
-                                            &measurement_value_len,
+                                            &read_iov_out.measurement,
                                             &read_iov_out.is_locked);
 
     if (status == PSA_SUCCESS) {
         psa_write(msg->handle, 0, &read_iov_out, sizeof(read_iov_out));
-        psa_write(msg->handle, 1, &signer_id[0], signer_id_len);
-        psa_write(msg->handle, 2, &measurement_value[0], measurement_value_len);
     }
 
     return status;
@@ -84,13 +63,9 @@ static psa_status_t read_measurements(const psa_msg_t *msg)
 static psa_status_t extend_measurement(const psa_msg_t *msg)
 {
     struct measured_boot_extend_iovec_t extend_iov;
+    struct rse_boot_measurement_t measurement = {0};
+    size_t additional_signers_size;
     size_t num;
-    size_t signer_id_size;
-    size_t version_size;
-    size_t measurement_value_size;
-    uint8_t signer_id[SIGNER_ID_MAX_SIZE] = {0};
-    uint8_t version[VERSION_MAX_SIZE] = {0};
-    uint8_t measurement_value[MEASUREMENT_VALUE_MAX_SIZE] = {0};
 
     /* store the client ID here for later use in service */
     g_measured_boot_caller_id = msg->client_id;
@@ -100,9 +75,8 @@ static psa_status_t extend_measurement(const psa_msg_t *msg)
         return PSA_ERROR_PROGRAMMER_ERROR;
     }
 
-    signer_id_size = msg->in_size[1];
-    version_size = msg->in_size[2];
-    measurement_value_size = msg->in_size[3];
+    measurement.metadata.signer_id_size = msg->in_size[1];
+    measurement.value.hash_buf_size = msg->in_size[2];
 
     memset(&extend_iov, 0, sizeof(extend_iov));
     num = psa_read(msg->handle, 0, &extend_iov,
@@ -113,13 +87,19 @@ static psa_status_t extend_measurement(const psa_msg_t *msg)
 
     /* Validate size limits of input parameters */
     /* cppcheck-suppress unsignedLessThanZero */
-    if ((signer_id_size < SIGNER_ID_MIN_SIZE)                 ||
-        (signer_id_size > SIGNER_ID_MAX_SIZE)                 ||
-        (version_size > VERSION_MAX_SIZE)                     ||
-        (measurement_value_size < MEASUREMENT_VALUE_MIN_SIZE) ||
-        (measurement_value_size > MEASUREMENT_VALUE_MAX_SIZE) ||
-        (extend_iov.sw_type_size > SW_TYPE_MAX_SIZE)) {
+    if ((measurement.metadata.signer_id_size < SIGNER_ID_MIN_SIZE)                 ||
+        (measurement.metadata.signer_id_size > SIGNER_ID_MAX_SIZE)                 ||
+        (measurement.value.hash_buf_size < MEASUREMENT_VALUE_MIN_SIZE) ||
+        (measurement.value.hash_buf_size > MEASUREMENT_VALUE_MAX_SIZE) ||
+        (extend_iov.sw_type_size > SW_TYPE_MAX_SIZE) ||
+        (extend_iov.additional_signer_amount > ADDITIONAL_SIGNER_MAX_AMOUNT)) {
         return PSA_ERROR_INVALID_ARGUMENT;
+    }
+
+    additional_signers_size = extend_iov.additional_signer_amount *
+                              sizeof(measurement.metadata.additional_signers[0]);
+    if (msg->in_size[3] != additional_signers_size) {
+        return PSA_ERROR_PROGRAMMER_ERROR;
     }
 
     /* Validate requested slot number */
@@ -127,32 +107,41 @@ static psa_status_t extend_measurement(const psa_msg_t *msg)
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
-    num = psa_read(msg->handle, 1, signer_id, signer_id_size);
-    if (num != signer_id_size) {
+    num = psa_read(msg->handle, 1, &measurement.metadata.signer_id,
+                   measurement.metadata.signer_id_size);
+    if (num != measurement.metadata.signer_id_size) {
         return PSA_ERROR_PROGRAMMER_ERROR;
     }
 
-    num = psa_read(msg->handle, 2, version, version_size);
-    if (num != version_size) {
+    num = psa_read(msg->handle, 2, &measurement.value.hash_buf,
+                   measurement.value.hash_buf_size);
+    if (num != measurement.value.hash_buf_size) {
         return PSA_ERROR_PROGRAMMER_ERROR;
     }
 
-    num = psa_read(msg->handle, 3, &measurement_value[0],
-                   measurement_value_size);
-    if (num != measurement_value_size) {
-        return PSA_ERROR_PROGRAMMER_ERROR;
+    if (additional_signers_size != 0) {
+        num = psa_read(msg->handle, 3, measurement.metadata.additional_signers,
+                       additional_signers_size);
+        if (num != additional_signers_size) {
+            return PSA_ERROR_PROGRAMMER_ERROR;
+        }
     }
+
+    for (uint32_t i = 0; i < extend_iov.additional_signer_amount; i++) {
+        if (measurement.metadata.additional_signers[i].signer_id_size > SIGNER_ID_MAX_SIZE) {
+            return PSA_ERROR_INVALID_ARGUMENT;
+        }
+    }
+
+    measurement.metadata.measurement_algo = extend_iov.measurement_algo;
+    measurement.metadata.version = extend_iov.version;
+    memcpy(measurement.metadata.sw_type, extend_iov.sw_type, extend_iov.sw_type_size);
+    measurement.metadata.sw_type_size = extend_iov.sw_type_size;
+    measurement.metadata.additional_signer_amount = extend_iov.additional_signer_amount;
 
     return measured_boot_extend_measurement(extend_iov.index,
-                                            signer_id,
-                                            signer_id_size,
-                                            version,
-                                            version_size,
-                                            extend_iov.measurement_algo,
-                                            &extend_iov.sw_type[0],
-                                            extend_iov.sw_type_size,
-                                            measurement_value,
-                                            measurement_value_size,
+                                            &measurement.metadata,
+                                            &measurement.value,
                                             extend_iov.lock_measurement);
 }
 

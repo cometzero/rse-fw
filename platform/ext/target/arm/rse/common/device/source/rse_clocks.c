@@ -14,11 +14,165 @@
  * limitations under the License.
  */
 
+#include <stdbool.h>
 #include "rse_clocks.h"
 #include "config_tfm.h"
+#if defined(RSE_SUBPLATFORM_PLL_CONFIG_HOOK) && (RSE_ILCU_VERSION == 1)
+#include "rse_ilcu_regs.h"
+#endif
 #include "tfm_hal_device_header.h"
 
-int rse_clock_config(void)
+#ifdef RSE_SUBPLATFORM_PLL_CONFIG_HOOK
+#if (RSE_ILCU_VERSION == 1)
+#define RSE_CLOCK_DIVIDER_SELECT_MAX  (0x3UL)
+
+#if (RSE_CLOCK_DIVIDER_SELECT > RSE_CLOCK_DIVIDER_SELECT_MAX)
+#error "RSE_CLOCK_DIVIDER_SELECT must be in the range 0..3"
+#endif
+
+#if (CC3XX_CLOCK_DIVIDER_SELECT > RSE_CLOCK_DIVIDER_SELECT_MAX)
+#error "CC3XX_CLOCK_DIVIDER_SELECT must be in the range 0..3"
+#endif
+
+#if (CALIPTRA_CLOCK_DIVIDER_SELECT > RSE_CLOCK_DIVIDER_SELECT_MAX)
+#error "CALIPTRA_CLOCK_DIVIDER_SELECT must be in the range 0..3"
+#endif
+
+#define RSE_CLOCK_FIELD_PTR(reg) \
+    ((volatile uint32_t *)__builtin_assume_aligned((const void *)&(reg), \
+                                                   sizeof(uint32_t)))
+#define RSE_CLOCK_READ_FIELD(reg, mask, pos) \
+    rse_clock_read_field(RSE_CLOCK_FIELD_PTR(reg), mask, pos)
+#define RSE_CLOCK_WRITE_FIELD(reg, mask, pos, value) \
+    rse_clock_write_field(RSE_CLOCK_FIELD_PTR(reg), mask, pos, value)
+#define RSE_CLOCK_WAIT_FOR_FIELD(reg, mask, pos, value) \
+    rse_clock_wait_for_field(RSE_CLOCK_FIELD_PTR(reg), mask, pos, value)
+#define RSE_CLOCK_READ_DIVIDER(reg) \
+    RSE_CLOCK_READ_FIELD(reg, RSE_ILCU_CLKDIV_CUR_MSK, \
+                         RSE_ILCU_CLKDIV_CUR_POS)
+#define RSE_CLOCK_WRITE_DIVIDER(reg, value) \
+    RSE_CLOCK_WRITE_FIELD(reg, RSE_ILCU_CLKDIV_SELECT_MSK, \
+                          RSE_ILCU_CLKDIV_SELECT_POS, value)
+#define RSE_CLOCK_WAIT_FOR_DIVIDER(reg, value) \
+    RSE_CLOCK_WAIT_FOR_FIELD(reg, RSE_ILCU_CLKDIV_CUR_MSK, \
+                             RSE_ILCU_CLKDIV_CUR_POS, value)
+#define RSE_CLOCK_MUX_IS_DIVIDED_SYSPLLCLK(reg) \
+    (RSE_CLOCK_READ_FIELD(reg, RSE_ILCU_CLKMUX_CLKSELECT_CUR_MSK, \
+                          RSE_ILCU_CLKMUX_CLKSELECT_CUR_POS) == \
+     RSE_ILCU_CLKMUX_CLKSELECT_DIVIDED_SYSPLLCLK)
+#define RSE_CLOCK_WRITE_MUX_DIVIDED_SYSPLLCLK(reg) \
+    RSE_CLOCK_WRITE_FIELD(reg, RSE_ILCU_CLKMUX_CLKSELECT_MSK, \
+                          RSE_ILCU_CLKMUX_CLKSELECT_POS, \
+                          RSE_ILCU_CLKMUX_CLKSELECT_DIVIDED_SYSPLLCLK)
+#define RSE_CLOCK_WAIT_FOR_MUX_DIVIDED_SYSPLLCLK(reg) \
+    RSE_CLOCK_WAIT_FOR_FIELD(reg, RSE_ILCU_CLKMUX_CLKSELECT_CUR_MSK, \
+                             RSE_ILCU_CLKMUX_CLKSELECT_CUR_POS, \
+                             RSE_ILCU_CLKMUX_CLKSELECT_DIVIDED_SYSPLLCLK)
+
+static inline uint32_t rse_clock_read_field(volatile uint32_t *reg,
+                                            uint32_t mask,
+                                            uint32_t pos)
+{
+    return (*reg & mask) >> pos;
+}
+
+static inline void rse_clock_write_field(volatile uint32_t *reg,
+                                         uint32_t mask,
+                                         uint32_t pos,
+                                         uint32_t value)
+{
+    *reg = (value << pos) & mask;
+}
+
+static inline void rse_clock_wait_for_field(volatile uint32_t *reg,
+                                            uint32_t mask,
+                                            uint32_t pos,
+                                            uint32_t value)
+{
+    while (rse_clock_read_field(reg, mask, pos) != value) {
+    }
+}
+
+static inline bool rse_clock_pll_config_applied(void)
+{
+    rse_ilcu_t *ilcu = (rse_ilcu_t *)ILCU_BASE_S;
+
+    /* Treat the hook path as already configured once all divider and mux
+     * status fields reflect the requested divided SYSPLL selections.
+     */
+    return ((RSE_CLOCK_READ_DIVIDER(ilcu->rse_clock_divider_ctrl) ==
+             RSE_CLOCK_DIVIDER_SELECT) &&
+            (RSE_CLOCK_MUX_IS_DIVIDED_SYSPLLCLK(ilcu->rse_clock_mux_ctrl)) &&
+            (RSE_CLOCK_READ_DIVIDER(ilcu->crypto_clock_divider_ctrl) ==
+             CC3XX_CLOCK_DIVIDER_SELECT) &&
+            (RSE_CLOCK_MUX_IS_DIVIDED_SYSPLLCLK(ilcu->crypto_clock_mux_ctrl))
+#ifdef RSE_HAS_CALIPTRA
+            &&
+            (RSE_CLOCK_READ_DIVIDER(ilcu->caliptra_clock_divider_ctrl) ==
+             CALIPTRA_CLOCK_DIVIDER_SELECT) &&
+            (RSE_CLOCK_MUX_IS_DIVIDED_SYSPLLCLK(
+                 ilcu->caliptra_clock_mux_ctrl))
+#endif
+    );
+}
+
+static int rse_clock_config_with_subplatform_pll(void)
+{
+    rse_ilcu_t *ilcu = (rse_ilcu_t *)ILCU_BASE_S;
+
+    if (rse_clock_pll_config_applied()) {
+        /* Nothing to do */
+        return 0;
+    }
+
+    if (rse_subplatform_pll_config() != 0) {
+        return -1;
+    }
+
+    /* Program the ILCU divider selections before switching any consumers over
+     * to the divided SYSPLL clock path.
+     */
+    RSE_CLOCK_WRITE_DIVIDER(ilcu->rse_clock_divider_ctrl,
+                            RSE_CLOCK_DIVIDER_SELECT);
+    RSE_CLOCK_WAIT_FOR_DIVIDER(ilcu->rse_clock_divider_ctrl,
+                               RSE_CLOCK_DIVIDER_SELECT);
+
+    RSE_CLOCK_WRITE_DIVIDER(ilcu->crypto_clock_divider_ctrl,
+                            CC3XX_CLOCK_DIVIDER_SELECT);
+    RSE_CLOCK_WAIT_FOR_DIVIDER(ilcu->crypto_clock_divider_ctrl,
+                               CC3XX_CLOCK_DIVIDER_SELECT);
+
+#ifdef RSE_HAS_CALIPTRA
+    RSE_CLOCK_WRITE_DIVIDER(ilcu->caliptra_clock_divider_ctrl,
+                            CALIPTRA_CLOCK_DIVIDER_SELECT);
+    RSE_CLOCK_WAIT_FOR_DIVIDER(ilcu->caliptra_clock_divider_ctrl,
+                               CALIPTRA_CLOCK_DIVIDER_SELECT);
+#endif
+
+    /* Once the divider outputs are stable, move each consumer mux to the
+     * divided SYSPLL source and wait for the hardware to report the change.
+     */
+    RSE_CLOCK_WRITE_MUX_DIVIDED_SYSPLLCLK(ilcu->crypto_clock_mux_ctrl);
+    RSE_CLOCK_WAIT_FOR_MUX_DIVIDED_SYSPLLCLK(ilcu->crypto_clock_mux_ctrl);
+
+#ifdef RSE_HAS_CALIPTRA
+    RSE_CLOCK_WRITE_MUX_DIVIDED_SYSPLLCLK(ilcu->caliptra_clock_mux_ctrl);
+    RSE_CLOCK_WAIT_FOR_MUX_DIVIDED_SYSPLLCLK(ilcu->caliptra_clock_mux_ctrl);
+#endif
+
+    RSE_CLOCK_WRITE_MUX_DIVIDED_SYSPLLCLK(ilcu->rse_clock_mux_ctrl);
+    RSE_CLOCK_WAIT_FOR_MUX_DIVIDED_SYSPLLCLK(ilcu->rse_clock_mux_ctrl);
+
+    return 0;
+}
+#else /* RSE_ILCU_VERSION == 1 */
+static int rse_clock_config_with_subplatform_pll(void)
+{
+    return rse_subplatform_pll_config();
+}
+#endif /* RSE_ILCU_VERSION == 1 */
+#else /* RSE_SUBPLATFORM_PLL_CONFIG_HOOK */
+static int rse_clock_config_default(void)
 {
     struct rse_sysctrl_t *sysctrl = (struct rse_sysctrl_t *)RSE_SYSCTRL_BASE_S;
 
@@ -50,6 +204,16 @@ int rse_clock_config(void)
     } while (sysclkstatus != sysclkcfg);
 
     return 0;
+}
+#endif /* RSE_SUBPLATFORM_PLL_CONFIG_HOOK */
+
+int rse_clock_config(void)
+{
+#ifdef RSE_SUBPLATFORM_PLL_CONFIG_HOOK
+    return rse_clock_config_with_subplatform_pll();
+#else
+    return rse_clock_config_default();
+#endif
 }
 
 uint32_t rse_get_sysclk(void)

@@ -20,7 +20,7 @@ extern "C" {
 #endif
 
 /* Default size for `sw_type` string borrowed from definition
- * in `boot_measurement_metadata`
+ * in `rse_boot_measurement_metadata_t`
  */
 #ifndef SW_TYPE_LEN
 #define SW_TYPE_LEN 10
