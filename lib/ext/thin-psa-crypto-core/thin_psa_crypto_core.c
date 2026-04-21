@@ -432,8 +432,6 @@ EXTERNAL_PSA_API(psa_hash_compute,
          uint8_t *hash, size_t hash_size, size_t *hash_length),
          alg, input, input_length, hash, hash_size, hash_length)
 {
-    psa_status_t status;
-
     if (!input_length) {
         FIH_RET(PSA_SUCCESS);
     }
@@ -443,14 +441,12 @@ EXTERNAL_PSA_API(psa_hash_compute,
     assert(hash_size != 0);
     assert(hash_length != NULL);
 
-    status = psa_driver_wrapper_hash_compute(alg,
-                                             input,
-                                             input_length,
-                                             hash,
-                                             hash_size,
-                                             hash_length);
-
-    FIH_RET(status);
+    FIH_RET(psa_driver_wrapper_hash_compute(alg,
+                                            input,
+                                            input_length,
+                                            hash,
+                                            hash_size,
+                                            hash_length));
 }
 
 EXTERNAL_PSA_API(psa_hash_abort,
@@ -476,8 +472,6 @@ EXTERNAL_PSA_API(psa_hash_setup,
         (psa_hash_operation_t *operation, psa_algorithm_t alg),
         operation, alg)
 {
-    psa_status_t status;
-
     /* A context must be freshly initialized before it can be set up. */
     assert(operation != NULL);
     assert(operation->id == 0);
@@ -488,17 +482,13 @@ EXTERNAL_PSA_API(psa_hash_setup,
      */
     memset(&operation->ctx, 0, sizeof(operation->ctx));
 
-    status = psa_driver_wrapper_hash_setup(operation, alg);
-
-    FIH_RET(status);
+    FIH_RET(psa_driver_wrapper_hash_setup(operation, alg));
 }
 
 EXTERNAL_PSA_API(psa_hash_update,
         (psa_hash_operation_t *operation, const uint8_t *input, size_t input_length),
         operation, input, input_length)
 {
-    psa_status_t status;
-
     assert(operation != NULL);
     assert(operation->id != 0);
 
@@ -511,9 +501,7 @@ EXTERNAL_PSA_API(psa_hash_update,
 
     assert(input != NULL);
 
-    status = psa_driver_wrapper_hash_update(operation, input, input_length);
-
-    FIH_RET(status);
+    FIH_RET(psa_driver_wrapper_hash_update(operation, input, input_length));
 }
 
 EXTERNAL_PSA_API(psa_hash_finish,
@@ -1871,8 +1859,6 @@ EXTERNAL_PSA_API(psa_aead_verify,
          size_t *plaintext_length, const uint8_t *tag, size_t tag_length),
         operation, plaintext, plaintext_size, plaintext_length, tag, tag_length)
 {
-    psa_status_t status;
-
     assert(operation != NULL);
     assert(operation->id != 0);
     assert(plaintext_length != NULL);
@@ -1880,30 +1866,22 @@ EXTERNAL_PSA_API(psa_aead_verify,
     assert(tag != NULL);
     assert(tag_length != 0);
 
-    status = psa_driver_wrapper_aead_verify(operation,
-                                            plaintext,
-                                            plaintext_size,
-                                            plaintext_length,
-                                            tag,
-                                            tag_length);
-    FIH_RET(status);
+    FIH_RET(psa_driver_wrapper_aead_verify(operation,
+                                           plaintext,
+                                           plaintext_size,
+                                           plaintext_length,
+                                           tag,
+                                           tag_length));
 }
 
 EXTERNAL_PSA_API(psa_aead_abort,
         (psa_aead_operation_t *operation),
         operation)
 {
-    psa_status_t status;
-
     assert(operation != NULL);
     assert(operation->id != 0);
 
-    status = psa_driver_wrapper_aead_abort(operation);
-    if (status != PSA_SUCCESS) {
-        FIH_RET(status);
-    }
-
-    FIH_RET(PSA_SUCCESS);
+    FIH_RET(psa_driver_wrapper_aead_abort(operation));
 }
 
 EXTERNAL_PSA_API(psa_aead_encrypt,
@@ -1941,14 +1919,13 @@ EXTERNAL_PSA_API(psa_aead_encrypt,
         FIH_RET(PSA_ERROR_INVALID_HANDLE);
     }
 
-    status = psa_driver_wrapper_aead_encrypt(&attributes,
-                                             key_buffer, key_buffer_size,
-                                             alg,
-                                             nonce, nonce_length,
-                                             additional_data, additional_data_length,
-                                             plaintext, plaintext_length,
-                                             ciphertext, ciphertext_size, ciphertext_length);
-    FIH_RET(status);
+    FIH_RET(psa_driver_wrapper_aead_encrypt(&attributes,
+                                            key_buffer, key_buffer_size,
+                                            alg,
+                                            nonce, nonce_length,
+                                            additional_data, additional_data_length,
+                                            plaintext, plaintext_length,
+                                            ciphertext, ciphertext_size, ciphertext_length));
 }
 
 
@@ -1987,13 +1964,12 @@ EXTERNAL_PSA_API(psa_aead_decrypt,
         FIH_RET(PSA_ERROR_INVALID_HANDLE);
     }
 
-    status = psa_driver_wrapper_aead_decrypt(&attributes,
-                                             key_buffer, key_buffer_size,
-                                             alg,
-                                             nonce, nonce_length,
-                                             additional_data, additional_data_length,
-                                             ciphertext, ciphertext_length,
-                                             plaintext, plaintext_size, plaintext_length);
-    FIH_RET(status);
+    FIH_RET(psa_driver_wrapper_aead_decrypt(&attributes,
+                                            key_buffer, key_buffer_size,
+                                            alg,
+                                            nonce, nonce_length,
+                                            additional_data, additional_data_length,
+                                            ciphertext, ciphertext_length,
+                                            plaintext, plaintext_size, plaintext_length));
 }
 /*!@}*/
