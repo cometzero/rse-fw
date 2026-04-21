@@ -267,8 +267,33 @@ then
     bl2_bin=${BUILD_DIR}/bin/bl2_signed.bin
     tfm_s_sic_tables_bin=${BUILD_DIR}/bin/tfm_s_sic_tables_signed.bin
     tfm_ns_sic_tables_bin=${NS_BUILD_DIR}/bin/tfm_ns_sic_tables_signed.bin
+    host_binding_tmp_dir=
+    host_binding_images=()
 
     cp ${FIP} ${fip_bin}
+
+    if test "$(parse_from_cmakecache "MCUBOOT_IMAGE_BINDING")" = "ON"
+    then
+        host_binding_tmp_dir=$(mktemp -d)
+        fiptool unpack ${fip_bin} --out ${host_binding_tmp_dir}
+        if test -e "${host_binding_tmp_dir}/rse-scp-bl1.bin"
+        then
+            host_binding_images+=("${host_binding_tmp_dir}/rse-scp-bl1.bin")
+        fi
+        if test -e "${host_binding_tmp_dir}/rse-ap-bl1.bin"
+        then
+            host_binding_images+=("${host_binding_tmp_dir}/rse-ap-bl1.bin")
+        fi
+        if test ${#host_binding_images[@]} -gt 0
+        then
+            python3 ${SOURCE_DIR}/scripts/build/add_mcuboot_binding_placeholders.py \
+                "${host_binding_images[@]}"
+            update_fip_entry_if_present --rse-scp-bl1 ${host_binding_tmp_dir}/rse-scp-bl1.bin ${fip_bin}
+            update_fip_entry_if_present --rse-ap-bl1 ${host_binding_tmp_dir}/rse-ap-bl1.bin ${fip_bin}
+        fi
+        rm -rf "${host_binding_tmp_dir}"
+    fi
+
     if test "$SIC" == "encrypted"
     then
         update_fip_entry_if_present --rse-bl2 ${bl2_bin} ${fip_bin}
