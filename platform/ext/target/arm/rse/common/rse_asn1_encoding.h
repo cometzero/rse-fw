@@ -113,7 +113,7 @@ struct rse_asn1_pk_s {
  * \return  Returns a tfm_plat_err_t indicating success or failure.
  */
 enum tfm_plat_err_t rse_asn1_iak_endorsement_cert_generate(
-    struct rse_asn1_iak_endorsement_cert_provisioned_params_s *provisioned_params,
+    const struct rse_asn1_iak_endorsement_cert_provisioned_params_s *provisioned_params,
     struct rse_asn1_iak_endorsement_cert_dynamic_params_s *dynamic_params);
 
 /**
@@ -123,7 +123,7 @@ enum tfm_plat_err_t rse_asn1_iak_endorsement_cert_generate(
  *
  * \return  Returns a tfm_plat_err_t indicating success or failure.
  */
-enum tfm_plat_err_t rse_asn1_iak_endorsement_cert_verify(struct rse_asn1_pk_s *signing_pk);
+enum tfm_plat_err_t rse_asn1_iak_endorsement_cert_verify(const struct rse_asn1_pk_s *signing_pk);
 
 /**
  * \brief Retrieves the generated endorsement certificate and its size.

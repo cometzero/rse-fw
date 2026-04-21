@@ -624,9 +624,9 @@ static struct x509_v3_cert_s iak_endorsement_certificate = {
 };
 
 static enum tfm_plat_err_t
-verify_params_sizes(struct x509_v3_cert_s *cert,
-                    struct rse_asn1_iak_endorsement_cert_provisioned_params_s *provisioned_params,
-                    struct rse_asn1_iak_endorsement_cert_dynamic_params_s *dynamic_params)
+verify_params_sizes(const struct x509_v3_cert_s *cert,
+                    const struct rse_asn1_iak_endorsement_cert_provisioned_params_s *provisioned_params,
+                    const struct rse_asn1_iak_endorsement_cert_dynamic_params_s *dynamic_params)
 {
     /* ECDSA-384 signature must by 96 bytes */
     if (provisioned_params->signature_size !=
@@ -652,7 +652,8 @@ verify_params_sizes(struct x509_v3_cert_s *cert,
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-static void convert_to_printable_string(uint8_t *out_buf, size_t out_buf_size, uint8_t *in_buf,
+static void convert_to_printable_string(uint8_t *out_buf, size_t out_buf_size,
+                                        const uint8_t *in_buf,
                                         size_t in_buf_size)
 {
     static const char hex_digits[16] = "0123456789ABCDEF";
@@ -665,7 +666,7 @@ static void convert_to_printable_string(uint8_t *out_buf, size_t out_buf_size, u
     }
 }
 
-static size_t copy_signature_part(uint8_t *out_buf, uint8_t *part, size_t part_size)
+static size_t copy_signature_part(uint8_t *out_buf, const uint8_t *part, size_t part_size)
 {
     uint8_t *out_buf_ptr = out_buf;
     uint8_t *int_len;
@@ -686,7 +687,7 @@ static size_t copy_signature_part(uint8_t *out_buf, uint8_t *part, size_t part_s
     return out_buf_ptr - out_buf;
 }
 
-static size_t write_signature(uint8_t *out_buf, uint8_t *r_part, uint8_t *s_part)
+static size_t write_signature(uint8_t *out_buf, const uint8_t *r_part, const uint8_t *s_part)
 {
     uint8_t *out_buf_ptr = out_buf;
     uint8_t *sequence_len;
@@ -703,7 +704,7 @@ static size_t write_signature(uint8_t *out_buf, uint8_t *r_part, uint8_t *s_part
 }
 
 enum tfm_plat_err_t rse_asn1_iak_endorsement_cert_generate(
-    struct rse_asn1_iak_endorsement_cert_provisioned_params_s *provisioned_params,
+    const struct rse_asn1_iak_endorsement_cert_provisioned_params_s *provisioned_params,
     struct rse_asn1_iak_endorsement_cert_dynamic_params_s *dynamic_params)
 {
     enum tfm_plat_err_t plat_err;
@@ -788,7 +789,7 @@ static void get_signature_ptrs(uint8_t *signature, uint8_t **r_part, uint8_t **s
     *s_part = s_part_int_size + 1 + (*s_part_int_size - ECDSA_384_SIGNATURE_S_PART_SIZE);
 }
 
-enum tfm_plat_err_t rse_asn1_iak_endorsement_cert_verify(struct rse_asn1_pk_s *signing_pk)
+enum tfm_plat_err_t rse_asn1_iak_endorsement_cert_verify(const struct rse_asn1_pk_s *signing_pk)
 {
     uint32_t cert_hash[SHA_384_HASH_SIZE / sizeof(uint32_t)];
     size_t hash_size;
