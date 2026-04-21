@@ -351,9 +351,27 @@ class LiveTraceParser:
             )
             self._warned_backlog = backlog
 
-    def finish(self) -> None:
-        self._queue.put(self._STOP)
-        self._thread.join()
+    def finish(self, timeout: float) -> None:
+        deadline = time.monotonic() + timeout
+
+        while self._thread.is_alive():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise RuntimeError(
+                    f"Timed out signalling live trace parser shutdown on {self.target_name}"
+                )
+            try:
+                self._queue.put(self._STOP, timeout=min(0.1, remaining))
+                break
+            except queue.Full:
+                continue
+
+        remaining = max(0.0, deadline - time.monotonic())
+        self._thread.join(timeout=remaining)
+        if self._thread.is_alive():
+            raise RuntimeError(
+                f"Timed out waiting for live trace parser shutdown on {self.target_name}"
+            )
         if self._exception is not None:
             raise RuntimeError(
                 f"Live trace parser failed on {self.target_name}: {self._exception}"
@@ -644,7 +662,7 @@ def main() -> int:
                         session.target.instName,
                         session.callback_count,
                     )
-                    session.live_parser.finish()
+                    session.live_parser.finish(args.stop_timeout)
 
             for session in reversed(sessions):
                 session.close()
