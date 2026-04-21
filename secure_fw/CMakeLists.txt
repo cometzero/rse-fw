@@ -301,8 +301,8 @@ if (PLATFORM_DEFAULT_IMAGE_SIGNING)
 
         if(MCUBOOT_IMAGE_BINDING)
             list(APPEND wrapper_args
-                --extra-tlv "${TLV_METADATA}"
-                --extra-tlv "${TLV_BINDING_TAG}"
+                --extra-tlv ${TLV_METADATA}
+                --extra-tlv ${TLV_BINDING_TAG}
             )
         endif()
 
