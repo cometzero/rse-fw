@@ -377,8 +377,6 @@ configure_rse_diagnostics
 configure_rse_instances
 FVP_ARGS="${FVP_ARGS} ${RSE_EXTRA_FVP_ARGS}"
 
-echo "${FVP} ${FVP_ARGS}" > ${LOG_DIR}/run_fvp_with_args.sh
-
 start_iris_trace_capture() {
     local trace_log="${LOG_DIR}/iris_trace.log"
     local capture_args=()
@@ -477,6 +475,8 @@ then
         "
     fi
 fi
+
+echo "${FVP} ${FVP_ARGS}" > ${LOG_DIR}/run_fvp_with_args.sh
 
 pushd "$WORKDIR" > /dev/null
 ( stdbuf -o L "${FVP}" ${FVP_ARGS} < /dev/null | stdbuf -o 0 awk '{print "\033[35m[FVP]: " $0 "\033[0m"; fflush() }' ) &
