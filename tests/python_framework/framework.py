@@ -23,6 +23,7 @@ from tfm_tools import c_include
 from tfm_tools.c_macro import C_macro
 from tfm_tools.arg_utils import arg_type_bool, arg_type_bytes, arg_type_elf_section, arg_type_input_filepath
 from datetime import timedelta, datetime
+import time
 import test_framework.execution as execution_helpers
 from test_framework.helpers import ansi_colors, error_codes as error_code_helpers, otp as otp_helpers, persistent_data as persistent_data_helpers, provisioning as provisioning_helpers
 from test_framework.lcs import LCSState, LCS, TP_MODE, invalid_lcs_states
@@ -375,7 +376,11 @@ def _log_test_start(test: Test):
         message += f"\n  Description: '{description}'"
     print(ansi_colors.normal(message))
 
-def _log_test_result(test: Test, result: TestResult):
+def _format_elapsed_time(elapsed_seconds: float) -> str:
+    return f"{elapsed_seconds:.2f}s"
+
+
+def _log_test_result(test: Test, result: TestResult, elapsed_seconds: float | None = None):
     test_name = f"{_get_test_name(test)} ({_get_test_id(test)})"
     if result.message:
         match result.result:
@@ -396,7 +401,10 @@ def _log_test_result(test: Test, result: TestResult):
         Result.TEST_FAILED: ansi_colors.red,
         Result.TEST_SKIPPED: ansi_colors.yellow,
     }[result.result]
-    print(colorize(f"  TEST: {test_name} - {status_text}"))
+    elapsed_suffix = ""
+    if elapsed_seconds is not None:
+        elapsed_suffix = f" [{_format_elapsed_time(elapsed_seconds)}]"
+    print(colorize(f"  TEST: {test_name} - {status_text}{elapsed_suffix}"))
 
 
 def _color_summary_field(text: str, colorize, enabled: bool = True) -> str:
@@ -897,6 +905,7 @@ def main(requires_probe : bool = False):
                     suite_executed_tests += 1
                     _log_test_start(t)
 
+                    started_at = time.monotonic()
                     result, execution_context, running_state, pending_reset, _ = run_test(
                         t,
                         test_suite,
@@ -909,10 +918,11 @@ def main(requires_probe : bool = False):
                         requires_probe,
                         current_probe,
                     )
+                    elapsed_seconds = time.monotonic() - started_at
 
                     suite_setup_pending = pending_reset or execution_context is None
 
-                    _log_test_result(t, result)
+                    _log_test_result(t, result, elapsed_seconds)
                     if result.result == Result.TEST_FAILED:
                         failed_tests += 1
                         suite_failed_tests += 1
