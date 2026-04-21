@@ -31,10 +31,6 @@
  */
 static uint8_t instance_id_buf[INSTANCE_ID_MAX_SIZE];
 
-#define DEVICE_STATUS_FUNCTIONAL_STATUS_OFFSET 15
-#define DEVICE_STATUS_FUNCTIONAL_STATUS_DEVICE_FUNCTIONAL 0x0
-#define DEVICE_STATUS_FUNCTIONAL_STATUS_DEVICE_FUNCTIONAL_AND_DEBUGGED 0x1
-
 struct arm_platform_config_map {
     uint8_t dcu_key;
     uint8_t dcu_bits[LCM_DCU_WIDTH_IN_BYTES];

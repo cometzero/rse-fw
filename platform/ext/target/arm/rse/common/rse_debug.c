@@ -10,6 +10,7 @@
 #include "lcm_drv.h"
 #include "rse_persistent_data.h"
 #include "rse_debug_config.h"
+#include "rse_otp_dev.h"
 #include "kmu_drv.h"
 #include "tfm_log.h"
 #include "tfm_hal_platform.h"
@@ -22,14 +23,15 @@
 #include <assert.h>
 #include <string.h>
 
-static bool any_bits_overlap(const uint32_t *v1, const uint32_t *v2) {
-    uint32_t out = 0;
-
+static bool any_bits_overlap(const uint32_t *v1, const uint32_t *v2)
+{
     for (uint32_t idx = 0; idx < LCM_DCU_WIDTH_IN_WORDS; idx++) {
-        out |= (v1[idx] & v2[idx]);
+        if ((v1[idx] & v2[idx]) != 0) {
+            return true;
+        }
     }
 
-    return out != 0;
+    return false;
 }
 
 static bool rse_debug_would_be_enabled(const uint32_t *request)
@@ -38,6 +40,22 @@ static bool rse_debug_would_be_enabled(const uint32_t *request)
 
     return any_bits_overlap(request, mask);
 }
+
+#ifdef RSE_RECORD_DEBUG_OPENED_IN_OTP
+static bool request_opens_new_rse_debug(const uint32_t *request,
+                                        const uint32_t *default_debug_vector)
+{
+    const uint32_t mask[LCM_DCU_WIDTH_IN_WORDS] = RSE_DEBUG_CONFIG_RSE_DEBUG_MASK;
+
+    for (uint32_t idx = 0; idx < LCM_DCU_WIDTH_IN_WORDS; idx++) {
+        if ((request[idx] & mask[idx] & ~default_debug_vector[idx]) != 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+#endif /* RSE_RECORD_DEBUG_OPENED_IN_OTP */
 
 #ifdef RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION
 static enum tfm_plat_err_t get_high_value_dcu_mask(uint32_t *mask)
@@ -204,30 +222,6 @@ static void combine_debug_vectors(const uint32_t *vec1, uint32_t *vec2)
     }
 }
 
-static enum tfm_plat_err_t apply_debug_vector(const uint32_t *debug_vector)
-{
-    uint32_t lcm_dcu_vector[LCM_DCU_WIDTH_IN_WORDS];
-    enum lcm_error_t lcm_err;
-
-    /* Start from LCM DCU baseline */
-    lcm_err = lcm_dcu_get_enabled(&LCM_DEV_S, (uint8_t *)lcm_dcu_vector);
-    if (lcm_err != LCM_ERROR_NONE) {
-        return (enum tfm_plat_err_t)lcm_err;
-    }
-
-    /* Combine the LCM DCU baseline with the debug request */
-    combine_debug_vectors(debug_vector, lcm_dcu_vector);
-
-    INFO("Enabling DCUs from merged vector %08X_%08X_%08X_%08X\n",
-         lcm_dcu_vector[3], lcm_dcu_vector[2], lcm_dcu_vector[1], lcm_dcu_vector[0]);
-    lcm_err = lcm_dcu_set_enabled(&LCM_DEV_S, (uint8_t *)lcm_dcu_vector);
-    if (lcm_err != LCM_ERROR_NONE) {
-        return (enum tfm_plat_err_t)lcm_err;
-    }
-
-    return TFM_PLAT_ERR_SUCCESS;
-}
-
 #ifdef RSE_SUBPLATFORM_OVERRIDE_DEBUG_STATE_HOOKS
 static enum tfm_plat_err_t apply_subplatform_debug_override(uint32_t *debug_vector)
 {
@@ -265,9 +259,63 @@ static enum tfm_plat_err_t apply_subplatform_debug_override(uint32_t *debug_vect
 }
 #endif /* RSE_SUBPLATFORM_OVERRIDE_DEBUG_STATE_HOOKS */
 
+static enum tfm_plat_err_t get_default_debug_vector(uint32_t *debug_vector)
+{
+    enum lcm_error_t lcm_err;
+
+    /* Start from LCM DCU baseline */
+    lcm_err = lcm_dcu_get_enabled(&LCM_DEV_S, (uint8_t *)debug_vector);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+#ifdef RSE_SUBPLATFORM_OVERRIDE_DEBUG_STATE_HOOKS
+    return apply_subplatform_debug_override(debug_vector);
+#else
+    return TFM_PLAT_ERR_SUCCESS;
+#endif /* RSE_SUBPLATFORM_OVERRIDE_DEBUG_STATE_HOOKS */
+}
+
+#ifdef RSE_RECORD_DEBUG_OPENED_IN_OTP
+static enum tfm_plat_err_t record_rse_debug_opened(void)
+{
+    uint32_t original_device_status;
+    uint32_t device_status;
+    enum lcm_error_t err;
+
+    original_device_status = P_RSE_OTP_HEADER->device_status;
+
+    device_status = original_device_status;
+    device_status |= DEVICE_STATUS_FUNCTIONAL_STATUS_DEVICE_FUNCTIONAL_AND_DEBUGGED_MASK;
+
+    if (device_status == original_device_status) {
+        return TFM_PLAT_ERR_SUCCESS;
+    }
+
+    err = lcm_otp_write(&LCM_DEV_S,
+                            offsetof(struct rse_otp_header_area_t, device_status),
+                            sizeof(device_status),
+                            (uint8_t *)&device_status);
+    if (err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)err;
+    }
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+#endif /* RSE_RECORD_DEBUG_OPENED_IN_OTP */
+
+static enum tfm_plat_err_t set_debug_vector(uint32_t *debug_vector)
+{
+    INFO("Setting DCUs to this vector: %08X_%08X_%08X_%08X\n",
+         debug_vector[3], debug_vector[2], debug_vector[1], debug_vector[0]);
+
+    return (enum tfm_plat_err_t)lcm_dcu_set_enabled(&LCM_DEV_S, (uint8_t *)debug_vector);
+}
+
 enum tfm_plat_err_t handle_early_rse_debug_req(void)
 {
-    const uint32_t *req = RSE_PERSISTENT_DATA->bl1_data.debug_request.certified_debug_vector;
+    const uint32_t *requested_debug_vector =
+        RSE_PERSISTENT_DATA->bl1_data.debug_request.certified_debug_vector;
     const bool pending_debug_req =
         (RSE_PERSISTENT_DATA->bl1_data.debug_request.cookie == RSE_DEBUG_REQUEST_COOKIE);
 #ifdef RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION
@@ -275,15 +323,17 @@ enum tfm_plat_err_t handle_early_rse_debug_req(void)
     enum lcm_error_t lcm_err;
 #endif /* RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION */
     uint32_t debug_vector[LCM_DCU_WIDTH_IN_WORDS] = {0};
+    uint32_t default_debug_vector[LCM_DCU_WIDTH_IN_WORDS] = {0};
     enum kmu_error_t kmu_err;
     enum tfm_plat_err_t err;
     bool skip_handling = false;
 
     if (pending_debug_req) {
-        memcpy(debug_vector, req, LCM_DCU_WIDTH_IN_BYTES);
+        memcpy(debug_vector, requested_debug_vector, LCM_DCU_WIDTH_IN_BYTES);
     }
+
 #ifndef RSE_SUBPLATFORM_OVERRIDE_DEBUG_STATE_HOOKS
-    else {
+    if (!pending_debug_req) {
         /* No debug request and no platform overrides */
         return TFM_PLAT_ERR_SUCCESS;
     }
@@ -316,7 +366,8 @@ enum tfm_plat_err_t handle_early_rse_debug_req(void)
     if (pending_debug_req) {
         bool has_high_value_debug;
 
-        err = high_value_debug_would_be_enabled(req, &has_high_value_debug);
+        err = high_value_debug_would_be_enabled(requested_debug_vector,
+                                                &has_high_value_debug);
         if (err != TFM_PLAT_ERR_SUCCESS) {
             return err;
         }
@@ -346,10 +397,27 @@ enum tfm_plat_err_t handle_early_rse_debug_req(void)
     }
 #endif /* RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION */
 
-    err = apply_debug_vector((const uint32_t *)debug_vector);
+    err = get_default_debug_vector(default_debug_vector);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
+
+    combine_debug_vectors((const uint32_t *)default_debug_vector, debug_vector);
+    err = set_debug_vector(debug_vector);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+#ifdef RSE_RECORD_DEBUG_OPENED_IN_OTP
+    if (pending_debug_req &&
+        request_opens_new_rse_debug(requested_debug_vector,
+                                    default_debug_vector)) {
+        err = record_rse_debug_opened();
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            return err;
+        }
+    }
+#endif /* RSE_RECORD_DEBUG_OPENED_IN_OTP */
 
     clear_debug_request();
 
@@ -358,10 +426,12 @@ enum tfm_plat_err_t handle_early_rse_debug_req(void)
 
 enum tfm_plat_err_t handle_debug_request_from_runtime(void)
 {
-    const uint32_t *req = RSE_PERSISTENT_DATA->bl1_data.debug_request.certified_debug_vector;
+    const uint32_t *requested_debug_vector =
+        RSE_PERSISTENT_DATA->bl1_data.debug_request.certified_debug_vector;
     const bool pending_debug_req =
         (RSE_PERSISTENT_DATA->bl1_data.debug_request.cookie == RSE_DEBUG_REQUEST_COOKIE);
     uint32_t debug_vector[LCM_DCU_WIDTH_IN_WORDS] = {0};
+    uint32_t default_debug_vector[LCM_DCU_WIDTH_IN_WORDS] = {0};
 #ifdef RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION
     uint32_t high_value_mask[LCM_DCU_WIDTH_IN_WORDS] = {0};
 #endif /* RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION */
@@ -371,10 +441,11 @@ enum tfm_plat_err_t handle_debug_request_from_runtime(void)
     bool skip_handling = false;
 
     if (pending_debug_req) {
-        memcpy(debug_vector, req, LCM_DCU_WIDTH_IN_BYTES);
+        memcpy(debug_vector, requested_debug_vector, LCM_DCU_WIDTH_IN_BYTES);
     }
+
 #ifndef RSE_SUBPLATFORM_OVERRIDE_DEBUG_STATE_HOOKS
-    else {
+    if (!pending_debug_req) {
         /* No debug request and no platform overrides */
         return TFM_PLAT_ERR_SUCCESS;
     }
@@ -408,13 +479,15 @@ enum tfm_plat_err_t handle_debug_request_from_runtime(void)
     if (pending_debug_req) {
         bool has_high_value_debug;
 
-        err = high_value_debug_would_be_enabled(req, &has_high_value_debug);
+        err = high_value_debug_would_be_enabled(requested_debug_vector,
+                                                &has_high_value_debug);
         if (err != TFM_PLAT_ERR_SUCCESS) {
             return err;
         }
 
         if (has_high_value_debug) {
-            err = check_mac_tag(req, RSE_PERSISTENT_DATA->bl1_data.debug_request.mac_tag);
+            err = check_mac_tag(requested_debug_vector,
+                                RSE_PERSISTENT_DATA->bl1_data.debug_request.mac_tag);
             if (err != TFM_PLAT_ERR_SUCCESS) {
                 ERROR("Debug mac verification failed\n");
                 return err;
@@ -423,7 +496,13 @@ enum tfm_plat_err_t handle_debug_request_from_runtime(void)
     }
 #endif /* RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION */
 
-    err = apply_debug_vector((const uint32_t *)debug_vector);
+    err = get_default_debug_vector(default_debug_vector);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    combine_debug_vectors((const uint32_t *)default_debug_vector, debug_vector);
+    err = set_debug_vector(debug_vector);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }

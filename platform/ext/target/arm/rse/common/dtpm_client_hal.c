@@ -23,12 +23,10 @@
 #include "tfm_utils.h"
 #include "tfm_plat_otp.h"
 #include "dtpm_client_arm_security_config.h"
+#include "rse_otp_layout.h"
 
 #include "psa/crypto.h"
 #include "cmsis_compiler.h"
-
-#define DEVICE_STATUS_FUNCTIONAL_STATUS_OFFSET 15
-#define DEVICE_STATUS_FUNCTIONAL_STATUS_DEVICE_FUNCTIONAL 0x0
 #define SECURITY_CONFIG_CLAIMS (    \
     1 +  /* debug */                \
     1 +  /* lifecycle */            \
