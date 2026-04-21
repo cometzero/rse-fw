@@ -600,7 +600,7 @@ set_boot_measurement_metadata(struct rse_boot_measurement_metadata_t *metadata,
     uint8_t exported_key[MAX_KEY_SIZE_BYTES];
     uint32_t key_size;
     struct rse_image_verification_chain_link_t *current_link;
-    uint32_t additional_signer_amount = 0;
+    uint32_t countersigner_amount = 0;
     uint8_t *key_ptr;
     uint32_t link_count;
 
@@ -639,7 +639,7 @@ set_boot_measurement_metadata(struct rse_boot_measurement_metadata_t *metadata,
         if ((current_link->type == IMAGE_VERIFICATION_KEY_TYPE_RAW) ||
             (current_link->type == IMAGE_VERIFICATION_KEY_TYPE_DER)) {
 
-            if (additional_signer_amount >= ADDITIONAL_SIGNER_MAX_AMOUNT) {
+            if (countersigner_amount >= COUNTERSIGNER_MAX_AMOUNT) {
                 return RSE_VERIFICATION_SERVICE_ERR_INVALID_ARG;
             }
 
@@ -657,24 +657,24 @@ set_boot_measurement_metadata(struct rse_boot_measurement_metadata_t *metadata,
                            [current_link->key_offset_in_chain_buffer];
             status = compute_hash(
                 key_ptr, current_link->key_size,
-                metadata->additional_signers[additional_signer_amount]
+                metadata->countersigners[countersigner_amount]
                     .signer_id,
-                sizeof(metadata->additional_signers[additional_signer_amount]
+                sizeof(metadata->countersigners[countersigner_amount]
                            .signer_id),
-                &metadata->additional_signers[additional_signer_amount]
+                &metadata->countersigners[countersigner_amount]
                      .signer_id_size,
                 metadata->measurement_algo);
             if (status != RSE_VERIFICATION_SERVICE_SUCCESS) {
                 return status;
             }
 
-            additional_signer_amount++;
+            countersigner_amount++;
         }
 
         current_link = get_next_link(current_link);
     }
 
-    metadata->additional_signer_amount = additional_signer_amount;
+    metadata->countersigner_amount = countersigner_amount;
 
     return RSE_VERIFICATION_SERVICE_SUCCESS;
 }

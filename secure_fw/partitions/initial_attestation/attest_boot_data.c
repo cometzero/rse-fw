@@ -165,16 +165,16 @@ get_measurement_description(psa_algorithm_t algorithm,
 }
 
 /**
- * \brief Static function to encode optional additional signer IDs as an array of byte strings
+ * \brief Static function to encode optional countersigner IDs as an array of byte strings
  *
- * \param[in]  encode_ctx               The encoding context to open the array in
- * \param[in]  additional_signers       Pointer to buffer which stores the additional signer IDs
- * \param[in]  additional_signer_amount The number of additional signer IDs
+ * \param[in]  encode_ctx            The encoding context to open the array in
+ * \param[in]  countersigners        Pointer to buffer which stores the countersigner IDs
+ * \param[in]  countersigner_amount  The number of countersigner IDs
  */
 static enum psa_attest_err_t
-attest_encode_additional_signers(QCBOREncodeContext *encode_ctx,
-                                 const struct q_useful_buf_c *additional_signers,
-                                 uint8_t additional_signer_amount)
+attest_encode_countersigners(QCBOREncodeContext *encode_ctx,
+                             const struct q_useful_buf_c *countersigners,
+                             uint8_t countersigner_amount)
 {
     uint8_t i;
     bool array_opened = false;
@@ -183,22 +183,22 @@ attest_encode_additional_signers(QCBOREncodeContext *encode_ctx,
         return PSA_ATTEST_ERR_INVALID_INPUT;
     }
 
-    if (additional_signers == NULL || additional_signer_amount == 0) {
+    if (countersigners == NULL || countersigner_amount == 0) {
         return PSA_ATTEST_ERR_SUCCESS;
     }
 
-    for (i = 0; i < additional_signer_amount; i++) {
-        if (additional_signers[i].ptr == NULL || additional_signers[i].len == 0) {
+    for (i = 0; i < countersigner_amount; i++) {
+        if (countersigners[i].ptr == NULL || countersigners[i].len == 0) {
             continue;
         }
 
         if (!array_opened) {
             QCBOREncode_OpenArrayInMapN(encode_ctx,
-                                        IAT_SW_COMPONENT_ADDITIONAL_SIGNERS);
+                                        IAT_SW_COMPONENT_COUNTERSIGNERS);
             array_opened = true;
         }
 
-        QCBOREncode_AddBytes(encode_ctx, additional_signers[i]);
+        QCBOREncode_AddBytes(encode_ctx, countersigners[i]);
     }
 
     if (array_opened) {
@@ -212,23 +212,23 @@ attest_encode_additional_signers(QCBOREncodeContext *encode_ctx,
  * \brief Static function to encode the properties of a SW component as a map
  *
  * \param[in]  encode_ctx        The encoding context to open the map in
- * \param[in]  signer_id         Pointer to buffer which stores the signer ID
- * \param[in]  additional_signers Pointer to buffer which stores the additional signer IDs
- * \param[in]  additional_signer_amount The number of additional signer IDs
- * \param[in]  sw_version        Pointer to buffer which stores the SW version
- * \param[in]  sw_type           Pointer to buffer which stores the SW type
- * \param[in]  measurement_desc  Pointer to buffer which stores the
- *                               measurement description
- * \param[in]  measurement       Pointer to buffer which stores the
- *                               measurement value
+ * \param[in]  signer_id            Pointer to buffer which stores the signer ID
+ * \param[in]  countersigners       Pointer to buffer which stores the countersigner IDs
+ * \param[in]  countersigner_amount The number of countersigner IDs
+ * \param[in]  sw_version           Pointer to buffer which stores the SW version
+ * \param[in]  sw_type              Pointer to buffer which stores the SW type
+ * \param[in]  measurement_desc     Pointer to buffer which stores the
+ *                                  measurement description
+ * \param[in]  measurement          Pointer to buffer which stores the
+ *                                  measurement value
  *
  * \return Returns error code as specified in \ref psa_attest_err_t
  */
 static enum psa_attest_err_t
 attest_encode_sw_component(QCBOREncodeContext *encode_ctx,
                            const struct q_useful_buf_c *signer_id,
-                           const struct q_useful_buf_c *additional_signers,
-                           uint8_t additional_signer_amount,
+                           const struct q_useful_buf_c *countersigners,
+                           uint8_t countersigner_amount,
                            const struct q_useful_buf_c *sw_version,
                            const struct q_useful_buf_c *sw_type,
                            const struct q_useful_buf_c *measurement_desc,
@@ -248,10 +248,10 @@ attest_encode_sw_component(QCBOREncodeContext *encode_ctx,
                                IAT_SW_COMPONENT_SIGNER_ID,
                                *signer_id);
 
-    /* Encode optional additional signer IDs as an array of byte strings. */
-    err = attest_encode_additional_signers(encode_ctx,
-                                           additional_signers,
-                                           additional_signer_amount);
+    /* Encode optional countersigner IDs as an array of byte strings. */
+    err = attest_encode_countersigners(encode_ctx,
+                                       countersigners,
+                                       countersigner_amount);
     if (err != PSA_ATTEST_ERR_SUCCESS) {
         return err;
     }
@@ -357,7 +357,7 @@ attest_encode_sw_components_array(QCBOREncodeContext *encode_ctx,
     uint8_t version_buf[VERSION_MAX_SIZE];
     struct q_useful_buf_c measurement_desc = NULL_Q_USEFUL_BUF_C;
     struct q_useful_buf_c signer_id = NULL_Q_USEFUL_BUF_C;
-    struct q_useful_buf_c additional_signers[ADDITIONAL_SIGNER_MAX_AMOUNT] = {0};
+    struct q_useful_buf_c countersigners[COUNTERSIGNER_MAX_AMOUNT] = {0};
     struct q_useful_buf_c sw_version = NULL_Q_USEFUL_BUF_C;
     struct q_useful_buf_c sw_type = NULL_Q_USEFUL_BUF_C;
     struct q_useful_buf_c measurement_value = NULL_Q_USEFUL_BUF_C;
@@ -401,13 +401,13 @@ attest_encode_sw_components_array(QCBOREncodeContext *encode_ctx,
         signer_id.ptr = meas_ptr->metadata.signer_id;
         signer_id.len = meas_ptr->metadata.signer_id_size;
 
-        if (meas_ptr->metadata.additional_signer_amount > ADDITIONAL_SIGNER_MAX_AMOUNT) {
+        if (meas_ptr->metadata.countersigner_amount > COUNTERSIGNER_MAX_AMOUNT) {
             return PSA_ATTEST_ERR_GENERAL;
         }
 
-        for (uint32_t i = 0; i < meas_ptr->metadata.additional_signer_amount; i++) {
-            additional_signers[i].ptr = meas_ptr->metadata.additional_signers[i].signer_id;
-            additional_signers[i].len = meas_ptr->metadata.additional_signers[i].signer_id_size;
+        for (uint32_t i = 0; i < meas_ptr->metadata.countersigner_amount; i++) {
+            countersigners[i].ptr = meas_ptr->metadata.countersigners[i].signer_id;
+            countersigners[i].len = meas_ptr->metadata.countersigners[i].signer_id_size;
         }
 
         sw_version.ptr = version_buf;
@@ -426,8 +426,8 @@ attest_encode_sw_components_array(QCBOREncodeContext *encode_ctx,
         err = attest_encode_sw_component(
                             encode_ctx,
                             &signer_id,
-                            additional_signers,
-                            meas_ptr->metadata.additional_signer_amount,
+                            countersigners,
+                            meas_ptr->metadata.countersigner_amount,
                             &sw_version,
                             &sw_type,
                             &measurement_desc,

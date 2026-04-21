@@ -502,7 +502,7 @@ enum attest_token_sw_index_t {
     SW_SIGNER_ID_FLAG = 5,
     SW_MEASUREMENT_DESC_FLAG = 6,
     SW_LIVE_FW_ACTIVATION_FLAG = 7,
-    SW_ADDITIONAL_SIGNERS_FLAG = 8,
+    SW_COUNTERSIGNERS_FLAG = 8,
 };
 
 /**
@@ -520,8 +520,8 @@ struct attest_token_sw_component_t {
     struct q_useful_buf_c version; /* text string */
     struct q_useful_buf_c signer_id; /* binary string */
     struct q_useful_buf_c measurement_desc; /* text string */
-    struct q_useful_buf_c additional_signers[ADDITIONAL_SIGNER_MAX_AMOUNT]; /* binary string */
-    uint32_t additional_signer_amount;
+    struct q_useful_buf_c countersigners[COUNTERSIGNER_MAX_AMOUNT]; /* binary string */
+    uint32_t countersigner_amount;
     uint32_t              item_flags;
 };
 

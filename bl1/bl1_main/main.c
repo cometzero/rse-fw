@@ -238,10 +238,10 @@ static void collect_bl1_main_measurement(void)
         .sw_type = "BL1_MAIN",
         .sw_type_size = sizeof("BL1_MAIN") - 1,
         .version = { 0 },
-        .additional_signer_amount = 0,
+        .countersigner_amount = 0,
     };
 
-    memset(&bl1_main_metadata.additional_signers, 0, sizeof(bl1_main_metadata.additional_signers));
+    memset(&bl1_main_metadata.countersigners, 0, sizeof(bl1_main_metadata.countersigners));
 
     /* Use the OTP patch version as the BL1 main measurement revision */
     bl1_main_metadata.version = (struct rse_boot_measurement_version){
@@ -272,18 +272,18 @@ static fih_ret add_signer_measurement(uint8_t *rotpk_hash, size_t rotpk_hash_siz
         bl2_metadata.signer_id_size = rotpk_hash_size;
         memcpy(bl2_metadata.signer_id, rotpk_hash, rotpk_hash_size);
     } else {
-        /* Store next additional signer */
-        if (bl2_metadata.additional_signer_amount >= ADDITIONAL_SIGNER_MAX_AMOUNT) {
+        /* Store next countersigner */
+        if (bl2_metadata.countersigner_amount >= COUNTERSIGNER_MAX_AMOUNT) {
             FIH_RET(FIH_FAILURE);
         }
 
-        if (sizeof(bl2_metadata.additional_signers[bl2_metadata.additional_signer_amount].signer_id) < rotpk_hash_size) {
+        if (sizeof(bl2_metadata.countersigners[bl2_metadata.countersigner_amount].signer_id) < rotpk_hash_size) {
             FIH_RET(FIH_FAILURE);
         }
 
-        bl2_metadata.additional_signers[bl2_metadata.additional_signer_amount].signer_id_size = rotpk_hash_size;
-        memcpy(bl2_metadata.additional_signers[bl2_metadata.additional_signer_amount].signer_id, rotpk_hash, rotpk_hash_size);
-        bl2_metadata.additional_signer_amount++;
+        bl2_metadata.countersigners[bl2_metadata.countersigner_amount].signer_id_size = rotpk_hash_size;
+        memcpy(bl2_metadata.countersigners[bl2_metadata.countersigner_amount].signer_id, rotpk_hash, rotpk_hash_size);
+        bl2_metadata.countersigner_amount++;
     }
 
     FIH_RET(FIH_SUCCESS);

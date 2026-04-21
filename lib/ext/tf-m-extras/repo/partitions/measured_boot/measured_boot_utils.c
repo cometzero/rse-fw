@@ -55,9 +55,9 @@ void log_extend_measurement(uint8_t index,
     VERBOSE_UNPRIV_RAW(" - slot                 : %u\n", index);
     VERBOSE_UNPRIV_RAW(" - signer_id            :");
     print_byte_array(metadata->signer_id, metadata->signer_id_size);
-    for (uint8_t i = 0; i < metadata->additional_signer_amount; i++) {
-        VERBOSE_UNPRIV_RAW(" - additional_signer_id :", i);
-        print_byte_array(metadata->additional_signers[i].signer_id, metadata->additional_signers[i].signer_id_size);
+    for (uint8_t i = 0; i < metadata->countersigner_amount; i++) {
+        VERBOSE_UNPRIV_RAW(" - countersigner_id     :");
+        print_byte_array(metadata->countersigners[i].signer_id, metadata->countersigners[i].signer_id_size);
     }
     VERBOSE_UNPRIV_RAW(" - version              : %u:%u:%u %u\n", metadata->version.major,
                                                          metadata->version.minor,

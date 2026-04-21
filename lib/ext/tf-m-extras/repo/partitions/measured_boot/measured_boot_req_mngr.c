@@ -64,7 +64,7 @@ static psa_status_t extend_measurement(const psa_msg_t *msg)
 {
     struct measured_boot_extend_iovec_t extend_iov;
     struct rse_boot_measurement_t measurement = {0};
-    size_t additional_signers_size;
+    size_t countersigners_size;
     size_t num;
 
     /* store the client ID here for later use in service */
@@ -92,13 +92,13 @@ static psa_status_t extend_measurement(const psa_msg_t *msg)
         (measurement.value.hash_buf_size < MEASUREMENT_VALUE_MIN_SIZE) ||
         (measurement.value.hash_buf_size > MEASUREMENT_VALUE_MAX_SIZE) ||
         (extend_iov.sw_type_size > SW_TYPE_MAX_SIZE) ||
-        (extend_iov.additional_signer_amount > ADDITIONAL_SIGNER_MAX_AMOUNT)) {
+        (extend_iov.countersigner_amount > COUNTERSIGNER_MAX_AMOUNT)) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
-    additional_signers_size = extend_iov.additional_signer_amount *
-                              sizeof(measurement.metadata.additional_signers[0]);
-    if (msg->in_size[3] != additional_signers_size) {
+    countersigners_size = extend_iov.countersigner_amount *
+                          sizeof(measurement.metadata.countersigners[0]);
+    if (msg->in_size[3] != countersigners_size) {
         return PSA_ERROR_PROGRAMMER_ERROR;
     }
 
@@ -119,16 +119,16 @@ static psa_status_t extend_measurement(const psa_msg_t *msg)
         return PSA_ERROR_PROGRAMMER_ERROR;
     }
 
-    if (additional_signers_size != 0) {
-        num = psa_read(msg->handle, 3, measurement.metadata.additional_signers,
-                       additional_signers_size);
-        if (num != additional_signers_size) {
+    if (countersigners_size != 0) {
+        num = psa_read(msg->handle, 3, measurement.metadata.countersigners,
+                       countersigners_size);
+        if (num != countersigners_size) {
             return PSA_ERROR_PROGRAMMER_ERROR;
         }
     }
 
-    for (uint32_t i = 0; i < extend_iov.additional_signer_amount; i++) {
-        if (measurement.metadata.additional_signers[i].signer_id_size > SIGNER_ID_MAX_SIZE) {
+    for (uint32_t i = 0; i < extend_iov.countersigner_amount; i++) {
+        if (measurement.metadata.countersigners[i].signer_id_size > SIGNER_ID_MAX_SIZE) {
             return PSA_ERROR_INVALID_ARGUMENT;
         }
     }
@@ -137,7 +137,7 @@ static psa_status_t extend_measurement(const psa_msg_t *msg)
     measurement.metadata.version = extend_iov.version;
     memcpy(measurement.metadata.sw_type, extend_iov.sw_type, extend_iov.sw_type_size);
     measurement.metadata.sw_type_size = extend_iov.sw_type_size;
-    measurement.metadata.additional_signer_amount = extend_iov.additional_signer_amount;
+    measurement.metadata.countersigner_amount = extend_iov.countersigner_amount;
 
     return measured_boot_extend_measurement(extend_iov.index,
                                             &measurement.metadata,

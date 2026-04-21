@@ -36,7 +36,7 @@ struct measured_boot_extend_iovec_t {
     struct rse_boot_measurement_version version;
     uint8_t  sw_type[SW_TYPE_MAX_SIZE];
     uint8_t  sw_type_size;
-    uint32_t additional_signer_amount;
+    uint32_t countersigner_amount;
 };
 
 #ifdef __cplusplus

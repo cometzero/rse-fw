@@ -17,9 +17,9 @@
 extern "C" {
 #endif
 
-#ifndef ADDITIONAL_SIGNER_MAX_AMOUNT
-#define ADDITIONAL_SIGNER_MAX_AMOUNT     4U
-#endif /* ADDITIONAL_SIGNER_MAX_AMOUNT */
+#ifndef COUNTERSIGNER_MAX_AMOUNT
+#define COUNTERSIGNER_MAX_AMOUNT     4U
+#endif /* COUNTERSIGNER_MAX_AMOUNT */
 
 /* Minimum measurement value size that can be requested to store */
 #define MEASUREMENT_VALUE_MIN_SIZE          32U
@@ -57,8 +57,8 @@ struct rse_boot_measurement_metadata_t {
     uint32_t measurement_algo;
     uint8_t  sw_type[SW_TYPE_MAX_SIZE];
     size_t   sw_type_size;
-    uint32_t additional_signer_amount;
-    struct rse_boot_measurement_signer_t additional_signers[ADDITIONAL_SIGNER_MAX_AMOUNT];
+    uint32_t countersigner_amount;
+    struct rse_boot_measurement_signer_t countersigners[COUNTERSIGNER_MAX_AMOUNT];
 };
 
 struct rse_boot_measurement_value_t {

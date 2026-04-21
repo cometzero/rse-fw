@@ -682,15 +682,15 @@ static enum rse_bootloader_backend_error_t populate_submit_boot_measurement_for_
     memcpy(key_bytes_der, (const uint8_t *)((uint32_t)image + offset), length);
 
     status = compute_hash(key_bytes_der, length,
-                          boot_measurement->metadata.additional_signers[0].signer_id,
-                          sizeof(boot_measurement->metadata.additional_signers[0].signer_id),
-                          &boot_measurement->metadata.additional_signers[0].signer_id_size,
+                          boot_measurement->metadata.countersigners[0].signer_id,
+                          sizeof(boot_measurement->metadata.countersigners[0].signer_id),
+                          &boot_measurement->metadata.countersigners[0].signer_id_size,
                           boot_measurement->metadata.measurement_algo);
     if (status != PSA_SUCCESS) {
         return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_MEASUREMENT_FAILED;
     }
 
-    boot_measurement->metadata.additional_signer_amount++;
+    boot_measurement->metadata.countersigner_amount++;
 
     status = compute_hash(image, image_len, boot_measurement->value.hash_buf,
                           sizeof(boot_measurement->value.hash_buf), &image_hash_length,

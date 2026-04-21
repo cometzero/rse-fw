@@ -419,18 +419,18 @@ Done:
 }
 
 /**
- * \brief Decode additional signer IDs for a single SW component
+ * \brief Decode countersigner IDs for a single SW component
  *
- * \param[in] decode_context    The CBOR decoder context to decode from
- * \param[in] claim_item        The array claim item for additional signers
- * \param[out] sw_component     The structure to fill in with decoded data
+ * \param[in] decode_context  The CBOR decoder context to decode from
+ * \param[in] claim_item      The array claim item for countersigners
+ * \param[out] sw_component   The structure to fill in with decoded data
  *
  * \return An error from \ref attest_token_err_t.
  */
 static inline enum attest_token_err_t
-decode_additional_signers(QCBORDecodeContext                 *decode_context,
-                          const QCBORItem                    *claim_item,
-                          struct attest_token_sw_component_t *sw_component)
+decode_countersigners(QCBORDecodeContext                 *decode_context,
+                      const QCBORItem                    *claim_item,
+                      struct attest_token_sw_component_t *sw_component)
 {
     QCBORItem signer_item;
     QCBORError cbor_error;
@@ -446,7 +446,7 @@ decode_additional_signers(QCBORDecodeContext                 *decode_context,
     }
 
     array_level = claim_item->uNextNestLevel;
-    sw_component->additional_signer_amount = 0;
+    sw_component->countersigner_amount = 0;
 
     while (1) {
         cbor_error = QCBORDecode_GetNext(decode_context, &signer_item);
@@ -458,14 +458,14 @@ decode_additional_signers(QCBORDecodeContext                 *decode_context,
             return ATTEST_TOKEN_ERR_CBOR_TYPE;
         }
 
-        if (sw_component->additional_signer_amount >=
-            ADDITIONAL_SIGNER_MAX_AMOUNT) {
+        if (sw_component->countersigner_amount >=
+            COUNTERSIGNER_MAX_AMOUNT) {
             return ATTEST_TOKEN_ERR_CBOR_STRUCTURE;
         }
 
-        sw_component->additional_signers[sw_component->additional_signer_amount] =
+        sw_component->countersigners[sw_component->countersigner_amount] =
             signer_item.val.string;
-        sw_component->additional_signer_amount++;
+        sw_component->countersigner_amount++;
 
         if (qcbor_util_consume_item(decode_context,
                                     &signer_item,
@@ -479,9 +479,9 @@ decode_additional_signers(QCBORDecodeContext                 *decode_context,
         }
     }
 
-    if (sw_component->additional_signer_amount > 0) {
+    if (sw_component->countersigner_amount > 0) {
         sw_component->item_flags |=
-            CLAIM_PRESENT_BIT(SW_ADDITIONAL_SIGNERS_FLAG);
+            CLAIM_PRESENT_BIT(SW_COUNTERSIGNERS_FLAG);
     }
 
     return ATTEST_TOKEN_ERR_SUCCESS;
@@ -571,10 +571,10 @@ decode_sw_component(QCBORDecodeContext               *decode_context,
                     CLAIM_PRESENT_BIT(SW_SIGNER_ID_FLAG);
                 break;
 
-            case IAT_SW_COMPONENT_ADDITIONAL_SIGNERS:
-                return_value = decode_additional_signers(decode_context,
-                                                         &claim_item,
-                                                         sw_component);
+            case IAT_SW_COMPONENT_COUNTERSIGNERS:
+                return_value = decode_countersigners(decode_context,
+                                                     &claim_item,
+                                                     sw_component);
                 if (return_value != ATTEST_TOKEN_ERR_SUCCESS) {
                     goto Done;
                 }

@@ -56,16 +56,16 @@ psa_status_t tfm_measured_boot_extend_measurement(uint8_t index,
         .version = measurement->metadata.version,
         .sw_type = {0},
         .sw_type_size = measurement->metadata.sw_type_size,
-        .additional_signer_amount = measurement->metadata.additional_signer_amount,
+        .countersigner_amount = measurement->metadata.countersigner_amount,
     };
-    const struct rse_boot_measurement_signer_t *additional_signers = NULL;
-    size_t additional_signers_size = 0;
+    const struct rse_boot_measurement_signer_t *countersigners = NULL;
+    size_t countersigners_size = 0;
 
     if (measurement->metadata.signer_id_size > SIGNER_ID_MAX_SIZE) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
-    if (measurement->metadata.additional_signer_amount > ADDITIONAL_SIGNER_MAX_AMOUNT) {
+    if (measurement->metadata.countersigner_amount > COUNTERSIGNER_MAX_AMOUNT) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
@@ -73,23 +73,23 @@ psa_status_t tfm_measured_boot_extend_measurement(uint8_t index,
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
-    for (uint32_t i = 0; i < measurement->metadata.additional_signer_amount; i++) {
-        if (measurement->metadata.additional_signers[i].signer_id_size > SIGNER_ID_MAX_SIZE) {
+    for (uint32_t i = 0; i < measurement->metadata.countersigner_amount; i++) {
+        if (measurement->metadata.countersigners[i].signer_id_size > SIGNER_ID_MAX_SIZE) {
             return PSA_ERROR_INVALID_ARGUMENT;
         }
     }
 
-    if (measurement->metadata.additional_signer_amount != 0) {
-        additional_signers = measurement->metadata.additional_signers;
-        additional_signers_size = measurement->metadata.additional_signer_amount *
-                                  sizeof(measurement->metadata.additional_signers[0]);
+    if (measurement->metadata.countersigner_amount != 0) {
+        countersigners = measurement->metadata.countersigners;
+        countersigners_size = measurement->metadata.countersigner_amount *
+                              sizeof(measurement->metadata.countersigners[0]);
     }
 
     psa_invec in_vec[] = {
         {.base = &extend_iov, .len = sizeof(struct measured_boot_extend_iovec_t)},
         {.base = measurement->metadata.signer_id, .len = measurement->metadata.signer_id_size},
         {.base = measurement->value.hash_buf, .len = measurement->value.hash_buf_size},
-        {.base = additional_signers, .len = additional_signers_size}
+        {.base = countersigners, .len = countersigners_size}
     };
 
     if (extend_iov.sw_type_size != 0) {

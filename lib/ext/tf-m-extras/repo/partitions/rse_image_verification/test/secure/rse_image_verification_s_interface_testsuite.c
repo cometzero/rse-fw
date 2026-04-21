@@ -81,13 +81,13 @@ static void tfm_riv_test_1001(struct test_result_t *ret)
     /*
      * The value.hash_buf_size and metadata.signed_id_size must be
      * changed by the RIV partition on a successful verification. There
-     * is no additional signer in the MCUBoot test image so that should
+     * is no countersigner in the MCUBoot test image so that should
      * be 0.
      */
     if (ret->val == TEST_PASSED) {
         if (boot_measurement.measurement.value.hash_buf_size == 0 ||
             boot_measurement.measurement.metadata.signer_id_size == 0 ||
-            boot_measurement.measurement.metadata.additional_signer_amount != 0) {
+            boot_measurement.measurement.metadata.countersigner_amount != 0) {
             ret->val = TEST_FAILED;
         }
     }
@@ -158,13 +158,13 @@ static void tfm_riv_test_1004(struct test_result_t *ret)
     /*
      * The value.hash_buf_size and metadata.signed_id_size must be
      * changed by the RIV partition on a successful verification. There
-     * is no additional signer in the ST test image so that should
+     * is no countersigner in the ST test image so that should
      * be 0.
      */
     if (ret->val == TEST_PASSED) {
         if (boot_measurement.measurement.value.hash_buf_size == 0 ||
             boot_measurement.measurement.metadata.signer_id_size == 0 ||
-            boot_measurement.measurement.metadata.additional_signer_amount != 0) {
+            boot_measurement.measurement.metadata.countersigner_amount != 0) {
             ret->val = TEST_FAILED;
         }
     }
@@ -256,7 +256,7 @@ static void tfm_riv_test_1008(struct test_result_t *ret)
     /*
      * The value.hash_buf_size and metadata.signed_id_size must be
      * changed by the RIV partition on a successful verification. There
-     * is no additional signer in the MCUBoot test image so that should
+     * is no countersigner in the MCUBoot test image so that should
      * be 0.
      */
     if (ret->val == TEST_PASSED) {
@@ -264,7 +264,7 @@ static void tfm_riv_test_1008(struct test_result_t *ret)
             if (boot_measurement[i].measurement.value.hash_buf_size == 0 ||
                 boot_measurement[i].measurement.metadata.signer_id_size == 0 ||
                 boot_measurement[i]
-                        .measurement.metadata.additional_signer_amount != 0) {
+                        .measurement.metadata.countersigner_amount != 0) {
                 ret->val = TEST_FAILED;
             }
         }
