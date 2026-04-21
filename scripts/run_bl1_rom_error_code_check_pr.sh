@@ -10,11 +10,18 @@ set -eo pipefail
 
 SCRIPT_DIR=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
 SOURCE_DIR=$(realpath "${SOURCE_DIR:-"$SCRIPT_DIR/.."}")
+REQUIRED_MAPS=(
+    "${BUILD_DIR}/build-spe/bin/bl1_loader.map"
+    "${BUILD_DIR}/build-spe/bin/bl1_main.map"
+)
 
-if ! test -e "${BUILD_DIR}/build-spe/bin"
-then
-    "${SOURCE_DIR}/scripts/build.sh" "$@"
-fi
+for required_map in "${REQUIRED_MAPS[@]}"; do
+    if ! test -e "${required_map}"
+    then
+        "${SOURCE_DIR}/scripts/build.sh" "$@"
+        break
+    fi
+done
 
 env SOURCE_DIR="${SOURCE_DIR}" \
     BUILD_DIR="${BUILD_DIR}" \

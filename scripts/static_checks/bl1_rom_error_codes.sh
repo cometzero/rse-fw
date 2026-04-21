@@ -12,12 +12,18 @@ SCRIPT_DIR=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
 SOURCE_DIR=$(realpath "${SOURCE_DIR:-"$SCRIPT_DIR/../.."}")
 CHECKER="${SOURCE_DIR}/platform/ext/target/arm/rse/common/scripts/check_bl1_rom_error_codes.py"
 BUILD_SPE_DIR="${BUILD_DIR}/build-spe"
+REQUIRED_MAPS=(
+    "${BUILD_SPE_DIR}/bin/bl1_loader.map"
+    "${BUILD_SPE_DIR}/bin/bl1_main.map"
+)
 
-if ! test -e "${BUILD_SPE_DIR}/bin"
-then
-    echo "Skipped - ${BUILD_SPE_DIR}/bin does not exist"
-    exit 0
-fi
+for required_map in "${REQUIRED_MAPS[@]}"; do
+    if ! test -e "${required_map}"
+    then
+        echo "Skipped - required BL1 map ${required_map} does not exist"
+        exit 0
+    fi
+done
 
 if ! command -v python3 >/dev/null 2>&1
 then
