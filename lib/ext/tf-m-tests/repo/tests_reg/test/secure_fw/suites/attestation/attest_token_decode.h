@@ -2,7 +2,7 @@
  * attest_token_decode.h
  *
  * Copyright (c) 2019, Laurence Lundblade.
- * Copyright (c) 2020-2025, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -15,6 +15,7 @@
 #include <stdbool.h>
 #include "attest_token.h"
 #include "tfm_attest_iat_defs.h"
+#include "rse_boot_measurement.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -489,14 +490,19 @@ attest_token_decode_get_security_lifecycle(
  *
  * Items that are of type \c struct \c q_useful_buf_c will also be \c
  * NULL_Q_USEFUL_BUF_C when they are absent.
+ *
+ * Reference:
+ * https://github.com/SimonFrost-Arm/draft-ffm-rats-cca-token/blob/main/cddl/platform/arm-platform-software-components.cddl
  */
 enum attest_token_sw_index_t {
-    SW_MEASUREMENT_TYPE_FLAG = 0,
-    SW_MEASURMENT_VAL_FLAG = 1,
-    /* Reserved: 2 */
-    SW_VERSION_FLAG = 3,
+    SW_MEASUREMENT_TYPE_FLAG = 1,
+    SW_MEASURMENT_VAL_FLAG = 2,
+    /* Reserved: 3 */
+    SW_VERSION_FLAG = 4,
     SW_SIGNER_ID_FLAG = 5,
     SW_MEASUREMENT_DESC_FLAG = 6,
+    SW_LIVE_FW_ACTIVATION_FLAG = 7,
+    SW_ADDITIONAL_SIGNERS_FLAG = 8,
 };
 
 /**
@@ -514,6 +520,8 @@ struct attest_token_sw_component_t {
     struct q_useful_buf_c version; /* text string */
     struct q_useful_buf_c signer_id; /* binary string */
     struct q_useful_buf_c measurement_desc; /* text string */
+    struct q_useful_buf_c additional_signers[ADDITIONAL_SIGNER_MAX_AMOUNT]; /* binary string */
+    uint32_t additional_signer_amount;
     uint32_t              item_flags;
 };
 

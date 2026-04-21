@@ -2,18 +2,22 @@
  * attest_token_decode_common.c
  *
  * Copyright (c) 2019, Laurence Lundblade.
- * Copyright (c) 2020-2025, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
  * See BSD-3-Clause license in README.md
  */
 
+#include <string.h>
+#include <limits.h>
+
 #include "attest_token_decode.h"
 #include "attest.h"
 #include "t_cose/q_useful_buf.h"
 #include "qcbor_util.h"
 #include "config_tfm.h"
+#include "rse_boot_measurement.h"
 
 /**
  * \file attest_token_decode_common.c
@@ -414,6 +418,74 @@ Done:
     return return_value;
 }
 
+/**
+ * \brief Decode additional signer IDs for a single SW component
+ *
+ * \param[in] decode_context    The CBOR decoder context to decode from
+ * \param[in] claim_item        The array claim item for additional signers
+ * \param[out] sw_component     The structure to fill in with decoded data
+ *
+ * \return An error from \ref attest_token_err_t.
+ */
+static inline enum attest_token_err_t
+decode_additional_signers(QCBORDecodeContext                 *decode_context,
+                          const QCBORItem                    *claim_item,
+                          struct attest_token_sw_component_t *sw_component)
+{
+    QCBORItem signer_item;
+    QCBORError cbor_error;
+    uint_fast8_t array_level;
+    uint_fast8_t next_nest_level;
+
+    if (decode_context == NULL || claim_item == NULL || sw_component == NULL) {
+        return ATTEST_TOKEN_ERR_CBOR_STRUCTURE;
+    }
+
+    if (claim_item->uDataType != QCBOR_TYPE_ARRAY) {
+        return ATTEST_TOKEN_ERR_CBOR_TYPE;
+    }
+
+    array_level = claim_item->uNextNestLevel;
+    sw_component->additional_signer_amount = 0;
+
+    while (1) {
+        cbor_error = QCBORDecode_GetNext(decode_context, &signer_item);
+        if (cbor_error != QCBOR_SUCCESS) {
+            return ATTEST_TOKEN_ERR_CBOR_NOT_WELL_FORMED;
+        }
+
+        if (signer_item.uDataType != QCBOR_TYPE_BYTE_STRING) {
+            return ATTEST_TOKEN_ERR_CBOR_TYPE;
+        }
+
+        if (sw_component->additional_signer_amount >=
+            ADDITIONAL_SIGNER_MAX_AMOUNT) {
+            return ATTEST_TOKEN_ERR_CBOR_STRUCTURE;
+        }
+
+        sw_component->additional_signers[sw_component->additional_signer_amount] =
+            signer_item.val.string;
+        sw_component->additional_signer_amount++;
+
+        if (qcbor_util_consume_item(decode_context,
+                                    &signer_item,
+                                    &next_nest_level)) {
+            return ATTEST_TOKEN_ERR_CBOR_NOT_WELL_FORMED;
+        }
+
+        if (next_nest_level < array_level) {
+            /* Got all the items in the array */
+            break;
+        }
+    }
+
+    if (sw_component->additional_signer_amount > 0) {
+        sw_component->item_flags |=
+            CLAIM_PRESENT_BIT(SW_ADDITIONAL_SIGNERS_FLAG);
+    }
+
+    return ATTEST_TOKEN_ERR_SUCCESS;
+}
 
 /**
  * \brief Decode a single SW component
@@ -499,6 +571,15 @@ decode_sw_component(QCBORDecodeContext               *decode_context,
                     CLAIM_PRESENT_BIT(SW_SIGNER_ID_FLAG);
                 break;
 
+            case IAT_SW_COMPONENT_ADDITIONAL_SIGNERS:
+                return_value = decode_additional_signers(decode_context,
+                                                         &claim_item,
+                                                         sw_component);
+                if (return_value != ATTEST_TOKEN_ERR_SUCCESS) {
+                    goto Done;
+                }
+                continue;
+
             case IAT_SW_COMPONENT_MEASUREMENT_DESC:
                 if(claim_item.uDataType != QCBOR_TYPE_TEXT_STRING) {
                     return_value = ATTEST_TOKEN_ERR_CBOR_TYPE;
@@ -507,6 +588,9 @@ decode_sw_component(QCBORDecodeContext               *decode_context,
                 sw_component->measurement_desc = claim_item.val.string;
                 sw_component->item_flags |=
                     CLAIM_PRESENT_BIT(SW_MEASUREMENT_DESC_FLAG);
+                break;
+
+            default:
                 break;
             }
         }

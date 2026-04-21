@@ -51,6 +51,85 @@ static struct attest_boot_data boot_data;
 
 #ifdef TFM_PARTITION_MEASURED_BOOT
 /*!
+ * \brief Format an unsigned integer value into the pointed-to string.
+ *
+ * \param[out] str  Pointer to string
+ * \param[in]  end  Pointer to end of string
+ * \param[in]  val  Unsigned integer value
+ *
+ * \return Number of characters written (or would be written).
+ */
+static size_t format_uint(uint8_t **str, const uint8_t *const end, uint32_t val)
+{
+    uint8_t digits[10];
+    size_t num = 0;
+
+    do {
+        digits[num++] = '0' + (val % 10U);
+        val /= 10U;
+    } while (val > 0U);
+
+    for (size_t i = 0; i < num; i++) {
+        if (*str < end) {
+            *(*str)++ = digits[num - i - 1U];
+        }
+    }
+
+    return num;
+}
+
+/*!
+ * \brief Format the version into a string "major.minor.revision+build".
+ *
+ * \param[out] str      Version string
+ * \param[in]  size     Size of version string
+ * \param[in]  version  Version to format
+ *
+ * \return Number of characters written (or would be written, if size is too
+ *         small), excluding the NULL terminator.
+ */
+static size_t format_version_string(
+    uint8_t *str,
+    size_t size,
+    const struct rse_boot_measurement_version *version)
+{
+    uint8_t *const start = str;
+    const uint8_t *const end = str + size;
+    size_t num = 0;
+
+    num += format_uint(&str, end, version->major);
+
+    if (str < end) {
+        *str++ = '.';
+    }
+    num++;
+
+    num += format_uint(&str, end, version->minor);
+
+    if (str < end) {
+        *str++ = '.';
+    }
+    num++;
+
+    num += format_uint(&str, end, version->revision);
+
+    if (str < end) {
+        *str++ = '+';
+    }
+    num++;
+
+    num += format_uint(&str, end, version->build_num);
+
+    if (str < end) {
+        *str = '\0';
+    } else if (size > 0U) {
+        start[size - 1U] = '\0';
+    }
+
+    return num;
+}
+
+/*!
  * \brief Static function to get a string representing the measurement algorithm
  *
  * \param[in]   algorithm        Algorithm identifier
@@ -85,11 +164,57 @@ get_measurement_description(psa_algorithm_t algorithm,
     return PSA_ATTEST_ERR_SUCCESS;
 }
 
+/**
+ * \brief Static function to encode optional additional signer IDs as an array of byte strings
+ *
+ * \param[in]  encode_ctx               The encoding context to open the array in
+ * \param[in]  additional_signers       Pointer to buffer which stores the additional signer IDs
+ * \param[in]  additional_signer_amount The number of additional signer IDs
+ */
+static enum psa_attest_err_t
+attest_encode_additional_signers(QCBOREncodeContext *encode_ctx,
+                                 const struct q_useful_buf_c *additional_signers,
+                                 uint8_t additional_signer_amount)
+{
+    uint8_t i;
+    bool array_opened = false;
+
+    if (encode_ctx == NULL) {
+        return PSA_ATTEST_ERR_INVALID_INPUT;
+    }
+
+    if (additional_signers == NULL || additional_signer_amount == 0) {
+        return PSA_ATTEST_ERR_SUCCESS;
+    }
+
+    for (i = 0; i < additional_signer_amount; i++) {
+        if (additional_signers[i].ptr == NULL || additional_signers[i].len == 0) {
+            continue;
+        }
+
+        if (!array_opened) {
+            QCBOREncode_OpenArrayInMapN(encode_ctx,
+                                        IAT_SW_COMPONENT_ADDITIONAL_SIGNERS);
+            array_opened = true;
+        }
+
+        QCBOREncode_AddBytes(encode_ctx, additional_signers[i]);
+    }
+
+    if (array_opened) {
+        QCBOREncode_CloseArray(encode_ctx);
+    }
+
+    return PSA_ATTEST_ERR_SUCCESS;
+}
+
 /*!
  * \brief Static function to encode the properties of a SW component as a map
  *
  * \param[in]  encode_ctx        The encoding context to open the map in
  * \param[in]  signer_id         Pointer to buffer which stores the signer ID
+ * \param[in]  additional_signers Pointer to buffer which stores the additional signer IDs
+ * \param[in]  additional_signer_amount The number of additional signer IDs
  * \param[in]  sw_version        Pointer to buffer which stores the SW version
  * \param[in]  sw_type           Pointer to buffer which stores the SW type
  * \param[in]  measurement_desc  Pointer to buffer which stores the
@@ -102,11 +227,15 @@ get_measurement_description(psa_algorithm_t algorithm,
 static enum psa_attest_err_t
 attest_encode_sw_component(QCBOREncodeContext *encode_ctx,
                            const struct q_useful_buf_c *signer_id,
+                           const struct q_useful_buf_c *additional_signers,
+                           uint8_t additional_signer_amount,
                            const struct q_useful_buf_c *sw_version,
                            const struct q_useful_buf_c *sw_type,
                            const struct q_useful_buf_c *measurement_desc,
                            const struct q_useful_buf_c *measurement)
 {
+    enum psa_attest_err_t err;
+
     if (encode_ctx == NULL || signer_id == NULL || sw_version == NULL ||
         sw_type == NULL || measurement_desc == NULL || measurement == NULL) {
         return PSA_ATTEST_ERR_INVALID_INPUT;
@@ -118,6 +247,14 @@ attest_encode_sw_component(QCBOREncodeContext *encode_ctx,
     QCBOREncode_AddBytesToMapN(encode_ctx,
                                IAT_SW_COMPONENT_SIGNER_ID,
                                *signer_id);
+
+    /* Encode optional additional signer IDs as an array of byte strings. */
+    err = attest_encode_additional_signers(encode_ctx,
+                                           additional_signers,
+                                           additional_signer_amount);
+    if (err != PSA_ATTEST_ERR_SUCCESS) {
+        return err;
+    }
 
     /* Encode component version as text string. */
     QCBOREncode_AddTextToMapN(encode_ctx,
@@ -217,7 +354,13 @@ attest_encode_sw_components_array(QCBOREncodeContext *encode_ctx,
     uint8_t slot_index;
 
     Q_USEFUL_BUF_MAKE_STACK_UB(measurement_buf, sizeof(struct rse_boot_measurement_t));
+    uint8_t version_buf[VERSION_MAX_SIZE];
     struct q_useful_buf_c measurement_desc = NULL_Q_USEFUL_BUF_C;
+    struct q_useful_buf_c signer_id = NULL_Q_USEFUL_BUF_C;
+    struct q_useful_buf_c additional_signers[ADDITIONAL_SIGNER_MAX_AMOUNT] = {0};
+    struct q_useful_buf_c sw_version = NULL_Q_USEFUL_BUF_C;
+    struct q_useful_buf_c sw_type = NULL_Q_USEFUL_BUF_C;
+    struct q_useful_buf_c measurement_value = NULL_Q_USEFUL_BUF_C;
     bool is_locked;
     enum psa_attest_err_t err;
     psa_status_t status;
@@ -255,13 +398,40 @@ attest_encode_sw_components_array(QCBOREncodeContext *encode_ctx,
             return PSA_ATTEST_ERR_GENERAL;
         }
 
+        signer_id.ptr = meas_ptr->metadata.signer_id;
+        signer_id.len = meas_ptr->metadata.signer_id_size;
+
+        if (meas_ptr->metadata.additional_signer_amount > ADDITIONAL_SIGNER_MAX_AMOUNT) {
+            return PSA_ATTEST_ERR_GENERAL;
+        }
+
+        for (uint32_t i = 0; i < meas_ptr->metadata.additional_signer_amount; i++) {
+            additional_signers[i].ptr = meas_ptr->metadata.additional_signers[i].signer_id;
+            additional_signers[i].len = meas_ptr->metadata.additional_signers[i].signer_id_size;
+        }
+
+        sw_version.ptr = version_buf;
+        sw_version.len = format_version_string(version_buf, sizeof(version_buf),
+                                               &meas_ptr->metadata.version);
+        if (sw_version.len >= sizeof(version_buf)) {
+            return PSA_ATTEST_ERR_GENERAL;
+        }
+
+        sw_type.ptr = meas_ptr->metadata.sw_type;
+        sw_type.len = meas_ptr->metadata.sw_type_size;
+
+        measurement_value.ptr = meas_ptr->value.hash_buf;
+        measurement_value.len = meas_ptr->value.hash_buf_size;
+
         err = attest_encode_sw_component(
                             encode_ctx,
-                            (struct q_useful_buf_c *)&meas_ptr->metadata.signer_id,
-                            (struct q_useful_buf_c *)&meas_ptr->metadata.version,
-                            (struct q_useful_buf_c *)&meas_ptr->metadata.sw_type,
+                            &signer_id,
+                            additional_signers,
+                            meas_ptr->metadata.additional_signer_amount,
+                            &sw_version,
+                            &sw_type,
                             &measurement_desc,
-                            (struct q_useful_buf_c *)&measurement_buf);
+                            &measurement_value);
         if (err != PSA_ATTEST_ERR_SUCCESS) {
             return PSA_ATTEST_ERR_GENERAL;
         }

@@ -215,27 +215,77 @@ get_firmware_measurement_description(psa_algorithm_t algorithm,
 }
 
 /**
+ * \brief Static function to encode optional additional signer IDs as an array of byte strings
+ *
+ * \param[in]  encode_ctx               The encoding context to open the array in
+ * \param[in]  additional_signers       Pointer to buffer which stores the additional signer IDs
+ * \param[in]  additional_signer_amount The number of additional signer IDs
+ */
+static psa_status_t
+encode_additional_signers(QCBOREncodeContext *encode_ctx,
+                          const struct q_useful_buf_c *additional_signers,
+                          uint8_t additional_signer_amount)
+{
+    uint8_t i;
+    bool array_opened = false;
+
+    if (encode_ctx == NULL) {
+        return PSA_ERROR_INVALID_ARGUMENT;
+    }
+
+    if (additional_signers == NULL || additional_signer_amount == 0) {
+        return PSA_SUCCESS;
+    }
+
+    for (i = 0; i < additional_signer_amount; i++) {
+        if (additional_signers[i].ptr == NULL || additional_signers[i].len == 0) {
+            continue;
+        }
+
+        if (!array_opened) {
+            QCBOREncode_OpenArrayInMapN(encode_ctx,
+                                        IAT_SW_COMPONENT_ADDITIONAL_SIGNERS);
+            array_opened = true;
+        }
+
+        QCBOREncode_AddBytes(encode_ctx, additional_signers[i]);
+    }
+
+    if (array_opened) {
+        QCBOREncode_CloseArray(encode_ctx);
+    }
+
+    return PSA_SUCCESS;
+}
+
+/**
  * \brief Encodes a firmware measurement and metadata as a map in CBOR
  *
- * \param[in]  encode_ctx        The encoding context to open the map in
- * \param[in]  signer_id         Pointer to buffer which stores the signer ID
- * \param[in]  sw_version        Pointer to buffer which stores the SW version
- * \param[in]  sw_type           Pointer to buffer which stores the SW type
- * \param[in]  measurement_desc  Pointer to buffer which stores the
- *                               measurement description
- * \param[in]  measurement       Pointer to buffer which stores the
- *                               measurement value
+ * \param[in]  encode_ctx               The encoding context to open the map in
+ * \param[in]  signer_id                Pointer to buffer which stores the signer ID
+ * \param[in]  additional_signers       Pointer to buffer which stores the additional signer IDs
+ * \param[in]  additional_signer_amount The number of additional signer IDs
+ * \param[in]  sw_version               Pointer to buffer which stores the SW version
+ * \param[in]  sw_type                  Pointer to buffer which stores the SW type
+ * \param[in]  measurement_desc         Pointer to buffer which stores the
+ *                                      measurement description
+ * \param[in]  measurement              Pointer to buffer which stores the
+ *                                      measurement value
  *
  * \return Returns error code as specified in \ref psa_status_t
  */
 static psa_status_t
 encode_firmware_measurement(QCBOREncodeContext *encode_ctx,
                             const struct q_useful_buf_c *signer_id,
+                            const struct q_useful_buf_c *additional_signers,
+                            uint8_t additional_signer_amount,
                             const struct q_useful_buf_c *sw_version,
                             const struct q_useful_buf_c *sw_type,
                             const struct q_useful_buf_c *measurement_desc,
                             const struct q_useful_buf_c *measurement)
 {
+    psa_status_t status;
+
     if (encode_ctx == NULL || signer_id == NULL || sw_version == NULL ||
         sw_type == NULL || measurement_desc == NULL || measurement == NULL) {
         return PSA_ERROR_INVALID_ARGUMENT;
@@ -247,6 +297,14 @@ encode_firmware_measurement(QCBOREncodeContext *encode_ctx,
     QCBOREncode_AddBytesToMapN(encode_ctx,
                                IAT_SW_COMPONENT_SIGNER_ID,
                                *signer_id);
+
+    /* Optional additional signers */
+    status = encode_additional_signers(encode_ctx,
+                                       additional_signers,
+                                       additional_signer_amount);
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
 
     /* Encode component version as text string. */
     QCBOREncode_AddTextToMapN(encode_ctx,
@@ -304,6 +362,7 @@ get_platform_boot_state(uint8_t *boot_state, size_t *boot_state_len)
     struct q_useful_buf_c boot_state_buf_c = NULL_Q_USEFUL_BUF_C;
     struct q_useful_buf_c measurement_desc = NULL_Q_USEFUL_BUF_C;
     struct q_useful_buf_c signer_id = NULL_Q_USEFUL_BUF_C;
+    struct q_useful_buf_c additional_signers[ADDITIONAL_SIGNER_MAX_AMOUNT] = {0};
     struct q_useful_buf_c sw_version = NULL_Q_USEFUL_BUF_C;
     struct q_useful_buf_c sw_type = NULL_Q_USEFUL_BUF_C;
     struct q_useful_buf_c measurement_value = NULL_Q_USEFUL_BUF_C;
@@ -335,6 +394,18 @@ get_platform_boot_state(uint8_t *boot_state, size_t *boot_state_len)
 
         signer_id.ptr = meas_ptr->metadata.signer_id;
         signer_id.len = meas_ptr->metadata.signer_id_size;
+
+        if (meas_ptr->metadata.additional_signer_amount > ADDITIONAL_SIGNER_MAX_AMOUNT) {
+            return PSA_ERROR_GENERIC_ERROR;
+        }
+
+        for (uint32_t i = 0; i < ADDITIONAL_SIGNER_MAX_AMOUNT; i++) {
+            additional_signers[i] = NULL_Q_USEFUL_BUF_C;
+        }
+        for (uint32_t i = 0; i < meas_ptr->metadata.additional_signer_amount; i++) {
+            additional_signers[i].ptr = meas_ptr->metadata.additional_signers[i].signer_id;
+            additional_signers[i].len = meas_ptr->metadata.additional_signers[i].signer_id_size;
+        }
 
         sw_version.ptr = version_buf;
         sw_version.len = format_version_string(version_buf, sizeof(version_buf),
@@ -369,6 +440,8 @@ get_platform_boot_state(uint8_t *boot_state, size_t *boot_state_len)
 
         status = encode_firmware_measurement(&encode_context,
                                              &signer_id,
+                                             additional_signers,
+                                             meas_ptr->metadata.additional_signer_amount,
                                              &sw_version,
                                              &sw_type,
                                              &measurement_desc,

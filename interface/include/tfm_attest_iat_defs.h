@@ -87,6 +87,7 @@ extern "C" {
 #define IAT_SW_COMPONENT_SIGNER_ID          (5)
 #define IAT_SW_COMPONENT_MEASUREMENT_DESC   (6)
 #define IAT_SW_COMPONENT_LIVE_FW_ACTIVATION (7)
+#define IAT_SW_COMPONENT_ADDITIONAL_SIGNERS (8)
 
 #define IAT_ARM_ROTPK_HASH_ORIGIN                   (1)
 #define IAT_ARM_ROTPK_ACTIVE_ROTPK_ARR              (2)
