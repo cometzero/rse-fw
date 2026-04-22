@@ -163,6 +163,9 @@ psa_status_t bl1_psa_derive_key(psa_key_id_t key, const uint8_t *label,
     }
 
 psa_abort:
+    if ((status != PSA_SUCCESS) && (output_key != NULL)) {
+        memset(output_key, 0, output_length);
+    }
     (void)psa_key_derivation_abort(&operation);
     return status;
 }
