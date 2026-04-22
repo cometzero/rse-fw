@@ -31,6 +31,7 @@ import dcsu_test_helpers
 from provisioning import provisioning_test_helpers
 import test_framework.axf as axf_helpers
 import test_framework.framework as framework
+import test_framework.helpers.execution as execution_helpers
 from test_framework.helpers import keys as key_helpers
 from test_framework.helpers.output_helpers import test_assert, test_passed
 
@@ -45,16 +46,6 @@ def _source_tp_mode() -> framework.TP_MODE:
         framework.get_args().provisioning_cmake_cache,
     )
     return getattr(framework.TP_MODE, source_tp_mode_name)
-
-
-def _read_program_counter(probe) -> int | None:
-    for register_name in ("PC", "pc", "R15", "r15"):
-        try:
-            return probe.read_register("cpu", register_name)
-        except Exception:
-            continue
-
-    return None
 
 
 def setup_dcsu_dm_boot_suite():
@@ -89,11 +80,11 @@ def test_dcsu_cm_provisioning_boots_to_dm(test_state: DCSUDMBootTestState):
 
         if probe.is_executing():
             probe.halt_execution()
-            current_pc = _read_program_counter(probe)
+            current_pc = execution_helpers.read_program_counter(probe)
             pc_message = "" if current_pc is None else f" Last PC was 0x{current_pc:08X}."
             test_assert(False, f"Execution did not halt at the end of BL1 main.{pc_message}")
 
-        current_pc = _read_program_counter(probe)
+        current_pc = execution_helpers.read_program_counter(probe)
         if current_pc is not None:
             test_assert(
                 current_pc in (breakpoint_addr, breakpoint_addr | 1),

@@ -29,6 +29,7 @@ if "test_framework" not in sys.modules:
 
 import test_framework.axf as axf_helpers
 import test_framework.framework as framework
+import test_framework.helpers.execution as execution_helpers
 from test_framework.helpers.output_helpers import test_assert, test_passed, test_skipped
 
 KNOWN_RMA_SKIP_REASON = "RMA mode boot is currently broken"
@@ -49,16 +50,6 @@ def _is_boot_lcs(lcs_state: framework.LCSState) -> bool:
             framework.LCS.LCM_LCS_RMA,
         )
     )
-
-
-def _read_program_counter(probe) -> int | None:
-    for register_name in ("PC", "pc", "R15", "r15"):
-        try:
-            return probe.read_register("cpu", register_name)
-        except Exception:
-            continue
-
-    return None
 
 
 def setup_boot_test(state: framework.BeforeState):
@@ -85,11 +76,11 @@ def test_boot_reaches_end_of_bl1_main(test_state: BootTestState):
 
     if probe.is_executing():
         probe.halt_execution()
-        current_pc = _read_program_counter(probe)
+        current_pc = execution_helpers.read_program_counter(probe)
         pc_message = "" if current_pc is None else f" Last PC was 0x{current_pc:08X}."
         test_assert(False, f"Execution did not halt at the end of BL1 main.{pc_message}")
 
-    current_pc = _read_program_counter(probe)
+    current_pc = execution_helpers.read_program_counter(probe)
     if current_pc is not None:
         test_assert(
             current_pc in (breakpoint_addr, breakpoint_addr | 1),

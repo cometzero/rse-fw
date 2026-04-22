@@ -7,8 +7,10 @@
 
 import os
 import sys
+import time
 import types
 import logging
+import copy
 
 from dataclasses import dataclass
 from datetime import timedelta
@@ -30,10 +32,11 @@ import dcsu_protocol
 import test_framework.axf as axf_helpers
 import test_framework.execution as execution_helpers
 import test_framework.framework as framework
+import test_framework.helpers.execution as probe_execution_helpers
 import test_framework.probe as probe_module
 import test_framework.helpers.otp as otp_helpers
 import test_framework.helpers.provisioning as provisioning_helpers
-from test_framework.helpers.output_helpers import test_assert, test_passed
+from test_framework.helpers.output_helpers import test_assert, test_passed, test_skipped
 
 from provisioning import provisioning_test_helpers
 
@@ -61,6 +64,20 @@ class TestState:
     target_tp_mode: framework.TP_MODE | None = None
     bind_soc_uid: bool = False
     soc_uid: bytes | None = None
+
+
+@dataclass
+class PersonalizedBootArtifact:
+    flash_state: bytes
+    otp_state: object
+
+
+@dataclass
+class PersonalizedBootTestState:
+    artifact: PersonalizedBootArtifact | None
+
+
+personalized_boot_artifacts: dict[framework.TP_MODE, PersonalizedBootArtifact] = {}
 
 
 def _validate_otp_before_state(
@@ -157,6 +174,34 @@ def validate_dm_provisioning(
         f"{otp_helpers.describe_otp_state_validation_errors(after_state.otp_state, framework.LCS.LCM_LCS_SE, test_state.before_state_tp_mode)}",
     )
     return test_passed()
+
+
+def _wait_for_otp_state(
+    expected_lcs: framework.LCS,
+    expected_tp_mode: framework.TP_MODE,
+    stage_name: str,
+    timeout_seconds: float = 30.0,
+):
+    deadline = time.monotonic() + timeout_seconds
+    current_state = execution_helpers.get_current_state(execution_helpers.execution_ctx)
+
+    while not otp_helpers.is_otp_valid_for_state(
+        current_state.otp_state,
+        expected_lcs,
+        expected_tp_mode,
+    ):
+        if time.monotonic() >= deadline:
+            test_assert(
+                False,
+                f"{stage_name} OTP state did not reach "
+                f"{expected_lcs.name}/{expected_tp_mode.name}:"
+                f"{otp_helpers.describe_otp_state_validation_errors(current_state.otp_state, expected_lcs, expected_tp_mode)}",
+            )
+
+        time.sleep(0.1)
+        current_state = execution_helpers.get_current_state(execution_helpers.execution_ctx)
+
+    return current_state
 
 
 def _setup_tp_mode_test(target_tp_mode: framework.TP_MODE):
@@ -316,6 +361,148 @@ def run_dm_provisioning(test_state: TestState):
         f"DM provisioning blob submit failed with {status}",
     )
 
+    _wait_for_otp_state(
+        framework.LCS.LCM_LCS_SE,
+        test_state.before_state_tp_mode,
+        "DM provisioning",
+    )
+
+    return test_passed()
+
+
+def run_prepare_personalized_bl2_boot(test_state: TestState):
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+
+    framework.release_target_execution()
+    status = dcsu_protocol.import_ready()
+    test_assert(status == 0, "Combined provisioning initial IMPORT_READY failed")
+
+    _validate_otp_before_state(
+        test_state.otp_state,
+        framework.LCS.LCM_LCS_CM,
+        test_state.before_state_tp_mode,
+        "Combined provisioning",
+    )
+
+    status, generated_soc_uid = dcsu_test_helpers.generate_soc_uid()
+    test_assert(
+        status == dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        f"Generate SoC UID failed with {status}",
+    )
+    test_assert(generated_soc_uid is not None and any(generated_soc_uid), "Generated SoC UID remained zero in OTP")
+
+    status = dcsu_test_helpers.write_soc_identity_fields(
+        otp_helpers.SOC_FAMILY_ID_DUMMY,
+        otp_helpers.IEEE_ECID_DUMMY,
+    )
+    test_assert(
+        status == dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        f"Write SoC identity fields failed with {status}",
+    )
+
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    status = dcsu_test_helpers.submit_blob(
+        provisioning_test_helpers.get_cm_provisioning_blob(test_state.before_state_tp_mode),
+        "Combined CM provisioning",
+    )
+    test_assert(
+        status == dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        f"CM provisioning blob submit failed with {status}",
+    )
+
+    status = dcsu_protocol.import_ready()
+    test_assert(status == 0, "Combined provisioning post-CM IMPORT_READY failed")
+
+    current_state = execution_helpers.get_current_state(execution_helpers.execution_ctx)
+    status, cod_reply = provisioning_test_helpers.output_cod(current_state.otp_state)
+    test_assert(
+        status == dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        f"CM provisioning output_cod failed with {status}",
+    )
+    cod_errors = provisioning_helpers.validate_chip_output_data(
+        cod_reply,
+        current_state.otp_state,
+        framework.get_args().provisioning_cmake_cache,
+        test_state.before_state_tp_mode.name,
+    )
+    test_assert(
+        not cod_errors,
+        "CM provisioning COD output did not validate:\n" + "\n".join(cod_errors),
+    )
+
+    cod = provisioning_helpers.parse_chip_output_data(cod_reply, current_state.otp_state)
+    test_assert(
+        cod.soc_uid == generated_soc_uid,
+        f"COD SoC UID mismatch: expected {generated_soc_uid.hex()}, got {cod.soc_uid.hex()}",
+    )
+
+    status = dcsu_test_helpers.submit_blob(
+        provisioning_test_helpers.get_dm_provisioning_blob(test_state.before_state_tp_mode),
+        "Combined DM provisioning",
+    )
+    test_assert(
+        status == dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        f"DM provisioning blob submit failed with {status}",
+    )
+
+    current_state = _wait_for_otp_state(
+        framework.LCS.LCM_LCS_SE,
+        test_state.before_state_tp_mode,
+        "Combined provisioning",
+    )
+
+    personalized_boot_artifacts[test_state.before_state_tp_mode] = PersonalizedBootArtifact(
+        flash_state=provisioning_test_helpers.build_personalized_flash_image(
+            test_state.flash_state,
+            cod.soc_uid,
+        ),
+        otp_state=current_state.otp_state,
+    )
+
+    return test_passed()
+
+
+def setup_personalized_bl2_boot_test(state: framework.BeforeState):
+    artifact = personalized_boot_artifacts.get(state.tp_mode)
+    if artifact is None:
+        return state, PersonalizedBootTestState(artifact=None)
+
+    personalized_state = copy.deepcopy(state)
+    personalized_state.flash_state = artifact.flash_state
+    personalized_state.otp_state = artifact.otp_state
+    personalized_state.lcs = framework.LCS.LCM_LCS_SE
+    return personalized_state, PersonalizedBootTestState(artifact=artifact)
+
+
+def run_personalized_bl2_boot_test(test_state: PersonalizedBootTestState):
+    if test_state.artifact is None:
+        return test_skipped("Personalized BL2 image was not prepared")
+
+    probe = framework.get_probe()
+    test_assert(probe is not None, "Probe backend was not configured")
+
+    breakpoint_addr = axf_helpers.resolve_symbol("bl1_main", "rse_bl1_main_start_next_image")
+    probe.breakpoint(breakpoint_addr)
+    framework.release_target_execution()
+
+    deadline = time.monotonic() + 30
+    while probe.is_executing() and time.monotonic() < deadline:
+        time.sleep(0.1)
+
+    if probe.is_executing():
+        probe.halt_execution()
+        current_pc = probe_execution_helpers.read_program_counter(probe)
+        pc_message = "" if current_pc is None else f" Last PC was 0x{current_pc:08X}."
+        test_assert(False, f"Execution did not halt at the end of BL1 main.{pc_message}")
+
+    current_pc = probe_execution_helpers.read_program_counter(probe)
+    if current_pc is not None:
+        test_assert(
+            current_pc in (breakpoint_addr, breakpoint_addr | 1),
+            f"Execution halted at unexpected PC 0x{current_pc:08X}, expected 0x{breakpoint_addr:08X}",
+        )
+
     return test_passed()
 
 
@@ -378,6 +565,29 @@ def add_tests_to_suite():
                     validate_final_state=validate_dm_provisioning,
                     reset_on_success=True,
                     reset_on_failure=True,
+                    timeout=timedelta(seconds=30),
+                ),
+            ],
+        )
+    )
+    framework.add_test_suite(
+        framework.TestSuite(
+            name="Provisioning Personalized BL2 Boot",
+            tests=[
+                framework.Test(
+                    id="RSE_TEST_PROVISIONING_0007",
+                    name="Prepare personalized BL2 image from COD SoC UID",
+                    is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+                    setup_test=_setup_provisioning_shared_test,
+                    companion_function=run_prepare_personalized_bl2_boot,
+                    timeout=timedelta(minutes=2),
+                ),
+                framework.Test(
+                    id="RSE_TEST_PROVISIONING_0008",
+                    name="Boot personalized BL2 image",
+                    is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+                    setup_test=setup_personalized_bl2_boot_test,
+                    companion_function=run_personalized_bl2_boot_test,
                     timeout=timedelta(seconds=30),
                 ),
             ],

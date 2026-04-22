@@ -95,16 +95,6 @@ def _format_words(words: tuple[int, int, int, int]) -> str:
     return "_".join(f"{word:08X}" for word in reversed(words))
 
 
-def _read_program_counter(probe) -> int | None:
-    for register_name in ("PC", "pc", "R15", "r15"):
-        try:
-            return probe.read_register("cpu", register_name)
-        except Exception:
-            continue
-
-    return None
-
-
 def _setup_persistent_debug_request(state: framework.BeforeState) -> framework.BeforeState:
     updated_state = copy.deepcopy(state)
     test_assert(updated_state.persistent_data_state is not None, "Persistent data state was not configured")
@@ -146,7 +136,7 @@ def test_certified_debug_request_programs_dcu_registers(test_state: TestState):
     entry_breakpoint = probe.breakpoint(function_addr)
     try:
         probe.continue_execution(True)
-        current_pc = _read_program_counter(probe)
+        current_pc = execution_helpers.read_program_counter(probe)
         if current_pc is not None:
             test_assert(
                 current_pc in (function_addr, function_addr | 1),

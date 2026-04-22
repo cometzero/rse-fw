@@ -38,3 +38,13 @@ def finish_current_function():
         raise RuntimeError("Probe backend was not configured")
 
     return probe.finish_current_function()
+
+
+def read_program_counter(probe) -> int | None:
+    for register_name in ("PC", "pc", "R15", "r15"):
+        try:
+            return probe.read_register("cpu", register_name)
+        except Exception:
+            continue
+
+    return None
