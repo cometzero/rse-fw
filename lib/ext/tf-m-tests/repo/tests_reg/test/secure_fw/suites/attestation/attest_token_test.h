@@ -72,6 +72,17 @@ int_fast16_t decode_test_symmetric_initial_attest(void);
  * and that all keys are present.
  */
 int_fast16_t decode_test_normal_sig(void);
+
+#if defined(TFM_PARTITION_MEASURED_BOOT) && (TFM_PARTITION_MEASURED_BOOT == 1) && \
+    defined(TFM_BL1_MAIN_SIGNER_AMOUNT) && (TFM_BL1_MAIN_SIGNER_AMOUNT > 1)
+/**
+ * \brief Test that a countersigner claim is present in at least one decoded
+ *        SW component.
+ *
+ * \return non-zero on failure.
+ */
+int_fast16_t decode_test_countersigner_claim(void);
+#endif
 #endif /* SYMMETRIC_INITIAL_ATTESTATION */
 
 #ifdef __cplusplus

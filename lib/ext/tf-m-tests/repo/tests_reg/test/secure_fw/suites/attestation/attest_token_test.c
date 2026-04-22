@@ -177,6 +177,7 @@ static int_fast16_t check_simple_claims(
         /* Claim is present */
         /* Don't have to check if its presence is required */
         tmp_string = TOKEN_TEST_VALUE_CERT_REF;
+        /* cppcheck-suppress knownConditionTrueFalse */
         if(tmp_string != NULL) {
             tmp = Q_USEFUL_BUF_FROM_SZ_LITERAL(TOKEN_TEST_VALUE_CERT_REF);
             if(q_useful_buf_compare(simple_claims->cert_ref, tmp)) {
@@ -263,6 +264,7 @@ static int_fast16_t check_simple_claims(
         /* Claim is present */
         /* Don't have to check if its presence is required */
         tmp_string = TOKEN_TEST_VALUE_PROFILE_DEFINITION;
+        /* cppcheck-suppress knownConditionTrueFalse */
         if(tmp_string != NULL) {
             tmp = Q_USEFUL_BUF_FROM_SZ_LITERAL(
                                         TOKEN_TEST_VALUE_PROFILE_DEFINITION);
@@ -286,6 +288,7 @@ static int_fast16_t check_simple_claims(
         /* Claim is present */
         /* Don't have to check if its presence is required */
         tmp_string = TOKEN_TEST_VALUE_VERIFICATION_SERVICE;
+        /* cppcheck-suppress knownConditionTrueFalse */
         if(tmp_string != NULL) {
             tmp = Q_USEFUL_BUF_FROM_SZ_LITERAL(TOKEN_TEST_VALUE_VERIFICATION_SERVICE);
             if(q_useful_buf_compare(simple_claims->verif_serv, tmp)) {
@@ -345,6 +348,7 @@ static int_fast16_t check_sw_component_1(
         /* Claim is present */
         /* Don't have to check if its presence is required */
         tmp_string = TOKEN_TEST_VALUE_SWC1_MEASUREMENT_TYPE;
+        /* cppcheck-suppress knownConditionTrueFalse */
         if(tmp_string != NULL) {
             tmp = Q_USEFUL_BUF_FROM_SZ_LITERAL(
                                     TOKEN_TEST_VALUE_SWC1_MEASUREMENT_TYPE);
@@ -388,6 +392,7 @@ static int_fast16_t check_sw_component_1(
         /* Claim is present */
         /* Don't have to check if its presence is required */
         tmp_string = TOKEN_TEST_VALUE_SWC1_VERSION;
+        /* cppcheck-suppress knownConditionTrueFalse */
         if(tmp_string != NULL) {
             tmp = Q_USEFUL_BUF_FROM_SZ_LITERAL(TOKEN_TEST_VALUE_SWC1_VERSION);
             if(q_useful_buf_compare(sw_component->version, tmp)) {
@@ -430,6 +435,7 @@ static int_fast16_t check_sw_component_1(
         /* Claim is present */
         /* Don't have to check if its presence is required */
         tmp_string = TOKEN_TEST_VALUE_SWC1_MEASUREMENT_DESC;
+        /* cppcheck-suppress knownConditionTrueFalse */
         if(tmp_string != NULL) {
             tmp = Q_USEFUL_BUF_FROM_SZ_LITERAL(
                                     TOKEN_TEST_VALUE_SWC1_MEASUREMENT_DESC);
@@ -491,6 +497,7 @@ static int_fast16_t check_sw_component_2(
         /* Claim is present */
         /* Don't have to check if its presence is required */
         tmp_string = TOKEN_TEST_VALUE_SWC2_MEASUREMENT_TYPE;
+        /* cppcheck-suppress knownConditionTrueFalse */
         if(tmp_string != NULL) {
             tmp = Q_USEFUL_BUF_FROM_SZ_LITERAL(
                                     TOKEN_TEST_VALUE_SWC2_MEASUREMENT_TYPE);
@@ -534,6 +541,7 @@ static int_fast16_t check_sw_component_2(
         /* Claim is present */
         /* Don't have to check if its presence is required */
         tmp_string = TOKEN_TEST_VALUE_SWC2_VERSION;
+        /* cppcheck-suppress knownConditionTrueFalse */
         if(tmp_string != NULL) {
             tmp = Q_USEFUL_BUF_FROM_SZ_LITERAL(TOKEN_TEST_VALUE_SWC2_VERSION);
             if(q_useful_buf_compare(sw_component->version, tmp)) {
@@ -576,6 +584,7 @@ static int_fast16_t check_sw_component_2(
         /* Claim is present */
         /* Don't have to check if its presence is required */
         tmp_string = TOKEN_TEST_VALUE_SWC2_MEASUREMENT_DESC;
+        /* cppcheck-suppress knownConditionTrueFalse */
         if(tmp_string != NULL) {
             tmp = Q_USEFUL_BUF_FROM_SZ_LITERAL(
                                     TOKEN_TEST_VALUE_SWC2_MEASUREMENT_DESC);
@@ -731,6 +740,75 @@ int_fast16_t decode_test_symmetric_initial_attest(void)
     return decode_test_internal(COSE_MAC0);
 }
 #else /* SYMMETRIC_INITIAL_ATTESTATION */
+
+#if defined(TFM_PARTITION_MEASURED_BOOT) && (TFM_PARTITION_MEASURED_BOOT == 1) && \
+    defined(TFM_BL1_MAIN_SIGNER_AMOUNT) && (TFM_BL1_MAIN_SIGNER_AMOUNT > 1)
+int_fast16_t decode_test_countersigner_claim(void)
+{
+    int_fast16_t                        return_value;
+    psa_status_t                        status;
+    struct q_useful_buf_c               completed_token = NULL_Q_USEFUL_BUF_C;
+    struct attest_token_decode_context  token_decode;
+    struct attest_token_sw_component_t  sw_component;
+    struct q_useful_buf_c               tmp;
+    uint32_t                            num_sw_components;
+    Q_USEFUL_BUF_MAKE_STACK_UB(token_storage, ATTEST_TOKEN_MAX_SIZE);
+
+    tmp = TOKEN_TEST_VALUE_NONCE;
+    status = psa_initial_attest_get_token(tmp.ptr,
+                                          tmp.len,
+                                          token_storage.ptr,
+                                          token_storage.len,
+                                          &(completed_token.len));
+    if (status != PSA_SUCCESS) {
+        return (int_fast16_t)status;
+    }
+
+    completed_token.ptr = token_storage.ptr;
+
+    attest_token_decode_init(&token_decode);
+    return_value = attest_token_decode_validate_token(&token_decode,
+                                                      completed_token);
+    if (return_value != ATTEST_TOKEN_ERR_SUCCESS) {
+        return return_value;
+    }
+
+    return_value = attest_token_get_num_sw_components(&token_decode,
+                                                      &num_sw_components);
+    if (return_value != ATTEST_TOKEN_ERR_SUCCESS) {
+        return return_value;
+    }
+
+    for (uint32_t i = 0; i < num_sw_components; i++) {
+        return_value = attest_token_get_sw_component(&token_decode,
+                                                     i,
+                                                     &sw_component);
+        if (return_value != ATTEST_TOKEN_ERR_SUCCESS) {
+            return return_value;
+        }
+
+        if (!IS_ITEM_FLAG_SET(SW_COUNTERSIGNERS_FLAG, sw_component.item_flags)) {
+            continue;
+        }
+
+        if (sw_component.countersigner_amount == 0) {
+            return -120;
+        }
+
+        for (uint32_t j = 0; j < sw_component.countersigner_amount; j++) {
+            if (q_useful_buf_c_is_null(sw_component.countersigners[j]) ||
+                sw_component.countersigners[j].len == 0) {
+                return -121;
+            }
+        }
+
+        return 0;
+    }
+
+    return -122;
+}
+#endif
+
 /*
  * Public function. See token_test.h
  */

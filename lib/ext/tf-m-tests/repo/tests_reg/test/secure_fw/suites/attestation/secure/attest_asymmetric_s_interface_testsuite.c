@@ -16,12 +16,21 @@
 /* List of tests */
 static void tfm_attest_test_1001(struct test_result_t *ret);
 static void tfm_attest_test_1002(struct test_result_t *ret);
+#if defined(TFM_PARTITION_MEASURED_BOOT) && (TFM_PARTITION_MEASURED_BOOT == 1) && \
+    defined(TFM_BL1_MAIN_SIGNER_AMOUNT) && (TFM_BL1_MAIN_SIGNER_AMOUNT > 1)
+static void tfm_attest_test_1003(struct test_result_t *ret);
+#endif
 
 static struct test_t attestation_interface_tests[] = {
     {&tfm_attest_test_1001, "TFM_S_ATTEST_TEST_1001",
      "ECDSA signature test of attest token"},
     {&tfm_attest_test_1002, "TFM_S_ATTEST_TEST_1002",
      "Negative test cases for initial attestation service"},
+#if defined(TFM_PARTITION_MEASURED_BOOT) && (TFM_PARTITION_MEASURED_BOOT == 1) && \
+    defined(TFM_BL1_MAIN_SIGNER_AMOUNT) && (TFM_BL1_MAIN_SIGNER_AMOUNT > 1)
+    {&tfm_attest_test_1003, "TFM_S_ATTEST_TEST_1003",
+     "Countersigner claim exists for a measured image"},
+#endif
 };
 
 /*
@@ -124,3 +133,20 @@ static void tfm_attest_test_1002(struct test_result_t *ret)
 
     ret->val = TEST_PASSED;
 }
+
+#if defined(TFM_PARTITION_MEASURED_BOOT) && (TFM_PARTITION_MEASURED_BOOT == 1) && \
+    defined(TFM_BL1_MAIN_SIGNER_AMOUNT) && (TFM_BL1_MAIN_SIGNER_AMOUNT > 1)
+static void tfm_attest_test_1003(struct test_result_t *ret)
+{
+    int32_t err;
+
+    err = decode_test_countersigner_claim();
+    if (err != 0) {
+        TEST_LOG("decode_test_countersigner_claim() returned: %d\r\n", err);
+        TEST_FAIL("Attest token countersigner claim test has failed");
+        return;
+    }
+
+    ret->val = TEST_PASSED;
+}
+#endif
