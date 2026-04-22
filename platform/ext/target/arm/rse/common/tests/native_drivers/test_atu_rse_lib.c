@@ -64,21 +64,27 @@ static void set_default_region_state(void)
 
 static void test_natdrv_atu_rse_drv_init_null_dev(struct test_result_t *ret)
 {
+    struct atu_dev_t null_cfg_dev = { .cfg = NULL };
     enum atu_error_t err = atu_rse_drv_init(&ATU_LIB_S, NULL, ATU_DOMAIN_ROOT,
                                             test_atu_regions_static,
                                             test_atu_stat_count);
 
-    TEST_ASSERT(err == ATU_ERR_INIT_REGION_INVALID_ARG, "Expected atu driver initialization null device error");
+    TEST_ASSERT(err == ATU_ERR_DRV_INIT_NULL_DEV, "Expected atu driver initialization null device error");
 
     err = atu_rse_drv_init(NULL, NULL, ATU_DOMAIN_ROOT,
                            test_atu_regions_static, test_atu_stat_count);
 
-    TEST_ASSERT(err == ATU_ERR_INIT_REGION_INVALID_ARG, "Expected atu driver initialization null device error");
+    TEST_ASSERT(err == ATU_ERR_DRV_INIT_NULL_ATU, "Expected atu driver initialization null atu error");
 
     err = atu_rse_drv_init(NULL, &ATU_DEV_S, ATU_DOMAIN_ROOT,
                            test_atu_regions_static, test_atu_stat_count);
 
-    TEST_ASSERT(err == ATU_ERR_INIT_REGION_INVALID_ARG, "Expected atu driver initialization null device error");
+    TEST_ASSERT(err == ATU_ERR_DRV_INIT_NULL_ATU, "Expected atu driver initialization null atu error");
+
+    err = atu_rse_drv_init(&ATU_LIB_S, &null_cfg_dev, ATU_DOMAIN_ROOT,
+                           test_atu_regions_static, test_atu_stat_count);
+
+    TEST_ASSERT(err == ATU_ERR_DRV_INIT_NULL_DEV_CFG, "Expected atu driver initialization null dev cfg error");
 
     set_default_region_state();
 

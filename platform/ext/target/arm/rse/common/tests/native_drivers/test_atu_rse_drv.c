@@ -26,7 +26,7 @@ static void test_natdrv_atu_setter_getter_test(struct test_result_t *ret)
 
     /* Test setter and getter of start logical address */
     err = atu_rse_set_start_logical_address(NULL, MIN_TEST_REGION, exp_log_addr);
-    TEST_ASSERT(err == ATU_ERR_INIT_REGION_INVALID_ARG, "NULL device error");
+    TEST_ASSERT(err == ATU_ERR_SET_START_LOGICAL_ADDRESS_NULL_DEV, "NULL device error");
     err = atu_rse_set_start_logical_address(&ATU_DEV_S, NUM_REGIONS, exp_log_addr);
     TEST_ASSERT(err == ATU_ERR_INVALID_REGION, "Invalid region");
     err = atu_rse_set_start_logical_address(&ATU_DEV_S, MIN_TEST_REGION, exp_log_addr);
@@ -91,7 +91,7 @@ static void test_natdrv_atu_rse_check_supported_region(struct test_result_t *ret
 static void test_natdrv_atu_rse_initialize_region_null_dev(struct test_result_t *ret)
 {
     enum atu_error_t err = atu_rse_initialize_region(NULL, MIN_TEST_REGION, 0, 0, 0);
-    TEST_ASSERT(err == ATU_ERR_INIT_REGION_INVALID_ARG, "Expected region initialization null device error");
+    TEST_ASSERT(err == ATU_ERR_INIT_REGION_NULL_DEV, "Expected region initialization null device error");
 
     deinit_test_regions();
 

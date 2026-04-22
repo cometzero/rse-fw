@@ -14,6 +14,7 @@
 #include "atu_rse_drv_internal.h"
 #include "atu_rse_drv.h"
 #include "atu_rse_lib.h"
+#include "fatal_error.h"
 
 #if ATU_DYNAMIC_CFG_ENABLED
 
@@ -938,9 +939,14 @@ static enum atu_error_t atu_check_slot_cfg_valid(struct atu_dev_t *dev)
     stat_start = dev->cfg->static_slot_start;
     dyn_start = dev->cfg->dynamic_slot_start;
 
-    if ((stat_start > (UINT32_MAX - dev->cfg->number_static_slots)) ||
-        (dyn_start > (UINT32_MAX - dev->cfg->number_dynamic_slots))) {
-        return ATU_ERR_INIT_REGION_INVALID_ARG;
+    if (stat_start > (UINT32_MAX - dev->cfg->number_static_slots)) {
+        FATAL_ERR(ATU_ERR_SLOT_CFG_STATIC_RANGE_OVERFLOW);
+        return ATU_ERR_SLOT_CFG_STATIC_RANGE_OVERFLOW;
+    }
+
+    if (dyn_start > (UINT32_MAX - dev->cfg->number_dynamic_slots)) {
+        FATAL_ERR(ATU_ERR_SLOT_CFG_DYNAMIC_RANGE_OVERFLOW);
+        return ATU_ERR_SLOT_CFG_DYNAMIC_RANGE_OVERFLOW;
     }
 
     stat_end = stat_start + dev->cfg->number_static_slots;
@@ -973,8 +979,19 @@ enum atu_error_t atu_rse_drv_init(struct atu_lib_t *atu,
 {
     enum atu_error_t err = ATU_ERR_NONE;
 
-    if (atu == NULL || dev == NULL || dev->cfg == NULL) {
-        return ATU_ERR_INIT_REGION_INVALID_ARG;
+    if (atu == NULL) {
+        FATAL_ERR(ATU_ERR_DRV_INIT_NULL_ATU);
+        return ATU_ERR_DRV_INIT_NULL_ATU;
+    }
+
+    if (dev == NULL) {
+        FATAL_ERR(ATU_ERR_DRV_INIT_NULL_DEV);
+        return ATU_ERR_DRV_INIT_NULL_DEV;
+    }
+
+    if (dev->cfg == NULL) {
+        FATAL_ERR(ATU_ERR_DRV_INIT_NULL_DEV_CFG);
+        return ATU_ERR_DRV_INIT_NULL_DEV_CFG;
     }
 
     atu->dev = dev;

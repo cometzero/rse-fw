@@ -47,7 +47,8 @@ enum atu_error_t atu_rse_set_start_logical_address(struct atu_dev_t *dev, uint8_
     enum atu_error_t err;
 
     if (dev == NULL) {
-        return ATU_ERR_INIT_REGION_INVALID_ARG;
+        FATAL_ERR(ATU_ERR_SET_START_LOGICAL_ADDRESS_NULL_DEV);
+        return ATU_ERR_SET_START_LOGICAL_ADDRESS_NULL_DEV;
     }
 
     p_atu = (struct _atu_reg_map_t *)dev->cfg->base;
@@ -204,7 +205,8 @@ enum atu_error_t atu_rse_initialize_region(struct atu_dev_t *dev, uint8_t region
     uint64_t physical_region_offset;
 
     if (dev == NULL) {
-        return ATU_ERR_INIT_REGION_INVALID_ARG;
+        FATAL_ERR(ATU_ERR_INIT_REGION_NULL_DEV);
+        return ATU_ERR_INIT_REGION_NULL_DEV;
     }
 
     err = atu_rse_check_supported_region(dev, region);
@@ -257,7 +259,8 @@ enum atu_error_t atu_rse_set_region_general_purpose_value(struct atu_dev_t *dev,
     uint32_t region_enabled;
 
     if (dev == NULL) {
-        return ATU_ERR_INIT_REGION_INVALID_ARG;
+        FATAL_ERR(ATU_ERR_SET_REGION_GENERAL_PURPOSE_VALUE_NULL_DEV);
+        return ATU_ERR_SET_REGION_GENERAL_PURPOSE_VALUE_NULL_DEV;
     }
 
     p_atu = (struct _atu_reg_map_t *)dev->cfg->base;
