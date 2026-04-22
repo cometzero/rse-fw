@@ -10,6 +10,7 @@
 
 #include "otp.h"
 #include "boot_hal.h"
+#include "cc3xx_opaque_keys.h"
 #include "device_definition.h"
 #include "kmu_drv.h"
 #include "psa/crypto.h"
@@ -567,9 +568,9 @@ fih_ret decrypt_image(uint32_t image_id, bl1_main_image_t *image)
     bl1_main_image_t *image_to_decrypt;
     uint32_t key_buf[32 / sizeof(uint32_t)];
     uint8_t label[] = "BL2_DECRYPTION_KEY";
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
     const size_t key_size = 32; /* 256-bit key size */
-    psa_key_id_t psa_key_id;
+    psa_key_id_t derivation_key_id;
+    psa_key_id_t decryption_key_id;
     psa_key_attributes_t key_attr = psa_key_attributes_init();
     psa_status_t status;
     size_t output_length = 0;
@@ -589,13 +590,19 @@ fih_ret decrypt_image(uint32_t image_id, bl1_main_image_t *image)
         FIH_RET(FIH_FAILURE);
     }
 
+    status = cc3xx_get_opaque_key(RSE_KMU_SLOT_CM_IMAGE_ENCRYPTION_KEY,
+                                  &derivation_key_id);
+    if (status != PSA_SUCCESS) {
+        FIH_RET(fih_ret_encode_zero_equality(status));
+    }
+
     /* The image security counter is used as a KDF input */
-    FIH_CALL(bl1_derive_key, fih_rc, TFM_BL1_KEY_BL2_ENCRYPTION, label, sizeof(label),
-                        (uint8_t *)&image->protected_values.security_counter,
-                        sizeof(image->protected_values.security_counter),
-                        key_buf, sizeof(key_buf));
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        FIH_RET(fih_rc);
+    status = bl1_derive_key(derivation_key_id, label, sizeof(label),
+                            (uint8_t *)&image->protected_values.security_counter,
+                            sizeof(image->protected_values.security_counter),
+                            (uint8_t *)key_buf, sizeof(key_buf));
+    if (status != PSA_SUCCESS) {
+        FIH_RET(fih_ret_encode_zero_equality(status));
     }
 
     psa_set_key_type(&key_attr, PSA_KEY_TYPE_AES);
@@ -604,12 +611,12 @@ fih_ret decrypt_image(uint32_t image_id, bl1_main_image_t *image)
     psa_set_key_lifetime(&key_attr, PSA_KEY_LIFETIME_VOLATILE);
     psa_set_key_bits(&key_attr, key_size * 8);
 
-    status = psa_import_key(&key_attr, (uint8_t *)key_buf, key_size, &psa_key_id);
+    status = psa_import_key(&key_attr, (uint8_t *)key_buf, key_size, &decryption_key_id);
     if (status != PSA_SUCCESS) {
         FIH_RET(fih_ret_encode_zero_equality(status));
     }
 
-    status = psa_cipher_decrypt(psa_key_id,
+    status = psa_cipher_decrypt(decryption_key_id,
                                 PSA_ALG_CTR,
                                 (const uint8_t *)&image_to_decrypt->protected_values.ctr_iv,
                                 sizeof(image_to_decrypt->protected_values.ctr_iv) +
@@ -618,16 +625,16 @@ fih_ret decrypt_image(uint32_t image_id, bl1_main_image_t *image)
                                 sizeof(image->protected_values.encrypted_data),
                                 &output_length);
     if (status != PSA_SUCCESS) {
-        (void)psa_destroy_key(psa_key_id);
+        (void)psa_destroy_key(decryption_key_id);
         FIH_RET(fih_ret_encode_zero_equality(status));
     }
 
     if (output_length != sizeof(image->protected_values.encrypted_data)) {
-        (void)psa_destroy_key(psa_key_id);
+        (void)psa_destroy_key(decryption_key_id);
         FIH_RET(FIH_FAILURE);
     }
 
-    status = psa_destroy_key(psa_key_id);
+    status = psa_destroy_key(decryption_key_id);
     if (status != PSA_SUCCESS) {
         FIH_RET(fih_ret_encode_zero_equality(status));
     }

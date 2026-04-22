@@ -34,4 +34,4 @@ psa_cipher_abort
 psa_destroy_key
 psa_generate_random
 cc3xx_get_opaque_key
-bl1_psa_derive_key
+bl1_derive_key

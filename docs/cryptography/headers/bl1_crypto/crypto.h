@@ -9,6 +9,7 @@
 #define BL1_1_CRYPTO_H
 
 #include <stddef.h>
+#include <stdbool.h>
 #include <stdint.h>
 
 #define CTR_IV_LEN 16
@@ -185,8 +186,8 @@ fih_int bl1_aes_256_ctr_decrypt(enum tfm_bl1_key_id_t key_id,
 /* docs_anchor:bl1_aes_256_ctr_decrypt_decl_docs:end */
 /* docs_anchor:bl1_derive_key_decl_docs:start */
 /**
- * @brief Derives a key using a cryptographic method which depends on the underlying
- *        platform capabilities
+ * @brief Derives a key from a PSA key using a cryptographic method which depends on
+ *        the underlying platform capabilities
  *
  * @note  An example is the usage of AES-CMAC as PRF in a KDF in Counter mode as per
  *        NIST SP800-108r1-upd1
@@ -195,12 +196,11 @@ fih_int bl1_aes_256_ctr_decrypt(enum tfm_bl1_key_id_t key_id,
  *          writes \p output_length bytes to \p output_key. Implementations must
  *          support 32-byte and 48-byte outputs, should support 16-byte outputs,
  *          and should produce results identical to the corresponding offline
- *          derivation flow used by the platform. Hardware-backed BL1 key IDs
- *          must be sourced directly from the corresponding KMU slots. The
- *          implementation must provide either HKDF per RFC5869 or counter-mode
- *          KDF with AES-CMAC per NIST SP800-108r1-upd1.
+ *          derivation flow used by the platform. The implementation must provide
+ *          either HKDF per RFC5869 or counter-mode KDF with AES-CMAC per
+ *          NIST SP800-108r1-upd1.
  *
- * @param[in]  key_id         ID of the input key from which to derive material
+ * @param[in]  key            PSA key ID of the input key from which to derive material
  * @param[in]  label          Label to associated to the derivation. NULL terminated string
  * @param[in]  label_length   Size in bytes of the string comprising of the terminator
  * @param[in]  context        Context bytes to associate to the derivation
@@ -208,12 +208,12 @@ fih_int bl1_aes_256_ctr_decrypt(enum tfm_bl1_key_id_t key_id,
  * @param[out] output_key     Derived key material
  * @param[in]  output_length  Size in bytes of the key to be derived
  *
- * @return FIH_SUCCESS on success, non-zero on error
+ * @return psa_status_t PSA_SUCCESS on success, otherwise a PSA error code
  */
-fih_int bl1_derive_key(enum tfm_bl1_key_id_t key_id, const uint8_t *label,
-                       size_t label_length, const uint8_t *context,
-                       size_t context_length, uint32_t *output_key,
-                       size_t output_length);
+psa_status_t bl1_derive_key(psa_key_id_t key, const uint8_t *label,
+                            size_t label_length, const uint8_t *context,
+                            size_t context_length, uint8_t *output_key,
+                            size_t output_length);
 /* docs_anchor:bl1_derive_key_decl_docs:end */
 /* docs_anchor:bl1_ecc_derive_key_decl_docs:start */
 /**

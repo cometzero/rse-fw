@@ -218,9 +218,9 @@ enum tfm_plat_err_t setup_key_from_derivation(enum kmu_hardware_keyslot_t input_
         }
     }
 
-    status = bl1_psa_derive_key(psa_key_id, label, label_len,
-                                context_ptr, context_ptr_len,
-                                (uint8_t*)p_kmu_slot_buf, key_size);
+    status = bl1_derive_key(psa_key_id, label, label_len,
+                            context_ptr, context_ptr_len,
+                            (uint8_t *)p_kmu_slot_buf, key_size);
     if (status != PSA_SUCCESS) {
         return (enum tfm_plat_err_t)status;
     }
@@ -524,8 +524,8 @@ enum tfm_plat_err_t rse_derive_vhuk_seed(uint32_t *vhuk_seed, size_t vhuk_seed_b
         return (enum tfm_plat_err_t)status;
     }
 
-    status = bl1_psa_derive_key(psa_key_id, vhuk_seed_label, sizeof(vhuk_seed_label),
-                                NULL, 0, (uint8_t*)vhuk_seed, 32);
+    status = bl1_derive_key(psa_key_id, vhuk_seed_label, sizeof(vhuk_seed_label),
+                            NULL, 0, (uint8_t *)vhuk_seed, 32);
     if (status != PSA_SUCCESS) {
         return (enum tfm_plat_err_t)status;
     }

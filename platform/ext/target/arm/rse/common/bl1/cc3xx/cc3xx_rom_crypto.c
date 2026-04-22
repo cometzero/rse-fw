@@ -94,35 +94,10 @@ static cc3xx_ec_curve_id_t bl1_curve_to_cc3xx_curve(enum tfm_bl1_ecdsa_curve_t b
     };
 }
 
-fih_ret bl1_derive_key(enum tfm_bl1_key_id_t key_id, const uint8_t *label,
-                       size_t label_length, const uint8_t *context,
-                       size_t context_length, uint32_t *output_key,
-                       size_t output_length)
-{
-    enum kmu_hardware_keyslot_t kmu_key_slot;
-    uint32_t key_buf[32 / sizeof(uint32_t)];
-    uint8_t *input_key = (uint8_t *)key_buf;
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
-    cc3xx_err_t cc_err;
-
-    FIH_CALL(bl1_key_to_kmu_key, fih_rc, key_id, &kmu_key_slot, &input_key, sizeof(key_buf));
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        FIH_RET(fih_rc);
-    }
-
-    /* All the relevant secret keys for input are 256-bit */
-    cc_err = cc3xx_lowlevel_kdf_cmac(kmu_key_slot, (uint32_t *)input_key,
-                                     CC3XX_AES_KEYSIZE_256, label, label_length, context,
-                                     context_length, output_key, output_length);
-
-    fih_rc = fih_ret_encode_zero_equality(cc_err);
-    FIH_RET(fih_rc);
-}
-
-psa_status_t bl1_psa_derive_key(psa_key_id_t key, const uint8_t *label,
-                                size_t label_length, const uint8_t *context,
-                                size_t context_length, uint8_t *output_key,
-                                size_t output_length)
+psa_status_t bl1_derive_key(psa_key_id_t key, const uint8_t *label,
+                            size_t label_length, const uint8_t *context,
+                            size_t context_length, uint8_t *output_key,
+                            size_t output_length)
 {
     psa_key_derivation_operation_t operation = PSA_KEY_DERIVATION_OPERATION_INIT;
     psa_status_t status;

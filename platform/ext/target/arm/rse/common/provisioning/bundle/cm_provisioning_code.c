@@ -194,8 +194,8 @@ static enum tfm_plat_err_t provision_derived_key(enum kmu_hardware_keyslot_t inp
         }
     }
 
-    status = bl1_psa_derive_key(psa_key_id, label, label_len, context, context_len,
-                                (uint8_t *)key_buf, sizeof(key_buf));
+    status = bl1_derive_key(psa_key_id, label, label_len, context, context_len,
+                            (uint8_t *)key_buf, sizeof(key_buf));
     if (status != PSA_SUCCESS) {
         err = (enum tfm_plat_err_t)status;
         goto out_destroy;
