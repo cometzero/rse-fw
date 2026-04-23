@@ -177,7 +177,8 @@ enum tfm_plat_err_t rse_generate_soc_uid(void)
 
     status = psa_generate_random(soc_uid, sizeof(soc_uid));
     if (status != PSA_SUCCESS) {
-        return (enum tfm_plat_err_t)status;
+        FATAL_ERR(TFM_PLAT_ERR_SOC_UID_GENERATE_RANDOM_FAILED);
+        return TFM_PLAT_ERR_SOC_UID_GENERATE_RANDOM_FAILED;
     }
 
     lcm_err = lcm_otp_write(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_SOC_ID->unique_id),

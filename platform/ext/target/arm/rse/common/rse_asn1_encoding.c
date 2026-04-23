@@ -11,6 +11,7 @@
 
 #include "rse_asn1_encoding.h"
 #include "cc3xx_drv.h"
+#include "fatal_error.h"
 #include "psa/crypto.h"
 
 /* ASN1 definitions */
@@ -802,7 +803,8 @@ enum tfm_plat_err_t rse_asn1_iak_endorsement_cert_verify(struct rse_asn1_pk_s *s
                               (uint8_t *)&cert->tbs_certificate, sizeof(cert->tbs_certificate),
                               (uint8_t *)cert_hash, sizeof(cert_hash), &hash_size);
     if (status != PSA_SUCCESS) {
-        return (enum tfm_plat_err_t)status;
+        FATAL_ERR(TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_HASH_COMPUTE_FAILED);
+        return TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_HASH_COMPUTE_FAILED;
     }
 
     get_signature_ptrs(cert->signature.signature, &r_part_ptr, &s_part_ptr);

@@ -210,7 +210,8 @@ enum tfm_plat_err_t setup_key_from_derivation(enum kmu_hardware_keyslot_t input_
         psa_set_key_lifetime(&key_attr, PSA_KEY_LIFETIME_VOLATILE);
         status = psa_import_key(&key_attr, (uint8_t*)key_buf, key_size, &psa_key_id);
         if (status != PSA_SUCCESS) {
-            return (enum tfm_plat_err_t)status;
+            FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_DERIVE_KEY_IMPORT_KEY_FAILED);
+            return TFM_PLAT_ERR_BL1_MAIN_DERIVE_KEY_IMPORT_KEY_FAILED;
         }
     } else {
         status = cc3xx_get_opaque_key(input_key_id, &psa_key_id);
@@ -229,7 +230,8 @@ enum tfm_plat_err_t setup_key_from_derivation(enum kmu_hardware_keyslot_t input_
     if (key_buf != 0) {
         status = psa_destroy_key(psa_key_id);
         if (status != PSA_SUCCESS) {
-            return (enum tfm_plat_err_t)status;
+            FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_DERIVE_KEY_DESTROY_KEY_FAILED);
+            return TFM_PLAT_ERR_BL1_MAIN_DERIVE_KEY_DESTROY_KEY_FAILED;
         }
     }
 
@@ -313,7 +315,8 @@ enum tfm_plat_err_t setup_key_from_rng(enum rse_kmu_slot_id_t slot,
 
     status = psa_generate_random((uint8_t *)p_kmu_slot_buf, key_size);
     if (status != PSA_SUCCESS) {
-        return (enum tfm_plat_err_t)status;
+        FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_SETUP_KEY_FROM_RNG_GENERATE_RANDOM_FAILED);
+        return TFM_PLAT_ERR_BL1_MAIN_SETUP_KEY_FROM_RNG_GENERATE_RANDOM_FAILED;
     }
 
     /* Due to limitations in CryptoCell, any key that needs to be used for

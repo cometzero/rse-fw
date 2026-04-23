@@ -19,6 +19,7 @@
 #include "tfm_log.h"
 #include "tfm_plat_defs.h"
 #include "tfm_plat_otp.h"
+#include "fatal_error.h"
 #include "psa/crypto.h"
 #include "rse_soc_uid.h"
 
@@ -180,7 +181,8 @@ enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
                               sizeof(cod_fields->dma_ics_hash), &hash_size);
 
     if (status != PSA_SUCCESS) {
-        return (enum tfm_plat_err_t)status;
+        FATAL_ERR(TFM_PLAT_ERR_COD_DMA_ICS_HASH_COMPUTE_FAILED);
+        return TFM_PLAT_ERR_COD_DMA_ICS_HASH_COMPUTE_FAILED;
     }
 
     assert(hash_size == 48);
@@ -230,7 +232,8 @@ rse_generate_chip_output_data(struct rse_chip_output_data_fields_t *cod_fields,
                              cod_cmac, cod_cmac_size, &mac_length);
 
     if (status != PSA_SUCCESS) {
-        return (enum tfm_plat_err_t)status;
+        FATAL_ERR(TFM_PLAT_ERR_COD_MAC_COMPUTE_FAILED);
+        return TFM_PLAT_ERR_COD_MAC_COMPUTE_FAILED;
     }
 
     assert(mac_length == 16);

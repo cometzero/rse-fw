@@ -39,7 +39,8 @@ enum tfm_plat_err_t rse_get_boot_state(uint8_t *state, size_t state_buf_len,
 
     status = psa_hash_setup(&hash_op, PSA_ALG_SHA_256);
     if (status != PSA_SUCCESS) {
-        return (enum tfm_plat_err_t)status;
+        FATAL_ERR(TFM_PLAT_ERR_BOOT_STATE_HASH_SETUP_FAILED);
+        return TFM_PLAT_ERR_BOOT_STATE_HASH_SETUP_FAILED;
     }
 
     if (mask & RSE_BOOT_STATE_INCLUDE_TP_MODE) {
@@ -50,7 +51,8 @@ enum tfm_plat_err_t rse_get_boot_state(uint8_t *state, size_t state_buf_len,
 
         status = psa_hash_update(&hash_op, (uint8_t *)&tp_mode, sizeof(tp_mode));
         if (status != PSA_SUCCESS) {
-            return (enum tfm_plat_err_t)status;
+            FATAL_ERR(TFM_PLAT_ERR_BOOT_STATE_HASH_UPDATE_TP_MODE_FAILED);
+            return TFM_PLAT_ERR_BOOT_STATE_HASH_UPDATE_TP_MODE_FAILED;
         }
     }
 
@@ -62,7 +64,8 @@ enum tfm_plat_err_t rse_get_boot_state(uint8_t *state, size_t state_buf_len,
 
         status = psa_hash_update(&hash_op, (uint8_t *)&lcs, sizeof(lcs));
         if (status != PSA_SUCCESS) {
-            return (enum tfm_plat_err_t)status;
+            FATAL_ERR(TFM_PLAT_ERR_BOOT_STATE_HASH_UPDATE_LCS_FAILED);
+            return TFM_PLAT_ERR_BOOT_STATE_HASH_UPDATE_LCS_FAILED;
         }
     }
 
@@ -76,7 +79,8 @@ enum tfm_plat_err_t rse_get_boot_state(uint8_t *state, size_t state_buf_len,
 
         status = psa_hash_update(&hash_op, (uint8_t *)&reprovisioning_bits, sizeof(reprovisioning_bits));
         if (status != PSA_SUCCESS) {
-            return (enum tfm_plat_err_t)status;
+            FATAL_ERR(TFM_PLAT_ERR_BOOT_STATE_HASH_UPDATE_REPROVISIONING_BITS_FAILED);
+            return TFM_PLAT_ERR_BOOT_STATE_HASH_UPDATE_REPROVISIONING_BITS_FAILED;
         }
     }
 
@@ -85,7 +89,8 @@ enum tfm_plat_err_t rse_get_boot_state(uint8_t *state, size_t state_buf_len,
                                  RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash,
                                  sizeof(RSE_PERSISTENT_DATA->bl1_data.bl1_main_hash));
         if (status != PSA_SUCCESS) {
-            return (enum tfm_plat_err_t)status;
+            FATAL_ERR(TFM_PLAT_ERR_BOOT_STATE_HASH_UPDATE_BL1_MAIN_HASH_FAILED);
+            return TFM_PLAT_ERR_BOOT_STATE_HASH_UPDATE_BL1_MAIN_HASH_FAILED;
         }
     }
 
@@ -101,14 +106,16 @@ enum tfm_plat_err_t rse_get_boot_state(uint8_t *state, size_t state_buf_len,
         status = psa_hash_update(&hash_op, (uint8_t *)dcu_state,
                                  LCM_DCU_WIDTH_IN_BYTES);
         if (status != PSA_SUCCESS) {
-            return (enum tfm_plat_err_t)status;
+            FATAL_ERR(TFM_PLAT_ERR_BOOT_STATE_HASH_UPDATE_DCU_STATE_FAILED);
+            return TFM_PLAT_ERR_BOOT_STATE_HASH_UPDATE_DCU_STATE_FAILED;
         }
     }
 #endif /* PLATFORM_PSA_ADAC_SECURE_DEBUG */
 
     status = psa_hash_finish(&hash_op, state, SHA256_OUTPUT_SIZE, state_size);
     if (status != PSA_SUCCESS) {
-        return (enum tfm_plat_err_t)status;
+        FATAL_ERR(TFM_PLAT_ERR_BOOT_STATE_HASH_FINISH_FAILED);
+        return TFM_PLAT_ERR_BOOT_STATE_HASH_FINISH_FAILED;
     }
 
     return TFM_PLAT_ERR_SUCCESS;
