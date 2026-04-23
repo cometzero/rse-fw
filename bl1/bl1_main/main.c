@@ -205,7 +205,8 @@ static int32_t bl1_main_crypto_init(void)
 
     status = psa_generate_random(prbg_seed, sizeof(prbg_seed));
     if (status != PSA_SUCCESS) {
-        return status;
+        FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_PRBG_SEED_GENERATE_FAILED);
+        return TFM_PLAT_ERR_BL1_MAIN_PRBG_SEED_GENERATE_FAILED;
     }
 
     kmu_err = kmu_init(&KMU_DEV_S, prbg_seed);
@@ -293,8 +294,9 @@ static fih_ret submit_boot_measurement(const bl1_main_image_t *image)
                                measurement_hash, sizeof(measurement_hash),
                                &measurement_hash_size);
     if (status != PSA_SUCCESS) {
+        FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_SUBMIT_MEASUREMENT_HASH_COMPUTE_FAILED);
         ERROR("Boot measurement failed\n");
-        FIH_RET(fih_ret_encode_zero_equality(status));
+        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_SUBMIT_MEASUREMENT_HASH_COMPUTE_FAILED));
     }
 
     bl2_metadata.sw_version = image_version;
@@ -386,8 +388,9 @@ static fih_ret validate_image_signature(bl1_main_image_t *img,
                                sig->rotpk, sig->rotpk_len,
                                rotpk_hash, sizeof(rotpk_hash), &rotpk_hash_size);
     if (status != PSA_SUCCESS) {
+        FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_VALIDATE_IMAGE_EMBED_ROTPK_HASH_COMPUTE_FAILED);
         ERROR("Hash function failure\n");
-        FIH_RET(fih_ret_encode_zero_equality(status));
+        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_VALIDATE_IMAGE_EMBED_ROTPK_HASH_COMPUTE_FAILED));
     }
 
     if (memcmp(rotpk, rotpk_hash, rotpk_size) != 0) {
@@ -493,8 +496,9 @@ static fih_ret is_image_signature_valid(bl1_main_image_t *img)
                                hash, sizeof(hash),
                                &hash_size);
     if (status != PSA_SUCCESS) {
+        FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_IS_IMAGE_VALID_HASH_COMPUTE_FAILED);
         ERROR("Boot measurement failed\n");
-        FIH_RET(fih_ret_encode_zero_equality(status));
+        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_IS_IMAGE_VALID_HASH_COMPUTE_FAILED));
     }
 
     for (idx = 0; idx < TFM_BL1_MAIN_SIGNER_AMOUNT; idx++) {
@@ -788,7 +792,8 @@ fih_ret decrypt_image(uint32_t image_id, bl1_main_image_t *image)
 
     status = psa_import_key(&key_attr, (uint8_t *)key_buf, key_size, &decryption_key_id);
     if (status != PSA_SUCCESS) {
-        FIH_RET(fih_ret_encode_zero_equality(status));
+        FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_IMPORT_KEY_FAILED);
+        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_IMPORT_KEY_FAILED));
     }
 
     status = psa_cipher_decrypt(decryption_key_id,
@@ -801,7 +806,11 @@ fih_ret decrypt_image(uint32_t image_id, bl1_main_image_t *image)
                                 &output_length);
     if (status != PSA_SUCCESS) {
         (void)psa_destroy_key(decryption_key_id);
-        FIH_RET(fih_ret_encode_zero_equality(status));
+        /* Image decryption failure is non-fatal: BL1 will enter recovery mode.
+         * See the FIH_CALL(bl1_main_validate_image, ...) call.
+         */
+        NONFATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_CIPHER_DECRYPT_FAILED);
+        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_CIPHER_DECRYPT_FAILED));
     }
 
     if (output_length != sizeof(image->protected_values.encrypted_data)) {
@@ -811,7 +820,8 @@ fih_ret decrypt_image(uint32_t image_id, bl1_main_image_t *image)
 
     status = psa_destroy_key(decryption_key_id);
     if (status != PSA_SUCCESS) {
-        FIH_RET(fih_ret_encode_zero_equality(status));
+        FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_DESTROY_KEY_FAILED);
+        FIH_RET(fih_ret_encode_zero_equality(TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_DESTROY_KEY_FAILED));
     }
 
     if (image->protected_values.encrypted_data.decrypt_magic

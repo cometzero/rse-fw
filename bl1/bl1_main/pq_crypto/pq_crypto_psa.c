@@ -7,8 +7,10 @@
 
 #include "pq_crypto.h"
 #include "bl1_crypto.h"
+#include "fatal_error.h"
 #include "mbedtls/lms.h"
 #include "otp.h"
+#include "platform_error_codes.h"
 #include "psa/crypto.h"
 
 fih_ret pq_crypto_verify(const uint8_t *key, size_t key_size,
@@ -61,7 +63,8 @@ int pq_crypto_get_pub_key_hash(enum tfm_bl1_key_id_t key,
                               key_buf, sizeof(key_buf),
                               hash, sizeof(hash), hash_length);
     if (status != PSA_SUCCESS) {
-        return (int)status;
+        FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_PQ_PUB_KEY_HASH_COMPUTE_FAILED);
+        return TFM_PLAT_ERR_BL1_MAIN_PQ_PUB_KEY_HASH_COMPUTE_FAILED;
     }
 
     return 0;
