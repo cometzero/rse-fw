@@ -172,7 +172,8 @@ static enum atu_error_t las_window_id_from_log_addr(const struct atu_las_ctx_t *
     }
 
     if ((log_addr < las->mem_start) || (log_addr >= (las->mem_start + las->mem_size))) {
-        return ATU_ERR_INVALID_LOGICAL_ADDRESS;
+        FATAL_ERR(ATU_ERR_LAS_WINDOW_LOG_ADDR_OUT_OF_RANGE);
+        return ATU_ERR_LAS_WINDOW_LOG_ADDR_OUT_OF_RANGE;
     }
 
     for (uint8_t b = 0; b < las->bank_cnt_max; b++) {
@@ -656,7 +657,8 @@ static enum atu_error_t get_dyn_cfg_slot_idx(struct atu_dev_t *dev,
         }
     }
 
-    return ATU_ERR_INVALID_LOGICAL_ADDRESS;
+    /* No slot matched; report that via the ATU_INVALID_U8 sentinel in *slot_idx. */
+    return ATU_ERR_NONE;
 }
 
 static enum atu_error_t atu_map_addr(struct atu_lib_t *atu,
@@ -1114,7 +1116,7 @@ enum atu_error_t atu_rse_free_addr(struct atu_lib_t *atu, uint32_t log_addr)
     p_atu = (struct _atu_reg_map_t *)dev->cfg->base;
 
     err = get_dyn_cfg_slot_idx(dev, log_addr, &atu_slot_idx);
-    if (err == ATU_ERR_INVALID_LOGICAL_ADDRESS) {
+    if ((err == ATU_ERR_NONE) && (atu_slot_idx == ATU_INVALID_U8)) {
         // This region isn't mapped
         return ATU_ERR_NONE;
     } else if (err != ATU_ERR_NONE) {
@@ -1141,7 +1143,8 @@ enum atu_error_t atu_rse_free_addr(struct atu_lib_t *atu, uint32_t log_addr)
 
     las_type = get_las_type_from_log_addr(dev, log_addr);
     if (las_type >= ATU_LOG_ADDR_TYPE_MAX) {
-        return ATU_ERR_INVALID_LOGICAL_ADDRESS;
+        FATAL_ERR(ATU_ERR_FREE_ADDR_LOG_ADDR_OUTSIDE_LAS);
+        return ATU_ERR_FREE_ADDR_LOG_ADDR_OUTSIDE_LAS;
     }
 
     las = &atu->las[las_type];

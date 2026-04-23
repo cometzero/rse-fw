@@ -39,7 +39,7 @@ static void test_natdrv_atu_setter_getter_test(struct test_result_t *ret)
 
     /* Test setter and getter of end logical address */
     err = atu_rse_set_end_logical_address(&ATU_DEV_S, MIN_TEST_REGION, exp_log_addr - 1);
-    TEST_ASSERT(err == ATU_ERR_INVALID_LOGICAL_ADDRESS, "End is not smaller than start");
+    TEST_ASSERT(err == ATU_ERR_SET_END_LOGICAL_ADDRESS_BEFORE_START, "End is not smaller than start");
 
     err = atu_rse_set_end_logical_address(&ATU_DEV_S, MIN_TEST_REGION, exp_log_addr);
     TEST_ASSERT(err == ATU_ERR_NONE, "Expected success");

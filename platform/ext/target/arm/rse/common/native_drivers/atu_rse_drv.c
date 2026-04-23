@@ -95,7 +95,8 @@ enum atu_error_t atu_rse_set_end_logical_address(struct atu_dev_t *dev, uint8_t 
 
     /* The end page should be greater than or equal to the start page */
     if ((address >> ps) < p_atu->aturssla[region]) {
-        return ATU_ERR_INVALID_LOGICAL_ADDRESS;
+        FATAL_ERR(ATU_ERR_SET_END_LOGICAL_ADDRESS_BEFORE_START);
+        return ATU_ERR_SET_END_LOGICAL_ADDRESS_BEFORE_START;
     }
 
     p_atu->atursela[region] = ((address - 1) >> ps);
