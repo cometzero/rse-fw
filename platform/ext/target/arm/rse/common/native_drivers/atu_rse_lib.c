@@ -563,7 +563,8 @@ static enum atu_error_t check_if_region_usable(struct atu_dev_t *dev,
 
             if (!addr_req->dynamically_allocate_logical_address) {
                 if (region_add_value != (addr_req->phys_addr - addr_req->log_addr)) {
-                    return ATU_ERR_INVALID_REGION;
+                    FATAL_ERR(ATU_ERR_MAPPING_REGION_OFFSET_MISMATCH);
+                    return ATU_ERR_MAPPING_REGION_OFFSET_MISMATCH;
                 }
             }
 
@@ -730,6 +731,7 @@ static enum atu_error_t atu_map_addr(struct atu_lib_t *atu,
     case ATU_MAPPING_TOO_SMALL:
     case ATU_MAPPING_INVALID:
     case ATU_ERR_INVALID_REGION:
+    case ATU_ERR_MAPPING_REGION_OFFSET_MISMATCH:
         return err;
 
     case ATU_MAPPING_NOT_AVAIL:

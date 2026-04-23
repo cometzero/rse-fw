@@ -572,7 +572,8 @@ static void test_natdrv_atu_dyn_use_existing_region_different_phys(struct test_r
     err = atu_rse_map_addr_to_log_addr(&ATU_LIB_S, ATU_DUMMY_SLOT_PHY_ADDR,
                                        ATU_DUMMY_SLOT_LOG_ADDR + ATU_DUMMY_SLOT_SIZE,
                                        3 * ATU_DUMMY_SLOT_SIZE, ATU_SEC_OUT_ATTR);
-    TEST_ASSERT(err == ATU_ERR_INVALID_REGION, "Same region with different add value is erronous");
+    TEST_ASSERT(err == ATU_ERR_MAPPING_REGION_OFFSET_MISMATCH,
+                "Same region with different add value is erronous");
 
     /*
      * The requests start inside of an existing logical region that should be reused, but the
@@ -587,7 +588,8 @@ static void test_natdrv_atu_dyn_use_existing_region_different_phys(struct test_r
     err = atu_rse_map_addr_to_log_addr(&ATU_LIB_S, ATU_DUMMY_SLOT_PHY_ADDR,
                                        ATU_DUMMY_SLOT_LOG_ADDR + 3 * ATU_DUMMY_SLOT_SIZE,
                                        3 * ATU_DUMMY_SLOT_SIZE, ATU_SEC_OUT_ATTR);
-    TEST_ASSERT(err == ATU_ERR_INVALID_REGION, "Can not access physical region from multiple logical ones");
+    TEST_ASSERT(err == ATU_ERR_MAPPING_REGION_OFFSET_MISMATCH,
+                "Can not access physical region from multiple logical ones");
 
     set_default_region_state();
 

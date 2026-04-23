@@ -191,6 +191,7 @@ uint8_t atu_rse_get_supported_region_count(struct atu_dev_t *dev)
 enum atu_error_t atu_rse_check_supported_region(struct atu_dev_t *dev, uint8_t region)
 {
     if (region >= atu_rse_get_supported_region_count(dev)) {
+        FATAL_ERR(ATU_ERR_INVALID_REGION);
         return ATU_ERR_INVALID_REGION;
     }
 
