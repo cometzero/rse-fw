@@ -11,6 +11,7 @@
 #include "flash_map/flash_map.h"
 #include "sysflash/sysflash.h"
 #include "mcuboot_config/mcuboot_config.h"
+#include "tfm_utils.h"
 
 #ifdef TFM_MEASURED_BOOT_API
 #include "boot_hal.h"
@@ -246,7 +247,10 @@ int boot_save_shared_data(const struct image_header *hdr,
     /* Determine the index of the measurement slot. */
     slot_id = BOOT_MEASUREMENT_SLOT_RT_0 + mcuboot_image_id;
 
-    if (slot_id > sizeof(boot_measurement_sw_type)/sizeof(boot_measurement_sw_type[0])) {
+    _Static_assert(ARRAY_SIZE(boot_measurement_sw_type) >= BOOT_MEASUREMENT_SLOT_RT_0 + MCUBOOT_IMAGE_NUMBER,
+            "boot_measurement_sw_type not configured correctly");
+
+    if (slot_id > ARRAY_SIZE(boot_measurement_sw_type)) {
         return 1;
     }
 
