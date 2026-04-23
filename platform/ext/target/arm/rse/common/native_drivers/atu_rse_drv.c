@@ -236,7 +236,44 @@ enum atu_error_t atu_rse_initialize_region(struct atu_dev_t *dev, uint8_t region
     }
 
     atu_rse_set_physical_region_offset(dev, region, physical_region_offset);
+    err = atu_rse_set_region_general_purpose_value(dev, region, 1U);
+    if (err != ATU_ERR_NONE) {
+        return err;
+    }
     enable_atu_region(dev, region);
+
+    return ATU_ERR_NONE;
+}
+
+enum atu_error_t atu_rse_set_region_general_purpose_value(struct atu_dev_t *dev,
+                                                          uint8_t region,
+                                                          uint32_t value)
+{
+    enum atu_error_t err;
+    struct _atu_reg_map_t *p_atu;
+    uint32_t region_enabled;
+
+    if (dev == NULL) {
+        return ATU_ERR_INIT_REGION_INVALID_ARG;
+    }
+
+    p_atu = (struct _atu_reg_map_t *)dev->cfg->base;
+
+    err = atu_rse_check_supported_region(dev, region);
+    if (err != ATU_ERR_NONE) {
+        return err;
+    }
+
+    region_enabled = p_atu->atuc & (1u << region);
+    if (region_enabled != 0U) {
+        disable_atu_region(dev, region);
+    }
+
+    p_atu->aturgpv[region] = value;
+
+    if (region_enabled != 0U) {
+        enable_atu_region(dev, region);
+    }
 
     return ATU_ERR_NONE;
 }
@@ -255,6 +292,10 @@ enum atu_error_t atu_rse_uninitialize_region(struct atu_dev_t *dev, uint8_t regi
     }
 
     disable_atu_region(dev, region);
+    err = atu_rse_set_region_general_purpose_value(dev, region, 0U);
+    if (err != ATU_ERR_NONE) {
+        return err;
+    }
 
     return ATU_ERR_NONE;
 }

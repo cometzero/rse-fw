@@ -386,6 +386,19 @@ enum atu_error_t atu_rse_initialize_region(struct atu_dev_t *dev, uint8_t region
                                            uint32_t size);
 
 /*
+ * \brief Updates the ATU region general purpose value.
+ *
+ * \param[in] dev                ATU device struct \ref atu_dev_t
+ * \param[in] region             ATU region number
+ * \param[in] value              General purpose value to program
+ *
+ * \return Returns error code as specified in \ref atu_error_t
+ */
+enum atu_error_t atu_rse_set_region_general_purpose_value(struct atu_dev_t *dev,
+                                                          uint8_t region,
+                                                          uint32_t value);
+
+/*
 * \brief Uninitializes an ATU region.
 *
 * \param[in] dev                ATU device struct \ref atu_dev_t

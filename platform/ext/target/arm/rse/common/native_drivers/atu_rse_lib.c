@@ -672,7 +672,7 @@ static enum atu_error_t atu_map_addr(struct atu_lib_t *atu,
     bool manual = false;
     enum atu_error_t err = ATU_ERR_UNKNOWN;
     struct atu_dev_t *dev;
-    struct _atu_reg_map_t *p_atu;
+    const struct _atu_reg_map_t *p_atu;
     enum atu_log_type_t las_type;
     struct atu_las_ctx_t *las;
 
@@ -717,7 +717,11 @@ static enum atu_error_t atu_map_addr(struct atu_lib_t *atu,
                 return ATU_MAPPING_NOT_AVAIL;
             }
         }
-        p_atu->aturgpv[addr_req->region_idx]++;
+        err = atu_rse_set_region_general_purpose_value(dev, addr_req->region_idx,
+                                                       p_atu->aturgpv[addr_req->region_idx] + 1U);
+        if (err != ATU_ERR_NONE) {
+            return err;
+        }
         return ATU_ERR_NONE;
 
     case ATU_MAPPING_TOO_SMALL:
@@ -819,8 +823,6 @@ static enum atu_error_t atu_map_addr(struct atu_lib_t *atu,
     if (start_win_id != ATU_INVALID_U8 && end_win_id != ATU_INVALID_U8) {
         las_window_refcnt_inc(las, start_win_id, end_win_id, manual);
     }
-
-    p_atu->aturgpv[addr_req->region_idx] = 1U;
 
     return ATU_ERR_NONE;
 }
@@ -1080,7 +1082,7 @@ enum atu_error_t atu_rse_free_addr(struct atu_lib_t *atu, uint32_t log_addr)
     enum atu_error_t err;
     uint8_t atu_slot_idx = ATU_INVALID_U8;
     struct atu_dev_t *dev;
-    struct _atu_reg_map_t *p_atu;
+    const struct _atu_reg_map_t *p_atu;
     enum atu_log_type_t las_type;
     struct atu_las_ctx_t *las;
     uint8_t start_id;
@@ -1106,10 +1108,17 @@ enum atu_error_t atu_rse_free_addr(struct atu_lib_t *atu, uint32_t log_addr)
     case 0:
         return ATU_ERR_SLOT_NOT_AVAIL;
     case 1:
-        p_atu->aturgpv[atu_slot_idx] = 0;
+        err = atu_rse_set_region_general_purpose_value(dev, atu_slot_idx, 0U);
+        if (err != ATU_ERR_NONE) {
+            return err;
+        }
         break;
     default:
-        p_atu->aturgpv[atu_slot_idx]--;
+        err = atu_rse_set_region_general_purpose_value(dev, atu_slot_idx,
+                                                       p_atu->aturgpv[atu_slot_idx] - 1U);
+        if (err != ATU_ERR_NONE) {
+            return err;
+        }
         return ATU_ERR_NONE;
     }
 
