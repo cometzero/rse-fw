@@ -15,6 +15,7 @@
 #include "rse_provisioning_tci_key.h"
 #include "bl1_crypto.h"
 #include "cc3xx_drv.h"
+#include "fatal_error.h"
 #include "rse_rotpk_policy.h"
 #include "rse_rotpk_mapping.h"
 #include "rse_asn1_encoding.h"
@@ -168,7 +169,8 @@ calc_key_hash_from_header(const struct rse_provisioning_authentication_header_t 
                           key_hash, RSE_ROTPK_MAX_SIZE, &len);
 #endif
     if (status != PSA_SUCCESS) {
-        return (enum tfm_plat_err_t)status;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_ROTPK_HASH_COMPUTE_FAILED);
+        return TFM_PLAT_ERR_PROVISIONING_ROTPK_HASH_COMPUTE_FAILED;
     }
 
     return TFM_PLAT_ERR_SUCCESS;

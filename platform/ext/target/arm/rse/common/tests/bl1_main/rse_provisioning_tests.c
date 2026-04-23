@@ -818,9 +818,9 @@ void rse_bl1_provisioning_test_0003(struct test_result_t *ret)
                  setup_invalid_aes_key, NULL);
 
         status = fih_ret_decode_zero_equality(fih_rc);
-        TEST_ASSERT(((status == PSA_ERROR_NOT_PERMITTED) ||
-                     (status == PSA_ERROR_INVALID_ARGUMENT) ||
-                     (status == PSA_ERROR_INVALID_SIGNATURE)),
+        TEST_ASSERT(((status == PSA_ERROR_INVALID_ARGUMENT) ||
+                     (status == TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_AEAD_UPDATE_HEADER_AD_FAILED) ||
+                     (status == TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_AEAD_VERIFY_FAILED)),
                     "Key loading succeeded when it should have failed\r\n");
 
         TEST_TEARDOWN(test_teardown(invalid_kmu_keys[idx], NULL));
