@@ -8,7 +8,7 @@
 
 set -eo pipefail
 
-SCRIPT_DIR=$(dirname $(realpath "${BASH_SOURCE[0]}"))
+SCRIPT_DIR=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
 SOURCE_DIR=$(realpath ${SOURCE_DIR:-"$SCRIPT_DIR/../.."})
 source ${SOURCE_DIR}/tools/util.sh
 
@@ -53,7 +53,7 @@ then
         cppcheck
         --error-exitcode=1
         --enable=all
-        --library=${SCRIPT_DIR}/arm-cortex-m.cfg
+        --library=${SCRIPT_DIR}/../static_checks/arm-cortex-m.cfg
         --inline-suppr
         --project=${FILTERED_COMMANDS_FILE}
         --quiet
