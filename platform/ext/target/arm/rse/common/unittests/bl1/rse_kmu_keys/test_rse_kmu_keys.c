@@ -462,3 +462,67 @@ void test_rse_setup_cc3xx_pka_sram_encryption_key_setup_from_rng_fails(void)
     /* Assert */
     TEST_ASSERT_EQUAL(plat_err, KMU_ERROR_INVALID_SLOT);
 }
+
+void test_rse_setup_cm_image_encryption_keys_use_zero_key_ok(void)
+{
+    enum tfm_plat_err_t plat_err;
+    uint32_t slot_buf[8];
+    volatile uint32_t *key_slot = slot_buf;
+    size_t slot_size = sizeof(slot_buf);
+
+    kmu_get_key_buffer_ptr_ExpectAndReturn(&KMU_DEV_S, RSE_KMU_SLOT_CM_IMAGE_ENCRYPTION_KEY,
+                                           NULL, NULL, KMU_ERROR_NONE);
+    kmu_get_key_buffer_ptr_IgnoreArg_key_slot();
+    kmu_get_key_buffer_ptr_IgnoreArg_slot_size();
+    kmu_get_key_buffer_ptr_ReturnThruPtr_key_slot(&key_slot);
+    kmu_get_key_buffer_ptr_ReturnThruPtr_slot_size(&slot_size);
+    kmu_get_key_buffer_ptr_ExpectAndReturn(&KMU_DEV_S, RSE_KMU_SLOT_SECURE_SIC_ENCRYPTION_KEY,
+                                           NULL, NULL, KMU_ERROR_NONE);
+    kmu_get_key_buffer_ptr_IgnoreArg_key_slot();
+    kmu_get_key_buffer_ptr_IgnoreArg_slot_size();
+    kmu_get_key_buffer_ptr_ReturnThruPtr_key_slot(&key_slot);
+    kmu_get_key_buffer_ptr_ReturnThruPtr_slot_size(&slot_size);
+    dpa_hardened_word_copy_Ignore();
+    kmu_set_key_export_config_IgnoreAndReturn(KMU_ERROR_NONE);
+    kmu_set_key_export_config_locked_IgnoreAndReturn(KMU_ERROR_NONE);
+    kmu_set_key_locked_ExpectAndReturn(&KMU_DEV_S, RSE_KMU_SLOT_CM_IMAGE_ENCRYPTION_KEY,
+                                       KMU_ERROR_NONE);
+    kmu_set_key_locked_ExpectAndReturn(&KMU_DEV_S, RSE_KMU_SLOT_SECURE_SIC_ENCRYPTION_KEY,
+                                       KMU_ERROR_NONE);
+
+    plat_err = rse_setup_cm_image_encryption_keys(true);
+
+    TEST_ASSERT_EQUAL(TFM_PLAT_ERR_SUCCESS, plat_err);
+}
+
+void test_rse_setup_dm_image_encryption_keys_use_zero_key_ok(void)
+{
+    enum tfm_plat_err_t plat_err;
+    uint32_t slot_buf[8];
+    volatile uint32_t *key_slot = slot_buf;
+    size_t slot_size = sizeof(slot_buf);
+
+    kmu_get_key_buffer_ptr_ExpectAndReturn(&KMU_DEV_S, RSE_KMU_SLOT_DM_IMAGE_ENCRYPTION_KEY,
+                                           NULL, NULL, KMU_ERROR_NONE);
+    kmu_get_key_buffer_ptr_IgnoreArg_key_slot();
+    kmu_get_key_buffer_ptr_IgnoreArg_slot_size();
+    kmu_get_key_buffer_ptr_ReturnThruPtr_key_slot(&key_slot);
+    kmu_get_key_buffer_ptr_ReturnThruPtr_slot_size(&slot_size);
+    kmu_get_key_buffer_ptr_ExpectAndReturn(&KMU_DEV_S, RSE_KMU_SLOT_NON_SECURE_SIC_ENCRYPTION_KEY,
+                                           NULL, NULL, KMU_ERROR_NONE);
+    kmu_get_key_buffer_ptr_IgnoreArg_key_slot();
+    kmu_get_key_buffer_ptr_IgnoreArg_slot_size();
+    kmu_get_key_buffer_ptr_ReturnThruPtr_key_slot(&key_slot);
+    kmu_get_key_buffer_ptr_ReturnThruPtr_slot_size(&slot_size);
+    dpa_hardened_word_copy_Ignore();
+    kmu_set_key_export_config_IgnoreAndReturn(KMU_ERROR_NONE);
+    kmu_set_key_export_config_locked_IgnoreAndReturn(KMU_ERROR_NONE);
+    kmu_set_key_locked_ExpectAndReturn(&KMU_DEV_S, RSE_KMU_SLOT_DM_IMAGE_ENCRYPTION_KEY,
+                                       KMU_ERROR_NONE);
+    kmu_set_key_locked_ExpectAndReturn(&KMU_DEV_S, RSE_KMU_SLOT_NON_SECURE_SIC_ENCRYPTION_KEY,
+                                       KMU_ERROR_NONE);
+
+    plat_err = rse_setup_dm_image_encryption_keys(true);
+
+    TEST_ASSERT_EQUAL(TFM_PLAT_ERR_SUCCESS, plat_err);
+}

@@ -206,6 +206,7 @@ enum tfm_plat_err_t setup_key_from_derivation(enum kmu_hardware_keyslot_t input_
         psa_set_key_type(&key_attr, PSA_KEY_TYPE_AES);
         psa_set_key_bits(&key_attr, key_size * 8);
         psa_set_key_usage_flags(&key_attr, PSA_KEY_USAGE_DERIVE);
+        psa_set_key_algorithm(&key_attr, PSA_ALG_SP800_108_COUNTER_CMAC);
         psa_set_key_lifetime(&key_attr, PSA_KEY_LIFETIME_VOLATILE);
         status = psa_import_key(&key_attr, (uint8_t*)key_buf, key_size, &psa_key_id);
         if (status != PSA_SUCCESS) {
@@ -333,12 +334,58 @@ enum tfm_plat_err_t setup_key_from_rng(enum rse_kmu_slot_id_t slot,
 /* An all-zero, 256-bit key */
 static const uint32_t zero_key[8] = {0};
 
+static enum tfm_plat_err_t setup_key_from_buf(enum rse_kmu_slot_id_t slot,
+                                              volatile const uint32_t *key_buf,
+                                              size_t key_buf_size,
+                                              const struct kmu_key_export_config_t *export_config,
+                                              const struct kmu_key_export_config_t *aead_export_config,
+                                              bool setup_aes_aead_key)
+{
+    enum tfm_plat_err_t plat_err;
+    enum kmu_error_t kmu_err;
+    volatile uint32_t *p_kmu_slot_buf;
+    const size_t key_size = key_size_from_export_config(export_config);
+    size_t kmu_slot_size;
+
+    if (key_buf_size < key_size) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
+    kmu_err = kmu_get_key_buffer_ptr(&KMU_DEV_S, slot, &p_kmu_slot_buf, &kmu_slot_size);
+    if (kmu_err != KMU_ERROR_NONE) {
+        return (enum tfm_plat_err_t)kmu_err;
+    }
+
+    if (key_size > kmu_slot_size) {
+        return TFM_PLAT_ERR_KEY_DERIVATION_OTP_SLOT_TOO_SMALL;
+    }
+
+    dpa_hardened_word_copy(p_kmu_slot_buf, key_buf, key_size / sizeof(uint32_t));
+
+    /* Due to limitations in CryptoCell, any key that needs to be used for
+     * AES-CCM needs to be duplicated into a second slot.
+     */
+    if (setup_aes_aead_key) {
+        plat_err = duplicate_into_next_slot(slot, aead_export_config);
+        if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+            return plat_err;
+        }
+    }
+
+    plat_err = set_export_config_and_lock_key(slot, export_config);
+
+    return plat_err;
+}
+
 static enum tfm_plat_err_t
 setup_hardware_key_or_zero_key(enum rse_kmu_slot_id_t slot,
                                enum rse_kmu_slot_id_t *input_slot,
                                const uint32_t **key_buf)
 {
-    assert(slot == (enum rse_kmu_slot_id_t)KMU_HW_SLOT_HUK);
+    assert((slot == (enum rse_kmu_slot_id_t)KMU_HW_SLOT_HUK) ||
+           (slot == (enum rse_kmu_slot_id_t)KMU_HW_SLOT_GUK) ||
+           (slot == (enum rse_kmu_slot_id_t)KMU_HW_SLOT_KP_CM) ||
+           (slot == (enum rse_kmu_slot_id_t)KMU_HW_SLOT_KP_DM));
     const enum kmu_error_t kmu_err = kmu_get_slot_invalid(&KMU_DEV_S, slot);
 
     if (kmu_err == KMU_ERROR_NONE) {
@@ -349,8 +396,8 @@ setup_hardware_key_or_zero_key(enum rse_kmu_slot_id_t slot,
         *key_buf = NULL;
     } else if (kmu_err == KMU_ERROR_SLOT_INVALIDATED) {
         /* If the slot has been invalidated, that means that debug is open so
-         * it is acceptable to work with an all-zero HUK, for example in TCI or
-         * PCI-dev or PCI with debug open if allowed
+         * it is acceptable to work with an all-zero key, for example in TCI or
+         * PCI-dev or PCI with debug open if allowed.
          */
         *input_slot = (enum rse_kmu_slot_id_t)0;
         *key_buf = zero_key;
@@ -434,6 +481,9 @@ enum tfm_plat_err_t rse_setup_iak_seed(uint32_t *huk_buf, size_t huk_size)
 enum tfm_plat_err_t rse_setup_dak_seed(void)
 {
     const uint8_t dak_seed_label[]  = "BL1_DAK_SEED_DERIVATION";
+    enum tfm_plat_err_t plat_err;
+    enum rse_kmu_slot_id_t input_slot;
+    const uint32_t *key_buf;
 #ifdef PLATFORM_PSA_ADAC_SECURE_DEBUG
     const boot_state_include_mask_t boot_state_config =
         RSE_BOOT_STATE_INCLUDE_LCS | RSE_BOOT_STATE_INCLUDE_TP_MODE |
@@ -445,11 +495,16 @@ enum tfm_plat_err_t rse_setup_dak_seed(void)
         RSE_BOOT_STATE_INCLUDE_BL1_HASH | RSE_BOOT_STATE_INCLUDE_REPROVISIONING_BITS;
 #endif /* PLATFORM_PSA_ADAC_SECURE_DEBUG */
 
-    return setup_key_from_derivation(KMU_HW_SLOT_GUK, NULL, dak_seed_label,
-                                     sizeof(dak_seed_label), NULL, 0,
-                                     RSE_KMU_SLOT_DAK_SEED,
-                                     &aes_key0_export_config, NULL, false,
-                                     boot_state_config);
+    plat_err = setup_hardware_key_or_zero_key(
+        (enum rse_kmu_slot_id_t)KMU_HW_SLOT_GUK, &input_slot, &key_buf);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
+
+    return setup_key_from_derivation(
+        (enum kmu_hardware_keyslot_t)input_slot, key_buf, dak_seed_label,
+        sizeof(dak_seed_label), NULL, 0, RSE_KMU_SLOT_DAK_SEED,
+        &aes_key0_export_config, NULL, false, boot_state_config);
 }
 #endif /* RSE_BOOT_KEYS_CCA */
 
@@ -457,6 +512,9 @@ enum tfm_plat_err_t rse_setup_dak_seed(void)
 enum tfm_plat_err_t rse_setup_rot_cdi(void)
 {
     const uint8_t rot_cdi_label[] = "BL1_ROT_CDI_DERIVATION";
+    enum tfm_plat_err_t plat_err;
+    enum rse_kmu_slot_id_t input_slot;
+    const uint32_t *key_buf;
 #ifdef PLATFORM_PSA_ADAC_SECURE_DEBUG
     const boot_state_include_mask_t boot_state_config =
         RSE_BOOT_STATE_INCLUDE_LCS | RSE_BOOT_STATE_INCLUDE_TP_MODE |
@@ -468,26 +526,42 @@ enum tfm_plat_err_t rse_setup_rot_cdi(void)
         RSE_BOOT_STATE_INCLUDE_BL1_HASH | RSE_BOOT_STATE_INCLUDE_REPROVISIONING_BITS;
 #endif /* PLATFORM_PSA_ADAC_SECURE_DEBUG */
 
-    return setup_key_from_derivation(KMU_HW_SLOT_HUK, NULL, rot_cdi_label,
-                                     sizeof(rot_cdi_label), NULL, 0, RSE_KMU_SLOT_ROT_CDI,
-                                     &aes_key0_export_config, NULL, false,
-                                     boot_state_config);
+    plat_err = setup_hardware_key_or_zero_key(
+        (enum rse_kmu_slot_id_t)KMU_HW_SLOT_HUK, &input_slot, &key_buf);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
+
+    return setup_key_from_derivation(
+        (enum kmu_hardware_keyslot_t)input_slot, key_buf, rot_cdi_label,
+        sizeof(rot_cdi_label), NULL, 0, RSE_KMU_SLOT_ROT_CDI,
+        &aes_key0_export_config, NULL, false, boot_state_config);
 }
 #endif /* RSE_BOOT_KEYS_DPE */
 
 #ifdef RSE_BOOT_KEYS_BINDING
 enum tfm_plat_err_t rse_setup_image_binding_key(const uint8_t *context, size_t context_len)
 {
+    enum tfm_plat_err_t plat_err;
     enum tfm_plat_err_t err;
     enum kmu_error_t kmu_err;
+    enum rse_kmu_slot_id_t input_slot;
+    const uint32_t *key_buf;
     const uint8_t binding_key_label[] = "BL1_MAIN_IMAGE_BINDING_KEY_DERIVATION";
     const boot_state_include_mask_t boot_state_config = RSE_BOOT_STATE_INCLUDE_NONE;
 
-    err =  setup_key_from_derivation(KMU_HW_SLOT_HUK, NULL, binding_key_label,
-                                     sizeof(binding_key_label), context, context_len,
-                                     RSE_KMU_SLOT_SECURE_BINDING_KEY,
-                                     &aes_key0_export_config, &aes_key1_export_config, true,
-                                     boot_state_config);
+    plat_err = setup_hardware_key_or_zero_key(
+        (enum rse_kmu_slot_id_t)KMU_HW_SLOT_HUK, &input_slot, &key_buf);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
+
+    err = setup_key_from_derivation(
+        (enum kmu_hardware_keyslot_t)input_slot, key_buf, binding_key_label,
+        sizeof(binding_key_label), context, context_len,
+        RSE_KMU_SLOT_SECURE_BINDING_KEY,
+        &aes_key0_export_config, &aes_key1_export_config, true,
+        boot_state_config);
 
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
@@ -509,23 +583,53 @@ enum tfm_plat_err_t rse_setup_image_binding_key(const uint8_t *context, size_t c
 #endif /* RSE_BOOT_KEYS_BINDING */
 
 enum tfm_plat_err_t rse_derive_vhuk_seed(uint32_t *vhuk_seed, size_t vhuk_seed_buf_len,
-                         size_t *vhuk_seed_size)
+                                         size_t *vhuk_seed_size)
 {
     const uint8_t vhuk_seed_label[]  = "VHUK_SEED_DERIVATION";
+    enum tfm_plat_err_t plat_err;
+    enum rse_kmu_slot_id_t input_slot;
+    const uint32_t *key_buf;
     psa_status_t status;
     psa_key_id_t psa_key_id;
+    bool destroy_key_after_use;
+    psa_key_attributes_t key_attr = PSA_KEY_ATTRIBUTES_INIT;
 
     if (vhuk_seed_buf_len < 32) {
         return 1;
     }
 
-    status = cc3xx_get_opaque_key(KMU_HW_SLOT_HUK, &psa_key_id);
+    plat_err = setup_hardware_key_or_zero_key((enum rse_kmu_slot_id_t)KMU_HW_SLOT_HUK,
+                                              &input_slot, &key_buf);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
+
+    if (key_buf == NULL) {
+        status = cc3xx_get_opaque_key(input_slot, &psa_key_id);
+        destroy_key_after_use = false;
+    } else {
+        psa_set_key_type(&key_attr, PSA_KEY_TYPE_AES);
+        psa_set_key_bits(&key_attr, 256);
+        psa_set_key_usage_flags(&key_attr, PSA_KEY_USAGE_DERIVE);
+        psa_set_key_algorithm(&key_attr, PSA_ALG_SP800_108_COUNTER_CMAC);
+        psa_set_key_lifetime(&key_attr, PSA_KEY_LIFETIME_VOLATILE);
+        status = psa_import_key(&key_attr, (const uint8_t *)key_buf,
+                                sizeof(zero_key), &psa_key_id);
+        destroy_key_after_use = true;
+    }
     if (status != PSA_SUCCESS) {
         return (enum tfm_plat_err_t)status;
     }
 
     status = bl1_derive_key(psa_key_id, vhuk_seed_label, sizeof(vhuk_seed_label),
                             NULL, 0, (uint8_t *)vhuk_seed, 32);
+    if (destroy_key_after_use) {
+        psa_status_t destroy_status = psa_destroy_key(psa_key_id);
+
+        if (status == PSA_SUCCESS) {
+            status = destroy_status;
+        }
+    }
     if (status != PSA_SUCCESS) {
         return (enum tfm_plat_err_t)status;
     }
@@ -537,11 +641,20 @@ enum tfm_plat_err_t rse_derive_vhuk_seed(uint32_t *vhuk_seed, size_t vhuk_seed_b
 
 enum tfm_plat_err_t rse_setup_vhuk(const uint8_t *vhuk_seeds, size_t vhuk_seeds_len)
 {
+    enum tfm_plat_err_t plat_err;
+    enum rse_kmu_slot_id_t input_slot;
+    const uint32_t *key_buf;
     const boot_state_include_mask_t boot_state_config =
         RSE_BOOT_STATE_INCLUDE_LCS | RSE_BOOT_STATE_INCLUDE_TP_MODE |
         RSE_BOOT_STATE_INCLUDE_BL1_HASH | RSE_BOOT_STATE_INCLUDE_REPROVISIONING_BITS;
 
-    return setup_key_from_derivation(KMU_HW_SLOT_GUK, NULL, vhuk_seeds,
+    plat_err = setup_hardware_key_or_zero_key(
+        (enum rse_kmu_slot_id_t)KMU_HW_SLOT_GUK, &input_slot, &key_buf);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
+
+    return setup_key_from_derivation((enum kmu_hardware_keyslot_t)input_slot, key_buf, vhuk_seeds,
                                      vhuk_seeds_len, NULL, 0, RSE_KMU_SLOT_VHUK,
                                      &aes_key0_export_config, NULL, false,
                                      boot_state_config);
@@ -772,11 +885,19 @@ enum tfm_plat_err_t rse_setup_cm_authentication_key(void)
 {
     enum tfm_plat_err_t err;
     enum kmu_error_t kmu_err;
+    enum rse_kmu_slot_id_t input_slot;
+    const uint32_t *key_buf;
     const uint8_t key_label[] = "CM_AUTHENTICATION_KEY_DERIVATION";
     const boot_state_include_mask_t boot_state_config = RSE_BOOT_STATE_INCLUDE_NONE;
 
+    err = setup_hardware_key_or_zero_key(
+        RSE_KMU_SLOT_CM_AUTHENTICATION_KEY_SEED, &input_slot, &key_buf);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
     err =  setup_key_from_derivation(
-                (enum kmu_hardware_keyslot_t)RSE_KMU_SLOT_CM_AUTHENTICATION_KEY_SEED, NULL,
+                (enum kmu_hardware_keyslot_t)input_slot, key_buf,
                 key_label, sizeof(key_label), NULL, 0,
                 RSE_KMU_SLOT_CM_AUTHENTICATION_KEY,
                 &aes_key0_export_config, NULL,
@@ -803,11 +924,19 @@ enum tfm_plat_err_t rse_setup_dm_authentication_key(void)
 {
     enum tfm_plat_err_t err;
     enum kmu_error_t kmu_err;
+    enum rse_kmu_slot_id_t input_slot;
+    const uint32_t *key_buf;
     const uint8_t key_label[] = "DM_AUTHENTICATION_KEY_DERIVATION";
     const boot_state_include_mask_t boot_state_config = RSE_BOOT_STATE_INCLUDE_NONE;
 
+    err = setup_hardware_key_or_zero_key(
+        RSE_KMU_SLOT_DM_AUTHENTICATION_KEY_SEED, &input_slot, &key_buf);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
     err =  setup_key_from_derivation(
-                (enum kmu_hardware_keyslot_t)RSE_KMU_SLOT_DM_AUTHENTICATION_KEY_SEED, NULL,
+                (enum kmu_hardware_keyslot_t)input_slot, key_buf,
                 key_label, sizeof(key_label), NULL, 0,
                 RSE_KMU_SLOT_DM_AUTHENTICATION_KEY,
                 &aes_key0_export_config, NULL,
@@ -830,14 +959,20 @@ enum tfm_plat_err_t rse_setup_dm_authentication_key(void)
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-enum tfm_plat_err_t rse_setup_cm_image_encryption_keys(void)
+enum tfm_plat_err_t rse_setup_cm_image_encryption_keys(bool use_zero_key)
 {
     enum tfm_plat_err_t plat_err;
     enum kmu_error_t kmu_err;
 
-    plat_err =  setup_key_from_otp(RSE_KMU_SLOT_CM_IMAGE_ENCRYPTION_KEY,
-                                   PLAT_OTP_ID_CM_IMAGE_ENCRYPTION_KEY,
-                                   &aes_key0_export_config, NULL, false);
+    if (use_zero_key) {
+        plat_err = setup_key_from_buf(RSE_KMU_SLOT_CM_IMAGE_ENCRYPTION_KEY,
+                                      zero_key, sizeof(zero_key),
+                                      &aes_key0_export_config, NULL, false);
+    } else {
+        plat_err = setup_key_from_otp(RSE_KMU_SLOT_CM_IMAGE_ENCRYPTION_KEY,
+                                      PLAT_OTP_ID_CM_IMAGE_ENCRYPTION_KEY,
+                                      &aes_key0_export_config, NULL, false);
+    }
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
@@ -849,9 +984,15 @@ enum tfm_plat_err_t rse_setup_cm_image_encryption_keys(void)
     }
 
 #ifdef RSE_XIP
-    plat_err =  setup_key_from_otp(RSE_KMU_SLOT_SECURE_SIC_ENCRYPTION_KEY,
-                                   PLAT_OTP_ID_CM_IMAGE_ENCRYPTION_KEY,
-                                   &sic_dr0_export_config, NULL, false);
+    if (use_zero_key) {
+        plat_err = setup_key_from_buf(RSE_KMU_SLOT_SECURE_SIC_ENCRYPTION_KEY,
+                                      zero_key, sizeof(zero_key),
+                                      &sic_dr0_export_config, NULL, false);
+    } else {
+        plat_err = setup_key_from_otp(RSE_KMU_SLOT_SECURE_SIC_ENCRYPTION_KEY,
+                                      PLAT_OTP_ID_CM_IMAGE_ENCRYPTION_KEY,
+                                      &sic_dr0_export_config, NULL, false);
+    }
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
@@ -866,14 +1007,20 @@ enum tfm_plat_err_t rse_setup_cm_image_encryption_keys(void)
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-enum tfm_plat_err_t rse_setup_dm_image_encryption_keys(void)
+enum tfm_plat_err_t rse_setup_dm_image_encryption_keys(bool use_zero_key)
 {
     enum tfm_plat_err_t plat_err;
     enum kmu_error_t kmu_err;
 
-    plat_err =  setup_key_from_otp(RSE_KMU_SLOT_DM_IMAGE_ENCRYPTION_KEY,
-                                   PLAT_OTP_ID_DM_IMAGE_ENCRYPTION_KEY,
-                                   &aes_key0_export_config, NULL, false);
+    if (use_zero_key) {
+        plat_err = setup_key_from_buf(RSE_KMU_SLOT_DM_IMAGE_ENCRYPTION_KEY,
+                                      zero_key, sizeof(zero_key),
+                                      &aes_key0_export_config, NULL, false);
+    } else {
+        plat_err = setup_key_from_otp(RSE_KMU_SLOT_DM_IMAGE_ENCRYPTION_KEY,
+                                      PLAT_OTP_ID_DM_IMAGE_ENCRYPTION_KEY,
+                                      &aes_key0_export_config, NULL, false);
+    }
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
@@ -885,9 +1032,15 @@ enum tfm_plat_err_t rse_setup_dm_image_encryption_keys(void)
     }
 
 #ifdef RSE_XIP
-    plat_err =  setup_key_from_otp(RSE_KMU_SLOT_NON_SECURE_SIC_ENCRYPTION_KEY,
-                                   PLAT_OTP_ID_DM_IMAGE_ENCRYPTION_KEY,
-                                   &sic_dr1_export_config, NULL, false);
+    if (use_zero_key) {
+        plat_err = setup_key_from_buf(RSE_KMU_SLOT_NON_SECURE_SIC_ENCRYPTION_KEY,
+                                      zero_key, sizeof(zero_key),
+                                      &sic_dr1_export_config, NULL, false);
+    } else {
+        plat_err = setup_key_from_otp(RSE_KMU_SLOT_NON_SECURE_SIC_ENCRYPTION_KEY,
+                                      PLAT_OTP_ID_DM_IMAGE_ENCRYPTION_KEY,
+                                      &sic_dr1_export_config, NULL, false);
+    }
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }

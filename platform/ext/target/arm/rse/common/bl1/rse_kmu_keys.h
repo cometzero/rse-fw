@@ -218,17 +218,23 @@ enum tfm_plat_err_t rse_setup_dm_authentication_key(void);
  * \brief                     Setup the CM image decryption keys, and
  *                            lock in a KMU slot.
  *
+ * \param[in]  use_zero_key   When true, use the all-zero key instead of
+ *                            reading the key from OTP.
+ *
  * \return                    TFM_PLAT_ERR_SUCCESS on success, non-zero on error.
  */
-enum tfm_plat_err_t rse_setup_cm_image_encryption_keys(void);
+enum tfm_plat_err_t rse_setup_cm_image_encryption_keys(bool use_zero_key);
 
 /**
  * \brief                     Setup the DM image decryption keys, and
  *                            lock in a KMU slot.
  *
+ * \param[in]  use_zero_key   When true, use the all-zero key instead of
+ *                            reading the key from OTP.
+ *
  * \return                    TFM_PLAT_ERR_SUCCESS on success, non-zero on error.
  */
-enum tfm_plat_err_t rse_setup_dm_image_encryption_keys(void);
+enum tfm_plat_err_t rse_setup_dm_image_encryption_keys(bool use_zero_key);
 
 /**
  * \brief                     Setup the CC3XX PKA SRAM encryption key, and lock

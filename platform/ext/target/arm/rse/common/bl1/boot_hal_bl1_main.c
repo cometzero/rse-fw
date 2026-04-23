@@ -451,7 +451,7 @@ int32_t rse_bl1_main_platform_post_init(void)
     }
 
 #ifdef RSE_OTP_HAS_CM_IMAGE_ENCRYPTION_KEYS
-    plat_err = rse_setup_cm_image_encryption_keys();
+    plat_err = rse_setup_cm_image_encryption_keys(false);
     if (plat_err) {
         return plat_err;
     }
@@ -459,7 +459,7 @@ int32_t rse_bl1_main_platform_post_init(void)
 
 #ifdef RSE_OTP_HAS_DM_IMAGE_ENCRYPTION_KEYS
     if (setup_dm_keys) {
-        plat_err = rse_setup_dm_image_encryption_keys();
+        plat_err = rse_setup_dm_image_encryption_keys(false);
         if (plat_err != TFM_PLAT_ERR_SUCCESS) {
             return plat_err;
         }
