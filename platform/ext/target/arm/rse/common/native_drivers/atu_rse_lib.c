@@ -301,8 +301,14 @@ static enum atu_error_t atu_mem_alloc_init(struct atu_lib_t *atu)
         las->mem_size   = get_log_addr_space_size(atu->dev, las_type);
         las->bank_align = atu_rse_get_page_size(atu);
 
-        if ((las->mem_size == 0U) || (las->bank_align == 0U)) {
-            return ATU_ERR_MEM_INIT;
+        if (las->mem_size == 0U) {
+            FATAL_ERR(ATU_ERR_MEM_INIT_ZERO_LAS_SIZE);
+            return ATU_ERR_MEM_INIT_ZERO_LAS_SIZE;
+        }
+
+        if (las->bank_align == 0U) {
+            FATAL_ERR(ATU_ERR_MEM_INIT_ZERO_BANK_ALIGN);
+            return ATU_ERR_MEM_INIT_ZERO_BANK_ALIGN;
         }
 
         las->bank_cnt_max  = (uint8_t)ATU_DYN_BANK_COUNT;
@@ -316,7 +322,8 @@ static enum atu_error_t atu_mem_alloc_init(struct atu_lib_t *atu)
 
         if ((size_qtr == 0U) || (size_1_16 == 0U) || (size_1_64 == 0U) ||
             (size_1_128 == 0U)) {
-            return ATU_ERR_MEM_INIT;
+            FATAL_ERR(ATU_ERR_MEM_INIT_SCHEME_SIZE_ZERO);
+            return ATU_ERR_MEM_INIT_SCHEME_SIZE_ZERO;
         }
 
         /*
@@ -363,7 +370,8 @@ static enum atu_error_t atu_mem_alloc_init(struct atu_lib_t *atu)
         }
 
         if (total_reserved > las->mem_size) {
-            return ATU_ERR_MEM_INIT;
+            FATAL_ERR(ATU_ERR_MEM_INIT_RESERVED_EXCEEDS_LAS);
+            return ATU_ERR_MEM_INIT_RESERVED_EXCEEDS_LAS;
         }
 
         /* Init per-slot tracking */
@@ -438,7 +446,8 @@ static enum atu_error_t atu_mem_alloc_addr(struct atu_lib_t *atu,
     }
 
     if (las->bank_align == 0U) {
-        return ATU_ERR_MEM_INIT;
+        FATAL_ERR(ATU_ERR_MEM_CALC_ADDR_ZERO_BANK_ALIGN);
+        return ATU_ERR_MEM_CALC_ADDR_ZERO_BANK_ALIGN;
     }
 
     aligned_size = (req_size + (uint32_t)las->bank_align - 1U) &
