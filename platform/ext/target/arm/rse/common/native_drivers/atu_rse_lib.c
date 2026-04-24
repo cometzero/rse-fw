@@ -191,14 +191,16 @@ static enum atu_error_t las_window_id_from_log_addr(const struct atu_las_ctx_t *
             uint32_t off = log_addr - bank_start;
             uint8_t w = (uint8_t)(off / las->banks[b].window_size);
             if (w >= (uint8_t)las->banks[b].window_amount) {
-                return ATU_ERR_MEM_LOG_ADDR;
+                FATAL_ERR(ATU_ERR_LAS_WINDOW_ID_WIN_IDX_OUT_OF_RANGE);
+                return ATU_ERR_LAS_WINDOW_ID_WIN_IDX_OUT_OF_RANGE;
             }
             *win_id = las_window_id_from_bank_win(las, b, w);
             return ATU_ERR_NONE;
         }
     }
 
-    return ATU_ERR_MEM_LOG_ADDR;
+    FATAL_ERR(ATU_ERR_LAS_WINDOW_ID_NO_MATCHING_BANK);
+    return ATU_ERR_LAS_WINDOW_ID_NO_MATCHING_BANK;
 }
 
 static void las_window_refcnt_inc(struct atu_las_ctx_t *las,
@@ -494,7 +496,8 @@ static enum atu_error_t atu_mem_alloc_addr(struct atu_lib_t *atu,
     addr = las->banks[bank_idx].mem_start + ((uint32_t)win_idx * win_span);
 
     if ((addr + aligned_size) > (las->mem_start + las->mem_size)) {
-        return ATU_ERR_MEM_LOG_ADDR;
+        FATAL_ERR(ATU_ERR_MEM_ALLOC_ADDR_EXCEEDS_LAS);
+        return ATU_ERR_MEM_ALLOC_ADDR_EXCEEDS_LAS;
     }
 
     *log_addr = addr;
