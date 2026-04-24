@@ -167,8 +167,14 @@ static enum atu_error_t las_window_id_from_log_addr(const struct atu_las_ctx_t *
                                                     uint32_t log_addr,
                                                     uint8_t *win_id)
 {
-    if (las == NULL || win_id == NULL) {
-        return ATU_ERR_MEM_INVALID_ARG;
+    if (las == NULL) {
+        FATAL_ERR(ATU_ERR_LAS_WINDOW_ID_NULL_LAS);
+        return ATU_ERR_LAS_WINDOW_ID_NULL_LAS;
+    }
+
+    if (win_id == NULL) {
+        FATAL_ERR(ATU_ERR_LAS_WINDOW_ID_NULL_WIN_ID);
+        return ATU_ERR_LAS_WINDOW_ID_NULL_WIN_ID;
     }
 
     if ((log_addr < las->mem_start) || (log_addr >= (las->mem_start + las->mem_size))) {
@@ -238,11 +244,18 @@ static enum atu_error_t bank_window_alloc(struct atu_las_ctx_t *las,
                                          uint8_t bank_idx,
                                          uint8_t *win_idx)
 {
-    if (las == NULL || win_idx == NULL) {
-        return ATU_ERR_MEM_INVALID_ARG;
+    if (las == NULL) {
+        FATAL_ERR(ATU_ERR_BANK_WINDOW_ALLOC_NULL_LAS);
+        return ATU_ERR_BANK_WINDOW_ALLOC_NULL_LAS;
+    }
+
+    if (win_idx == NULL) {
+        FATAL_ERR(ATU_ERR_BANK_WINDOW_ALLOC_NULL_WIN_ID);
+        return ATU_ERR_BANK_WINDOW_ALLOC_NULL_WIN_ID;
     }
     if (bank_idx >= las->bank_cnt_max) {
-        return ATU_ERR_MEM_INVALID_ARG;
+        FATAL_ERR(ATU_ERR_BANK_WINDOW_ALLOC_INVALID_BANK_IDX);
+        return ATU_ERR_BANK_WINDOW_ALLOC_INVALID_BANK_IDX;
     }
 
     uint32_t amount = las->banks[bank_idx].window_amount;
@@ -266,7 +279,8 @@ static enum atu_error_t atu_slot_alloc_any(struct atu_dev_t *dev, uint8_t *slot_
     const struct _atu_reg_map_t *p_atu = (struct _atu_reg_map_t *)dev->cfg->base;
 
     if (slot_idx == NULL) {
-        return ATU_ERR_MEM_INVALID_ARG;
+        FATAL_ERR(ATU_ERR_SLOT_ALLOC_ANY_NULL_SLOT_IDX);
+        return ATU_ERR_SLOT_ALLOC_ANY_NULL_SLOT_IDX;
     }
 
     for (uint8_t idx = dev->cfg->dynamic_slot_start;
@@ -426,23 +440,37 @@ static enum atu_error_t atu_mem_alloc_addr(struct atu_lib_t *atu,
     uint32_t win_span;
     uint32_t addr;
 
-    if ((atu == NULL) || (log_addr == NULL) || (aligned_req_size == NULL)) {
-        return ATU_ERR_MEM_INVALID_ARG;
+    if (atu == NULL) {
+        FATAL_ERR(ATU_ERR_MEM_ALLOC_ADDR_NULL_ATU);
+        return ATU_ERR_MEM_ALLOC_ADDR_NULL_ATU;
+    }
+
+    if (log_addr == NULL) {
+        FATAL_ERR(ATU_ERR_MEM_ALLOC_ADDR_NULL_LOG_ADDR);
+        return ATU_ERR_MEM_ALLOC_ADDR_NULL_LOG_ADDR;
+    }
+
+    if (aligned_req_size == NULL) {
+        FATAL_ERR(ATU_ERR_MEM_ALLOC_ADDR_NULL_ALIGNED_REQ_SIZE);
+        return ATU_ERR_MEM_ALLOC_ADDR_NULL_ALIGNED_REQ_SIZE;
     }
 
     las_type = get_las_type(atu, out_attr);
     if (las_type >= ATU_LOG_ADDR_TYPE_MAX) {
-        return ATU_ERR_MEM_INVALID_ARG;
+        FATAL_ERR(ATU_ERR_MEM_ALLOC_ADDR_INVALID_LAS_TYPE);
+        return ATU_ERR_MEM_ALLOC_ADDR_INVALID_LAS_TYPE;
     }
 
     las = &atu->las[las_type];
 
     if (bank_idx >= las->bank_cnt_max) {
-        return ATU_ERR_MEM_INVALID_ARG;
+        FATAL_ERR(ATU_ERR_MEM_ALLOC_ADDR_INVALID_BANK_IDX);
+        return ATU_ERR_MEM_ALLOC_ADDR_INVALID_BANK_IDX;
     }
 
     if (win_idx >= las->banks[bank_idx].window_amount) {
-        return ATU_ERR_MEM_INVALID_ARG;
+        FATAL_ERR(ATU_ERR_MEM_ALLOC_ADDR_INVALID_WIN_IDX);
+        return ATU_ERR_MEM_ALLOC_ADDR_INVALID_WIN_IDX;
     }
 
     if (las->bank_align == 0U) {
@@ -454,7 +482,8 @@ static enum atu_error_t atu_mem_alloc_addr(struct atu_lib_t *atu,
                    ~((uint32_t)las->bank_align - 1U);
 
     if (aligned_size == 0U) {
-        return ATU_ERR_MEM_INVALID_ARG;
+        FATAL_ERR(ATU_ERR_MEM_ALLOC_ADDR_ZERO_ALIGNED_SIZE);
+        return ATU_ERR_MEM_ALLOC_ADDR_ZERO_ALIGNED_SIZE;
     }
 
     win_span = las->banks[bank_idx].window_size;
@@ -643,7 +672,8 @@ static enum atu_error_t get_dyn_cfg_slot_idx(struct atu_dev_t *dev,
     uint32_t end_logical_address;
 
     if (slot_idx == NULL) {
-        return ATU_ERR_MEM_INVALID_ARG;
+        FATAL_ERR(ATU_ERR_GET_DYN_CFG_SLOT_IDX_NULL_SLOT_IDX);
+        return ATU_ERR_GET_DYN_CFG_SLOT_IDX_NULL_SLOT_IDX;
     }
 
     *slot_idx = ATU_INVALID_U8;
@@ -689,20 +719,33 @@ static enum atu_error_t atu_map_addr(struct atu_lib_t *atu,
     enum atu_log_type_t las_type;
     struct atu_las_ctx_t *las;
 
-    if (atu == NULL || addr_req == NULL || atu->dev == NULL) {
-        return ATU_ERR_MEM_INVALID_ARG;
+    if (atu == NULL) {
+        FATAL_ERR(ATU_ERR_MAP_ADDR_NULL_ATU);
+        return ATU_ERR_MAP_ADDR_NULL_ATU;
+    }
+
+    if (addr_req == NULL) {
+        FATAL_ERR(ATU_ERR_MAP_ADDR_NULL_ADDR_REQ);
+        return ATU_ERR_MAP_ADDR_NULL_ADDR_REQ;
+    }
+
+    if (atu->dev == NULL) {
+        FATAL_ERR(ATU_ERR_MAP_ADDR_NULL_DEV);
+        return ATU_ERR_MAP_ADDR_NULL_DEV;
     }
 
     dev = atu->dev;
     p_atu = (struct _atu_reg_map_t *)dev->cfg->base;
 
     if (addr_req->size == 0U) {
-        return ATU_ERR_MEM_INVALID_ARG;
+        FATAL_ERR(ATU_ERR_MAP_ADDR_ZERO_SIZE);
+        return ATU_ERR_MAP_ADDR_ZERO_SIZE;
     }
 
     las_type = get_las_type(atu, addr_req->out_bus_attr);
     if (las_type >= ATU_LOG_ADDR_TYPE_MAX) {
-        return ATU_ERR_MEM_INVALID_ARG;
+        FATAL_ERR(ATU_ERR_MAP_ADDR_INVALID_LAS_TYPE);
+        return ATU_ERR_MAP_ADDR_INVALID_LAS_TYPE;
     }
 
     las = &atu->las[las_type];
@@ -710,13 +753,15 @@ static enum atu_error_t atu_map_addr(struct atu_lib_t *atu,
     /* Always program a page-aligned size into HW */
     page_aligned_size = align_up_u32(addr_req->size, (uint32_t)las->bank_align);
     if (page_aligned_size == 0U) {
-        return ATU_ERR_MEM_INVALID_ARG;
+        FATAL_ERR(ATU_ERR_MAP_ADDR_ZERO_PAGE_ALIGNED_SIZE);
+        return ATU_ERR_MAP_ADDR_ZERO_PAGE_ALIGNED_SIZE;
     }
     addr_req->size = page_aligned_size;
 
     /* Prevent overflow for end calculation */
     if ((UINT32_MAX - addr_req->log_addr) < (addr_req->size - 1U)) {
-        return ATU_ERR_MEM_INVALID_ARG;
+        FATAL_ERR(ATU_ERR_MAP_ADDR_END_OVERFLOW);
+        return ATU_ERR_MAP_ADDR_END_OVERFLOW;
     }
     end_addr_inclusive = addr_req->log_addr + addr_req->size - 1U;
 
@@ -851,15 +896,25 @@ static enum atu_error_t atu_map_addr(struct atu_lib_t *atu,
 static enum atu_error_t atu_check_addr_overlap(const struct atu_region_map_t *region,
                                                uint8_t reg_count)
 {
-    if ((region == NULL) || (reg_count == 0)) {
-        return ATU_ERR_MEM_INVALID_ARG;
+    if (region == NULL) {
+        FATAL_ERR(ATU_ERR_CHECK_ADDR_OVERLAP_NULL_REGION);
+        return ATU_ERR_CHECK_ADDR_OVERLAP_NULL_REGION;
+    }
+
+    if (reg_count == 0U) {
+        FATAL_ERR(ATU_ERR_CHECK_ADDR_OVERLAP_ZERO_REG_COUNT);
+        return ATU_ERR_CHECK_ADDR_OVERLAP_ZERO_REG_COUNT;
     }
 
     /* None of the region should have zero or overflowing size */
     for (uint32_t idx_1 = 0; idx_1 < reg_count; idx_1++) {
-        if ((region[idx_1].size == 0)
-            || ((UINT32_MAX - region[idx_1].log_addr) < region[idx_1].size)) {
-            return ATU_ERR_MEM_INVALID_ARG;
+        if (region[idx_1].size == 0U) {
+            FATAL_ERR(ATU_ERR_CHECK_ADDR_OVERLAP_ZERO_REGION_SIZE);
+            return ATU_ERR_CHECK_ADDR_OVERLAP_ZERO_REGION_SIZE;
+        }
+        if ((UINT32_MAX - region[idx_1].log_addr) < region[idx_1].size) {
+            FATAL_ERR(ATU_ERR_CHECK_ADDR_OVERLAP_REGION_SIZE_OVERFLOW);
+            return ATU_ERR_CHECK_ADDR_OVERLAP_REGION_SIZE_OVERFLOW;
         }
     }
 
@@ -1071,8 +1126,14 @@ enum atu_error_t atu_rse_map_addr_to_log_addr(struct atu_lib_t *atu,
         .size = size
     };
 
-    if (atu == NULL || atu->dev == NULL) {
-        return ATU_ERR_MEM_INVALID_ARG;
+    if (atu == NULL) {
+        FATAL_ERR(ATU_ERR_MAP_ADDR_TO_LOG_ADDR_NULL_ATU);
+        return ATU_ERR_MAP_ADDR_TO_LOG_ADDR_NULL_ATU;
+    }
+
+    if (atu->dev == NULL) {
+        FATAL_ERR(ATU_ERR_MAP_ADDR_TO_LOG_ADDR_NULL_DEV);
+        return ATU_ERR_MAP_ADDR_TO_LOG_ADDR_NULL_DEV;
     }
 
     return atu_map_addr(atu, &addr_req);
@@ -1093,8 +1154,14 @@ enum atu_error_t atu_rse_map_addr_automatically(struct atu_lib_t *atu,
         .size = size
     };
 
-    if (atu == NULL || atu->dev == NULL) {
-        return ATU_ERR_MEM_INVALID_ARG;
+    if (atu == NULL) {
+        FATAL_ERR(ATU_ERR_MAP_ADDR_AUTOMATICALLY_NULL_ATU);
+        return ATU_ERR_MAP_ADDR_AUTOMATICALLY_NULL_ATU;
+    }
+
+    if (atu->dev == NULL) {
+        FATAL_ERR(ATU_ERR_MAP_ADDR_AUTOMATICALLY_NULL_DEV);
+        return ATU_ERR_MAP_ADDR_AUTOMATICALLY_NULL_DEV;
     }
 
     err = atu_map_addr(atu, &addr_req);
@@ -1119,8 +1186,14 @@ enum atu_error_t atu_rse_free_addr(struct atu_lib_t *atu, uint32_t log_addr)
     uint8_t end_id;
     bool manual;
 
-    if (atu == NULL || atu->dev == NULL) {
-        return ATU_ERR_MEM_INVALID_ARG;
+    if (atu == NULL) {
+        FATAL_ERR(ATU_ERR_FREE_ADDR_NULL_ATU);
+        return ATU_ERR_FREE_ADDR_NULL_ATU;
+    }
+
+    if (atu->dev == NULL) {
+        FATAL_ERR(ATU_ERR_FREE_ADDR_NULL_DEV);
+        return ATU_ERR_FREE_ADDR_NULL_DEV;
     }
 
     dev = atu->dev;

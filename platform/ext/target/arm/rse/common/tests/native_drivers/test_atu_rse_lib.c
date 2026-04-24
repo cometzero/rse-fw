@@ -239,7 +239,7 @@ static void test_natdrv_atu_map_addr_size_higher_than_range_fail(struct test_res
     req_size = ATU_DEV_S.cfg->dyn_non_sec.size;
     err = atu_rse_map_addr_automatically(NULL, ATU_DUMMY_SLOT_PHY_ADDR,
         req_size, 0, &log_addr, &size);
-    TEST_ASSERT(err == ATU_ERR_MEM_INVALID_ARG, "NULL device error");
+    TEST_ASSERT(err == ATU_ERR_MAP_ADDR_AUTOMATICALLY_NULL_ATU, "NULL device error");
 
     err = atu_rse_map_addr_automatically(&ATU_LIB_S, ATU_DUMMY_SLOT_PHY_ADDR,
                                          req_size, 0, &log_addr, &size);
@@ -285,7 +285,8 @@ static void test_natdrv_atu_map_addr_size_zero_fail(struct test_result_t *ret)
     TEST_ASSERT(err == ATU_ERR_NONE, "Successful atu driver initialization");
 
     err = atu_rse_map_addr_automatically(&ATU_LIB_S, ATU_DUMMY_SLOT_PHY_ADDR, 0, 0, &log_addr, &size);
-    TEST_ASSERT(err == ATU_ERR_MEM_INVALID_ARG, "Expected error while mapping as a result of wrong size");
+    TEST_ASSERT(err == ATU_ERR_MAP_ADDR_ZERO_SIZE,
+                "Expected error while mapping as a result of wrong size");
 
     set_default_region_state();
 
@@ -315,11 +316,13 @@ static void test_natdrv_atu_static_size_zero_fail(struct test_result_t *ret)
 
     err = atu_rse_drv_init(&ATU_LIB_S, &ATU_DEV_S, ATU_DOMAIN_ROOT,
                            atu_regions_static_size_zero, 1);
-    TEST_ASSERT(err == ATU_ERR_MEM_INVALID_ARG, "Expected error as a result of zero size");
+    TEST_ASSERT(err == ATU_ERR_CHECK_ADDR_OVERLAP_ZERO_REGION_SIZE,
+                "Expected error as a result of zero size");
 
     err = atu_rse_drv_init(&ATU_LIB_S, &ATU_DEV_S, ATU_DOMAIN_ROOT,
                            atu_regions_static_size_zero, 2);
-    TEST_ASSERT(err == ATU_ERR_MEM_INVALID_ARG, "Expected error as a result of zero size");
+    TEST_ASSERT(err == ATU_ERR_CHECK_ADDR_OVERLAP_ZERO_REGION_SIZE,
+                "Expected error as a result of zero size");
 
     set_default_region_state();
 
@@ -482,7 +485,7 @@ static void test_natdrv_atu_dyn_use_existing_region(struct test_result_t *ret)
 
     err = atu_rse_map_addr_to_log_addr(NULL, ATU_DUMMY_SLOT_PHY_ADDR, ATU_DUMMY_SLOT_LOG_ADDR,
         ATU_DUMMY_SLOT_SIZE * 2, ATU_SEC_OUT_ATTR);
-    TEST_ASSERT(err == ATU_ERR_MEM_INVALID_ARG, "NULL device error");
+    TEST_ASSERT(err == ATU_ERR_MAP_ADDR_TO_LOG_ADDR_NULL_ATU, "NULL device error");
 
     err = atu_rse_map_addr_to_log_addr(&ATU_LIB_S, ATU_DUMMY_SLOT_PHY_ADDR, ATU_DUMMY_SLOT_LOG_ADDR,
                                        ATU_DUMMY_SLOT_SIZE * 2, ATU_SEC_OUT_ATTR);
