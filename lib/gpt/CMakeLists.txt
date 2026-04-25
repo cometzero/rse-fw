@@ -24,6 +24,8 @@ target_include_directories(tfm_gpt
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/inc>
         $<INSTALL_INTERFACE:inc>
+    PRIVATE
+        ${CMAKE_SOURCE_DIR}/lib/ext/cmsis/repo/CMSIS/Core/Include
 )
 
 target_compile_definitions(tfm_gpt
