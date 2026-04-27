@@ -619,6 +619,7 @@ static enum atu_error_t check_if_region_usable(struct atu_dev_t *dev,
 
             addr_req->log_addr = region_log_start;
             addr_req->size = (uint32_t)(region_phy_end - region_phy_start);
+            FATAL_ERR(ATU_MAPPING_TOO_SMALL);
             return ATU_MAPPING_TOO_SMALL;
         }
     }
