@@ -191,6 +191,7 @@ __attribute__((naked)) void boot_jump_to_next_image(uint32_t reset_handler_addr)
 
 __NO_RETURN void boot_platform_error_state(uint32_t error)
 {
+    rse_report_error_code(error);
     ERROR("Fatal boot error 0x%x (0x%x)\r\n",
           error, fih_ret_decode_zero_equality((fih_ret)error));
     while (1) {}

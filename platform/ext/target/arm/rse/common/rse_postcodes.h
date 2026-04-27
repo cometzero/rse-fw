@@ -10,14 +10,21 @@
 
 #include <stdint.h>
 #include <assert.h>
+
+#ifdef RSE_ENABLE_DCSU_PROVISIONING_COMMS
 #include "platform_base_address.h"
+#endif
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+#ifdef RSE_ENABLE_DCSU_PROVISIONING_COMMS
 #define DCSU_BOOT_INFO_OFFSET   0xF4
 #define DCSU_BOOT_INFO          (*(volatile uint32_t *)(DCSU_BASE_S + DCSU_BOOT_INFO_OFFSET))
+#define DCSU_SW_DEFINED1_OFFSET 0xFC
+#define DCSU_SW_DEFINED1        (*(volatile uint32_t *)(DCSU_BASE_S + DCSU_SW_DEFINED1_OFFSET))
+#endif
 
 /* BOOT_INFO[31:24] is POSTCODE_MAJ */
 #define POSTCODE_MAJ_OFFSET 24
@@ -139,6 +146,24 @@ void rse_set_minor_postcode(uint32_t postcode)
                         | ((postcode & POSTCODE_MIN_MASK) << POSTCODE_MIN_OFFSET);
 #else
     (void)postcode;
+#endif /* RSE_ENABLE_DCSU_PROVISIONING_COMMS */
+}
+
+/**
+ * \brief This function reports the latest BL1 error code.
+ *
+ * The error code is written to the DCSU sw_defined1 register. sw_defined0 is
+ * reserved for other platform status.
+ *
+ * \param[in] error  The error code to write.
+ */
+static inline __attribute__((always_inline))
+void rse_report_error_code(uint32_t error)
+{
+#ifdef RSE_ENABLE_DCSU_PROVISIONING_COMMS
+    DCSU_SW_DEFINED1 = error;
+#else
+    (void)error;
 #endif /* RSE_ENABLE_DCSU_PROVISIONING_COMMS */
 }
 

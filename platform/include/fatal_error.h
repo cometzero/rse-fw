@@ -11,6 +11,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+#include "rse_postcodes.h"
+
 #ifdef PLATFORM_CUSTOM_ERROR_HANDLER
 #include "platform_error_handler.h"
 #else /* PLATFORM_CUSTOM_ERROR_HANDLER */
@@ -59,25 +61,31 @@ void log_error(const char *file, uint32_t line, uint32_t err, void *sp, bool is_
 #define FATAL_ERR(err)                                      \
     do {                                                    \
         uint32_t foo;                                       \
+        rse_report_error_code((uint32_t)(err));             \
         if (log_error_permissions_check(err, true)) {       \
             log_error(ERR_FILE, ERR_LINE, err, &foo, true); \
             ERROR_HALT();                                   \
         }                                                   \
-    } while(0)
+    } while (0)
 #else
-#define FATAL_ERR(err) ERROR_HALT()
+#define FATAL_ERR(err)                         \
+    do {                                       \
+        rse_report_error_code((uint32_t)(err)); \
+        ERROR_HALT();                           \
+    } while (0)
 #endif /* LOG_FATAL_ERRORS */
 
 #ifdef LOG_NONFATAL_ERRORS
 #define NONFATAL_ERR(err)                                    \
     do {                                                     \
         uint32_t foo;                                        \
+        rse_report_error_code((uint32_t)(err));              \
         if (log_error_permissions_check(err, false)) {       \
             log_error(ERR_FILE, ERR_LINE, err, &foo, false); \
         }                                                    \
-    } while(0)
+    } while (0)
 #else
-#define NONFATAL_ERR(err)
+#define NONFATAL_ERR(err) rse_report_error_code((uint32_t)(err))
 #endif /* LOG_NONFATAL_ERRORS */
 
 #endif /* PLATFORM_CUSTOM_ERROR_HANDLER */

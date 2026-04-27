@@ -1150,6 +1150,8 @@ int main(void)
     uint32_t image_id = 0xFFFF;
     uint32_t image_load_addr = 0;
 
+    /* Ensure no error reported initially */
+    rse_report_error_code(0);
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_PREMAIN_DONE);
 
     fih_rc = fih_ret_encode_zero_equality(rse_bl1_main_platform_init());
@@ -1228,6 +1230,7 @@ int main(void)
         FIH_CALL(attempt_image_boot, fih_rc, image_id, &image_load_addr);
 
         if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            rse_report_error_code(fih_ret_decode_zero_equality(fih_rc));
             FIH_CALL(bl1_main_rollback_image, image_id);
             plat_err = TFM_PLAT_ERR_SUCCESS;
 #ifdef TFM_BL1_MAIN_IMAGE_BINDING
@@ -1242,6 +1245,9 @@ int main(void)
                     ERROR("BL2 image decryption key invalidation failed\n");
                 } else {
                     FIH_CALL(attempt_image_boot, fih_rc, image_id, &image_load_addr);
+                    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+                        rse_report_error_code(fih_ret_decode_zero_equality(fih_rc));
+                    }
                 }
             }
         }
