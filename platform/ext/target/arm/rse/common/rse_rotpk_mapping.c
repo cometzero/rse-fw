@@ -53,17 +53,11 @@ static enum get_policy_and_rotpk_err_t get_policy_word_and_rotpk_index(
     bool is_cm, uint32_t rotpk_idx, uint32_t *policy_word)
 {
     if (is_cm) {
-        if (!IS_RSE_OTP_AREA_VALID(CM_ROTPK)) {
-            return INVALID_AREA_POINTER;
-        }
         if (rotpk_idx >= RSE_OTP_CM_ROTPK_AMOUNT) {
             return OUT_OF_RANGE_ROTPK_IDX;
         }
         *policy_word = P_RSE_OTP_CM_ROTPK->cm_rotpk_policies;
     } else {
-        if (!IS_RSE_OTP_AREA_VALID(DM_ROTPK)) {
-            return INVALID_AREA_POINTER;
-        }
         if (rotpk_idx >= RSE_OTP_DM_ROTPK_AMOUNT) {
             return OUT_OF_RANGE_ROTPK_IDX;
         }
