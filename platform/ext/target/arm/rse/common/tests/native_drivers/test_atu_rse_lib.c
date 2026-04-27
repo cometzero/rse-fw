@@ -602,34 +602,32 @@ static void test_natdrv_atu_dyn_use_existing_region_different_phys(struct test_r
 static void test_natdrv_atu_dyn_slot_user_counting(struct test_result_t *ret)
 {
     enum atu_error_t err;
-    uint32_t log_addr;
-    uint32_t size;
 
     err = atu_rse_drv_init(&ATU_LIB_S, &ATU_DEV_S, ATU_DOMAIN_ROOT,
                            test_atu_regions_static, test_atu_stat_count);
 
     TEST_ASSERT(err == ATU_ERR_NONE, "Expected successful atu driver initialization");
 
-    for (int i = 0; i < UINT8_MAX * ATU_DEV_S.cfg->number_dynamic_slots; i++) {
-        err = atu_rse_map_addr_automatically(&ATU_LIB_S, ATU_DUMMY_SLOT_PHY_ADDR,
-                                             ATU_DUMMY_SLOT_SIZE, ATU_SEC_OUT_ATTR,
-                                             &log_addr, &size);
+    for (int i = 0; i < UINT8_MAX; i++) {
+        err = atu_rse_map_addr_to_log_addr(&ATU_LIB_S, ATU_DUMMY_SLOT_PHY_ADDR, ATU_DUMMY_SLOT_LOG_ADDR,
+                                           ATU_DUMMY_SLOT_SIZE, ATU_SEC_OUT_ATTR);
         TEST_ASSERT(err == ATU_ERR_NONE, "Expected successful atu address mapping");
     }
 
     /* Try another mapping a too high slot */
-    err = atu_rse_map_addr_automatically(&ATU_LIB_S, ATU_DUMMY_SLOT_PHY_ADDR, ATU_DUMMY_SLOT_SIZE,
-                                         ATU_SEC_OUT_ATTR, &log_addr, &size);
+    err = atu_rse_map_addr_to_log_addr(&ATU_LIB_S, ATU_DUMMY_SLOT_PHY_ADDR, ATU_DUMMY_SLOT_LOG_ADDR,
+                                       ATU_DUMMY_SLOT_SIZE, ATU_SEC_OUT_ATTR);
 
-    TEST_ASSERT(err == ATU_ERR_SLOT_ALLOC_ANY_NO_FREE_SLOT, "Too many users");
+    /* Too many users of a valid region */
+    TEST_ASSERT(err == ATU_ERR_SET_REGION_GENERAL_PURPOSE_VALUE_INVALID_VALUE, "Too many users");
 
     /* Free a single user */
-    err = atu_rse_free_addr(&ATU_LIB_S, log_addr);
+    err = atu_rse_free_addr(&ATU_LIB_S, ATU_DUMMY_SLOT_LOG_ADDR);
     TEST_ASSERT(err == ATU_ERR_NONE, "Expected successful atu freeing");
 
     /* Now a new user can use it */
-    err = atu_rse_map_addr_automatically(&ATU_LIB_S, ATU_DUMMY_SLOT_PHY_ADDR, ATU_DUMMY_SLOT_SIZE,
-                                         ATU_SEC_OUT_ATTR, &log_addr, &size);
+    err = atu_rse_map_addr_to_log_addr(&ATU_LIB_S, ATU_DUMMY_SLOT_PHY_ADDR, ATU_DUMMY_SLOT_LOG_ADDR,
+                                       ATU_DUMMY_SLOT_SIZE, ATU_SEC_OUT_ATTR);
     TEST_ASSERT(err == ATU_ERR_NONE, "Expected successful atu address mapping");
 
     set_default_region_state();

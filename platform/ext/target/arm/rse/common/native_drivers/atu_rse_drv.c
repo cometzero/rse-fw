@@ -265,6 +265,11 @@ enum atu_error_t atu_rse_set_region_general_purpose_value(struct atu_dev_t *dev,
         return ATU_ERR_SET_REGION_GENERAL_PURPOSE_VALUE_NULL_DEV;
     }
 
+    if (value > UINT8_MAX) {
+        FATAL_ERR(ATU_ERR_SET_REGION_GENERAL_PURPOSE_VALUE_INVALID_VALUE);
+        return ATU_ERR_SET_REGION_GENERAL_PURPOSE_VALUE_INVALID_VALUE;
+    }
+
     p_atu = (struct _atu_reg_map_t *)dev->cfg->base;
 
     err = atu_rse_check_supported_region(dev, region);
