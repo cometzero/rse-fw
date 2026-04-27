@@ -518,7 +518,7 @@ static enum atu_error_t check_log_overlap(struct atu_dev_t *dev,
                                          uint32_t log_addr_end,
                                          uint8_t *idx)
 {
-    enum atu_error_t atu_err = ATU_MAPPING_NOT_AVAIL;
+    enum atu_error_t atu_err = ATU_ERR_NONE;
     const struct _atu_reg_map_t *p_atu = (struct _atu_reg_map_t *)dev->cfg->base;
     uint32_t region_log_start = 0;
     uint32_t region_log_end = 0;
@@ -542,11 +542,12 @@ static enum atu_error_t check_log_overlap(struct atu_dev_t *dev,
         }
 
         if ((log_addr_start < region_log_end) && (region_log_start < log_addr_end)) {
-            return ATU_MAPPING_AVAIL;
+            return ATU_ERR_NONE;
         }
     }
 
-    return ATU_MAPPING_NOT_AVAIL;
+    *idx = ATU_INVALID_U8;
+    return ATU_ERR_NONE;
 }
 
 static enum atu_error_t check_if_region_usable(struct atu_dev_t *dev,
@@ -616,7 +617,7 @@ static enum atu_error_t check_if_region_usable(struct atu_dev_t *dev,
             if (request_phy_end <= region_phy_end) {
                 addr_req->log_addr = (uint32_t)((int32_t)addr_req->log_addr + offset);
                 addr_req->region_idx = idx;
-                return ATU_MAPPING_AVAIL;
+                return ATU_ERR_NONE;
             }
 
             addr_req->log_addr = region_log_start;
@@ -636,20 +637,18 @@ static enum atu_error_t atu_check_mapping(struct atu_dev_t *dev,
     const uint32_t request_log_end = addr_req->log_addr + addr_req->size;;
 
     if (addr_req->dynamically_allocate_logical_address == false) {
-        uint8_t idx = 0;
+        uint8_t idx = ATU_INVALID_U8;
         atu_err = check_log_overlap(dev, request_log_start, request_log_end, &idx);
-        switch (atu_err) {
-        case ATU_MAPPING_AVAIL:
+        if (atu_err != ATU_ERR_NONE) {
+            return atu_err;
+        }
+
+        if (idx != ATU_INVALID_U8) {
             /* Found a region, which must be used to avoid duplicated logical addresses
              * If we can't use it that means the request can not be completed
              */
             atu_err = check_if_region_usable(dev, idx, addr_req);
             return (atu_err == ATU_MAPPING_NOT_AVAIL) ? ATU_MAPPING_INVALID : atu_err;
-        case ATU_ERR_CHECK_IF_REGION_USABLE_REGION_DISABLED:
-        case ATU_MAPPING_NOT_AVAIL:
-            break;
-        default:
-            return atu_err;
         }
     }
 
@@ -775,7 +774,7 @@ static enum atu_error_t atu_map_addr(struct atu_lib_t *atu,
 
     err = atu_check_mapping(dev, addr_req);
     switch (err) {
-    case ATU_MAPPING_AVAIL:
+    case ATU_ERR_NONE:
         if (p_atu->aturgpv[addr_req->region_idx] == UINT8_MAX) {
             if (addr_req->dynamically_allocate_logical_address) {
                 break;
