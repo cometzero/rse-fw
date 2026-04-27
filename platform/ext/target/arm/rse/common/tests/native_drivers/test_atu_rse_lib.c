@@ -158,7 +158,7 @@ static void test_natdrv_atu_rse_drv_deinit_null_dev(struct test_result_t *ret)
     TEST_ASSERT(err == ATU_ERR_NONE, "Expected atu driver initialization success");
 
     err = atu_rse_drv_deinit(NULL, test_atu_stat_count);
-    TEST_ASSERT(err == ATU_ERR_UNINIT_REGION_INVALID_ARG,
+    TEST_ASSERT(err == ATU_ERR_DRV_DEINIT_NULL_ATU,
         "Expected atu driver deinitialization null device error");
 
     set_default_region_state();

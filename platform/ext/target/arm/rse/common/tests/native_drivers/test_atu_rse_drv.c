@@ -144,7 +144,8 @@ static void test_natdrv_atu_rse_initialize_region_ok(struct test_result_t *ret)
 static void test_natdrv_atu_rse_uninitialize_region_null_dev(struct test_result_t *ret)
 {
     enum atu_error_t err = atu_rse_uninitialize_region(NULL, MIN_TEST_REGION);
-    TEST_ASSERT(err == ATU_ERR_UNINIT_REGION_INVALID_ARG, "Expected region uninitialization null device error");
+    TEST_ASSERT(err == ATU_ERR_UNINITIALIZE_REGION_NULL_DEV,
+                "Expected region uninitialization null device error");
 
     deinit_test_regions();
 

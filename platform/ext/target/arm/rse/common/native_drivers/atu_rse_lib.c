@@ -1104,7 +1104,8 @@ enum atu_error_t atu_rse_drv_deinit(struct atu_lib_t *atu, const uint8_t atu_sta
     enum atu_error_t err = ATU_ERR_NONE;
 
     if (atu == NULL) {
-        return ATU_ERR_UNINIT_REGION_INVALID_ARG;
+        FATAL_ERR(ATU_ERR_DRV_DEINIT_NULL_ATU);
+        return ATU_ERR_DRV_DEINIT_NULL_ATU;
     }
 
 #if ATU_STATIC_CFG_ENABLED

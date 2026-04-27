@@ -291,7 +291,8 @@ enum atu_error_t atu_rse_uninitialize_region(struct atu_dev_t *dev, uint8_t regi
     enum atu_error_t err;
 
     if (dev == NULL) {
-        return ATU_ERR_UNINIT_REGION_INVALID_ARG;
+        FATAL_ERR(ATU_ERR_UNINITIALIZE_REGION_NULL_DEV);
+        return ATU_ERR_UNINITIALIZE_REGION_NULL_DEV;
     }
 
     err = atu_rse_check_supported_region(dev, region);
