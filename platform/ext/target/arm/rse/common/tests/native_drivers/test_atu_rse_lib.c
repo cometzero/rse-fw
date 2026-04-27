@@ -128,7 +128,7 @@ static void test_natdrv_atu_rse_drv_init_slot_cfg_overlap(struct test_result_t *
 
     err = atu_rse_drv_init(&ATU_LIB_S, &overlapped_dev, ATU_DOMAIN_ROOT, test_atu_regions_static,
                            0);
-    TEST_ASSERT(err == ATU_ERR_STAT_CFG_OVRLP,
+    TEST_ASSERT(err == ATU_ERR_SLOT_CFG_STATIC_DYNAMIC_OVERLAP,
                 "Expected overlapping static/dynamic slot configuration");
 
     set_default_region_state();
@@ -217,7 +217,7 @@ static void test_natdrv_atu_rse_drv_init_addr_overlap_fail(struct test_result_t 
 
     err = atu_rse_drv_init(&ATU_LIB_S, &ATU_DEV_S, ATU_DOMAIN_ROOT,
                            atu_regions_static_overlap, 2);
-    TEST_ASSERT(err == ATU_ERR_STAT_CFG_OVRLP,
+    TEST_ASSERT(err == ATU_ERR_CHECK_ADDR_OVERLAP_REGION_OVERLAP,
         "Expected overlapping regions while initializing atu driver");
 
     set_default_region_state();

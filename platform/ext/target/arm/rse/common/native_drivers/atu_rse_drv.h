@@ -101,7 +101,8 @@ enum atu_error_t {
     ATU_ERR_DYN_CFG_SAVE,
     ATU_ERR_DYN_CFG_CLEAR,
     /* Static configuration */
-    ATU_ERR_STAT_CFG_OVRLP,
+    ATU_ERR_CHECK_ADDR_OVERLAP_REGION_OVERLAP,
+    ATU_ERR_SLOT_CFG_STATIC_DYNAMIC_OVERLAP,
     ATU_ERR_STAT_CFG_COUNT,
     /* Dynamic mapping error codes */
     ATU_MAPPING_AVAIL,

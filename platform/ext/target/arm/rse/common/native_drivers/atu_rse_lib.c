@@ -939,7 +939,8 @@ static enum atu_error_t atu_check_addr_overlap(const struct atu_region_map_t *re
             const uint32_t end_addr_2 = (region[idx_2].log_addr + region[idx_2].size) - 1U;
 
             if ((start_addr_1 <= end_addr_2) && (start_addr_2 <= end_addr_1)) {
-                return ATU_ERR_STAT_CFG_OVRLP;
+                FATAL_ERR(ATU_ERR_CHECK_ADDR_OVERLAP_REGION_OVERLAP);
+                return ATU_ERR_CHECK_ADDR_OVERLAP_REGION_OVERLAP;
             }
         }
     }
@@ -1030,7 +1031,8 @@ static enum atu_error_t atu_check_slot_cfg_valid(struct atu_dev_t *dev)
     dyn_end = dyn_start + dev->cfg->number_dynamic_slots;
 
     if ((stat_start < dyn_end) && (dyn_start < stat_end)) {
-        return ATU_ERR_STAT_CFG_OVRLP;
+        FATAL_ERR(ATU_ERR_SLOT_CFG_STATIC_DYNAMIC_OVERLAP);
+        return ATU_ERR_SLOT_CFG_STATIC_DYNAMIC_OVERLAP;
     }
 
     if ((dev->cfg->number_static_slots + dev->cfg->number_dynamic_slots > hw_avail_count) ||
