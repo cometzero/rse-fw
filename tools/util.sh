@@ -66,10 +66,12 @@ wait_until_end()
     elif cache_var_matches "TEST_BL1_LOADER"
     then
         set_default ENDMARKER "*** End of BL1_LOADER test suites ***"
-    elif cache_var_matches "TEST_NS" || cache_var_matches "TEST_NS_.*"
+    elif cache_var_matches "TEST_NS" || cache_var_matches "TEST_NS_.*" ||
+         cache_var_matches "TFM_NS_REG_TEST"
     then
         set_default ENDMARKER "*** End of Non-secure test suites ***"
-    elif cache_var_matches "TEST_S" || cache_var_matches "TEST_S_.*"
+    elif cache_var_matches "TEST_S" || cache_var_matches "TEST_S_.*" ||
+         cache_var_matches "TFM_S_REG_TEST"
     then
         set_default ENDMARKER "*** End of Secure test suites ***"
     elif cache_var_matches "TFM_PARTITION_FIRMWARE_UPDATE"
