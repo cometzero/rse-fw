@@ -27,6 +27,7 @@
 #include "tfm_plat_nv_counters.h"
 #include "tfm_string.h"
 #include "tfm_utils.h"
+#include "rse_otp_dev.h"
 #include "rse_rotpk_mapping.h"
 
 #if ATTEST_TOKEN_PROFILE_PSA_IOT_1
@@ -500,11 +501,10 @@ static enum psa_attest_err_t get_arm_rotpk_data(bool is_cm,
 {
     enum tfm_plat_err_t status;
     enum tfm_nv_counter_t counter_id;
-    enum tfm_otp_element_id_t id;
-    enum tfm_otp_element_id_t id_max;
     QCBOREncodeContext *encode_ctx;
     struct q_useful_buf_c rotpk_origin, rotpk_claim;
     uint8_t active_idx[4];
+    uint8_t rotpk_amount;
     uint8_t rotpk_slot_idx;
     uint8_t rotpk_buf[RSE_ROTPK_MAX_SIZE];
     size_t rotpk_len;
@@ -519,13 +519,13 @@ static enum psa_attest_err_t get_arm_rotpk_data(bool is_cm,
     }
 
     if (is_cm) {
-        id = PLAT_OTP_ID_CM_ROTPK;
-        id_max = PLAT_OTP_ID_CM_ROTPK_MAX;
         counter_id = PLAT_NV_COUNTER_CM_ROTPK_REPROVISIONING;
+        rotpk_amount = RSE_OTP_CM_ROTPK_AMOUNT;
+        rotpk_len = RSE_OTP_CM_ROTPK_SIZE;
     } else {
-        id = PLAT_OTP_ID_DM_ROTPK;
-        id_max = PLAT_OTP_ID_DM_ROTPK_MAX;
         counter_id = PLAT_NV_COUNTER_DM_ROTPK_REPROVISIONING;
+        rotpk_amount = RSE_OTP_DM_ROTPK_AMOUNT;
+        rotpk_len = RSE_OTP_DM_ROTPK_SIZE;
     }
 
     status = tfm_plat_read_nv_counter(counter_id, sizeof(active_idx), active_idx);
@@ -536,18 +536,12 @@ static enum psa_attest_err_t get_arm_rotpk_data(bool is_cm,
     rotpk_origin.ptr = is_cm ? "CM" : "DM";
     rotpk_origin.len = sizeof("CM") - 1;
 
-    for (rotpk_slot_idx = 0; id < id_max; id++, rotpk_slot_idx++) {
-        status = tfm_plat_otp_get_size(id, &rotpk_len);
-        if (status != TFM_PLAT_ERR_SUCCESS) {
-            return PSA_ATTEST_ERR_GENERAL;
-        }
+    for (rotpk_slot_idx = 0; rotpk_slot_idx < rotpk_amount; rotpk_slot_idx++) {
+        volatile const uint8_t *rotpk = is_cm ? &P_RSE_OTP_CM_ROTPK->rotpk[rotpk_slot_idx][0]
+                                              : &P_RSE_OTP_DM_ROTPK->rotpk[rotpk_slot_idx][0];
 
         assert(rotpk_len <= sizeof(rotpk_buf));
-
-        status = tfm_plat_otp_read(id, rotpk_len, rotpk_buf);
-        if (status != TFM_PLAT_ERR_SUCCESS) {
-            return PSA_ATTEST_ERR_GENERAL;
-        }
+        memcpy(rotpk_buf, (const void *)rotpk, rotpk_len);
 
         rotpk_claim.ptr = rotpk_buf;
         rotpk_claim.len = rotpk_len;
