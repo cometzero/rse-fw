@@ -524,7 +524,7 @@ static void test_natdrv_atu_dyn_map_and_free_all(struct test_result_t *ret)
         ATU_DUMMY_SLOT_PHY_ADDR + ATU_DEV_S.cfg->number_dynamic_slots * ATU_DUMMY_SLOT_SIZE,
         ATU_DUMMY_SLOT_LOG_ADDR + ATU_DEV_S.cfg->number_dynamic_slots * ATU_DUMMY_SLOT_SIZE,
         ATU_DUMMY_SLOT_SIZE, ATU_SEC_OUT_ATTR);
-    TEST_ASSERT(err == ATU_ERR_SLOT_NOT_AVAIL, "No more available slots");
+    TEST_ASSERT(err == ATU_ERR_SLOT_ALLOC_ANY_NO_FREE_SLOT, "No more available slots");
 
     /* Free all slots */
     for (int i = 0; i < ATU_DEV_S.cfg->number_dynamic_slots; i++) {
@@ -621,7 +621,7 @@ static void test_natdrv_atu_dyn_slot_user_counting(struct test_result_t *ret)
     err = atu_rse_map_addr_automatically(&ATU_LIB_S, ATU_DUMMY_SLOT_PHY_ADDR, ATU_DUMMY_SLOT_SIZE,
                                          ATU_SEC_OUT_ATTR, &log_addr, &size);
 
-    TEST_ASSERT(err == ATU_ERR_SLOT_NOT_AVAIL, "Too many users");
+    TEST_ASSERT(err == ATU_ERR_SLOT_ALLOC_ANY_NO_FREE_SLOT, "Too many users");
 
     /* Free a single user */
     err = atu_rse_free_addr(&ATU_LIB_S, log_addr);

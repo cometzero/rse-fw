@@ -270,7 +270,8 @@ static enum atu_error_t bank_window_alloc(struct atu_las_ctx_t *las,
         }
     }
 
-    return ATU_ERR_SLOT_NOT_AVAIL;
+    NONFATAL_ERR(ATU_ERR_BANK_WINDOW_ALLOC_NO_FREE_WINDOW);
+    return ATU_ERR_BANK_WINDOW_ALLOC_NO_FREE_WINDOW;
 }
 
 /*
@@ -294,7 +295,8 @@ static enum atu_error_t atu_slot_alloc_any(struct atu_dev_t *dev, uint8_t *slot_
         }
     }
 
-    return ATU_ERR_SLOT_NOT_AVAIL;
+    FATAL_ERR(ATU_ERR_SLOT_ALLOC_ANY_NO_FREE_SLOT);
+    return ATU_ERR_SLOT_ALLOC_ANY_NO_FREE_SLOT;
 }
 
 /*
@@ -567,7 +569,8 @@ static enum atu_error_t check_if_region_usable(struct atu_dev_t *dev,
     request_phy_end = addr_req->phys_addr + addr_req->size;
 
     if (((p_atu->atuc >> idx) & 1U) == 0U) {
-        return ATU_ERR_SLOT_NOT_AVAIL;
+        NONFATAL_ERR(ATU_ERR_CHECK_IF_REGION_USABLE_REGION_DISABLED);
+        return ATU_ERR_CHECK_IF_REGION_USABLE_REGION_DISABLED;
     }
 
     atu_err = atu_rse_get_start_logical_address(dev, idx, &region_log_start);
@@ -642,6 +645,7 @@ static enum atu_error_t atu_check_mapping(struct atu_dev_t *dev,
              */
             atu_err = check_if_region_usable(dev, idx, addr_req);
             return (atu_err == ATU_MAPPING_NOT_AVAIL) ? ATU_MAPPING_INVALID : atu_err;
+        case ATU_ERR_CHECK_IF_REGION_USABLE_REGION_DISABLED:
         case ATU_MAPPING_NOT_AVAIL:
             break;
         default:
@@ -654,7 +658,7 @@ static enum atu_error_t atu_check_mapping(struct atu_dev_t *dev,
 
         atu_err = check_if_region_usable(dev, idx, addr_req);
         switch (atu_err) {
-        case ATU_ERR_SLOT_NOT_AVAIL:
+        case ATU_ERR_CHECK_IF_REGION_USABLE_REGION_DISABLED:
         case ATU_MAPPING_NOT_AVAIL:
             /* Skip to the next region */
             continue;
@@ -830,13 +834,14 @@ static enum atu_error_t atu_map_addr(struct atu_lib_t *atu,
             err = bank_window_alloc(las, bank_idx, &win_idx);
             if (err == ATU_ERR_NONE) {
                 break;
-            } else if (err != ATU_ERR_SLOT_NOT_AVAIL) {
+            } else if (err != ATU_ERR_BANK_WINDOW_ALLOC_NO_FREE_WINDOW) {
                 return err;
             }
         }
 
         if (bank_idx >= las->bank_cnt_max) {
-            return ATU_ERR_SLOT_NOT_AVAIL;
+            FATAL_ERR(ATU_ERR_MAP_ADDR_NO_FREE_WINDOW);
+            return ATU_ERR_MAP_ADDR_NO_FREE_WINDOW;
         }
 
         err = atu_mem_alloc_addr(atu, addr_req->size, bank_idx, win_idx,
@@ -1030,7 +1035,8 @@ static enum atu_error_t atu_check_slot_cfg_valid(struct atu_dev_t *dev)
 
     if ((dev->cfg->number_static_slots + dev->cfg->number_dynamic_slots > hw_avail_count) ||
         (dyn_end > hw_avail_count) || (dev->cfg->number_dynamic_slots > ATU_DYN_MAX_NUMBER_SLOTS)) {
-        return ATU_ERR_SLOT_NOT_AVAIL;
+        FATAL_ERR(ATU_ERR_SLOT_CFG_EXCEEDS_HW_AVAIL);
+        return ATU_ERR_SLOT_CFG_EXCEEDS_HW_AVAIL;
     }
 
     return ATU_ERR_NONE;
@@ -1213,7 +1219,8 @@ enum atu_error_t atu_rse_free_addr(struct atu_lib_t *atu, uint32_t log_addr)
 
     switch (p_atu->aturgpv[atu_slot_idx]) {
     case 0:
-        return ATU_ERR_SLOT_NOT_AVAIL;
+        FATAL_ERR(ATU_ERR_FREE_ADDR_SLOT_ZERO_USERS);
+        return ATU_ERR_FREE_ADDR_SLOT_ZERO_USERS;
     case 1:
         err = atu_rse_set_region_general_purpose_value(dev, atu_slot_idx, 0U);
         if (err != ATU_ERR_NONE) {
