@@ -490,6 +490,7 @@ static enum atu_error_t atu_mem_alloc_addr(struct atu_lib_t *atu,
 
     win_span = las->banks[bank_idx].window_size;
     if (aligned_size > win_span) {
+        FATAL_ERR(ATU_ERR_MEM_SIZE_NOT_AVAILABLE);
         return ATU_ERR_MEM_SIZE_NOT_AVAILABLE;
     }
 
