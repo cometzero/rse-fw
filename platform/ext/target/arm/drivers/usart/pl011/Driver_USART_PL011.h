@@ -103,6 +103,7 @@ static inline int32_t ARM_USARTx_Send(UARTx_Resources* uart_dev, const void *dat
                                       uint32_t num)
 {
     const uint8_t* p_data = (const uint8_t*)data;
+    uint32_t tx_nbr_bytes = 0;
 
     if ((data == NULL) || (num == 0U)) {
         /* Invalid parameters */
@@ -112,7 +113,7 @@ static inline int32_t ARM_USARTx_Send(UARTx_Resources* uart_dev, const void *dat
     /* Resets previous TX counter */
     uart_dev->tx_nbr_bytes = 0;
 
-    while(uart_dev->tx_nbr_bytes != num) {
+    while (tx_nbr_bytes != num) {
         /* Waits until UART is ready to transmit */
         while(!uart_pl011_is_writable(uart_dev->dev)) {};
 
@@ -120,7 +121,7 @@ static inline int32_t ARM_USARTx_Send(UARTx_Resources* uart_dev, const void *dat
          * not return any transmit error */
         (void)uart_pl011_write(uart_dev->dev, *p_data);
 
-        uart_dev->tx_nbr_bytes++;
+        uart_dev->tx_nbr_bytes = ++tx_nbr_bytes;
         p_data++;
     }
 
