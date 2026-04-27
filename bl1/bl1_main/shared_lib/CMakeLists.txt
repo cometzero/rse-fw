@@ -50,8 +50,8 @@ target_link_libraries(bl1_main_shared_lib
     PUBLIC
         bl1_main_shared_lib_interface
         bl1_main_psa_crypto
-        tfm_log
-        tfm_vprintf
+        $<$<BOOL:${RSE_ROM_BL1_LOGGING}>:tfm_log>
+        $<$<BOOL:${RSE_ROM_BL1_LOGGING}>:tfm_vprintf>
 )
 
 target_include_directories(bl1_main_psa_crypto_interface

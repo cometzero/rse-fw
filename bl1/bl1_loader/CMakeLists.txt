@@ -59,12 +59,20 @@ add_custom_target(bl1_main_hash_rom_gen
 
 add_dependencies(bl1_loader bl1_main_hash_rom_gen)
 
-if (RSE_USE_LOCAL_UART OR (RSE_HAS_EXPANSION_PERIPHERALS AND NOT RSE_USE_HOST_UART))
-    set(BL1_LOADER_INIT_STDIO ON)
-    set(BL1_LOADER_LOG_LEVEL ${TFM_BL1_LOG_LEVEL})
-else()
-    set(BL1_LOADER_INIT_STDIO OFF)
-    set(BL1_LOADER_LOG_LEVEL LOG_LEVEL_NONE)
+
+set(BL1_LOADER_INIT_STDIO OFF)
+set(BL1_LOADER_LINK_STDIO OFF)
+set(BL1_LOADER_LOG_LEVEL LOG_LEVEL_NONE)
+
+if (NOT "${TFM_BL1_LOG_LEVEL}" STREQUAL "LOG_LEVEL_NONE")
+    if (RSE_USE_LOCAL_UART OR RSE_HAS_EXPANSION_PERIPHERALS)
+        set(BL1_LOADER_LINK_STDIO ON)
+    endif()
+
+    if (RSE_USE_LOCAL_UART OR (RSE_HAS_EXPANSION_PERIPHERALS AND NOT RSE_USE_HOST_UART))
+        set(BL1_LOADER_INIT_STDIO ON)
+        set(BL1_LOADER_LOG_LEVEL ${TFM_BL1_LOG_LEVEL})
+    endif()
 endif()
 
 target_include_directories(bl1_loader
@@ -119,7 +127,7 @@ target_sources(bl1_loader
         ${PLATFORM_DIR}/ext/target/arm/drivers/sam/sam_drv.c
         ${RSE_COMMON_DIR}/platform_fatal_error.c
         ${RSE_COMMON_DIR}/lfsr_delay.c
-        ${PLATFORM_DIR}/ext/common/tfm_fatal_error.c
+        $<$<BOOL:${RSE_ROM_BL1_LOGGING}>:${PLATFORM_DIR}/ext/common/tfm_fatal_error.c>
         ${PLATFORM_DIR}/ext/common/tfm_assert.c
         $<$<BOOL:${CONFIG_GNU_SYSCALL_STUB_ENABLED}>:${CMAKE_SOURCE_DIR}/platform/ext/common/syscalls_stub.c>
         ${CMAKE_SOURCE_DIR}/secure_fw/partitions/lib/runtime/crt_memcmp.c
@@ -128,7 +136,7 @@ target_sources(bl1_loader
         ${CMAKE_CURRENT_BINARY_DIR}/bl1_main_hash_rom.c
         $<$<BOOL:${RSE_ENABLE_BRINGUP_HELPERS}>:${RSE_COMMON_DIR}/bringup_helpers/rse_bringup_helpers.c>
         $<$<BOOL:${RSE_ENABLE_BRINGUP_HELPERS}>:${PLATFORM_DIR}/ext/target/arm/drivers/gpio/pl061/gpio_pl061_drv.c>
-        $<$<OR:$<BOOL:${RSE_USE_LOCAL_UART}>,$<BOOL:${RSE_HAS_EXPANSION_PERIPHERALS}>>:${PLATFORM_DIR}/ext/common/uart_stdout.c>
+        $<$<BOOL:${BL1_LOADER_LINK_STDIO}>:${PLATFORM_DIR}/ext/common/uart_stdout.c>
         $<$<C_COMPILER_ID:GNU,Clang>:${CMAKE_SOURCE_DIR}/secure_fw/partitions/lib/runtime/crt_start.c>
 )
 
@@ -201,8 +209,9 @@ target_link_libraries(bl1_loader
         platform_region_defs
         bl1_loader_psa_crypto_interface
         bl1_loader_psa_crypto
-        tfm_log
-        tfm_vprintf
+        $<$<BOOL:${RSE_ROM_BL1_LOGGING}>:tfm_log>
+        $<$<BOOL:${RSE_ROM_BL1_LOGGING}>:tfm_vprintf>
+        $<$<NOT:$<BOOL:${RSE_ROM_BL1_LOGGING}>>:tfm_log_headers>
         cmsis_stack_override
         cmsis
         tfm_helper_lib

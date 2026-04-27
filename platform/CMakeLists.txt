@@ -349,8 +349,8 @@ if(BL1 AND PLATFORM_DEFAULT_BL1)
         target_sources(${bl1_main_target}
             PRIVATE
                 ext/target/arm/rse/common/bl1/boot_hal_bl1_main.c
-                ext/common/uart_stdout.c
-                ext/common/tfm_fatal_error.c
+                $<$<BOOL:${RSE_ROM_BL1_LOGGING}>:ext/common/uart_stdout.c>
+                $<$<BOOL:${RSE_ROM_BL1_LOGGING}>:ext/common/tfm_fatal_error.c>
                 ext/common/tfm_assert.c
                 $<$<BOOL:${PLATFORM_DEFAULT_NV_COUNTERS}>:ext/common/template/nv_counters.c>
                 $<$<OR:$<BOOL:${PLATFORM_DEFAULT_NV_COUNTERS}>,$<BOOL:${PLATFORM_DEFAULT_OTP}>>:ext/common/template/flash_otp_nv_counters_backend.c>
@@ -368,8 +368,9 @@ if(BL1 AND PLATFORM_DEFAULT_BL1)
             PRIVATE
                 tfm_fih
                 tfm_fih_headers
-                tfm_log
-                tfm_vprintf
+                $<$<BOOL:${RSE_ROM_BL1_LOGGING}>:tfm_log>
+                $<$<BOOL:${RSE_ROM_BL1_LOGGING}>:tfm_vprintf>
+                $<$<NOT:$<BOOL:${RSE_ROM_BL1_LOGGING}>>:tfm_log_headers>
                 platform_region_defs
                 bl1_main_shared_lib_interface
         )

@@ -331,6 +331,13 @@ set(PLATFORM_ERROR_CODES                ON         CACHE BOOL     "Whether to us
 set(BL1                                 ON         CACHE BOOL     "Whether to build BL1")
 set(PLATFORM_DEFAULT_BL1                ON         CACHE STRING   "Whether to use default BL1 or platform-specific one")
 
+if ("${TFM_BL1_LOG_LEVEL}" STREQUAL "LOG_LEVEL_NONE")
+    # LOG_LEVEL_NONE removes ROM BL1 UART logging and its UART implementation.
+    set(RSE_ROM_BL1_LOGGING OFF)
+else()
+    set(RSE_ROM_BL1_LOGGING ON)
+endif()
+
 set(BL2                                 ON         CACHE BOOL     "Whether to build BL2")
 set(MCUBOOT_UPGRADE_STRATEGY            "RAM_LOAD" CACHE STRING   "Upgrade strategy when multiple boot images are loaded [OVERWRITE_ONLY, SWAP, DIRECT_XIP, RAM_LOAD]")
 set(DEFAULT_MCUBOOT_FLASH_MAP           OFF        CACHE BOOL     "Whether to use the default flash map defined by TF-M project")

@@ -34,8 +34,9 @@ set(BL1_MAIN_COMMON_SOURCES
 set(BL1_MAIN_COMMON_LINK_LIBS
     bl1_main_image_lib
     bl1_main_shared_lib
-    tfm_log
-    tfm_vprintf
+    $<$<BOOL:${RSE_ROM_BL1_LOGGING}>:tfm_log>
+    $<$<BOOL:${RSE_ROM_BL1_LOGGING}>:tfm_vprintf>
+    $<$<NOT:$<BOOL:${RSE_ROM_BL1_LOGGING}>>:tfm_log_headers>
     bl1_build_flags
     $<$<TARGET_EXISTS:bl1_cc3xx>:bl1_cc3xx>
 )
