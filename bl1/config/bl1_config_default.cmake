@@ -16,7 +16,17 @@ set(TFM_GENERATE_BL1_MAIN_DM_SIGNING_KEY OFF CACHE BOOL "Generate bl2 signing DM
 
 set(TFM_BL1_MAIN_CM_SIGNING_ALG           "LMS"       CACHE STRING "Algorithm to use for BL2 signing")
 if (TFM_BL1_MAIN_CM_SIGNING_ALG STREQUAL "LMS")
-    set(TFM_BL1_MAIN_CM_SIGNING_KEY_PATH "${CMAKE_SOURCE_DIR}/bl1/bl1_main/bl1_dummy_lms_rotpk.pub" CACHE FILEPATH "Path to binary BL2 signing private key")
+    set(TFM_BL1_MAIN_CM_SIGNING_KEY_SOURCE_PATH "${CMAKE_SOURCE_DIR}/bl1/bl1_main/bl1_dummy_lms_rotpk.pub")
+    set(TFM_BL1_MAIN_CM_SIGNING_KEY_SOURCE_PATH_PRV "${CMAKE_SOURCE_DIR}/bl1/bl1_main/bl1_dummy_lms_rotpk.prv")
+    set(TFM_BL1_MAIN_CM_SIGNING_KEY_STAGING_PATH "${CMAKE_BINARY_DIR}/bin/bl1_dummy_lms_rotpk.pub")
+    set(TFM_BL1_MAIN_CM_SIGNING_KEY_STAGING_PATH_PRV "${CMAKE_BINARY_DIR}/bin/bl1_dummy_lms_rotpk.prv")
+
+    file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+    configure_file("${TFM_BL1_MAIN_CM_SIGNING_KEY_SOURCE_PATH}" "${TFM_BL1_MAIN_CM_SIGNING_KEY_STAGING_PATH}" COPYONLY)
+    configure_file("${TFM_BL1_MAIN_CM_SIGNING_KEY_SOURCE_PATH_PRV}" "${TFM_BL1_MAIN_CM_SIGNING_KEY_STAGING_PATH_PRV}" COPYONLY)
+
+    set(TFM_BL1_MAIN_CM_SIGNING_KEY_PATH "${TFM_BL1_MAIN_CM_SIGNING_KEY_STAGING_PATH}" CACHE FILEPATH "Path to binary BL2 signing private key" FORCE)
+
 elseif(TFM_BL1_MAIN_CM_SIGNING_ALG STREQUAL "MLDSA")
     set(TFM_BL1_MAIN_CM_SIGNING_KEY_PATH "${CMAKE_SOURCE_DIR}/bl1/bl1_main/bl1_dummy_mldsa_rotpk.pub" CACHE FILEPATH "Path to binary BL2 signing private key")
 else()
@@ -26,7 +36,17 @@ endif()
 
 set(TFM_BL1_MAIN_DM_SIGNING_ALG           "LMS"       CACHE STRING "Algorithm to use for BL2 signing")
 if (TFM_BL1_MAIN_DM_SIGNING_ALG STREQUAL "LMS")
-    set(TFM_BL1_MAIN_DM_SIGNING_KEY_PATH "${CMAKE_SOURCE_DIR}/bl1/bl1_main/bl1_dummy_rotpk_lms_1.pub" CACHE FILEPATH "Path to binary BL2 signing private key")
+    set(TFM_BL1_MAIN_DM_SIGNING_KEY_SOURCE_PATH "${CMAKE_SOURCE_DIR}/bl1/bl1_main/bl1_dummy_lms_1.pub")
+    set(TFM_BL1_MAIN_DM_SIGNING_KEY_SOURCE_PATH_PRV "${CMAKE_SOURCE_DIR}/bl1/bl1_main/bl1_dummy_lms_1.prv")
+    set(TFM_BL1_MAIN_DM_SIGNING_KEY_STAGING_PATH "${CMAKE_BINARY_DIR}/bin/bl1_dummy_lms_1.pub")
+    set(TFM_BL1_MAIN_DM_SIGNING_KEY_STAGING_PATH_PRV "${CMAKE_BINARY_DIR}/bin/bl1_dummy_lms_1.prv")
+
+    file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+    configure_file("${TFM_BL1_MAIN_DM_SIGNING_KEY_SOURCE_PATH}" "${TFM_BL1_MAIN_DM_SIGNING_KEY_STAGING_PATH}" COPYONLY)
+    configure_file("${TFM_BL1_MAIN_DM_SIGNING_KEY_SOURCE_PATH_PRV}" "${TFM_BL1_MAIN_DM_SIGNING_KEY_STAGING_PATH_PRV}" COPYONLY)
+
+    set(TFM_BL1_MAIN_DM_SIGNING_KEY_PATH "${TFM_BL1_MAIN_DM_SIGNING_KEY_STAGING_PATH}" CACHE FILEPATH "Path to binary BL2 signing private key" FORCE)
+
 elseif(TFM_BL1_MAIN_DM_SIGNING_ALG STREQUAL "MLDSA")
     set(TFM_BL1_MAIN_DM_SIGNING_KEY_PATH "${CMAKE_SOURCE_DIR}/bl1/bl1_main/bl1_dummy_mldsa_rotpk.pub" CACHE FILEPATH "Path to binary BL2 signing private key")
 else()
