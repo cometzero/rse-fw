@@ -496,9 +496,18 @@ then
         env LOG_PATH=${LOG_DIR}/script.log \
             stdbuf -o L bash -c "${COMPANION_SCRIPT}" | stdbuf -o 0 awk '{print "\033[36m[Script]: " $0 "\033[0m"}'&
             PGRPS+=("$!")
-    else
+    elif test -n "${COMPANION_SCRIPT_STOP_ON_FVP_EXIT}"
+    then
         bash -c "${COMPANION_SCRIPT}" &
+        COMPANION_SCRIPT_PGRP="$!"
         PGRPS+=("$!")
+        (
+            while kill -0 -- "-${FVP_PGRP}" &>/dev/null; do sleep 0.1; done
+            kill -TERM -- "-${COMPANION_SCRIPT_PGRP}" &>/dev/null || true
+        ) & PGRPS+=("$!")
+        fg %- || true
+    else
+        bash -c "${COMPANION_SCRIPT}"
     fi
 fi
 
