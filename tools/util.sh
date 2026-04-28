@@ -94,7 +94,15 @@ wait_until_end()
 
 get_unused_port()
 {
-    ruby -e 'require "socket"; puts Addrinfo.tcp("", 0).bind {|s| s.local_address.ip_port }'
+    ruby -e 'require "socket";
+             preferred_port = 7100
+
+             begin
+             TCPServer.new("127.0.0.1", preferred_port).close
+             puts preferred_port
+             rescue Errno::EADDRINUSE
+             puts Addrinfo.tcp("", 0).bind { |s| s.local_address.ip_port }
+             end'
 }
 
 is_valid_port() {
