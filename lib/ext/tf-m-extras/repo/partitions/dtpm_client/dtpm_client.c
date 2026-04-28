@@ -421,7 +421,7 @@ static psa_status_t check_dtpm_alg_config(uint16_t hash_alg)
     }
 
     if (alg_allocated == false) {
-        ERROR("%s: connected dTPM does not have PCRs allocated to required TPM alg 0x%x\n", hash_alg);
+        ERROR("%s: connected dTPM does not have PCRs allocated to required TPM alg 0x%x\n", __func__, hash_alg);
 
         status = log_dtpm_err_to_eventlog(hash_alg, allocation_err,
                                           sizeof(allocation_err) - 1);
