@@ -40,6 +40,7 @@ cc3xx_err_t set_key(cc3xx_aes_key_id_t key_id, const uint32_t *key,
 
     /* Check if the HOST_FATAL_ERROR mode is enabled */
     if (P_CC3XX->ao.host_ao_lock_bits & 0x1U) {
+        FATAL_ERR(CC3XX_ERR_INVALID_STATE);
         return CC3XX_ERR_INVALID_STATE;
     }
 
@@ -77,6 +78,7 @@ cc3xx_err_t set_key(cc3xx_aes_key_id_t key_id, const uint32_t *key,
     } else {
         /* Hardware keys are locked to aes_key_0 */
         if (is_tun1 && key_id < (cc3xx_aes_key_id_t)KMU_USER_SLOT_MIN) {
+            FATAL_ERR(CC3XX_ERR_KEY_IMPORT_FAILED);
             return CC3XX_ERR_KEY_IMPORT_FAILED;
         }
 
