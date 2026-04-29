@@ -251,7 +251,7 @@ fi
 
 srec_cat \
             ${BUILD_DIR}/bin/bl1_loader.bin -Binary -offset 0x0 \
-            ${BUILD_DIR}/bin/bl1_main.bin -Binary -offset 0x5000 \
+            ${BUILD_DIR}/bin/bl1_main.bin -Binary -offset 0x6000 \
             ${BUILD_DIR}/bin/rom_dma_ics.bin -Binary -offset 0x1F000 -fill 0x00 0x1F000 0x20000 \
             -o ${BUILD_DIR}/bin/rom.bin -Binary
 
