@@ -32,6 +32,7 @@ import dcsu_protocol
 import test_framework.axf as axf_helpers
 import test_framework.execution as execution_helpers
 import test_framework.framework as framework
+import test_framework.helpers.error_codes as error_codes
 import test_framework.helpers.execution as probe_execution_helpers
 import test_framework.probe as probe_module
 import test_framework.helpers.otp as otp_helpers
@@ -228,6 +229,55 @@ def _make_tp_mode_test(test_id: str, name: str, target_tp_mode: framework.TP_MOD
     )
 
 
+def _format_status(status):
+    error_code_name = error_codes.get_error_code_name(status)
+
+    if hasattr(status, "name"):
+        if error_code_name and error_code_name != status.name:
+            return f"{status.name} ({error_code_name})"
+
+        return status.name
+
+    if isinstance(status, int):
+        if error_code_name:
+            return f"{error_code_name} ({hex(status)})"
+
+        return hex(status)
+
+    return str(status)
+
+
+def _get_valid_top_level_message_types():
+    return {
+        enum_value.get_value()
+        for name, enum_value in framework.get_args().provisioning_message_config.enums[
+            "rse_provisioning_message_type_t"
+        ].dict.items()
+        if not name.startswith("_")
+    }
+
+
+def _get_invalid_top_level_message_types():
+    message_type_enum = framework.get_args().provisioning_message_config.enums[
+        "rse_provisioning_message_type_t"
+    ]
+    valid_types = _get_valid_top_level_message_types()
+    invalid_types = {
+        enum_value.get_value()
+        for name, enum_value in message_type_enum.dict.items()
+        if name.startswith("_")
+    }
+    invalid_types.add(0)
+
+    for valid_type in valid_types:
+        if valid_type > 0:
+            invalid_types.add(valid_type - 1)
+        if valid_type < 0xFFFFFFFF:
+            invalid_types.add(valid_type + 1)
+
+    return sorted(invalid_type for invalid_type in invalid_types if invalid_type not in valid_types)
+
+
 def _setup_provisioning_shared_test(state: framework.BeforeState, bind_soc_uid: bool = False):
     soc_uid = None
     if bind_soc_uid:
@@ -322,6 +372,77 @@ def run_cm_provisioning(test_state: TestState):
         not cod_errors,
         "CM provisioning COD output did not validate:\n" + "\n".join(cod_errors),
     )
+
+    return test_passed()
+
+
+def test_all_invalid_top_level_message_types_are_rejected(test_state: TestState):
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+
+    _validate_otp_before_state(
+        test_state.otp_state,
+        framework.LCS.LCM_LCS_CM,
+        test_state.before_state_tp_mode,
+        "Provisioning comms invalid top-level message type",
+    )
+
+    status, generated_soc_uid = dcsu_test_helpers.generate_soc_uid()
+    test_assert(
+        status == dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        f"Generate SoC UID failed with {_format_status(status)}",
+    )
+    test_assert(generated_soc_uid is not None and any(generated_soc_uid), "Generated SoC UID remained zero in OTP")
+
+    status = dcsu_test_helpers.write_soc_identity_fields(
+        otp_helpers.SOC_FAMILY_ID_DUMMY,
+        otp_helpers.IEEE_ECID_DUMMY,
+    )
+    test_assert(
+        status == dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        f"Write SoC identity fields failed with {_format_status(status)}",
+    )
+
+    invalid_types = _get_invalid_top_level_message_types()
+    test_assert(invalid_types, "No invalid top-level provisioning message types were found")
+
+    probe = framework.get_probe()
+    test_assert(probe is not None, "Probe backend was not configured")
+
+    axf_helpers.resolve_symbol("bl1_main", "main")
+
+    for index, invalid_type in enumerate(invalid_types):
+        if index != 0:
+            probe.trigger_reset(probe_module.ResetType.COLD)
+            status = dcsu_protocol.import_ready()
+            test_assert(status == 0, "Provisioning invalid-type retry IMPORT_READY failed")
+
+        blob = provisioning_test_helpers.get_cm_provisioning_blob(test_state.before_state_tp_mode)
+        blob = provisioning_helpers.sign_blob(
+            blob,
+            provisioning_test_helpers.get_cm_provisioning_signing_key(),
+            provisioning_test_helpers.get_cm_provisioning_encryption_key(
+                test_state.before_state_tp_mode
+            ),
+        )
+        blob.header.type.set_value(invalid_type)
+
+        status = dcsu_test_helpers.submit_blob(
+            blob,
+            "Provisioning invalid top-level message type",
+        )
+        test_assert(
+            status != dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+            f"Invalid top-level message type {hex(invalid_type)} was accepted",
+        )
+
+        error_code_name = error_codes.get_error_code_name(status)
+        if error_code_name is not None:
+            test_assert(
+                error_code_name == "TFM_PLAT_ERR_PROVISIONING_MESSAGE_INVALID_TYPE",
+                f"Invalid top-level message type {hex(invalid_type)} failed with "
+                f"{_format_status(status)} instead of TFM_PLAT_ERR_PROVISIONING_MESSAGE_INVALID_TYPE",
+            )
 
     return test_passed()
 
@@ -589,6 +710,25 @@ def add_tests_to_suite():
                     setup_test=setup_personalized_bl2_boot_test,
                     companion_function=run_personalized_bl2_boot_test,
                     timeout=timedelta(seconds=30),
+                ),
+            ],
+        )
+    )
+    framework.add_test_suite(
+        framework.TestSuite(
+            name="Provisioning Comms",
+            setup_function=setup_provisioning_dcsu_suite,
+            setup_timeout=timedelta(seconds=30),
+            tests=[
+                framework.Test(
+                    id="RSE_TEST_PROVISIONING_COMMS_004",
+                    name="Test all invalid types are rejected",
+                    is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+                    setup_test=_setup_provisioning_shared_test,
+                    companion_function=test_all_invalid_top_level_message_types_are_rejected,
+                    reset_on_success=True,
+                    reset_on_failure=True,
+                    timeout=timedelta(minutes=2),
                 ),
             ],
         )
