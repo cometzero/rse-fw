@@ -49,6 +49,9 @@ function(generate_test UNIT_NAME UNIT_PATH)
                 ${CMAKE_CURRENT_LIST_DIR}/framework/unity/cfg.yml
                 ${UNIT_TEST_SUITE}
                 ${CMAKE_CURRENT_BINARY_DIR}/unittests/${UNIT_NAME}/test_runner.c
+            DEPENDS
+                ${UNIT_TEST_SUITE}
+                ${CMAKE_CURRENT_LIST_DIR}/framework/unity/cfg.yml
             COMMENT "Generating test runner for ${UNIT_NAME}"
         )
 
@@ -67,6 +70,8 @@ function(generate_test UNIT_NAME UNIT_PATH)
                 -g3
                 -fprofile-arcs
                 -ftest-coverage
+            PRIVATE
+                ${UNIT_TEST_COMPILE_OPTIONS}
         )
 
         target_link_libraries(test_${UNIT_NAME}
