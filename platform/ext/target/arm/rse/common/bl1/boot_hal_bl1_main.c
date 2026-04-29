@@ -302,8 +302,8 @@ int boot_store_measurement(uint8_t index,
 #ifdef RSE_HAS_CALIPTRA
     caliptra_err = caliptra_stash_measurement(&CALIPTRA_DEV_S, sw_type_value,
                                               (uint8_t *)measurement, measurement_size,
-                                              (uint8_t *)metadata->signer_id,
-                                              sizeof(metadata->signer_id),
+                                              (uint8_t *)metadata->signer.signer_id,
+                                              metadata->signer.signer_id_size,
                                               0);
     if (caliptra_err != CALIPTRA_ERROR_NONE) {
         return caliptra_err;
