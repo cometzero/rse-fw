@@ -505,6 +505,71 @@ def test_blob_size_less_than_header_is_rejected(test_state: TestState):
     return test_passed()
 
 
+def test_blob_signature_size_exceeds_max_is_rejected(test_state: TestState):
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+
+    _validate_otp_before_state(
+        test_state.otp_state,
+        framework.LCS.LCM_LCS_CM,
+        test_state.before_state_tp_mode,
+        "Provisioning comms oversized signature size",
+    )
+
+    status, generated_soc_uid = dcsu_test_helpers.generate_soc_uid()
+    test_assert(
+        status == dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        f"Generate SoC UID failed with {_format_status(status)}",
+    )
+    test_assert(generated_soc_uid is not None and any(generated_soc_uid), "Generated SoC UID remained zero in OTP")
+
+    status = dcsu_test_helpers.write_soc_identity_fields(
+        otp_helpers.SOC_FAMILY_ID_DUMMY,
+        otp_helpers.IEEE_ECID_DUMMY,
+    )
+    test_assert(
+        status == dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        f"Write SoC identity fields failed with {_format_status(status)}",
+    )
+
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    blob = provisioning_test_helpers.get_cm_provisioning_blob(test_state.before_state_tp_mode)
+    blob = provisioning_helpers.sign_blob(
+        blob,
+        provisioning_test_helpers.get_cm_provisioning_signing_key(),
+        provisioning_test_helpers.get_cm_provisioning_encryption_key(
+            test_state.before_state_tp_mode
+        ),
+    )
+    blob.blob.header.signature_size.set_value(blob.blob.header.signature.get_size() + 1)
+
+    status = dcsu_test_helpers.submit_blob(
+        blob,
+        "Provisioning oversized signature size",
+    )
+    test_assert(
+        status != dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        "Blob with signature size > max should be rejected",
+    )
+
+    error_code_name = error_codes.get_error_code_name(status)
+    if error_code_name is not None:
+        # Current firmware may surface an oversized signature size as an ECDSA
+        # signature verification failure rather than a generic auth-message
+        # size error, because the declared size no longer matches the actual
+        # signature buffer.
+        test_assert(
+            error_code_name in {
+                "TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_SIZE",
+                "CC3XX_ERR_ECDSA_SIGNATURE_INVALID",
+            },
+            "Blob with oversized signature size failed with "
+            f"{_format_status(status)} instead of an expected size/signature validation error",
+        )
+
+    return test_passed()
+
+
 def run_dm_provisioning(test_state: TestState):
     test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
     test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
@@ -794,6 +859,16 @@ def add_tests_to_suite():
                     is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
                     setup_test=_setup_provisioning_shared_test,
                     companion_function=test_blob_size_less_than_header_is_rejected,
+                    reset_on_success=True,
+                    reset_on_failure=True,
+                    timeout=timedelta(seconds=30),
+                ),
+                framework.Test(
+                    id="RSE_TEST_PROVISIONING_COMMS_006",
+                    name="Test blob signature size > max value is rejected",
+                    is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+                    setup_test=_setup_provisioning_shared_test,
+                    companion_function=test_blob_signature_size_exceeds_max_is_rejected,
                     reset_on_success=True,
                     reset_on_failure=True,
                     timeout=timedelta(seconds=30),
