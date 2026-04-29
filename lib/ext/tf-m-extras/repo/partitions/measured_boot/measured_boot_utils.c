@@ -54,7 +54,8 @@ void log_extend_measurement(uint8_t index,
     VERBOSE_UNPRIV_RAW("Measured Boot : store and extend measurement:\n");
     VERBOSE_UNPRIV_RAW(" - slot                 : %u\n", index);
     VERBOSE_UNPRIV_RAW(" - signer_id            :");
-    print_byte_array(metadata->signer_id, metadata->signer_id_size);
+    print_byte_array(metadata->signer.signer_id,
+                     metadata->signer.signer_id_size);
     for (uint8_t i = 0; i < metadata->countersigner_amount; i++) {
         VERBOSE_UNPRIV_RAW(" - countersigner_id     :");
         print_byte_array(metadata->countersigners[i].signer_id, metadata->countersigners[i].signer_id_size);

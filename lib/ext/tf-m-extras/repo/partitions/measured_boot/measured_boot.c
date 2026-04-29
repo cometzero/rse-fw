@@ -71,9 +71,9 @@ static bool is_signer_id_different(uint8_t index,
                                    size_t signer_id_size)
 {
     const uint8_t *stored_signer_id =
-                     &measurement_slot[index].measurement.metadata.signer_id[0];
+                     &measurement_slot[index].measurement.metadata.signer.signer_id[0];
     uint8_t stored_signer_id_size =
-                    measurement_slot[index].measurement.metadata.signer_id_size;
+        measurement_slot[index].measurement.metadata.signer.signer_id_size;
 
     if (signer_id_size != stored_signer_id_size) {
         return true;
@@ -264,8 +264,8 @@ psa_status_t measured_boot_extend_measurement(uint8_t index,
     /* Check how metadata needs updating for the requested slot */
     if (is_measurement_slot_populated(index)) {
         if (is_slot_access_prohibited(index,
-                                      metadata->signer_id,
-                                      metadata->signer_id_size,
+                                      metadata->signer.signer_id,
+                                      metadata->signer.signer_id_size,
                                       metadata->measurement_algo,
                                       metadata->sw_type,
                                       metadata->sw_type_size)) {
@@ -469,9 +469,9 @@ psa_status_t collect_shared_measurements(void)
              */
             if (
 #if SIGNER_ID_MIN_SIZE > 0
-                (metadata_ptr->signer_id_size < SIGNER_ID_MIN_SIZE) ||
+                (metadata_ptr->signer.signer_id_size < SIGNER_ID_MIN_SIZE) ||
 #endif /* SIGNER_ID_MIN_SIZE > 0 */
-                (metadata_ptr->signer_id_size > SIGNER_ID_MAX_SIZE) ||
+                (metadata_ptr->signer.signer_id_size > SIGNER_ID_MAX_SIZE) ||
 #if MEASUREMENT_VALUE_MIN_SIZE > 0
                 (tlv_entry.tlv_len < MEASUREMENT_VALUE_MIN_SIZE) ||
 #endif /* MEASUREMENT_VALUE_MIN_SIZE > 0 */

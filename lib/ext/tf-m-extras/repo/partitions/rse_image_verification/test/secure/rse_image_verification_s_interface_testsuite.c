@@ -86,7 +86,7 @@ static void tfm_riv_test_1001(struct test_result_t *ret)
      */
     if (ret->val == TEST_PASSED) {
         if (boot_measurement.measurement.value.hash_buf_size == 0 ||
-            boot_measurement.measurement.metadata.signer_id_size == 0 ||
+            boot_measurement.measurement.metadata.signer.signer_id_size == 0 ||
             boot_measurement.measurement.metadata.countersigner_amount != 0) {
             ret->val = TEST_FAILED;
         }
@@ -112,7 +112,7 @@ static void tfm_riv_test_1002(struct test_result_t *ret)
      */
     if (ret->val == TEST_PASSED) {
         if (boot_measurement.measurement.value.hash_buf_size != 0 ||
-            boot_measurement.measurement.metadata.signer_id_size != 0) {
+            boot_measurement.measurement.metadata.signer.signer_id_size != 0) {
             ret->val = TEST_FAILED;
         }
     }
@@ -137,7 +137,7 @@ static void tfm_riv_test_1003(struct test_result_t *ret)
      */
     if (ret->val == TEST_PASSED) {
         if (boot_measurement.measurement.value.hash_buf_size != 0 ||
-            boot_measurement.measurement.metadata.signer_id_size != 0) {
+            boot_measurement.measurement.metadata.signer.signer_id_size != 0) {
             ret->val = TEST_FAILED;
         }
     }
@@ -163,7 +163,7 @@ static void tfm_riv_test_1004(struct test_result_t *ret)
      */
     if (ret->val == TEST_PASSED) {
         if (boot_measurement.measurement.value.hash_buf_size == 0 ||
-            boot_measurement.measurement.metadata.signer_id_size == 0 ||
+            boot_measurement.measurement.metadata.signer.signer_id_size == 0 ||
             boot_measurement.measurement.metadata.countersigner_amount != 0) {
             ret->val = TEST_FAILED;
         }
@@ -187,7 +187,7 @@ static void tfm_riv_test_1005(struct test_result_t *ret)
      */
     if (ret->val == TEST_PASSED) {
         if (boot_measurement.measurement.value.hash_buf_size != 0 ||
-            boot_measurement.measurement.metadata.signer_id_size != 0) {
+            boot_measurement.measurement.metadata.signer.signer_id_size != 0) {
             ret->val = TEST_FAILED;
         }
     }
@@ -209,7 +209,7 @@ static void tfm_riv_test_1006(struct test_result_t *ret)
      */
     if (ret->val == TEST_PASSED) {
         if (boot_measurement.measurement.value.hash_buf_size != 0 ||
-            boot_measurement.measurement.metadata.signer_id_size != 0) {
+            boot_measurement.measurement.metadata.signer.signer_id_size != 0) {
             ret->val = TEST_FAILED;
         }
     }
@@ -232,7 +232,7 @@ static void tfm_riv_test_1007(struct test_result_t *ret)
      */
     if (ret->val == TEST_PASSED) {
         if (boot_measurement.measurement.value.hash_buf_size != 0 ||
-            boot_measurement.measurement.metadata.signer_id_size != 0) {
+            boot_measurement.measurement.metadata.signer.signer_id_size != 0) {
             ret->val = TEST_FAILED;
         }
     }
@@ -262,7 +262,7 @@ static void tfm_riv_test_1008(struct test_result_t *ret)
     if (ret->val == TEST_PASSED) {
         for (uint32_t i = 0; i < 2; i++) {
             if (boot_measurement[i].measurement.value.hash_buf_size == 0 ||
-                boot_measurement[i].measurement.metadata.signer_id_size == 0 ||
+                boot_measurement[i].measurement.metadata.signer.signer_id_size == 0 ||
                 boot_measurement[i]
                         .measurement.metadata.countersigner_amount != 0) {
                 ret->val = TEST_FAILED;
@@ -290,7 +290,7 @@ static void tfm_riv_test_1009(struct test_result_t *ret)
      */
     if (ret->val == TEST_PASSED) {
         if (boot_measurement.measurement.value.hash_buf_size != 0 ||
-            boot_measurement.measurement.metadata.signer_id_size != 0) {
+            boot_measurement.measurement.metadata.signer.signer_id_size != 0) {
             ret->val = TEST_FAILED;
         }
     }
@@ -314,7 +314,7 @@ static void tfm_riv_test_1010(struct test_result_t *ret)
      */
     if (ret->val == TEST_PASSED) {
         if (boot_measurement.measurement.value.hash_buf_size != 0 ||
-            boot_measurement.measurement.metadata.signer_id_size != 0) {
+            boot_measurement.measurement.metadata.signer.signer_id_size != 0) {
             ret->val = TEST_FAILED;
         }
     }
@@ -339,7 +339,7 @@ static void tfm_riv_test_1011(struct test_result_t *ret)
      */
     if (ret->val == TEST_PASSED) {
         if (boot_measurement.measurement.value.hash_buf_size != 0 ||
-            boot_measurement.measurement.metadata.signer_id_size != 0) {
+            boot_measurement.measurement.metadata.signer.signer_id_size != 0) {
             ret->val = TEST_FAILED;
         }
     }

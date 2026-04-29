@@ -398,8 +398,8 @@ attest_encode_sw_components_array(QCBOREncodeContext *encode_ctx,
             return PSA_ATTEST_ERR_GENERAL;
         }
 
-        signer_id.ptr = meas_ptr->metadata.signer_id;
-        signer_id.len = meas_ptr->metadata.signer_id_size;
+        signer_id.ptr = meas_ptr->metadata.signer.signer_id;
+        signer_id.len = meas_ptr->metadata.signer.signer_id_size;
 
         if (meas_ptr->metadata.countersigner_amount > COUNTERSIGNER_MAX_AMOUNT) {
             return PSA_ATTEST_ERR_GENERAL;

@@ -91,8 +91,8 @@ static int measurement_to_dice_inputs(const struct rse_boot_measurement_metadata
     uint8_t *cfg_p;
 
     if (measurement_len > sizeof(dice_inputs->code_hash) ||
-        metadata->signer_id_size > sizeof(metadata->signer_id) ||
-        metadata->signer_id_size > sizeof(dice_inputs->authority_hash)) {
+        metadata->signer.signer_id_size > sizeof(metadata->signer.signer_id) ||
+        metadata->signer.signer_id_size > sizeof(dice_inputs->authority_hash)) {
         return -1;
     }
 
@@ -126,8 +126,8 @@ static int measurement_to_dice_inputs(const struct rse_boot_measurement_metadata
            sizeof(metadata->version.major));
 
     /* Authority hash */
-    memcpy(dice_inputs->authority_hash, metadata->signer_id,
-           metadata->signer_id_size);
+    memcpy(dice_inputs->authority_hash, metadata->signer.signer_id,
+           metadata->signer.signer_id_size);
 
     /* Mode */
     dice_inputs->mode = get_dice_mode();

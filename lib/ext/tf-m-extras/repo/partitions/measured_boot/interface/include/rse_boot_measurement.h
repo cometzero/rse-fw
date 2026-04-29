@@ -51,8 +51,7 @@ struct rse_boot_measurement_signer_t {
 };
 
 struct rse_boot_measurement_metadata_t {
-    uint8_t  signer_id[SIGNER_ID_MAX_SIZE];
-    size_t   signer_id_size;
+    struct rse_boot_measurement_signer_t signer;
     struct rse_boot_measurement_version version;
     uint32_t measurement_algo;
     uint8_t  sw_type[SW_TYPE_MAX_SIZE];

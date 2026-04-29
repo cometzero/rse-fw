@@ -210,7 +210,7 @@ void tfm_measured_boot_test_common_006(struct test_result_t *ret)
     load_default_valid_test_data(&measurement);
 
     /* Set invalid input larger signer id size */
-    measurement.metadata.signer_id_size = SIGNER_ID_MAX_SIZE + 1;
+    measurement.metadata.signer.signer_id_size = SIGNER_ID_MAX_SIZE + 1;
 
     status = extend_measurement(slot_index, &measurement, false);
     if (status != PSA_ERROR_INVALID_ARGUMENT) {
@@ -367,8 +367,8 @@ void tfm_measured_boot_test_common_013(struct test_result_t *ret)
     }
 
     /* Try to extend using different value of signer id for same slot */
-    temp_valid_data = measurement.metadata.signer_id[0];
-    measurement.metadata.signer_id[0] = 0xFF;
+    temp_valid_data = measurement.metadata.signer.signer_id[0];
+    measurement.metadata.signer.signer_id[0] = 0xFF;
     status = extend_measurement(slot_index, &measurement, false);
     if (status != PSA_ERROR_NOT_PERMITTED) {
         TEST_FAIL("Extend measurement should fail with different "
@@ -377,7 +377,7 @@ void tfm_measured_boot_test_common_013(struct test_result_t *ret)
     }
 
     /* Revert back to valid data and test for side effects */
-    measurement.metadata.signer_id[0] = temp_valid_data;
+    measurement.metadata.signer.signer_id[0] = temp_valid_data;
     status = extend_measurement(slot_index, &measurement, false);
     if (status != PSA_SUCCESS) {
         TEST_FAIL("Extend measurement should not fail");

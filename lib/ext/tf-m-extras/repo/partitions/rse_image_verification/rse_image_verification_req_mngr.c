@@ -611,9 +611,10 @@ set_boot_measurement_metadata(struct rse_boot_measurement_metadata_t *metadata,
 
     root_key_type = psa_get_key_type(&key_attributes);
     if (PSA_KEY_TYPE_IS_UNSTRUCTURED(root_key_type)) {
-        psa_status = psa_export_key(chain->root_key_id, metadata->signer_id,
-                                    sizeof(metadata->signer_id),
-                                    &metadata->signer_id_size);
+        psa_status = psa_export_key(chain->root_key_id,
+                                    metadata->signer.signer_id,
+                                    sizeof(metadata->signer.signer_id),
+                                    &metadata->signer.signer_id_size);
         if (psa_status != PSA_SUCCESS) {
             return RSE_VERIFICATION_SERVICE_ERR_BAD_KEY;
         }
@@ -624,8 +625,9 @@ set_boot_measurement_metadata(struct rse_boot_measurement_metadata_t *metadata,
             return RSE_VERIFICATION_SERVICE_ERR_BAD_KEY;
         }
         status =
-            compute_hash(exported_key, key_size, metadata->signer_id,
-                         sizeof(metadata->signer_id), &metadata->signer_id_size,
+            compute_hash(exported_key, key_size, metadata->signer.signer_id,
+                         sizeof(metadata->signer.signer_id),
+                         &metadata->signer.signer_id_size,
                          metadata->measurement_algo);
         if (status != RSE_VERIFICATION_SERVICE_SUCCESS) {
             return status;
@@ -649,7 +651,7 @@ set_boot_measurement_metadata(struct rse_boot_measurement_metadata_t *metadata,
                  * If the root_key is an unstructured key then the last link's
                  * hash is the root key in OTP. This means this link's hash
                  * doesn't need to be saved because it is already stored in the
-                 * metadata->signer_id.
+                 * primary metadata signer.
                  */
                 break;
             }

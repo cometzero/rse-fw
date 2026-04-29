@@ -392,8 +392,8 @@ get_platform_boot_state(uint8_t *boot_state, size_t *boot_state_len)
             continue;
         }
 
-        signer_id.ptr = meas_ptr->metadata.signer_id;
-        signer_id.len = meas_ptr->metadata.signer_id_size;
+        signer_id.ptr = meas_ptr->metadata.signer.signer_id;
+        signer_id.len = meas_ptr->metadata.signer.signer_id_size;
 
         if (meas_ptr->metadata.countersigner_amount > COUNTERSIGNER_MAX_AMOUNT) {
             return PSA_ERROR_GENERIC_ERROR;

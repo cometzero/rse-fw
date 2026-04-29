@@ -35,7 +35,7 @@ In the current RSE implementation Measured Boot stores one
 `struct rse_boot_measurement_t` per slot. The main fields are:
 
 - `value.hash_buf` and `value.hash_buf_size`: measurement value.
-- `metadata.signer_id` and `metadata.signer_id_size`: primary signer ID.
+- `metadata.signer.signer_id` and `metadata.signer_id_size`: primary signer ID.
 - `metadata.countersigners[]`: optional extra signer IDs.
 - `metadata.countersigner_amount`: number of valid countersigner entries.
 - `metadata.version`: software version information.

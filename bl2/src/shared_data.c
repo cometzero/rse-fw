@@ -141,7 +141,7 @@ static int collect_image_measurement_and_metadata(
             /* Calculate the hash of the public key (signer ID). */
             bootutil_sha_init(&sha_ctx);
             bootutil_sha_update(&sha_ctx, key_buf, len);
-            bootutil_sha_finish(&sha_ctx, metadata->signer_id);
+            bootutil_sha_finish(&sha_ctx, metadata->signer.signer_id);
 #else
         } else if (type == IMAGE_TLV_KEYHASH) {
             /* Retrieve the signer ID (hash of PUBKEY) from the TLV area. */
@@ -152,13 +152,13 @@ static int collect_image_measurement_and_metadata(
                 continue;
             }
             rc = LOAD_IMAGE_DATA(hdr, fap, off,
-                                 metadata->signer_id, MCUBOOT_HASH_SIZE);
+                                 metadata->signer.signer_id, MCUBOOT_HASH_SIZE);
             if (rc) {
                 /* Proceed without this piece of data. */
                 continue;
             }
 #endif /* MCUBOOT_HW_KEY */
-            metadata->signer_id_size = MCUBOOT_HASH_SIZE;
+            metadata->signer.signer_id_size = MCUBOOT_HASH_SIZE;
         }
     }
 
@@ -197,8 +197,10 @@ int boot_save_shared_data(const struct image_header *hdr,
     uint8_t image_hash[MCUBOOT_HASH_SIZE];
     struct rse_boot_measurement_metadata_t metadata = {
         .measurement_algo = MCUBOOT_HASH_ALG,
-        .signer_id = { 0 },
-        .signer_id_size = 0,
+        .signer = {
+            .signer_id = { 0 },
+            .signer_id_size = 0,
+        },
         .sw_type = "",
         .version = { 0 },
     };

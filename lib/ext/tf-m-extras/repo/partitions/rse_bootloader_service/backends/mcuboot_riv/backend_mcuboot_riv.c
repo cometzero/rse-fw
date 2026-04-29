@@ -711,9 +711,10 @@ static enum rse_bootloader_backend_error_t populate_submit_boot_measurement_for_
     /* Currently only support key hashes in OTP */
     assert(PSA_KEY_TYPE_IS_UNSTRUCTURED(root_key_type));
 
-    status = psa_export_key(image_config->key_configs[0].key, boot_measurement->metadata.signer_id,
-                            sizeof(boot_measurement->metadata.signer_id),
-                            &boot_measurement->metadata.signer_id_size);
+    status = psa_export_key(image_config->key_configs[0].key,
+                            boot_measurement->metadata.signer.signer_id,
+                            sizeof(boot_measurement->metadata.signer.signer_id),
+                            &boot_measurement->metadata.signer.signer_id_size);
     if (status != PSA_SUCCESS) {
         return RSE_BOOTLOADER_BACKEND_ERROR_IMAGE_MEASUREMENT_FAILED;
     }

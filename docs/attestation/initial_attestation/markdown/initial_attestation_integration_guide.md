@@ -372,7 +372,7 @@ is encoded as one software component claim set with the following mapping:
 | `metadata.sw_type` | measurement type | `IAT_SW_COMPONENT_MEASUREMENT_TYPE` |
 | `value.hash_buf` | measurement value | `IAT_SW_COMPONENT_MEASUREMENT_VALUE` |
 | `metadata.version` | version | `IAT_SW_COMPONENT_VERSION` |
-| `metadata.signer_id` | signer ID | `IAT_SW_COMPONENT_SIGNER_ID` |
+| `metadata.signer.signer_id` | signer ID | `IAT_SW_COMPONENT_SIGNER_ID` |
 | `metadata.countersigners[]` | optional countersigners | `IAT_SW_COMPONENT_COUNTERSIGNERS` |
 | `metadata.measurement_algo` | measurement description text | `IAT_SW_COMPONENT_MEASUREMENT_DESC` |
 

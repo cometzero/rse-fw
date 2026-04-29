@@ -78,7 +78,7 @@ static void initialise_measurement(struct rse_boot_measurement_t *measurement)
 {
     (void)memset(measurement, 0, (sizeof(struct rse_boot_measurement_t)));
     measurement->value.hash_buf_size = MEASUREMENT_VALUE_MAX_SIZE;
-    measurement->metadata.signer_id_size = SIGNER_ID_MAX_SIZE;
+    measurement->metadata.signer.signer_id_size = SIGNER_ID_MAX_SIZE;
     measurement->metadata.sw_type_size = SW_TYPE_MAX_SIZE;
 }
 

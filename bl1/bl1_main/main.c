@@ -233,8 +233,10 @@ static void collect_bl1_main_measurement(void)
 {
     struct rse_boot_measurement_metadata_t bl1_main_metadata = {
         .measurement_algo = TFM_BL1_MAIN_MEASUREMENT_HASH_ALG,
-        .signer_id = { 0 },
-        .signer_id_size = 0,
+        .signer = {
+            .signer_id = { 0 },
+            .signer_id_size = 0,
+        },
         .sw_type = "BL1_MAIN",
         .sw_type_size = sizeof("BL1_MAIN") - 1,
         .version = { 0 },
@@ -263,14 +265,14 @@ static void collect_bl1_main_measurement(void)
 
 static fih_ret add_signer_measurement(uint8_t *rotpk_hash, size_t rotpk_hash_size)
 {
-    if (bl2_metadata.signer_id_size == 0) {
+    if (bl2_metadata.signer.signer_id_size == 0) {
         /* Store signer */
-        if (sizeof(bl2_metadata.signer_id) < rotpk_hash_size) {
+        if (sizeof(bl2_metadata.signer.signer_id) < rotpk_hash_size) {
             FIH_RET(FIH_FAILURE);
         }
 
-        bl2_metadata.signer_id_size = rotpk_hash_size;
-        memcpy(bl2_metadata.signer_id, rotpk_hash, rotpk_hash_size);
+        bl2_metadata.signer.signer_id_size = rotpk_hash_size;
+        memcpy(bl2_metadata.signer.signer_id, rotpk_hash, rotpk_hash_size);
     } else {
         /* Store next countersigner */
         if (bl2_metadata.countersigner_amount >= COUNTERSIGNER_MAX_AMOUNT) {

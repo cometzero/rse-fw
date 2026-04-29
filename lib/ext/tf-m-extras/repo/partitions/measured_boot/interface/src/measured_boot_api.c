@@ -61,7 +61,7 @@ psa_status_t tfm_measured_boot_extend_measurement(uint8_t index,
     const struct rse_boot_measurement_signer_t *countersigners = NULL;
     size_t countersigners_size = 0;
 
-    if (measurement->metadata.signer_id_size > SIGNER_ID_MAX_SIZE) {
+    if (measurement->metadata.signer.signer_id_size > SIGNER_ID_MAX_SIZE) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
@@ -87,7 +87,8 @@ psa_status_t tfm_measured_boot_extend_measurement(uint8_t index,
 
     psa_invec in_vec[] = {
         {.base = &extend_iov, .len = sizeof(struct measured_boot_extend_iovec_t)},
-        {.base = measurement->metadata.signer_id, .len = measurement->metadata.signer_id_size},
+        {.base = measurement->metadata.signer.signer_id,
+         .len = measurement->metadata.signer.signer_id_size},
         {.base = measurement->value.hash_buf, .len = measurement->value.hash_buf_size},
         {.base = countersigners, .len = countersigners_size}
     };

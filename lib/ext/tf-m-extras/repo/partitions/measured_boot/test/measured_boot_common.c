@@ -170,10 +170,10 @@ int load_test_measurement_data(struct test_measurement_data_t *test_data_ptr,
     memset(measurement, 0, sizeof(*measurement));
     measurement->metadata.measurement_algo = test_data_ptr->measurement_algo;
 
-    memcpy((uint8_t *)measurement->metadata.signer_id,
+    memcpy((uint8_t *)measurement->metadata.signer.signer_id,
            (uint8_t *)test_data_ptr->signer_id.ptr,
            test_data_ptr->signer_id.len);
-    measurement->metadata.signer_id_size = test_data_ptr->signer_id.len;
+    measurement->metadata.signer.signer_id_size = test_data_ptr->signer_id.len;
 
     if (test_data_ptr->version.len > sizeof(measurement->metadata.version)) {
         return -1;
@@ -208,9 +208,9 @@ void load_default_valid_test_data(struct rse_boot_measurement_t *measurement)
     memset(measurement, 0, sizeof(struct rse_boot_measurement_t));
 
     tmp = TEST_VALUE_SIGNER_ID;
-    memcpy((uint8_t *)measurement->metadata.signer_id, (uint8_t *)tmp.ptr,
+    memcpy((uint8_t *)measurement->metadata.signer.signer_id, (uint8_t *)tmp.ptr,
            tmp.len);
-    measurement->metadata.signer_id_size = tmp.len;
+    measurement->metadata.signer.signer_id_size = tmp.len;
 
     measurement->metadata.measurement_algo = MEASURED_BOOT_HASH_ALG;
 
@@ -248,7 +248,7 @@ void initialise_measurement(struct rse_boot_measurement_t *measurement)
 {
     (void)memset(measurement, 0, (sizeof(struct rse_boot_measurement_t)));
     measurement->value.hash_buf_size = MEASUREMENT_VALUE_MAX_SIZE;
-    measurement->metadata.signer_id_size = SIGNER_ID_MAX_SIZE;
+    measurement->metadata.signer.signer_id_size = SIGNER_ID_MAX_SIZE;
     measurement->metadata.sw_type_size = SW_TYPE_MAX_SIZE;
     measurement->metadata.measurement_algo = MEASURED_BOOT_HASH_ALG;
 }

@@ -75,7 +75,7 @@ static psa_status_t extend_measurement(const psa_msg_t *msg)
         return PSA_ERROR_PROGRAMMER_ERROR;
     }
 
-    measurement.metadata.signer_id_size = msg->in_size[1];
+    measurement.metadata.signer.signer_id_size = msg->in_size[1];
     measurement.value.hash_buf_size = msg->in_size[2];
 
     memset(&extend_iov, 0, sizeof(extend_iov));
@@ -87,8 +87,8 @@ static psa_status_t extend_measurement(const psa_msg_t *msg)
 
     /* Validate size limits of input parameters */
     /* cppcheck-suppress unsignedLessThanZero */
-    if ((measurement.metadata.signer_id_size < SIGNER_ID_MIN_SIZE)                 ||
-        (measurement.metadata.signer_id_size > SIGNER_ID_MAX_SIZE)                 ||
+    if ((measurement.metadata.signer.signer_id_size < SIGNER_ID_MIN_SIZE)          ||
+        (measurement.metadata.signer.signer_id_size > SIGNER_ID_MAX_SIZE)          ||
         (measurement.value.hash_buf_size < MEASUREMENT_VALUE_MIN_SIZE) ||
         (measurement.value.hash_buf_size > MEASUREMENT_VALUE_MAX_SIZE) ||
         (extend_iov.sw_type_size > SW_TYPE_MAX_SIZE) ||
@@ -107,9 +107,9 @@ static psa_status_t extend_measurement(const psa_msg_t *msg)
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
-    num = psa_read(msg->handle, 1, &measurement.metadata.signer_id,
-                   measurement.metadata.signer_id_size);
-    if (num != measurement.metadata.signer_id_size) {
+    num = psa_read(msg->handle, 1, &measurement.metadata.signer.signer_id,
+                   measurement.metadata.signer.signer_id_size);
+    if (num != measurement.metadata.signer.signer_id_size) {
         return PSA_ERROR_PROGRAMMER_ERROR;
     }
 
