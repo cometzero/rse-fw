@@ -13,8 +13,9 @@
 #ifndef __LCM_DRV_H__
 #define __LCM_DRV_H__
 
-#include <stdint.h>
 #include <limits.h>
+#include <stdbool.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -127,6 +128,15 @@ struct lcm_dev_cfg_t {
  */
 struct lcm_dev_t {
     const struct lcm_dev_cfg_t* const cfg;       /*!< LCM configuration */
+};
+
+/**
+ * \brief Description of a single OTP write for \ref lcm_otp_batch_write.
+ */
+struct lcm_otp_write_req_t {
+    uint32_t offset;                             /*!< OTP offset to write */
+    uint32_t len;                                /*!< Write length in bytes */
+    const uint8_t *buf;                          /*!< Source buffer */
 };
 
 
@@ -263,6 +273,20 @@ enum lcm_error_t lcm_set_lcs(struct lcm_dev_t *dev, enum lcm_lcs_t lcs,
  */
 enum lcm_error_t lcm_otp_write(struct lcm_dev_t *dev, uint32_t offset, uint32_t len,
                                const uint8_t *buf);
+
+/**
+ * \brief This function writes multiple OTP regions while holding a single
+ *        internal unlock window for the whole batch.
+ *
+ * \param[in] dev          The LCM device structure.
+ * \param[in] write_reqs   Array describing the writes to perform.
+ * \param[in] write_count  Number of entries in \p write_reqs.
+ *
+ * \return Returns error code as specified in \ref lcm_error_t
+ */
+enum lcm_error_t lcm_otp_batch_write(struct lcm_dev_t *dev,
+                                     const struct lcm_otp_write_req_t *write_reqs,
+                                     uint32_t write_count);
 
 /**
  * \brief This function reads the OTP managed by the LCM.

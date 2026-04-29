@@ -13,6 +13,7 @@
 #include "lcm_drv.h"
 #include "lcm_otp_layout.h"
 
+#include "platform_base_address.h"
 #include "tfm_hal_device_header.h"
 #include "rse_debug_config.h"
 #include "device_definition.h"
@@ -35,6 +36,7 @@ enum lcm_error_t lcm_get_lcs(struct lcm_dev_t *dev, enum lcm_lcs_t *lcs);
 
 #if LCM_VERSION == 1
 #define LCM_HAS_WRITE_HW_KEY_VERIFY
+#define LCM_OTPW_HAS_WRITE_ENABLE
 #endif
 
 #ifdef LCM_DCU_PARITY
@@ -57,6 +59,41 @@ enum lcm_error_t lcm_get_lcs(struct lcm_dev_t *dev, enum lcm_lcs_t *lcs);
  __ALIGNED(INTEGRITY_CHECKER_REQUIRED_ALIGNMENT)
 #endif
 static const uint32_t dummy_key_value[] = {[0 ... 7] = 0x04030201UL};
+
+#ifdef LCM_OTPW_HAS_WRITE_ENABLE
+/* FixMe: Remove when the FVP models the OTPW write-enable register yet */
+static uint32_t g_otp_write_mask = 0x0;
+
+#define OTPW_WRITE_ENABLE_OFFSET 0x0904u
+#define OTPW_WRITE_ENABLE_VALUE  0x0FA1AFE1u
+#define OTPW_WRITE_DISABLE_VALUE 0x00000000u
+
+static inline volatile uint32_t *otpw_write_enable_reg_get(void)
+{
+    return &g_otp_write_mask; /* (volatile uint32_t *)(OTP_WRAPPER_BASE_S + OTPW_WRITE_ENABLE_OFFSET); */
+}
+
+static inline bool otp_write_is_locked(void)
+{
+    return *otpw_write_enable_reg_get() != OTPW_WRITE_ENABLE_VALUE;
+}
+#endif /* LCM_OTPW_HAS_WRITE_ENABLE */
+
+static inline void otp_write_lock(void)
+{
+#ifdef LCM_OTPW_HAS_WRITE_ENABLE
+    *otpw_write_enable_reg_get() = OTPW_WRITE_DISABLE_VALUE;
+#endif
+    return;
+}
+
+static inline void otp_write_unlock(void)
+{
+#ifdef LCM_OTPW_HAS_WRITE_ENABLE
+    *otpw_write_enable_reg_get() = OTPW_WRITE_ENABLE_VALUE;
+#endif
+    return;
+}
 
 struct _lcm_reg_map_t {
     volatile uint32_t lcs_value;
@@ -182,6 +219,9 @@ static void otp_write_unchecked(struct lcm_dev_t *dev, uint32_t offset,
     uint32_t idx;
     struct _lcm_reg_map_t *p_lcm = (struct _lcm_reg_map_t *)dev->cfg->base;
 
+#ifdef LCM_OTPW_HAS_WRITE_ENABLE
+    assert(!otp_write_is_locked());
+#endif
     /* Perform the actual write */
     for (idx = 0; idx < len / sizeof(uint32_t); idx++) {
         p_lcm->raw_otp[(offset / sizeof(uint32_t)) + idx] = p_buf_word[idx];
@@ -219,7 +259,9 @@ enum lcm_error_t lcm_init(struct lcm_dev_t *dev)
             return LCM_ERROR_INIT_INVALID_KEY;
         }
     } else if (lcs == LCM_LCS_RMA) {
+        otp_write_unlock();
         rma_erase_all_keys(dev);
+        otp_write_lock();
     }
 
     return LCM_ERROR_NONE;
@@ -573,8 +615,17 @@ static enum lcm_error_t cm_to_dm(struct lcm_dev_t *dev, uint16_t gppc_val)
         }
     }
 
+    /*
+     * cm_config_1 is a special transition trigger field: the LCM consumes the
+     * written value and the observable readback becomes 0 rather than the
+     * programmed word. Keep this as a raw OTP write under an explicit unlock
+     * window and retain the manual readback check below instead of using the
+     * generic lcm_otp_write() verify path.
+     */
+    otp_write_unlock();
     otp_write_unchecked(dev, offsetof(struct lcm_otp_layout_t, cm_config_1),
                         sizeof(uint32_t), &config_val);
+    otp_write_lock();
 
     err = lcm_otp_read(dev, offsetof(struct lcm_otp_layout_t, cm_config_1),
                        sizeof(uint32_t), (uint8_t *)&config_val);
@@ -925,13 +976,8 @@ static enum lcm_error_t otp_write_no_hw_key_verify(struct lcm_dev_t *dev, uint32
     return LCM_ERROR_NONE;
 }
 
-/* Armclang attempts to inline this function, which causes huge code size
- * increases. It is marked as __attribute__((noinline)) explicitly to prevent
- * this.
- */
-__attribute__((noinline))
-enum lcm_error_t lcm_otp_write(struct lcm_dev_t *dev, uint32_t offset, uint32_t len,
-                               const uint8_t *buf)
+static enum lcm_error_t lcm_otp_write_unlocked(struct lcm_dev_t *dev, uint32_t offset,
+                                               uint32_t len, const uint8_t *buf)
 {
     uint32_t *p_buf_word = (uint32_t *)buf;
     uint32_t otp_size;
@@ -965,6 +1011,54 @@ enum lcm_error_t lcm_otp_write(struct lcm_dev_t *dev, uint32_t offset, uint32_t 
 #endif
 
     return otp_write_no_hw_key_verify(dev, offset, len, buf);
+}
+
+/* Armclang attempts to inline this function, which causes huge code size
+ * increases. It is marked as __attribute__((noinline)) explicitly to prevent
+ * this.
+ */
+__attribute__((noinline))
+enum lcm_error_t lcm_otp_write(struct lcm_dev_t *dev, uint32_t offset, uint32_t len,
+                               const uint8_t *buf)
+{
+    enum lcm_error_t err;
+
+#ifdef LCM_OTPW_HAS_WRITE_ENABLE
+    assert(otp_write_is_locked());
+#endif
+
+    otp_write_unlock();
+    err = lcm_otp_write_unlocked(dev, offset, len, buf);
+    otp_write_lock();
+
+    return err;
+}
+
+enum lcm_error_t lcm_otp_batch_write(struct lcm_dev_t *dev,
+                                     const struct lcm_otp_write_req_t *write_reqs,
+                                     uint32_t write_count)
+{
+    enum lcm_error_t err = LCM_ERROR_NONE;
+    uint32_t idx;
+
+#ifdef LCM_OTPW_HAS_WRITE_ENABLE
+    assert(otp_write_is_locked());
+#endif
+    assert((write_count == 0) || (write_reqs != NULL));
+
+    otp_write_unlock();
+
+    for (idx = 0; idx < write_count; idx++) {
+        err = lcm_otp_write_unlocked(dev, write_reqs[idx].offset,
+                                     write_reqs[idx].len, write_reqs[idx].buf);
+        if (err != LCM_ERROR_NONE) {
+            break;
+        }
+    }
+
+    otp_write_lock();
+
+    return err;
 }
 
 /* Armclang attempts to inline this function, which causes huge code size

@@ -16,7 +16,7 @@
 #include "lcm_drv.h"
 #include "device_definition.h"
 #include "rse_otp_dev.h"
-#include "lcm_drv.h"
+#include "tfm_utils.h"
 
 #ifdef RSE_NON_ENDORSED_DM_PROVISIONING
 static enum tfm_plat_err_t
@@ -265,17 +265,20 @@ handle_endorsement_certificate(const struct rse_provisioning_message_plain_t *pl
     }
 
     /* Provisioning values verified, we are good to write them to OTP */
-    lcm_err = lcm_otp_write(
-        &LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_DYNAMIC->iak_endorsement_certificate_signature), 96,
-        (const uint8_t *)endorsement_cert_vals->endorsement_certificate_signature);
-    if (lcm_err != LCM_ERROR_NONE) {
-        return (enum tfm_plat_err_t)lcm_err;
-    }
+    const struct lcm_otp_write_req_t write_reqs[] = {
+        {
+            .offset = OTP_OFFSET(P_RSE_OTP_DYNAMIC->iak_endorsement_certificate_signature),
+            .len = 96,
+            .buf = (const uint8_t *)endorsement_cert_vals->endorsement_certificate_signature,
+        },
+        {
+            .offset = OTP_OFFSET(P_RSE_OTP_DYNAMIC->iak_endorsement_certificate_parameters),
+            .len = ENDORSEMENT_CERT_SKI_LENGTH,
+            .buf = (const uint8_t *)endorsement_cert_vals->endorsement_certificate_parameters,
+        },
+    };
 
-    lcm_err = lcm_otp_write(
-        &LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_DYNAMIC->iak_endorsement_certificate_parameters),
-        ENDORSEMENT_CERT_SKI_LENGTH,
-        (const uint8_t *)endorsement_cert_vals->endorsement_certificate_parameters);
+    lcm_err = lcm_otp_batch_write(&LCM_DEV_S, write_reqs, ARRAY_SIZE(write_reqs));
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }

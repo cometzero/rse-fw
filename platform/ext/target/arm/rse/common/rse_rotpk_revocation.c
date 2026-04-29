@@ -10,6 +10,7 @@
 #include "rse_otp_layout.h"
 #include "tfm_plat_nv_counters.h"
 #include "tfm_plat_otp.h"
+#include "tfm_utils.h"
 #include "fatal_error.h"
 #include "rse_otp_dev.h"
 #include "rse_zero_count_regions.h"
@@ -112,15 +113,20 @@ enum tfm_plat_err_t rse_update_cm_rotpks(bool specify_idx, uint32_t new_idx, uin
         return TFM_PLAT_ERR_CM_ROTPK_UPDATE_INVALID_AREA;
     }
 
-    lcm_err = lcm_otp_write(&LCM_DEV_S,
-                            OTP_OFFSET(P_RSE_OTP_CM->rotpk_areas[new_idx].cm_rotpk_policies),
-                            sizeof(policies), (uint8_t *)&policies);
-    if (lcm_err != LCM_ERROR_NONE) {
-        return (enum tfm_plat_err_t)lcm_err;
-    }
+    const struct lcm_otp_write_req_t write_reqs[] = {
+        {
+            .offset = OTP_OFFSET(P_RSE_OTP_CM->rotpk_areas[new_idx].cm_rotpk_policies),
+            .len = sizeof(policies),
+            .buf = (const uint8_t *)&policies,
+        },
+        {
+            .offset = OTP_OFFSET(P_RSE_OTP_CM->rotpk_areas[new_idx].rotpk),
+            .len = rotpks_len,
+            .buf = rotpks,
+        },
+    };
 
-    lcm_err = lcm_otp_write(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_CM->rotpk_areas[new_idx].rotpk),
-                            rotpks_len, rotpks);
+    lcm_err = lcm_otp_batch_write(&LCM_DEV_S, write_reqs, ARRAY_SIZE(write_reqs));
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }
@@ -172,15 +178,20 @@ enum tfm_plat_err_t rse_update_dm_rotpks(bool specify_idx, uint32_t new_idx, boo
         return TFM_PLAT_ERR_CM_ROTPK_UPDATE_INVALID_AREA;
     }
 
-    lcm_err = lcm_otp_write(&LCM_DEV_S,
-                            OTP_OFFSET(P_RSE_OTP_DM->rotpk_areas[new_idx].dm_rotpk_policies),
-                            sizeof(policies), (uint8_t *)&policies);
-    if (lcm_err != LCM_ERROR_NONE) {
-        return (enum tfm_plat_err_t)lcm_err;
-    }
+    const struct lcm_otp_write_req_t write_reqs[] = {
+        {
+            .offset = OTP_OFFSET(P_RSE_OTP_DM->rotpk_areas[new_idx].dm_rotpk_policies),
+            .len = sizeof(policies),
+            .buf = (const uint8_t *)&policies,
+        },
+        {
+            .offset = OTP_OFFSET(P_RSE_OTP_DM->rotpk_areas[new_idx].rotpk),
+            .len = rotpks_len,
+            .buf = rotpks,
+        },
+    };
 
-    lcm_err = lcm_otp_write(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_DM->rotpk_areas[new_idx].rotpk),
-                            rotpks_len, rotpks);
+    lcm_err = lcm_otp_batch_write(&LCM_DEV_S, write_reqs, ARRAY_SIZE(write_reqs));
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }
