@@ -706,7 +706,6 @@ set(RSE_BL1_PLATFORM_COMMON_SOURCES
     ./dpa_hardened_word_copy.c
     ./cc3xx/cc3xx_aes_external_key_loader.c
     ./cc3xx/cc3xx_platform_helpers.c
-    $<$<BOOL:${RSE_ENABLE_BRINGUP_HELPERS}>:${CMAKE_CURRENT_SOURCE_DIR}/bringup_helpers/rse_bringup_helpers.c>
     ./bl1/rse_kmu_keys.c
     ./rse_boot_state.c
     ${PLATFORM_DIR}/ext/target/arm/drivers/gpio/pl061/gpio_pl061_drv.c
