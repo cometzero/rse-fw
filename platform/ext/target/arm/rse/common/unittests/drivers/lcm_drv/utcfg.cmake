@@ -28,13 +28,18 @@ set(UNIT_TEST_SUITE ${CMAKE_CURRENT_LIST_DIR}/test_lcm_drv.c)
 list(APPEND UNIT_TEST_INCLUDE_DIRS ${RSE_COMMON_SOURCE_DIR}/unittests/include)
 list(APPEND UNIT_TEST_INCLUDE_DIRS ${RSE_COMMON_SOURCE_DIR}/device/include)
 list(APPEND UNIT_TEST_INCLUDE_DIRS ${RSE_COMMON_SOURCE_DIR}/partition)
+list(APPEND UNIT_TEST_INCLUDE_DIRS ${RSE_COMMON_SOURCE_DIR})
+list(APPEND UNIT_TEST_INCLUDE_DIRS ${RSE_COMMON_SOURCE_DIR}/subplatform_pal_default_config/default_rse_100)
 list(APPEND UNIT_TEST_INCLUDE_DIRS ${PLATFORM_DIR}/ext/target/arm/drivers/lcm)
 list(APPEND UNIT_TEST_INCLUDE_DIRS ${PLATFORM_DIR}/include)
+list(APPEND UNIT_TEST_INCLUDE_DIRS ${TFM_ROOT_DIR}/lib/fih/inc)
+list(APPEND UNIT_TEST_INCLUDE_DIRS ${TFM_ROOT_DIR}/lib/tfm_helper_lib)
 
 #-------------------------------------------------------------------------------
 # Compiledefs for UUT
 #-------------------------------------------------------------------------------
 list(APPEND UNIT_TEST_COMPILE_DEFS LCM_S)
+list(APPEND UNIT_TEST_COMPILE_OPTIONS -fshort-enums)
 
 #-------------------------------------------------------------------------------
 # Link libs for UUT

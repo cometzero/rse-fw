@@ -11,6 +11,7 @@
 
 #include "lcm_drv.h"
 #include "lcm_otp_layout.h"
+#include "tfm_utils.h"
 #include "unity.h"
 
 /* Lifecycle state reset value */
@@ -196,7 +197,10 @@ void verify_read_only_registers(void)
                                      "Read-Only register CIDR3 was modified");
 }
 
-void setUp(void) { set_default_regmap_values(); }
+void setUp(void)
+{
+    set_default_regmap_values();
+}
 
 void tearDown(void) { verify_read_only_registers(); }
 
@@ -444,6 +448,30 @@ void test_lcm_otp_write(uint32_t buf_offset, uint32_t offset, uint32_t len,
     TEST_ASSERT_EQUAL(lcm_err, expected_err);
 }
 
+void test_lcm_otp_batch_write(void)
+{
+    static const uint32_t values[] = {0x11111111u, 0x22222222u};
+    const struct lcm_otp_write_req_t write_reqs[] = {
+        {
+            .offset = 0x80u,
+            .len = sizeof(values[0]),
+            .buf = (const uint8_t *)&values[0],
+        },
+        {
+            .offset = 0x84u,
+            .len = sizeof(values[1]),
+            .buf = (const uint8_t *)&values[1],
+        },
+    };
+    enum lcm_error_t lcm_err;
+
+    lcm_err = lcm_otp_batch_write(&LCM_DEV_S, write_reqs, ARRAY_SIZE(write_reqs));
+
+    TEST_ASSERT_EQUAL(LCM_ERROR_NONE, lcm_err);
+    TEST_ASSERT_EQUAL_UINT32(values[0], regmap.raw_otp[write_reqs[0].offset / sizeof(uint32_t)]);
+    TEST_ASSERT_EQUAL_UINT32(values[1], regmap.raw_otp[write_reqs[1].offset / sizeof(uint32_t)]);
+}
+
 TEST_CASE(0x1u, 0x10B0u, 0x0004u, 0x0u, LCM_ERROR_OTP_READ_INVALID_ALIGNMENT)
 TEST_CASE(0x0u, 0x0001u, 0x0000u, 0x0u, LCM_ERROR_OTP_READ_INVALID_OFFSET)
 TEST_CASE(0x0u, 0x10B0u, 0x0001u, 0x0u, LCM_ERROR_OTP_READ_INVALID_LENGTH)
@@ -485,7 +513,7 @@ void test_lcm_dcu_get_enabled(uint32_t p_val_offset,
 
 TEST_CASE(0x1u, 0x00u, 0x00u, LCM_ERROR_DCU_SET_ENABLED_INVALID_ALIGNMENT)
 TEST_CASE(0x0u, 0xF0u, 0x0Fu, LCM_ERROR_DCU_CHECK_MASK_MISMATCH)
-TEST_CASE(0x0u, 0x0Fu, 0x0Fu, LCM_ERROR_NONE)
+TEST_CASE(0x0u, 0x0Fu, 0x05u, LCM_ERROR_NONE)
 void test_lcm_dcu_set_enabled(uint32_t p_val_offset, uint8_t dcu_disable_mask,
                               uint8_t dcu_en, enum lcm_error_t expected_err)
 {
