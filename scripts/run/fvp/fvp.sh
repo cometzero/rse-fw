@@ -424,6 +424,8 @@ EOF
 echo "====================== Starting output ======================"
 # The FVP working directory must be writable so the model can create temporary runtime files
 WORKDIR="$(mktemp -d)"
+set_default FVP_LOG_PATH "${UART_LOG_DIR}/fvp.log"
+: > "${FVP_LOG_PATH}"
 
 cleanup() {
     set +m
@@ -486,7 +488,11 @@ fi
 echo "${FVP} ${FVP_ARGS}" > ${LOG_DIR}/run_fvp_with_args.sh
 
 pushd "$WORKDIR" > /dev/null
-( stdbuf -o L "${FVP}" ${FVP_ARGS} < /dev/null | stdbuf -o 0 awk '{print "\033[35m[FVP]: " $0 "\033[0m"; fflush() }' ) &
+(
+    stdbuf -o L -e L "${FVP}" ${FVP_ARGS} < /dev/null 2>&1 \
+        | tee -a "${FVP_LOG_PATH}" \
+        | stdbuf -o 0 awk '{print "\033[35m[FVP]: " $0 "\033[0m"; fflush() }'
+) &
 FVP_PGRP="$!"
 popd > /dev/null
 
@@ -529,6 +535,8 @@ fi
 trap - EXIT
 
 cleanup
+
+cp -f "${FVP_LOG_PATH}" "${LOG_DIR}/"
 
 cat ${UART_LOG_DIR}/uart.txt >> ${LOG_PATH}
 
