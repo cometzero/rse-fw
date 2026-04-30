@@ -1,3 +1,10 @@
+/*
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+ *
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
+ */
+
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
 
