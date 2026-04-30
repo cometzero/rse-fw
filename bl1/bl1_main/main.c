@@ -238,8 +238,8 @@ static void collect_bl1_main_measurement(void)
             .signer_id = { 0 },
             .signer_id_size = 0,
         },
-        .sw_type = "BL1_MAIN",
-        .sw_type_size = sizeof("BL1_MAIN") - 1,
+        .sw_type = "BL1M",
+        .sw_type_size = sizeof("BL1M") - 1,
         .version = { 0 },
         .countersigner_amount = 0,
     };

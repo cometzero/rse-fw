@@ -272,6 +272,7 @@ int boot_store_measurement(uint8_t index,
 
 #ifdef RSE_HAS_CALIPTRA
     enum caliptra_error_t caliptra_err;
+    CASSERT(strlen(metadata->sw_type) < sizeof(uint32_t));
     uint32_t sw_type_value = ((uint32_t)metadata->sw_type[0])       |
                              ((uint32_t)metadata->sw_type[1] << 8)  |
                              ((uint32_t)metadata->sw_type[2] << 16) |
