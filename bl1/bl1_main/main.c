@@ -227,6 +227,7 @@ static int32_t bl1_main_crypto_init(void)
 static struct rse_boot_measurement_metadata_t bl2_metadata = {
     .measurement_algo = TFM_BL1_MAIN_MEASUREMENT_HASH_ALG,
     .sw_type = "BL2",
+    .sw_type_size = sizeof("BL2") - 1,
 };
 
 static void collect_bl1_main_measurement(void)
