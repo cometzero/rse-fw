@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: BSD-3-Clause
  *
  */
+#include <assert.h>
 #include <string.h>
 #include "boot_hal.h"
 #include "rse_boot_measurement.h"
@@ -55,13 +56,6 @@
 #include "device_definition.h"
 #endif /* RSE_HAS_CALIPTRA */
 #include "psa/crypto.h"
-
-#define __CONCAT_(a, b) a##b
-#define _CONCAT(a, b)  __CONCAT_(a, b)
-
-/* Fails to compile when (expr) is false (i.e., "assert") */
-#define CASSERT(expr) \
-    typedef char _CONCAT(static_assertion_, __LINE__)[(expr) ? 1 : -1]
 
 #if defined(RSE_USE_HOST_FLASH) && defined(BL2)
 #define HOST_FLASH_IMAGE_LOAD_UUID (UUID_RSE_FIRMWARE_BL2)
@@ -272,7 +266,7 @@ int boot_store_measurement(uint8_t index,
 
 #ifdef RSE_HAS_CALIPTRA
     enum caliptra_error_t caliptra_err;
-    CASSERT(strlen(metadata->sw_type) < sizeof(uint32_t));
+    assert(metadata->sw_type_size <= sizeof(uint32_t));
     uint32_t sw_type_value = ((uint32_t)metadata->sw_type[0])       |
                              ((uint32_t)metadata->sw_type[1] << 8)  |
                              ((uint32_t)metadata->sw_type[2] << 16) |
@@ -428,10 +422,13 @@ bool rse_bl1_main_is_flash_ready(void)
  */
 static void disable_rom_execution(void)
 {
+#define ROM_REGION_BASE  ROM_BASE_S
+#define ROM_REGION_LIMIT (ROM_BASE_S + ROM_SIZE - 1)
+
     const struct mpu_armv8m_region_cfg_t rom_region_cfg = {
         .region_nr = ROM_REGION_CFG_NR,
-        .region_base = ROM_BASE_S,
-        .region_limit = ROM_BASE_S + ROM_SIZE - 1,
+        .region_base = ROM_REGION_BASE,
+        .region_limit = ROM_REGION_LIMIT,
         .region_attridx = MPU_ARMV8M_MAIR_ATTR_CODE_IDX,
         .attr_exec = MPU_ARMV8M_XN_EXEC_NEVER,
         .attr_access = MPU_ARMV8M_AP_RO_PRIV_ONLY,
@@ -444,8 +441,10 @@ static void disable_rom_execution(void)
     /* Validate both base and limit are aligned to 32-byte boundaries,
      * i.e. base[4:0] = 0b00000 and limit[4:1] = 0b11111
      */
-    CASSERT((rom_region_cfg.region_base  & ~MPU_RBAR_BASE_Msk)  == 0);
-    CASSERT((rom_region_cfg.region_limit & ~MPU_RLAR_LIMIT_Msk) == 0x1F);
+    _Static_assert((ROM_REGION_BASE & ~MPU_RBAR_BASE_Msk) == 0,
+                   "ROM MPU base must be 32-byte aligned");
+    _Static_assert((ROM_REGION_LIMIT & ~MPU_RLAR_LIMIT_Msk) == 0x1F,
+                   "ROM MPU limit must use the required 32-byte encoding");
 
     /* Region enable */
     MPU->CTRL = 0x0UL;
@@ -472,6 +471,9 @@ static void disable_rom_execution(void)
 
     __DSB();
     __ISB();
+
+#undef ROM_REGION_LIMIT
+#undef ROM_REGION_BASE
 }
 
 void rse_bl1_main_start_next_image(struct boot_arm_vector_table *vt)
