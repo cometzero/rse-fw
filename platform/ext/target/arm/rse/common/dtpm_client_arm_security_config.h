@@ -5,8 +5,8 @@
  *
  */
 
-#ifndef __DTPM_CLIENT_ARM_CLAIMS_H__
-#define __DTPM_CLIENT_ARM_CLAIMS_H__
+#ifndef __DTPM_CLIENT_ARM_SECURITY_CONFIG_H__
+#define __DTPM_CLIENT_ARM_SECURITY_CONFIG_H__
 
 #ifdef __cplusplus
 extern "C" {
@@ -37,4 +37,4 @@ struct arm_otp_code {
 }
 #endif /* __cplusplus */
 
-#endif /* ____DTPM_CLIENT_ARM_CLAIMS_H__ */
+#endif /* ____DTPM_CLIENT_ARM_SECURITY_CONFIG_H__ */
