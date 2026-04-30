@@ -1,3 +1,9 @@
+/*
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+ */
+
 #ifndef RSE_LFSR_DELAY_H
 #define RSE_LFSR_DELAY_H
 
