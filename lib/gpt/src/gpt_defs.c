@@ -72,14 +72,30 @@ void set_plat_max_partitions(uint32_t new_value)
     plat_max_partitions = new_value;
 }
 
-void swap_headers(const struct gpt_header_t *src, struct gpt_header_t *dst)
+psa_status_t swap_headers(const struct gpt_header_t *src, struct gpt_header_t *dst)
 {
+    struct gpt_t *primary_table = NULL;
+
     memcpy(dst, src, GPT_HEADER_SIZE);
     dst->backup_lba = src->current_lba;
     dst->current_lba = src->backup_lba;
-    dst->array_lba = (src->current_lba == PRIMARY_GPT_LBA ?
-            backup_gpt_array_lba :
-            get_primary_gpt()->header.array_lba);
+
+    if (src->current_lba == PRIMARY_GPT_LBA) {
+        /* Backup array LBA is cached */
+        dst->array_lba = backup_gpt_array_lba;
+        return PSA_SUCCESS;
+    }
+
+    /* This just returns a pointer unless the library hasn't been initialised */
+    psa_status_t ret = read_table_from_flash(&primary_table, true);
+
+    if (ret != PSA_SUCCESS) {
+        return ret;
+    }
+
+    dst->array_lba = primary_table->header.array_lba;
+
+    return PSA_SUCCESS;
 }
 
 uint64_t gpt_entry_per_lba_count(void)

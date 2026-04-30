@@ -21,10 +21,12 @@
 
 /* The primary GPT header buffer */
 static struct gpt_t primary_gpt = {0};
+static bool primary_gpt_read = false;
 
-struct gpt_t *get_primary_gpt(void)
+void invalidate_primary_gpt(void)
 {
-    return &primary_gpt;
+    memset(&primary_gpt, 0, sizeof(primary_gpt));
+    primary_gpt_read = false;
 }
 
 psa_status_t read_entry_from_flash(const struct gpt_t *table,
@@ -45,23 +47,49 @@ psa_status_t read_entry_from_flash(const struct gpt_t *table,
     return PSA_SUCCESS;
 }
 
-psa_status_t read_table_from_flash(struct gpt_t *table, bool is_primary)
+psa_status_t read_table_from_flash(struct gpt_t **table, bool is_primary)
 {
+    if (table == NULL) {
+        return PSA_ERROR_INVALID_ARGUMENT;
+    }
+
+    /* The primary GPT is kept in memory, so if its not marked as invalid,
+     * then just return a pointer to it
+     */
+    if (is_primary) {
+        if (!primary_gpt_read) {
+            const psa_status_t ret = read_from_flash(PRIMARY_GPT_LBA);
+
+            if (ret != PSA_SUCCESS) {
+                return ret;
+            }
+
+            memcpy(&(primary_gpt.header), get_lba_buf(), GPT_HEADER_SIZE);
+            primary_gpt_read = true;
+        }
+
+        *table = &primary_gpt;
+        return PSA_SUCCESS;
+    }
+
+    if (*table == NULL) {
+        return PSA_ERROR_INVALID_ARGUMENT;
+    }
+
     uint64_t backup_gpt_lba = get_backup_gpt_lba();
 
-    if (!is_primary && backup_gpt_lba == 0) {
+    if (backup_gpt_lba == 0) {
         ERROR("Backup GPT location unknown!\n");
         return PSA_ERROR_STORAGE_FAILURE;
     }
 
-    const psa_status_t ret = read_from_flash(
-        is_primary ? PRIMARY_GPT_LBA : backup_gpt_lba);
+    const psa_status_t ret = read_from_flash(backup_gpt_lba);
 
     if (ret != PSA_SUCCESS) {
         return ret;
     }
 
-    memcpy(&(table->header), get_lba_buf(), GPT_HEADER_SIZE);
+    memcpy(&((*table)->header), get_lba_buf(), GPT_HEADER_SIZE);
 
     return PSA_SUCCESS;
 }

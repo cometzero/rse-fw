@@ -12,13 +12,6 @@
 #include "gpt_defs.h"
 
 /**
- * \brief Gets the in-memory primary GPT table buffer.
- *
- * \return Pointer to the primary GPT table buffer.
- */
-struct gpt_t *get_primary_gpt(void);
-
-/**
  * \brief Reads an LBA from flash into the LBA buffer.
  *
  * \param[in] required_lba LBA to read.
@@ -45,13 +38,18 @@ psa_status_t read_entry_from_flash(const struct gpt_t *table,
 /**
  * \brief Reads a GPT table header from flash.
  *
- * \param[out] table GPT table populated with the loaded header on success.
+ * \param[out] table Pointer to GPT table populated with the loaded header on success.
  * \param[in]  is_primary True to read the primary GPT, false to read the backup GPT.
  *
  * \retval PSA_SUCCESS Success.
  * \retval PSA_ERROR_STORAGE_FAILURE I/O error.
  */
-psa_status_t read_table_from_flash(struct gpt_t *table, bool is_primary);
+psa_status_t read_table_from_flash(struct gpt_t **table, bool is_primary);
+
+/**
+ * \brief Invalidates the primary GPT table buffer.
+ */
+void invalidate_primary_gpt(void);
 
 /**
  * \brief Loads the MBR from flash.

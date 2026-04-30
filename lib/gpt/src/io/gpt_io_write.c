@@ -51,8 +51,14 @@ psa_status_t flush_lba_buf(void)
     in_flush = true;
     set_write_buffered(false);
     psa_status_t ret = PSA_SUCCESS;
-    struct gpt_t *primary_table = get_primary_gpt();
+    struct gpt_t *primary_table;
     uint64_t cached_lba = get_cached_lba();
+
+    ret = read_table_from_flash(&primary_table, true);
+    if (ret != PSA_SUCCESS) {
+        in_flush = false;
+        return ret;
+    }
 
     /* Commit to flash what is in the buffer. Also update the backup table if
      * the cached LBA was part of the primary table (or vise-versa)
@@ -63,7 +69,7 @@ psa_status_t flush_lba_buf(void)
     if (cached_lba == PRIMARY_GPT_LBA ||
             (get_backup_gpt_lba() != 0 && cached_lba == get_backup_gpt_lba())) {
         /* Write both backup and primary headers */
-        ret = write_headers_to_flash();
+        ret = write_headers_to_flash(primary_table);
     } else if (cached_lba >= primary_table->header.array_lba &&
             cached_lba <= partition_array_last_lba(primary_table)) {
         /* Primary array entry. Write to backup and primary array */
@@ -115,7 +121,12 @@ psa_status_t write_entries_to_flash(uint32_t lbas_into_array, bool no_header_upd
 {
     psa_status_t ret;
     uint64_t backup_gpt_array_lba = get_backup_gpt_array_lba();
-    struct gpt_t *primary_table = get_primary_gpt();
+    struct gpt_t *primary_table;
+
+    ret = read_table_from_flash(&primary_table, true);
+    if (ret != PSA_SUCCESS) {
+        return ret;
+    }
 
     if (backup_gpt_array_lba != 0) {
         ret = write_to_flash(backup_gpt_array_lba + lbas_into_array, false);
@@ -152,8 +163,13 @@ psa_status_t write_entry(uint32_t                  array_index,
                                 const struct gpt_entry_t *entry,
                                 bool                      no_header_update)
 {
-    struct gpt_t *primary_table = get_primary_gpt();
+    struct gpt_t *primary_table;
     uint8_t *lba_buf = get_lba_buf();
+    psa_status_t ret = read_table_from_flash(&primary_table, true);
+
+    if (ret != PSA_SUCCESS) {
+        return ret;
+    }
 
     /* Use this for a very simple, very dumb buffering heuristic. Flush every
      * time an LBA's worth of entries have been written (flush every nth
@@ -164,7 +180,7 @@ psa_status_t write_entry(uint32_t                  array_index,
     /* First, ensure the entry is part of the buffered block. In most cases,
      * this will be a no-op
      */
-    psa_status_t ret = read_from_flash(partition_entry_lba(primary_table, array_index));
+    ret = read_from_flash(partition_entry_lba(primary_table, array_index));
 
     if (ret != PSA_SUCCESS) {
         return ret;
@@ -212,22 +228,25 @@ psa_status_t write_header_to_flash(const struct gpt_t *table)
 }
 
 /* Writes GPT headers for backup and primary tables to flash. */
-psa_status_t write_headers_to_flash(void)
+psa_status_t write_headers_to_flash(struct gpt_t *table)
 {
     /* Backup table first, then primary */
     struct gpt_t backup_gpt;
-    struct gpt_t *primary_table = get_primary_gpt();
+    psa_status_t ret = swap_headers(&(table->header), &(backup_gpt.header));
 
-    swap_headers(&(primary_table->header), &(backup_gpt.header));
+    if (ret != PSA_SUCCESS) {
+        return ret;
+    }
+
     backup_gpt.header.header_crc = get_backup_crc32();
-    psa_status_t ret = write_header_to_flash(&backup_gpt);
+    ret = write_header_to_flash(&backup_gpt);
 
     if (ret != PSA_SUCCESS) {
         ERROR("Unable to write backup GPT header\n");
         return ret;
     }
 
-    ret = write_header_to_flash(primary_table);
+    ret = write_header_to_flash(table);
     if (ret != PSA_SUCCESS) {
         ERROR("Unable to write primary GPT header\n");
     }
@@ -262,13 +281,17 @@ psa_status_t update_header(struct gpt_t *table, uint32_t num_partitions)
 
     /* Calculate new CRC32 for backup header */
     struct gpt_header_t backup_header = {0};
+    psa_status_t ret = swap_headers(header, &backup_header);
 
-    swap_headers(header, &backup_header);
+    if (ret != PSA_SUCCESS) {
+        return ret;
+    }
+
     backup_header.header_crc = 0;
     set_backup_crc32(efi_soft_crc32_update(0, (uint8_t *)&backup_header, GPT_HEADER_SIZE));
 
     /* Write headers */
-    const psa_status_t ret = write_headers_to_flash();
+    ret = write_headers_to_flash(table);
 
     if (ret != PSA_SUCCESS) {
         ERROR("Unable to write headers to flash\n");

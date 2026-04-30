@@ -97,7 +97,9 @@ psa_status_t write_header_to_flash(const struct gpt_t *table);
 /**
  * \brief Writes the backup and primary GPT headers to flash.
  *
+ * \param[in] table primary GPT table.
+ *
  * \retval PSA_SUCCESS Success.
  * \retval PSA_ERROR_STORAGE_FAILURE I/O error.
  */
-psa_status_t write_headers_to_flash(void);
+psa_status_t write_headers_to_flash(struct gpt_t *table);

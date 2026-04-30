@@ -220,7 +220,7 @@ void set_plat_max_partitions(uint32_t new_value);
  * \param[in]  src Source GPT header.
  * \param[out] dst Destination GPT header populated with swapped table fields.
  */
-void swap_headers(const struct gpt_header_t *src, struct gpt_header_t *dst);
+psa_status_t swap_headers(const struct gpt_header_t *src, struct gpt_header_t *dst);
 
 /**
  * \brief Gets the LBA containing a partition entry.
