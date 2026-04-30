@@ -25,6 +25,10 @@
 #include "rse_asn1_encoding.h"
 #include "tfm_utils.h"
 
+#if !defined(RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING)
+#include "test_endorsement_cert/test_endorsement_cert.h"
+#endif /* RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING */
+
 /* 0x01 : First byte is always this value
  * SOC_INFO_ID: 4 bytes
  * SOC_UID: 12 bytes
@@ -266,7 +270,14 @@ enum tfm_plat_err_t tfm_attest_hal_get_endorsement_certificate(uint32_t *size,
     if ((size == NULL) || (buf == NULL)) {
         return TFM_PLAT_ERR_INVALID_INPUT;
     }
-#ifdef RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING
+
+#if !defined(RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING)
+    *size = sizeof(endorsement_cert_der);
+    *buf = endorsement_cert_der;
+
+    return TFM_PLAT_ERR_SUCCESS;
+
+#else
     enum psa_attest_err_t attest_status;
     enum tfm_plat_err_t status;
     enum lcm_error_t lcm_err;
@@ -334,11 +345,6 @@ enum tfm_plat_err_t tfm_attest_hal_get_endorsement_certificate(uint32_t *size,
     *size = (uint32_t)cert_size;
 
     return TFM_PLAT_ERR_SUCCESS;
-#else
-    size = 0;
-    buf = NULL;
-
-    return TFM_PLAT_ERR_UNSUPPORTED;
 #endif /* RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING */
 }
 
