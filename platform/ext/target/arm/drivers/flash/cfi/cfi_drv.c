@@ -7,6 +7,7 @@
 #include <errno.h>
 
 #include "cfi_drv.h"
+#include "fatal_error.h"
 
 /*
  * This memory is organized as an interleaved memory of two chips
@@ -94,6 +95,7 @@ static enum cfi_error_t nor_poll_dws(uintptr_t base_addr, unsigned long int retr
 			return CFI_ERR_NONE;
 	} while (retries-- > 0);
 
+	NONFATAL_ERR(CFI_ERR_DEV_BUSY);
 	return CFI_ERR_DEV_BUSY;
 }
 
@@ -115,6 +117,7 @@ static enum cfi_error_t nor_poll_dws_byte(uintptr_t base_addr, unsigned long int
         }
 	} while (retries-- > 0);
 
+	NONFATAL_ERR(CFI_ERR_DEV_BUSY);
 	return CFI_ERR_DEV_BUSY;
 }
 
@@ -132,9 +135,11 @@ static enum cfi_error_t nor_full_status_check(uintptr_t base_addr)
 	status = nor_status(base_addr);
 
 	if (status & (NOR_PS | NOR_BLS | NOR_ESS | NOR_PSS)) {
+		FATAL_ERR(CFI_ERR_DEV_PROTECTED);
 		return CFI_ERR_DEV_PROTECTED;
     }
 	if (status & (NOR_VPPS | NOR_ES)) {
+		FATAL_ERR(CFI_ERR_GENERAL_IO);
 		return CFI_ERR_GENERAL_IO;
     }
 	return CFI_ERR_NONE;
