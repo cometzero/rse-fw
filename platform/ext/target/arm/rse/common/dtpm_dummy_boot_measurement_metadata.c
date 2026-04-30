@@ -1,3 +1,9 @@
+/*
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+ */
+
 #include "tfm_boot_measurement.h"
 
 int init_pcr_index_for_boot_measurement(void)
