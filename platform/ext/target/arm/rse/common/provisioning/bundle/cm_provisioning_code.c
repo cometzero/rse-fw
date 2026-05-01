@@ -97,7 +97,7 @@ enum tfm_plat_err_t do_cm_provision(void) {
         return err;
     }
 
-    INFO("Generating CM authentication key\n");
+    INFO("Generating CM authentication key seed\n");
     err = rse_blob_generate_random_key((uint8_t *)generated_key_buf, sizeof(generated_key_buf));
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;

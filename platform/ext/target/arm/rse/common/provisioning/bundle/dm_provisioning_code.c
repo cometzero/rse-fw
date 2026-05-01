@@ -56,7 +56,7 @@ enum tfm_plat_err_t do_dm_provision(void) {
     uint32_t zero_count;
 #endif
 
-    INFO("Generating DM authentication key\n");
+    INFO("Generating DM authentication key seed\n");
     err = rse_blob_generate_random_key((uint8_t *)generated_key_buf, sizeof(generated_key_buf));
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
