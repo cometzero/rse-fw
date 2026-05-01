@@ -71,7 +71,7 @@ def _load_error_code_names():
             try:
                 parsed_value = int(value, 0)
                 _error_code_names[parsed_value] = name
-                _error_code_values[name] = parsed_value 
+                _error_code_values[name] = parsed_value
             except ValueError:
                 logger.debug("Skipping malformed error code row in %s: %s", _error_code_csv_file, row)
 
