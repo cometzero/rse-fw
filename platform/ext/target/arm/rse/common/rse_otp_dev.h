@@ -54,6 +54,41 @@ extern const struct rse_otp_area_info_t soc_area_info;
 #define OTPW_WRITE_DISABLE_VALUE     0x00000000u
 
 /**
+ * \brief Returns the OTPW write-enable register address.
+ *
+ * \return Pointer to the OTPW write-enable register when present;
+ *         otherwise NULL.
+ */
+static inline volatile uint32_t *otpw_write_enable_reg_get(void)
+{
+#ifdef LCM_OTPW_HAS_WRITE_ENABLE
+    return (volatile uint32_t *)(OTP_WRAPPER_BASE_S + OTPW_WRITE_ENABLE_REG_OFFSET);
+#else
+    return NULL;
+#endif
+}
+
+/**
+ * \brief Blocks OTP writes through the OTPW write-enable register.
+ */
+static inline void otpw_write_lock(void)
+{
+#ifdef LCM_OTPW_HAS_WRITE_ENABLE
+    *otpw_write_enable_reg_get() = OTPW_WRITE_DISABLE_VALUE;
+#endif
+}
+
+/**
+ * \brief Permits OTP writes through the OTPW write-enable register.
+ */
+static inline void otpw_write_unlock(void)
+{
+#ifdef LCM_OTPW_HAS_WRITE_ENABLE
+    *otpw_write_enable_reg_get() = OTPW_WRITE_ENABLE_VALUE;
+#endif
+}
+
+/**
  * \brief Checks whether the provided area pointer is valid.
  *
  * Validity is determined by checking that both the \c offset and \c size

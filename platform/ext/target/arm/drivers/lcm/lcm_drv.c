@@ -65,35 +65,11 @@ enum lcm_error_t lcm_get_lcs(struct lcm_dev_t *dev, enum lcm_lcs_t *lcs);
 static const uint32_t dummy_key_value[] = {[0 ... 7] = 0x04030201UL};
 
 #ifdef LCM_OTPW_HAS_WRITE_ENABLE
-/* FixMe: Remove when the FVP models the OTPW write-enable register yet */
-static uint32_t g_otp_write_mask = 0x0;
-
-static inline volatile uint32_t *otpw_write_enable_reg_get(void)
-{
-    return &g_otp_write_mask; /* (volatile uint32_t *)(OTP_WRAPPER_BASE_S + OTPW_WRITE_ENABLE_REG_OFFSET); */
-}
-
 static inline bool otp_write_is_locked(void)
 {
     return *otpw_write_enable_reg_get() != OTPW_WRITE_ENABLE_VALUE;
 }
 #endif /* LCM_OTPW_HAS_WRITE_ENABLE */
-
-static inline void otp_write_lock(void)
-{
-#ifdef LCM_OTPW_HAS_WRITE_ENABLE
-    *otpw_write_enable_reg_get() = OTPW_WRITE_DISABLE_VALUE;
-#endif
-    return;
-}
-
-static inline void otp_write_unlock(void)
-{
-#ifdef LCM_OTPW_HAS_WRITE_ENABLE
-    *otpw_write_enable_reg_get() = OTPW_WRITE_ENABLE_VALUE;
-#endif
-    return;
-}
 
 struct _lcm_reg_map_t {
     volatile uint32_t lcs_value;
@@ -259,9 +235,9 @@ enum lcm_error_t lcm_init(struct lcm_dev_t *dev)
             return LCM_ERROR_INIT_INVALID_KEY;
         }
     } else if (lcs == LCM_LCS_RMA) {
-        otp_write_unlock();
+        otpw_write_unlock();
         rma_erase_all_keys(dev);
-        otp_write_lock();
+        otpw_write_lock();
     }
 
     return LCM_ERROR_NONE;
@@ -622,10 +598,10 @@ static enum lcm_error_t cm_to_dm(struct lcm_dev_t *dev, uint16_t gppc_val)
      * window and retain the manual readback check below instead of using the
      * generic lcm_otp_write() verify path.
      */
-    otp_write_unlock();
+    otpw_write_unlock();
     otp_write_unchecked(dev, offsetof(struct lcm_otp_layout_t, cm_config_1),
                         sizeof(uint32_t), &config_val);
-    otp_write_lock();
+    otpw_write_lock();
 
     err = lcm_otp_read(dev, offsetof(struct lcm_otp_layout_t, cm_config_1),
                        sizeof(uint32_t), (uint8_t *)&config_val);
@@ -1027,9 +1003,9 @@ enum lcm_error_t lcm_otp_write(struct lcm_dev_t *dev, uint32_t offset, uint32_t 
     assert(otp_write_is_locked());
 #endif
 
-    otp_write_unlock();
+    otpw_write_unlock();
     err = lcm_otp_write_unlocked(dev, offset, len, buf);
-    otp_write_lock();
+    otpw_write_lock();
 
     return err;
 }
@@ -1046,7 +1022,7 @@ enum lcm_error_t lcm_otp_batch_write(struct lcm_dev_t *dev,
 #endif
     assert((write_count == 0) || (write_reqs != NULL));
 
-    otp_write_unlock();
+    otpw_write_unlock();
 
     for (idx = 0; idx < write_count; idx++) {
         err = lcm_otp_write_unlocked(dev, write_reqs[idx].offset,
@@ -1056,7 +1032,7 @@ enum lcm_error_t lcm_otp_batch_write(struct lcm_dev_t *dev,
         }
     }
 
-    otp_write_lock();
+    otpw_write_lock();
 
     return err;
 }
