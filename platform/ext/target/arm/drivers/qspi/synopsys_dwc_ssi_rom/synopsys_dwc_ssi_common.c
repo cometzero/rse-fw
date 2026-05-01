@@ -6,6 +6,7 @@
  */
 
 #include "synopsys_dwc_ssi_common.h"
+#include "synopsys_dwc_ssi_cmd.h"
 
 #include <string.h>
 #include "tfm_log.h"
@@ -178,4 +179,68 @@ bool setup_rx_sample_delay_and_baudr(uint32_t *rx_sample_delay_out, uint32_t *ba
 
     ERROR("SPI rx sample delay calibration failed\r\n");
     return false;
+}
+
+static void flash_reset_delay(void)
+{
+    volatile uint32_t timeout = FLASH_RESET_WAIT_CYCLES;
+
+    while (timeout-- > 0) {
+        ;
+    }
+}
+
+static bool wait_for_flash_reset_done(bool legacy_status_poll_supported)
+{
+    uint8_t status;
+    uint32_t timeout = UINT16_MAX;
+
+    flash_reset_delay();
+
+    if (!legacy_status_poll_supported) {
+        return true;
+    }
+
+    while (timeout-- > 0) {
+        if (!dwc_ssi_read_flash_status(&status)) {
+            return false;
+        }
+
+        if ((status & FLASH_STATUS_WIP_MASK) == 0) {
+            return true;
+        }
+    }
+
+    ERROR("Timeout waiting for flash reset\r\n");
+    return false;
+}
+
+bool dwc_ssi_reset_flash_from_sfdp(uint8_t reset_seq, bool legacy_status_poll_supported)
+{
+    if (reset_seq & SFDP_BFPT_RESET_SEQ_EXIT_044_FIRST) {
+        VERBOSE("SFDP reset may require 0-4-4 mode exit first\r\n");
+    }
+
+    if (reset_seq & SFDP_BFPT_RESET_SEQ_66_99) {
+        INFO("Resetting flash using SFDP 66h/99h sequence\r\n");
+        if (!dwc_ssi_single_spi_cmd(FLASH_RESET_ENABLE_CMD) ||
+            !dwc_ssi_single_spi_cmd(FLASH_RESET_CMD)) {
+            return false;
+        }
+    } else if (reset_seq & SFDP_BFPT_RESET_SEQ_F0) {
+        INFO("Resetting flash using SFDP F0h sequence\r\n");
+        if (!dwc_ssi_single_spi_cmd(FLASH_ALT_RESET_CMD)) {
+            return false;
+        }
+    } else if (reset_seq & (SFDP_BFPT_RESET_SEQ_4W_8_CLK |
+                            SFDP_BFPT_RESET_SEQ_4W_10_CLK |
+                            SFDP_BFPT_RESET_SEQ_4W_16_CLK)) {
+        ERROR("SFDP reset requires unsupported 4-wire rescue clocks\r\n");
+        return false;
+    } else {
+        ERROR("SFDP reset sequence is unsupported\r\n");
+        return false;
+    }
+
+    return wait_for_flash_reset_done(legacy_status_poll_supported);
 }

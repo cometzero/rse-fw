@@ -22,26 +22,46 @@ static bool is_flash_header_check_success = false;
 static struct quad_flash_params {
     uint8_t dummy_cycles;
     uint8_t fast_mode_cmd;
+    uint8_t reset_cmd;
+    uint8_t legacy_sts_poll;
 } sfdp_quad_flash_params = {0};
 
-static bool read_sfdp_signature(uint8_t* sfdp_header)
+static bool read_sfdp_bytes(uint32_t addr, uint8_t *buf, uint32_t len)
 {
-    configure_ssi_for_transfer(SFDP_CONFIG_PARAM_CTRL0, SFDP_HEADER_LEN - 1, SFDP_CONFIG_PARAM_SPI_CTRL0, 1);
+    if (len == 0) {
+        return true;
+    }
+
+    configure_ssi_for_transfer(SFDP_CONFIG_PARAM_CTRL0, len - 1,
+                               SFDP_CONFIG_PARAM_SPI_CTRL0, 1);
     g_dwc_ssi->dr[0] = SFDP_CMD;
-    g_dwc_ssi->dr[0] = SFDP_ADDR;
+    g_dwc_ssi->dr[0] = addr;
 
     if (!wait_for_tfe_and_busy(__func__)) {
         return false;
     }
 
-    for (uint8_t i = 0; i < SFDP_HEADER_LEN; i++) {
-        if (!wait_for_rxflr(__func__)) return false;
-        sfdp_header[i] = g_dwc_ssi->dr[0];
+    for (uint32_t i = 0; i < len; i++) {
+        if (!wait_for_rxflr(__func__)) {
+            return false;
+        }
+        buf[i] = g_dwc_ssi->dr[0];
     }
 
-    if (memcmp(sfdp_header, SFDP_SIGNATURE, 4) != 0) {
+    disable_dwc_ssi();
+    return true;
+}
+
+static bool read_sfdp_signature(void)
+{
+    uint8_t sfdp_header[SFDP_SIGNATURE_LEN] = {0};
+
+    if (!read_sfdp_bytes(SFDP_ADDR, sfdp_header, SFDP_SIGNATURE_LEN)) {
+        return false;
+    }
+
+    if (memcmp(sfdp_header, SFDP_SIGNATURE, SFDP_SIGNATURE_LEN) != 0) {
         ERROR("Flash is not SFDP compliant\r\n");
-        is_flash_sfdp_compliant = false;
         return false;
     }
 
@@ -50,45 +70,65 @@ static bool read_sfdp_signature(uint8_t* sfdp_header)
     return true;
 }
 
-static bool read_sfdp(void)
+static bool sfdp_probe(void)
 {
     uint8_t sfdp_header[SFDP_HEADER_LEN] = {0};
     uint8_t sfdp_bfpt[SFDP_BFPT_PAR_LEN] = {0};
+    uint8_t sfdp_bfpt_status_dword[SFDP_DWORD_SIZE] = {0};
+    uint8_t sfdp_bfpt_reset_dword[SFDP_DWORD_SIZE] = {0};
+    uint8_t cmd = 0, wait = 0, mode = 0;
+    uint32_t addr = 0;
 
-    if (!read_sfdp_signature(sfdp_header)) {
+    if (!read_sfdp_bytes(SFDP_ADDR, sfdp_header, SFDP_HEADER_LEN)) {
         return false;
     }
 
-    uint32_t addr = (sfdp_header[14] << 16) | (sfdp_header[13] << 8) | sfdp_header[12];
-
-    configure_ssi_for_transfer(SFDP_CONFIG_PARAM_CTRL0, SFDP_BFPT_PAR_LEN - 1, SFDP_CONFIG_PARAM_SPI_CTRL0, 1);
-    g_dwc_ssi->dr[0] = SFDP_CMD;
-    g_dwc_ssi->dr[0] = addr;
-
-    if (!wait_for_tfe_and_busy(__func__)) {
+    if (memcmp(sfdp_header, SFDP_SIGNATURE, SFDP_SIGNATURE_LEN) != 0) {
+        ERROR("Flash is not SFDP compliant\r\n");
+        is_flash_sfdp_compliant = false;
         return false;
     }
 
-    for (uint8_t i = 0; i < SFDP_BFPT_PAR_LEN; i++) {
-        if (!wait_for_rxflr(__func__)) return false;
-        sfdp_bfpt[i] = g_dwc_ssi->dr[0];
-    }
+    is_flash_sfdp_compliant = true;
 
-    const bool supported = (sfdp_bfpt[SFDP_BFPT_QOFR_POS] & SFDP_BFPT_QOFR_MASK);
-    INFO("Fast Read 1-1-4 support: %s\r\n", supported ? "Yes" : "No");
+    /* Address of the Basic Flash Parameter Table (BFPT) */
+    addr = (sfdp_header[14] << 16) | (sfdp_header[13] << 8) | sfdp_header[12];
 
-    if (!supported) {
+    if (!read_sfdp_bytes(addr, sfdp_bfpt, sizeof(sfdp_bfpt))) {
         return false;
     }
 
-    uint8_t cmd = sfdp_bfpt[SFDP_BFPT_CMD_POS];
-    uint8_t wait = sfdp_bfpt[SFDP_BFPT_DCYCLE_POS] & SFDP_BFPT_DCYCLE_MASK;
-    uint8_t mode = (sfdp_bfpt[SFDP_BFPT_DCYCLE_POS] & SFDP_BFPT_MODE_BITS_MASK) >> SFDP_BFPT_MODE_BITS_POS;
+    if (sfdp_bfpt[SFDP_BFPT_QOFR_POS] & SFDP_BFPT_QOFR_MASK) {
+        INFO("Fast Read 1-1-4 support: %s\r\n", "Yes");
+        cmd = sfdp_bfpt[SFDP_BFPT_CMD_POS];
+        wait = sfdp_bfpt[SFDP_BFPT_DCYCLE_POS] & SFDP_BFPT_DCYCLE_MASK;
+        mode = (sfdp_bfpt[SFDP_BFPT_DCYCLE_POS] & SFDP_BFPT_MODE_BITS_MASK) >>
+                SFDP_BFPT_MODE_BITS_POS;
+        VERBOSE("dummy_cycles: %d, fast_mode_cmd: 0x%x\r\n", wait + mode, cmd);
+    } else {
+        INFO("Fast Read 1-1-4 support: %s\r\n", "No");
+    }
+
+    /* Read BFPT status DWORD */
+    if (!read_sfdp_bytes(addr + SFDP_BFPT_DWORD_OFFSET(SFDP_BFPT_STATUS_DWORD),
+                         sfdp_bfpt_status_dword, sizeof(sfdp_bfpt_status_dword))) {
+        return false;
+    }
+
+    /* Read BFPT reset DWORD */
+    if (!read_sfdp_bytes(addr + SFDP_BFPT_DWORD_OFFSET(SFDP_BFPT_RESET_DWORD),
+                         sfdp_bfpt_reset_dword, sizeof(sfdp_bfpt_reset_dword))) {
+        return false;
+    }
+
+    sfdp_quad_flash_params.legacy_sts_poll =
+        (sfdp_bfpt_status_dword[0] & SFDP_BFPT_STATUS_LEGACY_POLL_MASK) != 0;
+    sfdp_quad_flash_params.reset_cmd = sfdp_bfpt_reset_dword[SFDP_BFPT_RESET_SEQ_BYTE_POS] &
+                 SFDP_BFPT_RESET_SEQ_MASK;
 
     sfdp_quad_flash_params.dummy_cycles = wait + mode;
     sfdp_quad_flash_params.fast_mode_cmd = cmd;
 
-    VERBOSE("dummy_cycles: %d, fast_mode_cmd: 0x%x\r\n", sfdp_quad_flash_params.dummy_cycles, cmd);
     return true;
 }
 
@@ -314,42 +354,90 @@ uint32_t read_jedecid(void)
     return jedec_id;
 }
 
+bool dwc_ssi_single_spi_cmd(uint8_t cmd)
+{
+    configure_ssi_for_transfer(DWC_SINGLE_TX_CONFIG_CTRL0_PARAMS, 0,
+                               DWC_SINGLE_TX_CONFIG_SPI_CTRL0_PARAMS, 0);
+    g_dwc_ssi->dr[0] = cmd;
+
+    if (!wait_for_tfe_and_busy(__func__)) {
+        return false;
+    }
+
+    disable_dwc_ssi();
+    return true;
+}
+
+bool dwc_ssi_read_flash_status(uint8_t *status)
+{
+    configure_ssi_for_transfer(DWC_SINGLE_RX_CONFIG_CTRL0_PARAMS, 0,
+                               DWC_SINGLE_TX_CONFIG_SPI_CTRL0_PARAMS, 0);
+    g_dwc_ssi->dr[0] = FLASH_READ_STATUS_CMD;
+
+    if (!wait_for_tfe_and_busy(__func__)) {
+        return false;
+    }
+
+    if (!wait_for_rxflr(__func__)) {
+        return false;
+    }
+
+    *status = g_dwc_ssi->dr[0];
+    disable_dwc_ssi();
+    return true;
+}
+
 bool dwc_ssi_cmd_initialize(enum xip_modes single_or_quad_mode)
 {
     bool ret = false;
     uint32_t rx_sample_delay_out, baudr_out;
-    uint8_t sfdp_header[SFDP_HEADER_LEN] = {0};
 
-    if (setup_rx_sample_delay_and_baudr(&rx_sample_delay_out, &baudr_out)) {
-        g_dwc_ssi->ssienr = REGISTER_DISABLE;
-        g_dwc_ssi->rx_sample_delay = rx_sample_delay_out;
-        g_dwc_ssi->baudr = baudr_out;
-        g_dwc_ssi->ser = CS0_ENABLE;  // Enable slave select cs
+    if (!setup_rx_sample_delay_and_baudr(&rx_sample_delay_out, &baudr_out)) {
+        return false;
     }
 
-    if (single_or_quad_mode == DWC_XIP_SINGLE_MODE) {
-        /*
-         * If single try to read sfdp to check flash is able to respond in
-         * single command mode.
-         */
-        return read_sfdp_signature(sfdp_header);
-    }
+    g_dwc_ssi->ssienr = REGISTER_DISABLE;
+    g_dwc_ssi->rx_sample_delay = rx_sample_delay_out;
+    g_dwc_ssi->baudr = baudr_out;
+    g_dwc_ssi->ser = CS0_ENABLE;  /* Enable slave select cs */
 
-    /* Init seq for quad */
-    if (read_sfdp()) {
-        INFO("%s: True\r\n", "Flash SFDP compliance");
-        if (flash_header_check_success()) {
-            INFO("%s: success\r\n", "Header Check");
-            ret = true;
-        }
-        else {
-            WARN("%s: failed\r\n", "Header Check");
-            ret = true;
+    const bool sfdp_ok = sfdp_probe();
+    INFO("Flash SFDP compliance: %s\r\n", sfdp_ok ? "True" : "False");
+
+    if (sfdp_ok) {
+        const bool reset_ok = dwc_ssi_reset_flash_from_sfdp(
+            sfdp_quad_flash_params.reset_cmd,
+            sfdp_quad_flash_params.legacy_sts_poll);
+
+        if (!reset_ok) {
+            ERROR("Flash reset from SFDP failed\r\n");
+            return false;
         }
 
-    } else {
-        INFO("%s: False\r\n", "Flash SFDP compliance");
-        ret = false;
+        const bool sig_ok = read_sfdp_signature();
+        if (!sig_ok) {
+            ERROR("SFDP signature not ok\r\n");
+            return false;
+        }
+
+        if (single_or_quad_mode == DWC_XIP_SINGLE_MODE) {
+            ret = true;
+        } else if (single_or_quad_mode == DWC_XIP_QUAD_MODE) {
+            const bool quad_supported = (sfdp_quad_flash_params.fast_mode_cmd != 0);
+
+            if (!quad_supported) {
+                ERROR("Flash doesn't support QUAD mode\r\n");
+            } else {
+                const bool header_ok = flash_header_check_success();
+                if (!header_ok) {
+                    WARN("Header Check failed. Single mode will be used\r\n");
+                }
+
+                ret = true;
+            }
+        } else {
+            ERROR("Invalid mode requested\r\n");
+        }
     }
 
     return ret;

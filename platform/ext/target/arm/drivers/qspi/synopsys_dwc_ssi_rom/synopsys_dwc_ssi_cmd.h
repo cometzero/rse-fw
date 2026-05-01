@@ -24,7 +24,8 @@
 
 
 
-#define SINGLE_SPI_READ_CMD 0x3
+#define SINGLE_SPI_READ_CMD        (0x03)
+#define FLASH_READ_STATUS_CMD      (0x05)
 
 // Function Prototype Declaration
 bool dwc_ssi_cmd_initialize(enum xip_modes single_or_quad_mode);
@@ -34,5 +35,9 @@ void dwc_ssi_quad_read(uint32_t offs, uint8_t *data, uint32_t cnt);
 void dwc_ssi_single_read(uint32_t offs, uint8_t *data, uint32_t cnt);
 
 void dwc_ssi_cmd_read(uint32_t offs, uint8_t *data, uint32_t cnt);
+
+bool dwc_ssi_single_spi_cmd(uint8_t cmd);
+
+bool dwc_ssi_read_flash_status(uint8_t *status);
 
 #endif // SYNOPSYS_DWC_SSI_CMD_H

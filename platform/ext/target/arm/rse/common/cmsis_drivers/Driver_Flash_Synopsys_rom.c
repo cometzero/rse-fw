@@ -47,9 +47,16 @@ static inline ARM_FLASH_CAPABILITIES ARM_Driver_GetCapabilities(void)
     return StubDriverCapabilities;
 }
 
-static int32_t STUB_FLASH_0_Initialize(
+static int32_t ARM_Flash_Initialize(
                                             ARM_Flash_SignalEvent_t cb_event)
 {
+    /* Attempt to initialize in quad mode first for performance */
+    if (dwc_ssi_cmd_initialize(DWC_XIP_QUAD_MODE) == false) {
+        if (dwc_ssi_cmd_initialize(DWC_XIP_SINGLE_MODE) == false) {
+            return ARM_DRIVER_ERROR;
+        }
+    }
+
     return ARM_DRIVER_OK;
 }
 
@@ -86,7 +93,7 @@ static ARM_FLASH_INFO* STUB_FLASH_0_GetInfo(void)
 ARM_DRIVER_FLASH Driver_FLASH0 = {
     ARM_Flash_GetVersion,
     ARM_Driver_GetCapabilities,
-    STUB_FLASH_0_Initialize,
+    ARM_Flash_Initialize,
     ARM_Flash_Uninitialize,
     ARM_Flash_PowerControl,
     STUB_FLASH_0_ReadData,

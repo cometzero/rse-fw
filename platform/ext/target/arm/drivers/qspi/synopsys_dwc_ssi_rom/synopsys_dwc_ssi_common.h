@@ -142,6 +142,25 @@ typedef struct dwc_ssi_registers {
 #define SFDP_BFPT_MODE_BITS_POS     (5)
 #define SFDP_BFPT_MODE_BITS_MASK    (0xe0)
 
+#define SFDP_BFPT_STATUS_DWORD      (14)
+#define SFDP_BFPT_RESET_DWORD       (16)
+#define SFDP_DWORD_SIZE             (4)
+#define SFDP_BFPT_DWORD_OFFSET(dword) (((dword) - 1) * SFDP_DWORD_SIZE)
+
+#define SFDP_BFPT_STATUS_LEGACY_POLL_MASK (1u << 2)
+
+#define SFDP_BFPT_RESET_SEQ_BYTE_POS       (1)
+#define SFDP_BFPT_RESET_SEQ_MASK           (0x3f)
+#define SFDP_BFPT_RESET_SEQ_4W_8_CLK       (1u << 0)
+#define SFDP_BFPT_RESET_SEQ_4W_10_CLK      (1u << 1)
+#define SFDP_BFPT_RESET_SEQ_4W_16_CLK      (1u << 2)
+#define SFDP_BFPT_RESET_SEQ_F0             (1u << 3)
+#define SFDP_BFPT_RESET_SEQ_66_99          (1u << 4)
+#define SFDP_BFPT_RESET_SEQ_EXIT_044_FIRST (1u << 5)
+
+#define FLASH_STATUS_WIP_MASK      (0x01)
+#define FLASH_RESET_WAIT_CYCLES    (10000)
+
 #define SFDP_CONFIG_PARAM_CTRL0 ((1 << CTRLR0_SSI_IS_MST_BIT_POS) | (0 << CTRLR0_CLK_LOOP_EN_BIT_POS) | \
                 (0 << CTRLR0_SPI_S_EN_BIT_POS) | (0 << CTRLR0_SPI_HYPERBUS_EN_BIT_POS) | \
                 (0 << CTRLR0_SPI_FRF_BIT_POS) | \
@@ -184,7 +203,11 @@ typedef struct dwc_ssi_registers {
                 (0 << SPI_CTRLR0_TRANS_TYPE_BIT_POS) )
 #define SFDP_CMD                0x5A
 #define SFDP_SIGNATURE "SFDP"
-#define  SFDP_ADDR 0x00
+#define SFDP_ADDR 0x00
+
+#define FLASH_RESET_ENABLE_CMD     (0x66)
+#define FLASH_RESET_CMD            (0x99)
+#define FLASH_ALT_RESET_CMD        (0xF0)
 
 #define DWC_SSI_CS0 1
 #define DWC_SSI_CS1 2
@@ -206,5 +229,6 @@ bool read_sfdp_with_rxd(uint32_t rx_sample_delay_in, uint32_t baudr_in);
 bool calibrate_rx_sample_delay(uint32_t *rx_sample_delay_out,uint32_t* baudr_out);
 bool setup_rx_sample_delay_and_baudr(uint32_t *rx_sample_delay_out, uint32_t *baudr_out);
 bool calibrate_rx_sample_delay(uint32_t *rx_sample_delay_out,uint32_t* baudr_out);
+bool dwc_ssi_reset_flash_from_sfdp(uint8_t reset_seq, bool legacy_status_poll_supported);
 
 #endif //SYNOPSYS_DWC_SSI_COMMON_H
