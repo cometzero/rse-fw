@@ -41,7 +41,6 @@ enum lcm_error_t lcm_get_lcs(struct lcm_dev_t *dev, enum lcm_lcs_t *lcs);
 
 #if LCM_VERSION == 1
 #define LCM_HAS_WRITE_HW_KEY_VERIFY
-#define LCM_OTPW_HAS_WRITE_ENABLE
 #endif
 
 #ifdef LCM_DCU_PARITY

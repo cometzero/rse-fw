@@ -33,6 +33,10 @@ extern const struct rse_otp_area_info_t soc_area_info;
 
 #define OTP_OFFSET(x) (((uintptr_t)&x) - OTP_BASE_S)
 
+#if LCM_VERSION == 1
+#define LCM_OTPW_HAS_WRITE_ENABLE
+#endif
+
 /**
  * \brief Offset of the OTPW write-enable control register from
  *        \ref OTP_WRAPPER_BASE_S.
