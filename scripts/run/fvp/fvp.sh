@@ -317,6 +317,8 @@ configure_one_rse() {
     fi
 
     fvp_add_param_if_exists "${FLASHLOADER_COMPONENT}.fname" "${FLASH_IMAGE}"
+    fvp_add_param_if_exists "${FLASHLOADER_COMPONENT}.fnameWrite" "${FLASH_IMAGE_WRITEBACK:-}"
+    fvp_add_param_if_exists "${FLASHLOADER_COMPONENT}.write_flash_after_reset" "${FLASH_WRITE_AFTER_RESET:-}"
     fvp_add_param_if_exists "${rse_prefix}.rom.raw_image" "${BUILD_DIR}/bin/rom.bin"
 
     # Caliptra parameters
