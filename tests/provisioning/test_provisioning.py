@@ -51,6 +51,11 @@ VALID_CM_PROVISIONING_STATES = [
     framework.LCSState(framework.LCS.LCM_LCS_CM, framework.TP_MODE.LCM_TP_MODE_PCI),
 ]
 
+PROVISIONING_MESSAGE_INVALID_TYPE_ERROR_NAME = "TFM_PLAT_ERR_PROVISIONING_MESSAGE_INVALID_TYPE"
+PROVISIONING_MESSAGE_PLAIN_DATA_REJECTED_ERROR_NAME = "TFM_PLAT_ERR_PROVISIONING_MESSAGE_NO_PLAIN_DATA_HANDLER"
+PROVISIONING_MESSAGE_AUTH_PLAIN_REJECTED_ERROR_NAME = "TFM_PLAT_ERR_PROVISIONING_MESSAGE_NO_AUTH_PLAIN_DATA_HANDLER"
+PROVISIONING_MESSAGE_CERT_REJECTED_ERROR_NAME = "TFM_PLAT_ERR_PROVISIONING_MESSAGE_NO_CERT_HANDLER"
+
 LCM_BASE_S = 0x500A0000
 LCM_OTP_OFFSET = 0x1000
 LCM_TP_MODE_CONFIG_OFFSET = 0xE0
@@ -749,6 +754,78 @@ def run_personalized_bl2_boot_test(test_state: PersonalizedBootTestState):
 
     return test_passed()
 
+def _set_message_type(blob, message_type_name: str):
+    message_type = getattr(
+        framework.get_args().provisioning_message_config,
+        message_type_name,
+    )
+    blob.header.type.set_value(message_type.get_value())
+    return blob
+
+def _get_expected_error_code(error_name: str):
+    error_code = error_codes.get_error_code_value(error_name)
+    test_assert(error_code is not None, f"Failed to resolve error code {error_name}")
+    return error_code
+
+def _get_expected_error_codes(*error_names: str):
+    return [_get_expected_error_code(error_name) for error_name in error_names]
+
+def _run_rejected_cm_provisioning_message_type(
+    test_state: TestState,
+    stage_name: str,
+    message_type_name: str,
+    expected_status: int | list[int],
+):
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+
+    _validate_otp_before_state(
+        test_state.otp_state,
+        framework.LCS.LCM_LCS_CM,
+        test_state.before_state_tp_mode,
+        stage_name,
+    )
+
+    blob = provisioning_test_helpers.get_cm_provisioning_blob(test_state.before_state_tp_mode)
+    blob = _set_message_type(blob, message_type_name)
+
+    status = dcsu_test_helpers.submit_blob(blob, stage_name)
+    expected_statuses = (
+        expected_status if isinstance(expected_status, list) else [expected_status]
+    )
+    test_assert(
+        status in expected_statuses,
+        f"{stage_name} failed with unexpected status "
+        f"{hex(status) if isinstance(status, int) else status}, expected one of "
+        + ", ".join(hex(s) for s in expected_statuses),
+    )
+    return test_passed()
+
+def validate_rejected_provisioning(
+    after_state: framework.AfterState,
+    test_state: TestState,
+):
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+    test_assert(
+        after_state.flash_state == test_state.flash_state,
+        "Rejected provisioning changed flash contents unexpectedly",
+    )
+    test_assert(
+        after_state.otp_state.to_bytes() == test_state.otp_state.to_bytes(),
+        "Rejected provisioning changed OTP contents unexpectedly",
+    )
+    return test_passed()
+
+def run_plain_data_type_rejected(test_state: TestState):
+    return _run_rejected_cm_provisioning_message_type(
+        test_state,
+        "Provisioning comms plain-data invalid type",
+        "RSE_PROVISIONING_MESSAGE_TYPE_PLAIN_DATA",
+        _get_expected_error_codes(
+            PROVISIONING_MESSAGE_INVALID_TYPE_ERROR_NAME,
+            PROVISIONING_MESSAGE_PLAIN_DATA_REJECTED_ERROR_NAME,
+        ),
+    )
 
 def add_tests_to_suite():
     framework.add_test_suite(
@@ -843,6 +920,17 @@ def add_tests_to_suite():
             setup_function=setup_provisioning_dcsu_suite,
             setup_timeout=timedelta(seconds=30),
             tests=[
+                framework.Test(
+                    id="RSE_TEST_PROVISIONING_COMMS_001",
+                    name="Reject plain-data message type",
+                    is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+                    setup_test=_setup_provisioning_shared_test,
+                    companion_function=run_plain_data_type_rejected,
+                    validate_final_state=validate_rejected_provisioning,
+                    reset_on_success=True,
+                    reset_on_failure=True,
+                    timeout=timedelta(seconds=30),
+                ),
                 framework.Test(
                     id="RSE_TEST_PROVISIONING_COMMS_004",
                     name="Test all invalid types are rejected",
