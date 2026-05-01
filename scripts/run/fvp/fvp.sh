@@ -53,6 +53,23 @@ eval "FVP_ARGS=\"$FVP_ARGS\""
 
 set_default RUN_DIR "${BUILD_DIR}/run"
 
+PROVISIONING_MESSAGE_MODE="default"
+if test -n "${PROVISIONING_MESSAGE:-}"; then
+    PROVISIONING_MESSAGE_MODE="single"
+elif test -n "${PROVISIONING_MESSAGE_0:-}"; then
+    PROVISIONING_MESSAGE_MODE="indexed"
+fi
+
+set_default PROVISIONING_MESSAGE "${BUILD_DIR}/bin/provisioning/combined_provisioning_message.bin"
+set_default PROVISIONING_MESSAGE_0 "${BUILD_DIR}/bin/provisioning/combined_provisioning_0_message.bin"
+set_default PROVISIONING_MESSAGE_1 "${BUILD_DIR}/bin/provisioning/combined_provisioning_1_message.bin"
+set_default PROVISIONING_MESSAGE_2 "${BUILD_DIR}/bin/provisioning/combined_provisioning_2_message.bin"
+set_default PERSISTENT_DATA_FILE "${BUILD_DIR}/bin/persistent_data_preload.bin"
+
+if test "${PROVISIONING_MESSAGE_MODE}" = "default" && ! test -e "${PROVISIONING_MESSAGE}"; then
+    PROVISIONING_MESSAGE_MODE="indexed"
+fi
+
 # Keep backward compatibility with existing callers while using the new name
 # internally for the source OTP image.
 if test -n "${OTP_FILE:-}" && test -z "${OTP_INPUT_FILE:-}"; then
@@ -217,17 +234,56 @@ prepare_rse_otp_image() {
     printf '%s\n' "${otp_output_file}"
 }
 
+get_provisioning_message_for_rse() {
+    local rse_index="$1"
+    local provisioning_message_var="PROVISIONING_MESSAGE_${rse_index}"
+    local provisioning_message=""
+
+    case "${PROVISIONING_MESSAGE_MODE}" in
+        indexed)
+            eval "provisioning_message=\${${provisioning_message_var}:-}"
+            ;;
+        *)
+            provisioning_message="${PROVISIONING_MESSAGE}"
+            ;;
+    esac
+
+    printf '%s\n' "${provisioning_message}"
+}
+
+persistent_data_preload_enabled() {
+    test -z "${NO_PERSISTENT_DATA_PRELOAD:-}" \
+        && test -n "${PERSISTENT_DATA_FILE:-}" \
+        && test -e "${PERSISTENT_DATA_FILE}"
+}
+
+get_persistent_data_sram_offset() {
+    case "$(parse_from_cmakecache RSE_USE_OTP_EMULATION_IN_SRAM)" in
+        ON|TRUE|True|true|1)
+            if test "${SIC}" != "OFF"; then
+                printf '%s\n' "0x9c00"
+            else
+                printf '%s\n' "0x79c00"
+            fi
+            ;;
+        *)
+            if test "${SIC}" != "OFF"; then
+                printf '%s\n' "0xdc00"
+            else
+                printf '%s\n' "0x7dc00"
+            fi
+            ;;
+    esac
+}
+
 configure_one_rse() {
     local rse_prefix="$1"
-    local rse_id=$(echo $rse_prefix | sed -n 's/.*\([0-9]\+\)[^.]*$/\1/p')
-    local prov_bundles=""
+    local rse_index="$2"
+    local provisioning_message
+    local provisioning_message_sram_offset=""
     local otp_output_file=""
 
-    local combined_bundle=$(find ${BUILD_DIR}/bin -name "combined_provisioning_*${rse_id}*message.bin" | sort | head -n 1)
-    if ! test -e "${combined_bundle}"
-    then
-        local combined_bundle=$(find ${BUILD_DIR}/bin -name "combined_provisioning_message.bin" | sort | head -n 1)
-    fi
+    provisioning_message="$(get_provisioning_message_for_rse "${rse_index}")"
 
     if test "${SIC}" != "OFF"; then
         if test "${SIC}" = "encrypted"; then
@@ -238,20 +294,21 @@ configure_one_rse() {
         set_default VMADDRWIDTH 16
         fvp_add_param_if_exists "${rse_prefix}.VMADDRWIDTH" "16"
 
-        if test -e "${combined_bundle}"
-        then
-            prov_bundles="${prov_bundles} --data ${rse_prefix}.sram1=${combined_bundle}@0x5000"
-        fi
+        provisioning_message_sram_offset="0x5000"
     else
         set_default VMADDRWIDTH 19
-        if test -e "${combined_bundle}"
-        then
-            prov_bundles="${prov_bundles} --data ${rse_prefix}.sram1=${combined_bundle}@0x60000"
-        fi
+        provisioning_message_sram_offset="0x60000"
     fi
 
     # Ensure VMADDRWIDTH is set to selected default
     fvp_add_param_if_exists "${rse_prefix}.VMADDRWIDTH" "${VMADDRWIDTH}"
+
+    if test -z "${NO_PROVISIONING_PRELOAD:-}" \
+        && test -e "${provisioning_message}" \
+        && test -n "${provisioning_message_sram_offset}"; then
+        fvp_add_data "${rse_prefix}.sram1" \
+                     "${provisioning_message}@${provisioning_message_sram_offset}"
+    fi
 
     # OTP/NVM
     if test -n "${OTP_INPUT_FILE:-}"; then
@@ -283,9 +340,9 @@ configure_one_rse() {
                      "${BUILD_DIR}/bin/rse_bl1_tests.bin@${rse_test_sram_offset}"
     fi
 
-    if test -n "${PERSISTENT_DATA_FILE:-}" && test -n "${PERSISTENT_DATA_SRAM_TARGET:-}" && test -n "${PERSISTENT_DATA_SRAM_OFFSET:-}"; then
-        fvp_add_data "${rse_prefix}.${PERSISTENT_DATA_SRAM_TARGET}" \
-                     "${PERSISTENT_DATA_FILE}@${PERSISTENT_DATA_SRAM_OFFSET}"
+    if persistent_data_preload_enabled; then
+        fvp_add_data "${rse_prefix}.sram1" \
+                     "${PERSISTENT_DATA_FILE}@$(get_persistent_data_sram_offset)"
     fi
 
     # Common RSE settings (per-instance)
@@ -303,12 +360,7 @@ configure_one_rse() {
     fvp_add_param_if_exists "socket0.board0.rse2rse_mhu0.NUM_CH"          "16"
     fvp_add_param_if_exists "socket0.board1.rse2rse_mhu0.NUM_CH"          "16"
 
-    # Add per-instance bundles + always-needed args
-    if test -z "${NO_PROVISIONING_PRELOAD:-}"; then
-        FVP_ARGS="${FVP_ARGS} ${prov_bundles}"
-    fi
-
-    if test -z "${NO_PROVISIONING_PRELOAD:-}" || test -n "${PERSISTENT_DATA_FILE:-}"; then
+    if test -z "${NO_PROVISIONING_PRELOAD:-}" || persistent_data_preload_enabled; then
         fvp_add_param_if_exists "${rse_prefix}.RESET_SYNDROME_INIT_VAL"       "0x80000000"
         fvp_add_param_if_exists "${rse_prefix}.otpw.GP_AON_0_INIT_VAL"        "0x80000000"
         fvp_add_param_if_exists "${rse_prefix}.GP_AON_0_INIT_VAL"             "0x80000000"
@@ -329,8 +381,10 @@ configure_one_rse() {
 
 configure_rse_instances() {
     local rse_prefix
+    local rse_index=0
     for rse_prefix in ${RSE_PREFIXES}; do
-        configure_one_rse "${rse_prefix}"
+        configure_one_rse "${rse_prefix}" "${rse_index}"
+        rse_index=$((rse_index + 1))
     done
 }
 

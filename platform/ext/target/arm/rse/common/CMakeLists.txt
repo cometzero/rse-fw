@@ -81,6 +81,28 @@ add_custom_command(OUTPUT ${TEST_ROTPK_STUBS_SRC}
 set_source_files_properties(${TEST_ROTPK_STUBS_SRC} PROPERTIES GENERATED TRUE)
 add_custom_target(test_rotpk_stubs_gen DEPENDS ${TEST_ROTPK_STUBS_SRC})
 
+set(PERSISTENT_DATA_PRELOAD_BIN ${CMAKE_BINARY_DIR}/bin/persistent_data_preload.bin)
+file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+
+add_custom_target(persistent_data_preload
+    ALL
+    DEPENDS ${PERSISTENT_DATA_PRELOAD_BIN}
+    SOURCES ${PERSISTENT_DATA_PRELOAD_BIN}
+)
+
+add_custom_command(OUTPUT ${PERSISTENT_DATA_PRELOAD_BIN}
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_persistent_data_preload.py
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/modules/persistent_data_config.py
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/rse_persistent_data_layout.h
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/provisioning/rse_provisioning_message_status.h
+    COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${CMAKE_SOURCE_DIR}/tools/modules
+            ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_persistent_data_preload.py
+                --rse_persistent_data_layout_h_file=${CMAKE_CURRENT_SOURCE_DIR}/rse_persistent_data_layout.h
+                --rse_provisioning_message_status_h_file=${CMAKE_CURRENT_SOURCE_DIR}/provisioning/rse_provisioning_message_status.h
+                --compile_commands_file=${CMAKE_BINARY_DIR}/compile_commands.json
+                --persistent_data_output_file=${PERSISTENT_DATA_PRELOAD_BIN}
+)
+
 #========================= Platform region defs ===============================#
 
 target_include_directories(platform_region_defs
