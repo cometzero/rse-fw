@@ -9,8 +9,8 @@
 
 The script attaches to a running FVP IRIS server, reads the DCSU BOOT_INFO and
 SW_DEFINED1 registers, decodes the major postcode from an explicit
-rse_postcodes.h input, and decodes the error value from an explicit
-error_codes_mapping.csv input.
+rse_postcode_values.h input, decodes the minor postcode from rse_postcodes.h,
+and decodes the error value from an explicit error_codes_mapping.csv input.
 """
 
 import argparse
@@ -18,6 +18,7 @@ import csv
 import signal
 import sys
 import time
+import types
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -40,12 +41,9 @@ REGISTER_CANDIDATES = {
     ),
 }
 
-POSTCODE_MAJOR_OFFSET = 24
-POSTCODE_MAJOR_MASK = 0xFF
-POSTCODE_MINOR_MASK = 0x00FFFFFF
-
 KNOWN_ENUM_VALUES = {
     "UINT8_MAX": 0xFF,
+    "RSE_POSTCODE_VALUE_INVALID": 0xFF,
 }
 
 WATCH_INTERVAL_S = 0.01
@@ -67,9 +65,10 @@ except ModuleNotFoundError as exc:
         raise
 
     repo_root = find_repo_root(Path(__file__).resolve().parent)
-    tests_dir = repo_root / "tests"
-    if str(tests_dir) not in sys.path:
-        sys.path.append(str(tests_dir))
+    test_framework_dir = repo_root / "tests/python_framework"
+    test_framework_package = types.ModuleType("test_framework")
+    test_framework_package.__path__ = [str(test_framework_dir)]
+    sys.modules["test_framework"] = test_framework_package
 
     import test_framework.probe as test_probe
 
@@ -86,7 +85,18 @@ class DecodedStatus:
     major_postcode: int
     major_name: str
     minor_postcode: int
+    minor_name: str
     error_name: str | None
+
+
+@dataclass(frozen=True)
+class PostcodeConfig:
+    major_offset: int
+    major_mask: int
+    minor_offset: int
+    minor_mask: int
+    major_names: dict[int, str]
+    minor_names: dict[int, str]
 
 
 class ConnectionTimeoutError(Exception):
@@ -118,7 +128,15 @@ def parse_args() -> tuple[test_probe.Probe, argparse.Namespace]:
         "--postcode-header",
         type=Path,
         required=True,
-        help="Path to rse_postcodes.h used to decode BOOT_INFO major postcodes.",
+        help="Path to rse_postcodes.h used to decode BOOT_INFO minor postcodes.",
+    )
+    parser.add_argument(
+        "--postcode-values-header",
+        type=Path,
+        help=(
+            "Path to the platform rse_postcode_values.h used to decode "
+            "BOOT_INFO major postcodes."
+        ),
     )
     parser.add_argument(
         "--watch",
@@ -126,6 +144,66 @@ def parse_args() -> tuple[test_probe.Probe, argparse.Namespace]:
         help="Poll continuously and print when BOOT_INFO or SW_DEFINED1 change",
     )
     return probe, parser.parse_args()
+
+
+def read_header_with_includes(header_path: Path) -> str:
+    repo_root = find_repo_root(Path(__file__).resolve().parent)
+    common_dir = repo_root / "platform/ext/target/arm/rse/common"
+    include_roots = (header_path.parent, common_dir)
+    seen = set()
+
+    def read_one(path: Path) -> str:
+        path = path.resolve()
+        if path in seen:
+            return ""
+        seen.add(path)
+
+        text = path.read_text(encoding="utf-8")
+        result = []
+        for line in text.splitlines():
+            include_match = re.match(r'\s*#include\s+"([^"]+)"', line)
+            if include_match is not None:
+                include_name = include_match.group(1)
+                for include_root in include_roots:
+                    include_path = include_root / include_name
+                    if include_path.is_file():
+                        result.append(read_one(include_path))
+                        break
+            result.append(line)
+
+        return "\n".join(result)
+
+    return read_one(header_path)
+
+
+def remove_c_comments(text: str) -> str:
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
+    return re.sub(r"//.*", "", text)
+
+
+def parse_macros(header_path: Path) -> dict[str, str]:
+    text = read_header_with_includes(header_path)
+    text = remove_c_comments(text)
+    text = text.replace("\\\n", " ")
+    macros = {}
+
+    for match in re.finditer(
+        r"^\s*#define[ \t]+(?P<name>[A-Za-z_][A-Za-z0-9_]*)[ \t]+(?P<value>.+)$",
+        text,
+        re.MULTILINE,
+    ):
+        macros[match.group("name")] = match.group("value").strip()
+
+    return macros
+
+
+def parse_macro_value(value_expr: str, macros: dict[str, str]) -> int:
+    value_expr = value_expr.strip()
+    if value_expr in KNOWN_ENUM_VALUES:
+        return KNOWN_ENUM_VALUES[value_expr]
+    if value_expr in macros:
+        return parse_macro_value(macros[value_expr], macros)
+    return int(value_expr, 0)
 
 
 def parse_rse_major_postcodes(header_path: Path) -> dict[int, str]:
@@ -165,11 +243,96 @@ def parse_rse_major_postcodes(header_path: Path) -> dict[int, str]:
     return result
 
 
-def parse_enum_value(value_expr: str) -> int:
+def parse_enum_value(value_expr: str, macros: dict[str, str] | None = None) -> int:
     value_expr = value_expr.strip()
     if value_expr in KNOWN_ENUM_VALUES:
         return KNOWN_ENUM_VALUES[value_expr]
+    if macros is not None and value_expr in macros:
+        return parse_macro_value(macros[value_expr], macros)
     return int(value_expr, 0)
+
+
+def parse_rse_minor_postcodes(header_path: Path) -> dict[int, str]:
+    text = header_path.read_text(encoding="utf-8")
+    match = re.search(
+        r"enum\s+rse_startup_minor_postcode_t\s*\{(?P<body>.*?)\};",
+        text,
+        re.DOTALL,
+    )
+    if match is None:
+        raise RuntimeError(
+            f"Failed to find rse_startup_minor_postcode_t in {header_path}"
+        )
+
+    current_value = -1
+    result = {}
+
+    for raw_line in match.group("body").splitlines():
+        line = raw_line.split("/*", maxsplit=1)[0]
+        line = line.split("//", maxsplit=1)[0].strip().rstrip(",")
+        if not line:
+            continue
+
+        name, separator, value_expr = line.partition("=")
+        name = name.strip()
+        value_expr = value_expr.strip()
+
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+            continue
+
+        if separator:
+            current_value = parse_enum_value(value_expr)
+        else:
+            current_value += 1
+
+        if not name.startswith("_"):
+            result[current_value] = name
+
+    return result
+
+
+def parse_postcode_config(
+    postcode_header: Path,
+    postcode_values_header: Path | None,
+) -> PostcodeConfig:
+    minor_names = parse_rse_minor_postcodes(postcode_header)
+
+    if postcode_values_header is None:
+        major_names = parse_rse_major_postcodes(postcode_header)
+        return PostcodeConfig(
+            major_offset=24,
+            major_mask=0xFF,
+            minor_offset=0,
+            minor_mask=0x00FFFFFF,
+            major_names=major_names,
+            minor_names=minor_names,
+        )
+
+    macros = parse_macros(postcode_values_header)
+    major_offset = parse_macro_value("RSE_POSTCODE_MAJ_OFFSET", macros)
+    major_width = parse_macro_value("RSE_POSTCODE_MAJ_WIDTH", macros)
+    minor_offset = parse_macro_value("RSE_POSTCODE_MIN_OFFSET", macros)
+    minor_width = parse_macro_value("RSE_POSTCODE_MIN_WIDTH", macros)
+
+    major_names = {}
+    for name, value_expr in macros.items():
+        if not name.startswith("RSE_MAJOR_POSTCODE_"):
+            continue
+
+        value = parse_macro_value(value_expr, macros)
+        if value == parse_macro_value("RSE_POSTCODE_VALUE_INVALID", macros):
+            continue
+
+        major_names[value] = name
+
+    return PostcodeConfig(
+        major_offset=major_offset,
+        major_mask=(1 << major_width) - 1,
+        minor_offset=minor_offset,
+        minor_mask=(1 << minor_width) - 1,
+        major_names=major_names,
+        minor_names=minor_names,
+    )
 
 
 def load_error_codes(error_codes_csv: Path) -> dict[int, str]:
@@ -222,19 +385,28 @@ def read_snapshot(probe: test_probe.Probe) -> BootSnapshot:
 
 def decode_status(
     snapshot: BootSnapshot,
-    postcode_names: dict[int, str],
+    postcode_config: PostcodeConfig,
     error_names: dict[int, str],
 ) -> DecodedStatus:
-    major_postcode = (snapshot.boot_info >> POSTCODE_MAJOR_OFFSET) & (
-        POSTCODE_MAJOR_MASK
-    )
-    minor_postcode = snapshot.boot_info & POSTCODE_MINOR_MASK
+    major_postcode = (
+        snapshot.boot_info >> postcode_config.major_offset
+    ) & postcode_config.major_mask
+    minor_postcode = (
+        snapshot.boot_info >> postcode_config.minor_offset
+    ) & postcode_config.minor_mask
 
     return DecodedStatus(
         snapshot=snapshot,
         major_postcode=major_postcode,
-        major_name=postcode_names.get(major_postcode, "UNKNOWN_MAJOR_POSTCODE"),
+        major_name=postcode_config.major_names.get(
+            major_postcode,
+            "UNKNOWN_MAJOR_POSTCODE",
+        ),
         minor_postcode=minor_postcode,
+        minor_name=postcode_config.minor_names.get(
+            minor_postcode,
+            "UNKNOWN_MINOR_POSTCODE",
+        ),
         error_name=error_names.get(snapshot.error_code),
     )
 
@@ -262,17 +434,17 @@ def format_status(
         f"{prefix}"
         f"BOOT_INFO=0x{decoded.snapshot.boot_info:08x} "
         f"major=0x{decoded.major_postcode:02x}({decoded.major_name}) "
-        f"minor=0x{decoded.minor_postcode:06x} "
+        f"minor=0x{decoded.minor_postcode:06x}({decoded.minor_name}) "
         f"SW_DEFINED1=0x{decoded.snapshot.error_code:08x}{error_suffix}"
     )
 
 
 def print_snapshot(
     snapshot: BootSnapshot,
-    postcode_names: dict[int, str],
+    postcode_config: PostcodeConfig,
     error_names: dict[int, str],
 ) -> None:
-    decoded = decode_status(snapshot, postcode_names, error_names)
+    decoded = decode_status(snapshot, postcode_config, error_names)
     print(
         format_status(
             decoded,
@@ -336,16 +508,16 @@ def setup_probe(probe: test_probe.Probe, args: argparse.Namespace) -> int:
 
 def watch_snapshots(
     probe: test_probe.Probe,
-    postcode_names: dict[int, str],
+    postcode_config: PostcodeConfig,
     error_names: dict[int, str],
 ) -> int:
     last_snapshot = read_snapshot(probe)
-    print_snapshot(last_snapshot, postcode_names, error_names)
+    print_snapshot(last_snapshot, postcode_config, error_names)
 
     release_model_execution(probe)
     return poll_snapshots(
         probe,
-        postcode_names,
+        postcode_config,
         error_names,
         last_snapshot,
     )
@@ -353,7 +525,7 @@ def watch_snapshots(
 
 def poll_snapshots(
     probe: test_probe.Probe,
-    postcode_names: dict[int, str],
+    postcode_config: PostcodeConfig,
     error_names: dict[int, str],
     last_snapshot: BootSnapshot | None = None,
 ) -> int:
@@ -366,7 +538,7 @@ def poll_snapshots(
             raise
 
         if snapshot != last_snapshot:
-            print_snapshot(snapshot, postcode_names, error_names)
+            print_snapshot(snapshot, postcode_config, error_names)
             last_snapshot = snapshot
 
         time.sleep(WATCH_INTERVAL_S)
@@ -382,7 +554,13 @@ def main() -> int:
         args.postcode_header,
         "rse_postcodes.h",
     )
-    postcode_names = parse_rse_major_postcodes(postcode_header)
+    postcode_values_header = None
+    if args.postcode_values_header is not None:
+        postcode_values_header = validate_existing_file(
+            args.postcode_values_header,
+            "rse_postcode_values.h",
+        )
+    postcode_config = parse_postcode_config(postcode_header, postcode_values_header)
     error_names = load_error_codes(error_codes_csv)
 
     try:
@@ -391,10 +569,10 @@ def main() -> int:
             return setup_status
 
         if args.watch:
-            return watch_snapshots(probe, postcode_names, error_names)
+            return watch_snapshots(probe, postcode_config, error_names)
 
         snapshot = read_snapshot(probe)
-        decoded = decode_status(snapshot, postcode_names, error_names)
+        decoded = decode_status(snapshot, postcode_config, error_names)
         print(
             format_status(
                 decoded,
@@ -403,6 +581,8 @@ def main() -> int:
         )
         print(f"error_codes_mapping.csv: {error_codes_csv}")
         print(f"rse_postcodes.h: {postcode_header}")
+        if postcode_values_header is not None:
+            print(f"rse_postcode_values.h: {postcode_values_header}")
     except KeyboardInterrupt:
         return 130
     finally:
