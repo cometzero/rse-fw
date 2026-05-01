@@ -149,6 +149,7 @@ static enum tfm_plat_err_t rse_caliptra_init(void)
     enum caliptra_error_t caliptra_err;
 
     /* Check if Caliptra exists and is sku enabled */
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CALIPTRA_IS_AVAILABLE);
     caliptra_err = caliptra_is_available(&CALIPTRA_DEV_S, &caliptra_available);
     if (caliptra_err != CALIPTRA_ERROR_NONE) {
         return (enum tfm_plat_err_t)caliptra_err;
@@ -156,6 +157,7 @@ static enum tfm_plat_err_t rse_caliptra_init(void)
 
     if (caliptra_available) {
         rse_set_major_postcode(RSE_MAJOR_POSTCODE_CALIPTRA_ROM_START);
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CALIPTRA_INIT);
         caliptra_err = caliptra_init(&CALIPTRA_DEV_S);
         if (caliptra_err != CALIPTRA_ERROR_NONE) {
             return (enum tfm_plat_err_t)caliptra_err;
@@ -320,6 +322,7 @@ int32_t rse_bl1_main_platform_init(void)
     enum tfm_plat_err_t plat_err;
 
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_EXECUTION_START);
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PLATFORM_INIT);
 
     /* Initialize stack limit register */
     uint32_t msp_stack_bottom =
@@ -327,12 +330,14 @@ int32_t rse_bl1_main_platform_init(void)
 
     __set_MSPLIM(msp_stack_bottom);
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_OTP_INIT);
     plat_err = tfm_plat_otp_init();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
 
     /* Early clock config to speed up boot */
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CLOCK_CONFIG);
     result = rse_clock_config();
     if (result != 0) {
         return result;
@@ -343,6 +348,7 @@ int32_t rse_bl1_main_platform_init(void)
         return plat_err;
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_NV_COUNTER_INIT);
     plat_err = tfm_plat_init_nv_counter();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
@@ -357,12 +363,14 @@ int32_t rse_bl1_main_platform_init(void)
      * MPU here and configure the whole ATU window to be device
      * memory to avoid CPU caching
      */
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_ATU_MPU_INIT);
     result = init_mpu_region_for_atu();
     if (result != 0) {
         return result;
     }
 
     /* Initialize ATU driver */
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_ATU_DRIVER_INIT);
     atu_err = atu_rse_drv_init(&ATU_LIB_S, &ATU_DEV_S, ATU_DOMAIN_ROOT,
                                atu_regions_static, atu_stat_count);
     if (atu_err != ATU_ERR_NONE) {
@@ -372,10 +380,12 @@ int32_t rse_bl1_main_platform_init(void)
 #endif /* !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART)) */
 
 #ifdef LOGGING_ENABLED
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_STDIO_INIT);
     stdio_init();
 #endif /* LOGGING_ENABLED */
 
 #ifdef RSE_HAS_LSIO_ATU
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_LSIO_ATU_INIT);
     const enum atu_error_t atu_lsio_init_err = atu_rse_drv_init(&ATU_LIB_LSIO_S, &ATU_DEV_LSIO_S,
                                                                 ATU_DOMAIN_ROOT, lsio_atu_regions,
                                                                 lsio_atu_regions_count);
@@ -384,6 +394,7 @@ int32_t rse_bl1_main_platform_init(void)
     }
 #endif /* RSE_HAS_LSIO_ATU */
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_FLASH_INIT);
     result = FLASH_DEV_NAME.Initialize(NULL);
     if (result != ARM_DRIVER_OK) {
         return result;
@@ -398,11 +409,13 @@ int32_t rse_bl1_main_platform_post_init(void)
 {
     enum tfm_plat_err_t plat_err;
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SKU_OVERRIDES);
     plat_err = rse_apply_sku_se_dev_overrides();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
 #ifdef RSE_SUBPLATFORM_BOOT_HAL_HOOKS
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SUBPLATFORM_POST_INIT);
     plat_err = bl1_main_rse_subplatform_post_init();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
@@ -489,10 +502,13 @@ void rse_bl1_main_start_next_image(struct boot_arm_vector_table *vt)
     static struct boot_arm_vector_table *vt_cpy;
     int32_t result;
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CRYPTO_FREE);
     mbedtls_psa_crypto_free();
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SAM_FINISH);
     rse_sam_finish();
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_FLASH_UNINIT);
     result = FLASH_DEV_NAME.Uninitialize();
     if (result != ARM_DRIVER_OK) {
         while (1){}
@@ -504,6 +520,7 @@ void rse_bl1_main_start_next_image(struct boot_arm_vector_table *vt)
 
     lfsr_delay_random();
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_DISABLE_ROM);
     disable_rom_execution();
 
     vt_cpy = vt;
@@ -521,6 +538,7 @@ void rse_bl1_main_start_next_image(struct boot_arm_vector_table *vt)
     __DSB();
     __ISB();
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_JUMP_TO_BL2);
     boot_jump_to_next_image(vt_cpy->reset);
 }
 
@@ -537,12 +555,14 @@ int rse_bl1_main_pre_load(uint32_t image_id)
 #ifdef RSE_USE_HOST_FLASH
     enum tfm_plat_err_t plat_err;
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_HOST_FLASH_FREE_REGIONS);
     plat_err = host_flash_atu_free_input_image_regions();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
 
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_HOST_FLASH_DISCOVERY_START);
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_HOST_FLASH_DISCOVERY);
 
     plat_err = host_flash_atu_setup_image_input_slots(HOST_FLASH_IMAGE_LOAD_UUID, image_offsets);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
@@ -560,12 +580,14 @@ int rse_bl1_main_post_load(uint32_t image_id)
     int rc;
 
 #ifdef PLATFORM_PSA_ADAC_SECURE_DEBUG
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_DEBUG_REQUEST);
     enum tfm_plat_err_t plat_err = handle_debug_request_from_runtime();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return (int)plat_err;
     }
 #endif /* PLATFORM_PSA_ADAC_SECURE_DEBUG */
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_KMU_INVALIDATE_KEYS);
     rc = kmu_invalidate_hardware_keys(&KMU_DEV_S);
     if (rc != 0) {
         return rc;
@@ -580,6 +602,7 @@ int rse_bl1_main_initiate_recovery_mode(uint32_t image_id)
 
     /* Unconditionally perform provisioning. This function
      * will check if provisioning is actually allowed/required */
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_RECOVERY_MODE);
     tfm_plat_provisioning_request_recovery_mode();
     return tfm_plat_provisioning_perform();
 }

@@ -177,6 +177,8 @@ static enum tfm_plat_err_t apply_bl1_patches(void)
     size_t remaining, cursor;
     struct rse_bl1_patch_t patch;
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_APPLY_PATCHES);
+
     if (!P_RSE_OTP_BL1_PATCH_IS_VALID) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_PATCH_AREA_INFO_INVALID);
         return TFM_PLAT_ERR_BL1_LOADER_PATCH_AREA_INFO_INVALID;
@@ -264,6 +266,8 @@ static enum tfm_plat_err_t get_hash_non_cm(struct bl1_main_hash_desc_t *expected
         return TFM_PLAT_ERR_BL1_LOADER_HASH_TOO_LARGE;
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_READ_NON_CM_HASH);
+
     lcm_err = lcm_otp_read(&LCM_DEV_S, expected_hash_area_info.offset,
                            expected_hash_size, expected_hash_ptr);
     if (lcm_err != LCM_ERROR_NONE) {
@@ -287,6 +291,8 @@ static enum tfm_plat_err_t get_hash(enum lcm_lcs_t lcs,
         return get_hash_cm(expected_hash);
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_GET_HASH);
+
     return get_hash_non_cm(expected_hash);
 }
 
@@ -298,6 +304,8 @@ static enum tfm_plat_err_t compare_hash(const uint8_t *computed_hash,
         FATAL_ERR(expected_hash->size_mismatch_err);
         return expected_hash->size_mismatch_err;
     }
+
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_COMPARE_HASH);
 
     if (memcmp(computed_hash, expected_hash->ptr, expected_hash->size) != 0) {
         FATAL_ERR(expected_hash->mismatch_err);
@@ -315,6 +323,9 @@ static enum tfm_plat_err_t verify_bl1_main(void)
     uint32_t bl1_main_patch_version = 0;
     const enum lcm_lcs_t lcs = bl1_loader_lcs;
     struct bl1_main_hash_desc_t expected_hash;
+
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_VERIFY_BL1_MAIN);
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_HASH_COMPUTE);
 
     status = psa_hash_compute(RSE_BL1_MAIN_HASH_PSA_ALG,
                               (const uint8_t *)BL1_MAIN_CODE_START,
@@ -369,6 +380,7 @@ static enum tfm_plat_err_t copy_bl1_main_image(void)
     }
 
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_LOAD_START);
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_COPY_BL1_MAIN);
     memcpy((void *)BL1_MAIN_CODE_START, (const void *)BL1_MAIN_ROM_ADDR, BL1_MAIN_ROM_SIZE);
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_LOAD_COMPLETE);
 
@@ -378,6 +390,8 @@ static enum tfm_plat_err_t copy_bl1_main_image(void)
 static enum tfm_plat_err_t bl1_loader_prepare_bl1_main(void)
 {
     enum tfm_plat_err_t plat_err;
+
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_PREPARE_BL1_MAIN);
 
     plat_err = copy_bl1_main_image();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
@@ -393,6 +407,7 @@ static enum tfm_plat_err_t bl1_loader_prepare_bl1_main(void)
         enum tfm_plat_err_t zc_err;
 
         bl1_patch_area_info = P_RSE_OTP_HEADER->bl1_patch_area_info;
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_PATCH_ZERO_COUNT_CHECK);
         zc_err = rse_zc_region_check_zero_count(RSE_BL1_PATCH_ZC_REGION, false);
         if (zc_err != TFM_PLAT_ERR_SUCCESS) {
             FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_PATCH_ZERO_COUNT_CHECK_FAILED);
@@ -428,6 +443,8 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
     uint32_t sam_err;
     uint32_t delay_seed;
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_PLATFORM_INIT);
+
     /* Enable system reset requests for CPU0 during early boot. */
     struct rse_sysctrl_t *rse_sysctrl = (void *)RSE_SYSCTRL_BASE_S;
     rse_sysctrl->reset_mask |= (1U << 8U);
@@ -436,26 +453,31 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
     struct rse_sacfg_t *sacfg = (struct rse_sacfg_t *)RSE_SACFG_BASE_S;
     sacfg->secrespcfg |= CMSDK_SECRESPCFG_BUS_ERR_MASK;
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_VM_ERASE_WAIT);
     wait_for_vm_erase_to_finish_and_enable_cache();
 
 #ifdef RSE_ENABLE_BRINGUP_HELPERS
     if (!rse_is_in_secure_state()) {
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_BRINGUP_HELPERS);
         rse_run_bringup_helpers_if_requested();
     }
 #endif /* RSE_ENABLE_BRINGUP_HELPERS */
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_PERSISTENT_DATA_SETUP);
     rse_setup_persistent_data();
     delay_seed = bl1_loader_lfsr_delay_seed;
     lfsr_delay_seed((const uint8_t *)&delay_seed, sizeof(delay_seed));
     RSE_PERSISTENT_DATA->bl1_data.bl1_main_patch_version = 0;
 
     /* Initialize LCM and verify permanent disable status. */
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_LCM_INIT);
     lcm_err = lcm_init(&LCM_DEV_S);
     if (lcm_err != LCM_ERROR_NONE) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_LCM_INIT_FAILED);
         return TFM_PLAT_ERR_BL1_LOADER_LCM_INIT_FAILED;
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_DEVICE_STATUS_CHECK);
     if ((P_RSE_OTP_HEADER->device_status & RSE_OTP_DEVICE_STATUS_ERROR_MASK) != 0) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_DEVICE_STATUS_INVALID);
         return TFM_PLAT_ERR_BL1_LOADER_DEVICE_STATUS_INVALID;
@@ -463,6 +485,7 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
 
 #ifdef PLATFORM_PSA_ADAC_SECURE_DEBUG
     /* Enable RSE debug if required */
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_EARLY_DEBUG_INIT);
     plat_err = handle_early_rse_debug_req();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_DEBUG_INIT_FAILED);
@@ -470,6 +493,7 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
     }
 #endif /* PLATFORM_PSA_ADAC_SECURE_DEBUG */
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_GET_TP_MODE);
     lcm_err = lcm_get_tp_mode(&LCM_DEV_S, &tp_mode);
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
@@ -479,6 +503,7 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
         return TFM_PLAT_ERR_BL1_LOADER_TP_MODE_INVALID;
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_GET_LCS);
     lcm_err = lcm_get_lcs(&LCM_DEV_S, &lcs);
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
@@ -489,6 +514,7 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
     }
     bl1_loader_lcs = lcs;
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_GET_SP_ENABLED);
     lcm_err = lcm_get_sp_enabled(&LCM_DEV_S, &sp_enable);
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
@@ -497,6 +523,7 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
     sam_setup_mode = ((lcs == LCM_LCS_SE) || (sp_enable == LCM_TRUE)) ?
                      RSE_SAM_INIT_SETUP_HANDLERS_ONLY :
                      RSE_SAM_INIT_SETUP_FULL;
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_SAM_INIT);
     sam_err = rse_sam_init(sam_setup_mode);
     if (sam_err != 0) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_SAM_INIT_FAILED);
@@ -504,6 +531,7 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
     }
 
 #ifdef BL1_LOADER_INIT_STDIO
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_STDIO_INIT);
     stdio_init();
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_UART_INIT_COMPLETE);
     INFO("BL1_loader: Platform init done\n");
@@ -523,6 +551,7 @@ int main(void)
         bl1_loader_panic();
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_CRYPTO_INIT);
     status = psa_crypto_init();
     if (status != PSA_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_CRYPTO_INIT_FAILED);
@@ -536,6 +565,7 @@ int main(void)
     }
 
     INFO("BL1_Loader: Jumping to BL1 main\n");
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_JUMP_TO_BL1_MAIN);
     boot_platform_start_next_image((struct boot_arm_vector_table *)BL1_MAIN_CODE_START);
 
     /* This should never happen */

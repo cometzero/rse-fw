@@ -9,6 +9,7 @@
 #include "device_definition.h"
 #include "kmu_drv.h"
 #include "rse_kmu_keys.h"
+#include "rse_postcodes.h"
 #include "rse_security_state.h"
 
 static inline bool use_zero_key_image(const bl1_main_image_t *image)
@@ -50,6 +51,7 @@ int bl1_prepare_insecure_image_boot(const bl1_main_image_t *image, bool setup_de
     enum tfm_plat_err_t plat_err;
     bool requires_insecure_state;
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_INSECURE_BOOT_STATE_CHECK);
     plat_err = platform_requires_insecure_state(image, &requires_insecure_state);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return (int)plat_err;
@@ -57,6 +59,7 @@ int bl1_prepare_insecure_image_boot(const bl1_main_image_t *image, bool setup_de
 
 #ifdef RSE_OTP_HAS_CM_IMAGE_ENCRYPTION_KEYS
     if (setup_decryption_key) {
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_INSECURE_BOOT_CM_ENC_KEY_SETUP);
         plat_err = rse_setup_cm_image_encryption_keys(requires_insecure_state);
         if (plat_err != TFM_PLAT_ERR_SUCCESS) {
             return (int)plat_err;
@@ -128,44 +131,52 @@ int bl1_setup_remaining_keys(const bl1_main_image_t *image)
     enum tfm_plat_err_t plat_err;
     bool requires_insecure_state;
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_REMAINING_KEYS_STATE_CHECK);
     plat_err = platform_requires_insecure_state(image, &requires_insecure_state);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         goto out;
     }
 
     if (requires_insecure_state) {
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_ENTER_INSECURE_STATE);
         plat_err = rse_enter_insecure_state();
         if (plat_err != TFM_PLAT_ERR_SUCCESS) {
             goto out;
         }
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SETUP_CM_AUTH_KEY);
     plat_err = rse_setup_cm_authentication_key();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         goto out;
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SETUP_DM_AUTH_KEY);
     plat_err = rse_setup_dm_authentication_key();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         goto out;
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_DERIVE_VHUK_SEED);
     plat_err = rse_derive_vhuk_seed(vhuk_seed, sizeof(vhuk_seed), &vhuk_seed_len);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         goto out;
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SETUP_VHUK);
     plat_err = rse_setup_vhuk((const uint8_t *)vhuk_seed, vhuk_seed_len);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         goto out;
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SETUP_IAK_SEED);
     plat_err = rse_setup_iak_seed(NULL, 0);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         goto out;
     }
 
 #ifdef RSE_BOOT_KEYS_CCA
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SETUP_DAK_SEED);
     plat_err = rse_setup_dak_seed();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         goto out;
@@ -173,6 +184,7 @@ int bl1_setup_remaining_keys(const bl1_main_image_t *image)
 #endif
 
 #ifdef RSE_BOOT_KEYS_DPE
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SETUP_ROT_CDI);
     plat_err = rse_setup_rot_cdi();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         goto out;
@@ -180,6 +192,7 @@ int bl1_setup_remaining_keys(const bl1_main_image_t *image)
 #endif
 
 #ifdef RSE_OTP_HAS_DM_IMAGE_ENCRYPTION_KEYS
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SETUP_DM_IMAGE_ENC_KEYS);
     plat_err = rse_setup_dm_image_encryption_keys(requires_insecure_state);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         goto out;
@@ -187,6 +200,7 @@ int bl1_setup_remaining_keys(const bl1_main_image_t *image)
 #endif
 
 #ifdef RSE_BOOT_KEYS_BINDING
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SETUP_REMAINING_BINDING_KEY);
     plat_err = rse_setup_image_binding_key(NULL, 0);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         goto out;

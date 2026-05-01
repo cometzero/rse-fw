@@ -14,6 +14,7 @@
 #include "fip_parser.h"
 #include "host_base_address.h"
 #include "platform_base_address.h"
+#include "rse_postcodes.h"
 #include "tfm_plat_defs.h"
 #include "tfm_utils.h"
 #ifdef RSE_GPT_SUPPORT
@@ -103,6 +104,11 @@ enum tfm_plat_err_t host_flash_atu_setup_image_input_slots_from_fip(uint64_t fip
     /* There's no way to tell how big the FIP TOC will be before reading it, so
      * we just map 0x1000.
      */
+    if (logical_address == HOST_FLASH0_IMAGE0_BASE_S) {
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_HOST_FLASH_MAP_FIP0_TOC);
+    } else {
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_HOST_FLASH_MAP_FIP1_TOC);
+    }
     plat_err = setup_aligned_atu_slot(physical_address, 0x1000, page_size,
                                       HOST_FLASH0_TEMP_BASE_S, &alignment_offset,
                                       &atu_slot_size);
@@ -110,12 +116,22 @@ enum tfm_plat_err_t host_flash_atu_setup_image_input_slots_from_fip(uint64_t fip
         return plat_err;
     }
 
+    if (logical_address == HOST_FLASH0_IMAGE0_BASE_S) {
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_HOST_FLASH_FIND_FIP0_ENTRY);
+    } else {
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_HOST_FLASH_FIND_FIP1_ENTRY);
+    }
     plat_err = fip_get_entry_by_uuid(&IMAGE_INPUT_FLASH_DRIVER,
                 HOST_FLASH0_TEMP_BASE_S - IMAGE_INPUT_FLASH_BASE_ADDRESS + alignment_offset,
                 atu_slot_size - alignment_offset,
                 image_uuid, &region_offset, &region_size);
 
     /* Free the temporary region even if the entry is not found */
+    if (logical_address == HOST_FLASH0_IMAGE0_BASE_S) {
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_HOST_FLASH_FREE_FIP0_TOC);
+    } else {
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_HOST_FLASH_FREE_FIP1_TOC);
+    }
     atu_err = atu_rse_free_addr(&ATU_LIB_S, HOST_FLASH0_TEMP_BASE_S);
     if (atu_err != ATU_ERR_NONE) {
         return (enum tfm_plat_err_t)atu_err;
@@ -126,6 +142,11 @@ enum tfm_plat_err_t host_flash_atu_setup_image_input_slots_from_fip(uint64_t fip
     }
 
     /* Initialize primary input region */
+    if (logical_address == HOST_FLASH0_IMAGE0_BASE_S) {
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_HOST_FLASH_MAP_FIP0_IMAGE);
+    } else {
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_HOST_FLASH_MAP_FIP1_IMAGE);
+    }
     plat_err = setup_aligned_atu_slot(physical_address + region_offset, region_size,
                                       page_size, logical_address,
                                       &alignment_offset, &atu_slot_size);
@@ -340,6 +361,7 @@ enum tfm_plat_err_t host_flash_atu_setup_image_input_slots(uuid_t image_uuid, ui
     uint64_t fip_offsets[2];
     bool fip_mapped[2] = {false};
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_HOST_FLASH_GET_FIP_OFFSETS);
     plat_err = host_flash_atu_get_fip_offsets(fip_found, fip_offsets);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;

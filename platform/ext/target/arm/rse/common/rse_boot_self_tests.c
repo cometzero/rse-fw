@@ -777,14 +777,17 @@ rse_boot_self_test_ret_t rse_boot_do_boot_self_tests(void)
     rse_boot_self_test_ret_t self_tests = RSE_BOOT_SELF_TESTS_PASS_VALUE;
 
 #ifdef RSE_ENABLE_ECDSA_SELF_TEST
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SELF_TEST_ECDSA);
     self_tests |= rse_boot_self_tests_set_test(
         RSE_BOOT_SELF_TESTS_RET_ECDSA, rse_boot_do_cc3xx_ecdsa_self_test());
 #endif
 #if defined(RSE_ENABLE_MLDSA_SELF_TEST) && defined(TFM_BL1_MAIN_ENABLE_MLDSA)
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SELF_TEST_MLDSA);
     self_tests |= rse_boot_self_tests_set_test(
         RSE_BOOT_SELF_TESTS_RET_MLDSA, rse_boot_do_mldsa_self_test());
 #endif
 #ifdef RSE_ENABLE_KDF_CMAC_SELF_TEST
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SELF_TEST_KDF_CMAC);
     self_tests |= rse_boot_self_tests_set_test(
         RSE_BOOT_SELF_TESTS_RET_KDF_CMAC, rse_boot_do_cc3xx_kdf_cmac_self_test());
 #endif

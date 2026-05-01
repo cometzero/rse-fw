@@ -135,16 +135,20 @@ static int bl1_main_setup_binding_key(void)
     enum tfm_bl1_key_policy_t policy;
 #endif
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_BINDING_KEY_SETUP);
+
     memset(binding_context, 0, sizeof(binding_context));
 
     for (idx = 0; idx < TFM_BL1_MAIN_SIGNER_AMOUNT; idx++) {
 #ifdef TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_GET_KEY_POLICY);
         rc = bl1_otp_get_key_policy(TFM_BL1_KEY_ROTPK_0 + idx, &policy);
         if (rc != 0) {
             return rc;
         }
 #endif
 
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_READ_ROTPK);
         rc = bl1_otp_read_key(TFM_BL1_KEY_ROTPK_0 + idx,
                               rotpk_hash, sizeof(rotpk_hash), &rotpk_hash_size);
 #ifdef TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES
@@ -191,9 +195,12 @@ static int32_t bl1_main_crypto_init(void)
     uint8_t prbg_seed[KMU_PRBG_SEED_LEN];
     enum tfm_plat_err_t plat_err;
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CRYPTO_INIT);
+
     rse_bl1_random_set_noise_source_config();
     rse_bl1_random_set_sp800_90b_continuous_health_tests_thresholds();
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CRYPTO_PSA_INIT);
     status = psa_crypto_init();
     if (status != PSA_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_CRYPTO_INIT_FAILED);
@@ -209,23 +216,27 @@ static int32_t bl1_main_crypto_init(void)
     lfsr_delay_seed(delay_seed, sizeof(delay_seed));
 
 #ifdef RSE_ENABLE_ROM_SELF_TESTS
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SELF_TESTS);
     const rse_boot_self_test_ret_t self_tests = rse_boot_do_boot_self_tests();
     if (!RSE_BOOT_SELF_TESTS_CHECK_OK(self_tests)) {
         return (int32_t)self_tests;
     }
 #endif /* RSE_ENABLE_ROM_SELF_TESTS */
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PRBG_SEED_GENERATE);
     status = psa_generate_random(prbg_seed, sizeof(prbg_seed));
     if (status != PSA_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_PRBG_SEED_GENERATE_FAILED);
         return TFM_PLAT_ERR_BL1_MAIN_PRBG_SEED_GENERATE_FAILED;
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_KMU_INIT);
     kmu_err = kmu_init(&KMU_DEV_S, prbg_seed);
     if (kmu_err != KMU_ERROR_NONE) {
         return kmu_err;
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PKA_SRAM_KEY_SETUP);
     plat_err = rse_setup_cc3xx_pka_sram_encryption_key();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
@@ -315,6 +326,8 @@ static int submit_boot_measurement(const bl1_main_image_t *image)
         image->protected_values.version.build_num,
     };
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SUBMIT_MEASUREMENT);
+
     /* Calculate the image hash for measured boot */
     status = psa_hash_compute((psa_algorithm_t)TFM_BL1_MAIN_MEASUREMENT_HASH_ALG,
                                (uint8_t *)&image->protected_values,
@@ -345,6 +358,8 @@ static int is_image_security_counter_valid(bl1_main_image_t *img)
 {
     uint32_t security_counter;
     enum tfm_plat_err_t plat_err;
+
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_READ_SECURITY_COUNTER);
 
     plat_err = tfm_plat_read_nv_counter(PLAT_NV_COUNTER_BL1_0,
                                         sizeof(security_counter),
@@ -378,6 +393,8 @@ static int validate_image_signature(bl1_main_image_t *img,
     size_t rotpk_hash_size;
     psa_status_t status;
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_VALIDATE_SIGNATURE);
+
     if (sig->sig_len > sizeof(sig->sig)) {
         ERROR("Invalid signature length\n");
         return -1;
@@ -385,6 +402,7 @@ static int validate_image_signature(bl1_main_image_t *img,
 
     assert(TFM_BL1_MAIN_ROTPK_MAX_SIZE >= TFM_BL1_MAIN_ROTPK_HASH_MAX_SIZE);
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_READ_ROTPK);
     rc = bl1_otp_read_key(key_id, rotpk, sizeof(rotpk), &rotpk_size);
     if (rc != 0) {
         ERROR("ROTPK not provisioned\n");
@@ -392,6 +410,7 @@ static int validate_image_signature(bl1_main_image_t *img,
     }
 
 #if defined(TFM_BL1_ENABLE_SHA256) && defined(TFM_BL1_ENABLE_SHA384)
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_GET_KEY_HASH_ALG);
     rc = bl1_otp_get_key_hash_alg(key_id, &key_hash_alg);
     if (rc != 0) {
         ERROR("Key type lookup failure\n");
@@ -412,6 +431,7 @@ static int validate_image_signature(bl1_main_image_t *img,
         return -1;
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_EMBED_ROTPK_HASH_COMPUTE);
     status = psa_hash_compute((psa_algorithm_t)key_hash_alg,
                                sig->rotpk, sig->rotpk_len,
                                rotpk_hash, sizeof(rotpk_hash), &rotpk_hash_size);
@@ -430,6 +450,7 @@ static int validate_image_signature(bl1_main_image_t *img,
     rotpk_size = sig->rotpk_len;
 
 #if defined(TFM_BL1_MAIN_ENABLE_ECDSA) && defined(TFM_BL1_MAIN_ENABLE_LMS) && defined(TFM_BL1_MAIN_ENABLE_MLDSA)
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_GET_KEY_TYPE);
     rc = bl1_otp_get_key_type(key_id, &key_type);
     if (rc != 0) {
         ERROR("Key type lookup failure\n");
@@ -445,6 +466,7 @@ static int validate_image_signature(bl1_main_image_t *img,
     #error No TFM_BL1_MAIN authenication methods enabled
 #endif
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_VERIFY_SIGNATURE);
     switch(key_type) {
     case TFM_BL1_KEY_TYPE_ECDSA:
 #ifdef TFM_BL1_MAIN_ENABLE_ECDSA
@@ -526,6 +548,8 @@ static int is_image_signature_valid(bl1_main_image_t *img)
     psa_status_t status;
     int rc;
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_VALIDATE_SIGNATURE);
+
     /* Calculate the image hash for measured boot */
     status = psa_hash_compute((psa_algorithm_t)TFM_BL1_MAIN_MEASUREMENT_HASH_ALG,
                                (uint8_t *)&img->protected_values,
@@ -540,6 +564,7 @@ static int is_image_signature_valid(bl1_main_image_t *img)
 
     for (idx = 0; idx < TFM_BL1_MAIN_SIGNER_AMOUNT; idx++) {
 #ifdef TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_GET_KEY_POLICY);
         rc = bl1_otp_get_key_policy(TFM_BL1_KEY_ROTPK_0 + idx, &policy);
         if (rc != 0) {
             return rc;
@@ -572,6 +597,7 @@ int bl1_main_validate_image_at_addr(bl1_main_image_t *image)
     int rc;
 
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL2_IMAGE_AUTH_START);
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_VALIDATE_IMAGE);
 
     rc = is_image_signature_valid(image);
     if (rc != 0) {
@@ -593,6 +619,8 @@ static int bl1_main_finish_first_verified_boot(uint32_t image_id,
                                                bl1_main_image_t *image)
 {
     int rc;
+
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_FINISH_FIRST_VERIFIED_BOOT);
 
     rc = bl1_main_setup_binding_key();
     if (rc != 0) {
@@ -623,6 +651,7 @@ static int bl1_main_finish_first_verified_boot(uint32_t image_id,
 int copy_image(uint32_t image_id, bl1_main_image_t *image)
 {
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL2_CODE_LOAD_FROM_FLASH_START);
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_COPY_IMAGE);
 
 #ifdef TFM_BL1_MEMORY_MAPPED_FLASH
     bl1_main_image_t *image_to_copy;
@@ -669,6 +698,8 @@ static int check_image_soc_unique_id(uint32_t image_id)
         sizeof(uint32_t)];
     const uintptr_t otp_soc_unique_id_addr = (const uintptr_t)P_RSE_OTP_SOC_ID->unique_id;
     const uint32_t *otp_soc_unique_id = (const uint32_t *)otp_soc_unique_id_addr;
+
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CHECK_SOC_UID);
 
     _Static_assert(
         (sizeof(((bl1_main_image_t *)0)->protected_values.soc_unique_id) %
@@ -746,6 +777,8 @@ static int check_image_protected_values(uint32_t image_id,
     const uintptr_t loadable_vm_end = PERSISTENT_DATA_BASE;
     const size_t image_size = BL1_MAIN_HEADER_SIZE + BL1_MAIN_LOAD_CODE_SIZE;
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CHECK_PROTECTED_VALUES);
+
     if (image_load_addr > UINTPTR_MAX - image_size) {
         return -1;
     }
@@ -778,12 +811,14 @@ static int attempt_image_boot(uint32_t image_id, uint32_t *image_load_addr)
 
     INFO("Attempting to boot image %d\n", image_id);
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PRE_LOAD);
     rc = rse_bl1_main_pre_load(image_id);
     if (rc != 0) {
         rse_bl1_main_error_state(rc);
         bl1_panic();
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_GET_IMAGE_LOAD_ADDR);
     rc = bl1_main_get_image_load_addr(image_id, image_load_addr);
     if (rc != 0) {
         ERROR("BL2 image load address read failed\n");
@@ -796,6 +831,7 @@ static int attempt_image_boot(uint32_t image_id, uint32_t *image_load_addr)
         return rc;
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_VALIDATE_IMAGE);
     rc = bl1_main_validate_image(image_id, (bl1_main_image_t *)*image_load_addr);
 
     return rc;
@@ -816,6 +852,8 @@ int decrypt_image(uint32_t image_id, bl1_main_image_t *image)
     psa_key_attributes_t key_attr = psa_key_attributes_init();
     psa_status_t status;
     size_t output_length = 0;
+
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_DECRYPT_IMAGE);
 
 #ifdef TFM_BL1_MEMORY_MAPPED_FLASH
     image_to_decrypt = (bl1_main_image_t *)(FLASH_BL1_BASE_ADDRESS +
@@ -902,6 +940,7 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
 {
     int rc;
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_COPY_IMAGE);
     rc = copy_image(image_id, image);
     if (rc != 0) {
         ERROR("BL2 image failed to copy\n");
@@ -915,12 +954,14 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
     }
     INFO("BL2 image validated successfully\n");
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CHECK_SOC_UID);
     rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
     if (rc != 0) {
         ERROR("BL2 image insecure-state transition failed\n");
         return rc;
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
     rc = bl1_prepare_insecure_image_boot_nonfih(image, false);
     if (rc != 0) {
         ERROR("BL2 image insecure-state transition failed\n");
@@ -944,6 +985,7 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
 {
     int rc;
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_COPY_IMAGE);
     rc = copy_image(image_id, image);
     if (rc != 0) {
         ERROR("BL2 image failed to copy\n");
@@ -957,12 +999,14 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
     }
     INFO("BL2 image validated successfully\n");
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CHECK_SOC_UID);
     rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
     if (rc != 0) {
         ERROR("BL2 image insecure-state transition failed\n");
         return rc;
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
     rc = bl1_prepare_insecure_image_boot_nonfih(image, true);
     if (rc != 0) {
         ERROR("BL2 image insecure-state transition failed\n");
@@ -995,6 +1039,7 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
     int rc;
     enum tfm_plat_err_t plat_err;
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_COPY_IMAGE);
     rc = copy_image(image_id, image);
     if (rc != 0) {
         ERROR("BL2 image failed to copy\n");
@@ -1006,21 +1051,25 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
     if (rc == 0) {
         /* Subsequent boot */
         INFO("BL2 image binding tag present; Validate image binding\n");
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CHECK_SOC_UID);
         rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
         if (rc != 0) {
             ERROR("BL2 image insecure-state transition failed\n");
             return rc;
         }
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
         rc = bl1_prepare_insecure_image_boot_nonfih(image, false);
         if (rc != 0) {
             ERROR("BL2 image insecure-state transition failed\n");
             return rc;
         }
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_BINDING_KEY_SETUP);
         rc = bl1_main_setup_binding_key();
         if (rc != 0) {
             ERROR("BL2 image binding key derivation failed\n");
             return rc;
         }
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_VALIDATE_IMAGE_BINDING);
         rc = bl1_main_validate_image_binding(image);
         if (rc == 0) {
 
@@ -1046,11 +1095,13 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
                 ERROR("BL2 image failed to validate\n");
                 return rc;
             }
+            rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CHECK_SOC_UID);
             rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
             if (rc != 0) {
                 ERROR("BL2 image insecure-state transition failed\n");
                 return rc;
             }
+            rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
             rc = bl1_prepare_insecure_image_boot_nonfih(image, false);
             if (rc != 0) {
                 ERROR("BL2 image insecure-state transition failed\n");
@@ -1071,11 +1122,13 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
             return rc;
         }
 
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CHECK_SOC_UID);
         rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
         if (rc != 0) {
             ERROR("BL2 image insecure-state transition failed\n");
             return rc;
         }
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
         rc = bl1_prepare_insecure_image_boot_nonfih(image, false);
         if (rc != 0) {
             ERROR("BL2 image insecure-state transition failed\n");
@@ -1097,6 +1150,8 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
 
 static int copy_image_header(uint32_t image_id, struct bl1_main_image_t *image)
 {
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_COPY_IMAGE_HEADER);
+
 #ifdef TFM_BL1_MEMORY_MAPPED_FLASH
     struct bl1_main_image_t *image_to_copy;
 
@@ -1122,6 +1177,7 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
 {
     int rc;
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_COPY_IMAGE_HEADER);
     rc = copy_image_header(image_id, image);
     if (rc != 0) {
         ERROR("BL2 image failed to copy header\n");
@@ -1132,26 +1188,31 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
     if (rc == 0) {
         /* Subsequent boot */
         INFO("BL2 image binding tag present; Validate image binding\n");
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_COPY_IMAGE);
         rc = copy_image(image_id, image);
         if (rc != 0) {
             ERROR("BL2 image failed to copy\n");
             return rc;
         }
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CHECK_SOC_UID);
         rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
         if (rc != 0) {
             ERROR("BL2 image insecure-state transition failed\n");
             return rc;
         }
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
         rc = bl1_prepare_insecure_image_boot_nonfih(image, false);
         if (rc != 0) {
             ERROR("BL2 image insecure-state transition failed\n");
             return rc;
         }
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_BINDING_KEY_SETUP);
         rc = bl1_main_setup_binding_key();
         if (rc != 0) {
             ERROR("BL2 image binding key derivation failed\n");
             return rc;
         }
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_VALIDATE_IMAGE_BINDING);
         rc = bl1_main_validate_image_binding(image);
         if (rc == 0) {
 
@@ -1168,6 +1229,7 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
         }
     } else {
         /* First boot */
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_COPY_IMAGE);
         rc = copy_image(image_id, image);
         if (rc != 0) {
             ERROR("BL2 image failed to copy\n");
@@ -1180,11 +1242,13 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
             return rc;
         }
 
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CHECK_SOC_UID);
         rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
         if (rc != 0) {
             ERROR("BL2 image insecure-state transition failed\n");
             return rc;
         }
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
         rc = bl1_prepare_insecure_image_boot_nonfih(image, true);
         if (rc != 0) {
             ERROR("BL2 image insecure-state transition failed\n");
@@ -1220,7 +1284,9 @@ int main(void)
     /* Ensure no error reported initially */
     rse_report_error_code(0);
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_PREMAIN_DONE);
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_ENTRY);
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PLATFORM_INIT);
     rc = rse_bl1_main_platform_init();
     if (rc != 0) {
         rse_bl1_main_error_state(rc);
@@ -1228,13 +1294,16 @@ int main(void)
     }
 
     /* Clear boot data area so measured boot entries don't persist across boots. */
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CLEAR_SHARED_DATA);
     memset((void *)tfm_plat_get_shared_measurement_data_base(), 0,
            tfm_plat_get_shared_measurement_data_size());
 #ifdef TFM_MEASURED_BOOT_API
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_COLLECT_MEASUREMENT);
     collect_bl1_main_measurement();
 #endif
 
     INFO("BL1 main: Platform init done\n");
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CRYPTO_INIT);
     rc = bl1_main_crypto_init();
     if (rc != 0) {
         ERROR("BL1 main: crypto init failed 0x%08x\r\n", rc);
@@ -1243,6 +1312,7 @@ int main(void)
     }
     INFO("Starting TF-M BL1 main\n");
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SOC_UID_HANDLE);
     plat_err = rse_handle_soc_uid_generation_after_reset();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         ERROR("BL1 main: SoC UID generation failed 0x%08x\r\n", plat_err);
@@ -1254,6 +1324,7 @@ int main(void)
     run_bl1_main_testsuite();
 #endif /* defined(TEST_BL1_MAIN) && defined(PLATFORM_DEFAULT_BL1_TEST_EXECUTION) */
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PROVISIONING_CHECK);
     plat_err = tfm_plat_provisioning_is_required(&provisioning_required);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         ERROR("BL1 main: provisioning check failed 0x%08x\r\n", plat_err);
@@ -1264,6 +1335,7 @@ int main(void)
     EXTRA_BL1_LOG_INFO("BL1 main: provisioning required=%u\n", provisioning_required ? 1u : 0u);
 
     if (provisioning_required) {
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PROVISIONING_PERFORM);
         plat_err = tfm_plat_provisioning_perform();
         if ((plat_err != TFM_PLAT_ERR_SUCCESS) &&
             (plat_err != TFM_PLAT_ERR_BL1_MAIN_PROVISIONING_NOT_REQUIRED)) {
@@ -1274,9 +1346,11 @@ int main(void)
         }
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_DUMMY_KEY_CHECK);
     tfm_plat_provisioning_check_for_dummy_keys();
 
     EXTRA_BL1_LOG_INFO("BL1 main: post init start\n");
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PLATFORM_POST_INIT);
     rc = rse_bl1_main_platform_post_init();
     if (rc != 0) {
         ERROR("BL1 main: post init failed 0x%08x\r\n", rc);
@@ -1285,6 +1359,7 @@ int main(void)
     }
     EXTRA_BL1_LOG_INFO("BL1 main: post init done\n");
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SETUP_INITIAL_KEYS);
     rc = bl1_setup_initial_keys_nonfih();
     if (rc != 0) {
         ERROR("BL2 initial image key setup failed\n");
@@ -1293,21 +1368,25 @@ int main(void)
     }
 
     do {
+        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SELECT_IMAGE);
         image_id = bl1_main_select_image();
         rc = attempt_image_boot(image_id, &image_load_addr);
 
         if (rc != 0) {
             rse_report_error_code((uint32_t)rc);
+            rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_ROLLBACK_IMAGE);
             image_id = bl1_main_rollback_image();
 
             plat_err = TFM_PLAT_ERR_SUCCESS;
 #ifdef TFM_BL1_MAIN_IMAGE_BINDING
+            rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_INVALIDATE_BINDING_KEY);
             plat_err = bl1_invalidate_binding_key();
             if (plat_err != TFM_PLAT_ERR_SUCCESS) {
                 ERROR("BL2 image binding key invalidation failed\n");
             }
 #endif /* TFM_BL1_MAIN_IMAGE_BINDING */
             if (plat_err == TFM_PLAT_ERR_SUCCESS) {
+                rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_INVALIDATE_DECRYPTION_KEYS);
                 rc = (int)bl1_invalidate_decryption_keys();
                 if (rc != 0) {
                     ERROR("BL2 image decryption key invalidation failed\n");
@@ -1321,6 +1400,7 @@ int main(void)
         }
 
         if (rc != 0) {
+            rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_RECOVERY_MODE);
             recovery_rc = rse_bl1_main_initiate_recovery_mode(0);
             if (recovery_rc != 0) {
                 rse_bl1_main_error_state(recovery_rc);
@@ -1329,9 +1409,11 @@ int main(void)
         }
     } while (rc != 0);
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_AUTH_SUCCESS);
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL2_IMAGE_AUTH_SUCCESSFUL);
 
 #ifdef TFM_BL1_MAIN_IMAGE_BINDING
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_INVALIDATE_BINDING_KEY);
     plat_err = bl1_invalidate_binding_key();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         ERROR("BL2 image binding key invalidation failed\n");
@@ -1340,6 +1422,7 @@ int main(void)
     }
 #endif /* TFM_BL1_MAIN_IMAGE_BINDING */
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SETUP_REMAINING_KEYS);
     rc = bl1_setup_remaining_keys_nonfih((bl1_main_image_t *)image_load_addr);
     if (rc != 0) {
         ERROR("BL2 image boot key transition failed\n");
@@ -1347,6 +1430,7 @@ int main(void)
         bl1_panic();
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_POST_LOAD);
     rc = rse_bl1_main_post_load(0);
     if (rc != 0) {
         rse_bl1_main_error_state(rc);
@@ -1354,6 +1438,7 @@ int main(void)
     }
 
     INFO("Jumping to BL2\n");
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_START_NEXT_IMAGE);
     rse_bl1_main_start_next_image(
         bl1_main_vector_table_from_image((bl1_main_image_t *)image_load_addr));
 

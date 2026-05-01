@@ -14,6 +14,7 @@
 #include "fatal_error.h"
 #include "bl1_crypto.h"
 #include "psa/crypto.h"
+#include "rse_postcodes.h"
 
 #define RSE_BOOT_STATE_INCLUDE_BL1_HASH RSE_BOOT_STATE_INCLUDE_BL1_MAIN_HASH
 
@@ -553,12 +554,14 @@ enum tfm_plat_err_t rse_setup_image_binding_key(const uint8_t *context, size_t c
     const uint8_t binding_key_label[] = "BL1_MAIN_IMAGE_BINDING_KEY_DERIVATION";
     const boot_state_include_mask_t boot_state_config = RSE_BOOT_STATE_INCLUDE_NONE;
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_BINDING_KEY_HUK_SETUP);
     plat_err = setup_hardware_key_or_zero_key(
         (enum rse_kmu_slot_id_t)KMU_HW_SLOT_HUK, &input_slot, &key_buf);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_BINDING_KEY_DERIVE);
     err = setup_key_from_derivation(
         (enum kmu_hardware_keyslot_t)input_slot, key_buf, binding_key_label,
         sizeof(binding_key_label), context, context_len,
@@ -571,11 +574,13 @@ enum tfm_plat_err_t rse_setup_image_binding_key(const uint8_t *context, size_t c
     }
 
     /* Lock the key slot */
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_BINDING_KEY_LOCK_PRIMARY);
     kmu_err = kmu_set_key_locked(&KMU_DEV_S, RSE_KMU_SLOT_SECURE_BINDING_KEY);
     if (kmu_err != KMU_ERROR_NONE) {
         return (enum tfm_plat_err_t) kmu_err;
     }
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_BINDING_KEY_LOCK_SECONDARY);
     kmu_err = kmu_set_key_locked(&KMU_DEV_S, RSE_KMU_SLOT_SECURE_BINDING_KEY + 1);
     if (kmu_err != KMU_ERROR_NONE) {
         return (enum tfm_plat_err_t) kmu_err;
@@ -1063,6 +1068,7 @@ enum tfm_plat_err_t rse_setup_cc3xx_pka_sram_encryption_key(void)
     enum tfm_plat_err_t plat_err;
     enum kmu_error_t kmu_err;
 
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PKA_SRAM_KEY_GENERATE);
     plat_err = setup_key_from_rng(RSE_KMU_SLOT_CC3XX_PKA_SRAM_ENCRYPTION_KEY,
                             &cc3xx_pka_sram_key_config, NULL, false);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
@@ -1070,12 +1076,14 @@ enum tfm_plat_err_t rse_setup_cc3xx_pka_sram_encryption_key(void)
     }
 
     /* TODO FIXME remove this when all keys can be locked. */
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PKA_SRAM_KEY_LOCK);
     kmu_err = kmu_set_key_locked(&KMU_DEV_S, RSE_KMU_SLOT_CC3XX_PKA_SRAM_ENCRYPTION_KEY);
     if (kmu_err != KMU_ERROR_NONE) {
         return (enum tfm_plat_err_t)kmu_err;
     }
 
     /* Load the PKA encryption key, now that it is set up */
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PKA_SRAM_KEY_EXPORT);
     kmu_err = kmu_export_key(&KMU_DEV_S, RSE_KMU_SLOT_CC3XX_PKA_SRAM_ENCRYPTION_KEY);
     if (kmu_err != KMU_ERROR_NONE) {
         return kmu_err;
