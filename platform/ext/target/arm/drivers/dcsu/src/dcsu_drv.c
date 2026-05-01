@@ -422,9 +422,16 @@ static enum dcsu_error_t rx_write_field(struct dcsu_dev_t *dev, enum dcsu_otp_fi
     struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
     uint32_t write_num_words = DCSU_get_number_of_words(p_dcsu);
     uint32_t field_offset;
+    uint32_t checksum;
 
     uint32_t zc_field_offset;
     uint32_t zc_value;
+
+    checksum = dcsu_hal_checksum_data((uint32_t *)p_dcsu->diag_rx_data, write_num_words);
+    if (checksum != DCSU_get_swd_data(p_dcsu)) {
+        *msg_resp = DCSU_RX_MSG_RESP_BAD_INTEGRITY_VALUE;
+        return DCSU_ERROR_NONE;
+    }
 
     msg_err = dcsu_hal_get_field_offset(zc_otp_field, &zc_field_offset);
     if (msg_err != DCSU_ERROR_NONE) {
