@@ -484,6 +484,12 @@ def resolve_source_path(
 
     if source_path.is_absolute():
         parts = list(source_path.parts)
+        if "workspace" in parts:
+            suffix = parts[parts.index("workspace") + 1:]
+            candidate = repo_root.joinpath(*suffix)
+            if candidate.exists():
+                return candidate.resolve()
+
         if "build-spe" in parts:
             suffix = parts[parts.index("build-spe") + 1:]
             candidate = build_dir.joinpath(*suffix)
