@@ -8,10 +8,10 @@
 #ifndef __RSE_OTP_DEV_H__
 #define __RSE_OTP_DEV_H__
 
+#include <assert.h>
 #include "device_definition.h"
 #include "rse_otp_layout.h"
 #include "rse_persistent_data.h"
-#include <assert.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -38,31 +38,34 @@ extern const struct rse_otp_area_info_t soc_area_info;
 #endif
 
 /**
- * \brief Offset of the OTPW write-enable control register from
+ * @brief Offset of the OTPW write-enable control register from
  *        \ref OTP_WRAPPER_BASE_S.
  */
 #define OTPW_WRITE_ENABLE_REG_OFFSET 0x0904u
+
 /**
- * \brief Magic value written to the OTPW write-enable register to permit
+ * @brief Magic value written to the OTPW write-enable register to permit
  *        OTP writes.
  */
 #define OTPW_WRITE_ENABLE_VALUE      0x0FA1AFE1u
+
 /**
- * \brief Value written to the OTPW write-enable register to block OTP
+ * @brief Value written to the OTPW write-enable register to block OTP
  *        writes.
  */
 #define OTPW_WRITE_DISABLE_VALUE     0x00000000u
 
 /**
- * \brief Returns the OTPW write-enable register address.
+ * @brief Returns the OTPW write-enable register address.
  *
- * \return Pointer to the OTPW write-enable register when present;
+ * @return Pointer to the OTPW write-enable register when present;
  *         otherwise NULL.
  */
 static inline volatile uint32_t *otpw_write_enable_reg_get(void)
 {
 #ifdef LCM_OTPW_HAS_WRITE_ENABLE
-    return (volatile uint32_t *)(OTP_WRAPPER_BASE_S + OTPW_WRITE_ENABLE_REG_OFFSET);
+    static uint32_t g_dummy_lock = OTPW_WRITE_DISABLE_VALUE; /* FixMe: Remove once the FVP models the OTPW_WRITE_ENABLE_REG */
+    return &g_dummy_lock; /* (volatile uint32_t *)(OTP_WRAPPER_BASE_S + OTPW_WRITE_ENABLE_REG_OFFSET); */
 #else
     return NULL;
 #endif
