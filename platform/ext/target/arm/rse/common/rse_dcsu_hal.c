@@ -556,7 +556,7 @@ enum dcsu_error_t dcsu_hal_write_zero_count(enum dcsu_otp_field_t otp_field,
     return DCSU_ERROR_NONE;
 }
 
-uint32_t dcsu_hal_checksum_data(uint32_t *data, uint32_t word_count)
+uint32_t dcsu_hal_checksum_data(uint32_t *data, uint32_t word_count, uint32_t extra_word)
 {
     uint32_t sum = 0;
     uint32_t idx;
@@ -572,6 +572,9 @@ uint32_t dcsu_hal_checksum_data(uint32_t *data, uint32_t word_count)
         word = data[idx];
         sum += bytes[0] + bytes[1] + bytes[2] + bytes[3];
     }
+
+    word = extra_word;
+    sum += bytes[0] + bytes[1] + bytes[2] + bytes[3];
 
     sum = sum % ((1 << 14) - 1);
 

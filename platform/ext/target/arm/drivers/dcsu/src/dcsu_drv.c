@@ -426,8 +426,14 @@ static enum dcsu_error_t rx_write_field(struct dcsu_dev_t *dev, enum dcsu_otp_fi
 
     uint32_t zc_field_offset;
     uint32_t zc_value;
+    uint32_t word_offset = 0;
 
-    checksum = dcsu_hal_checksum_data((uint32_t *)p_dcsu->diag_rx_data, write_num_words);
+    if (offset_param) {
+        word_offset = DCSU_get_word_offset(p_dcsu);
+    }
+
+    checksum = dcsu_hal_checksum_data((uint32_t *)p_dcsu->diag_rx_data, write_num_words,
+                                      word_offset);
     if (checksum != DCSU_get_swd_data(p_dcsu)) {
         *msg_resp = DCSU_RX_MSG_RESP_BAD_INTEGRITY_VALUE;
         return DCSU_ERROR_NONE;
@@ -496,7 +502,8 @@ static enum dcsu_error_t rx_import_data(struct dcsu_dev_t *dev, bool use_checksu
     }
 
     if (use_checksum) {
-        checksum = dcsu_hal_checksum_data((uint32_t *)p_dcsu->diag_rx_data, write_num_words);
+        checksum = dcsu_hal_checksum_data((uint32_t *)p_dcsu->diag_rx_data, write_num_words,
+                                          write_offset);
         if (checksum != DCSU_get_swd_data(p_dcsu)) {
             dev->import_checksum_failed = true;
             *msg_resp = DCSU_RX_MSG_RESP_BAD_INTEGRITY_VALUE;
@@ -918,7 +925,7 @@ enum dcsu_error_t dcsu_report_status(struct dcsu_dev_t *dev, const uint32_t *sta
         p_dcsu->diag_tx_data[idx] = status[idx];
     }
 
-    checksum = dcsu_hal_checksum_data((uint32_t *)p_dcsu->diag_tx_data, send_num_words);
+    checksum = dcsu_hal_checksum_data((uint32_t *)p_dcsu->diag_tx_data, send_num_words, 0);
 
     return tx_command_send(dev, DCSU_TX_COMMAND_REPORT_STATUS, send_num_words, checksum, true);
 }

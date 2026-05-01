@@ -53,6 +53,16 @@ def _normalize_data(data: bytes) -> bytes:
     return data_bytes
 
 
+def _checksum_data(data: bytes, extra_words: list[int] | None = None) -> int:
+    checksum = sum(data)
+
+    if extra_words is not None:
+        for word in extra_words:
+            checksum += sum(word.to_bytes(4, "little"))
+
+    return checksum % ((1 << 14) - 1)
+
+
 def _read_import_data(data: bytes | None = None, data_file: str | None = None) -> bytes:
     assert (data is None) != (data_file is None), "Exactly one of data or data_file must be set"
 
@@ -145,7 +155,8 @@ class provisioning_message_report(Enum):
 
 def tx_command_send(command: Enum, sw_def: int = None,
                     param1: int | None = None, data: bytes = None, size: int | None = None,
-                    byte_order: str = "little", checksum: bool = True):
+                    byte_order: str = "little", checksum: bool = True,
+                    checksum_extra_words: list[int] | None = None):
     probe = _get_probe()
     assert _value_fits_in_bits(command.value, 8), "CMD must fit in 8 bits"
     command_word = command.value
@@ -176,7 +187,7 @@ def tx_command_send(command: Enum, sw_def: int = None,
                 _write_register(probe, register, word)
 
             if checksum:
-                checksum_value = sum(data) % ((1 << 14) - 1)
+                checksum_value = _checksum_data(data, checksum_extra_words)
                 command_word |= (checksum_value & 0x3FFF) << 10
 
         if data is None and size is not None:
@@ -306,6 +317,7 @@ def write_soc_cfg_data(data: bytes, offset: int, byte_order: str = "little"):
         dcsu_tx_command.DCSU_TX_COMMAND_WRITE_SOC_CONFIG_DATA,
         data=_normalize_data(data),
         byte_order=byte_order,
+        checksum_extra_words=[offset],
     )
 
 
@@ -347,6 +359,7 @@ def import_data(data: bytes | None = None, offset: int = 0,
             data=chunk,
             byte_order=byte_order,
             checksum=checksum,
+            checksum_extra_words=[offset] if checksum else None,
         )
         if err != dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS:
             return err

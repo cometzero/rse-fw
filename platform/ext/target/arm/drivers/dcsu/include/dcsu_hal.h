@@ -40,10 +40,12 @@ enum dcsu_otp_field_t {
  *
  * \param[in] data              Data to write
  * \param[in] word_count        Number of 32 bit words in the data
+ * \param[in] extra_word        Additional 32 bit word to include in the checksum
+ *                              calculation. Set to 0 if unused.
  *
  * \retval calculated checksum
  */
-uint32_t dcsu_hal_checksum_data(uint32_t *data, uint32_t word_count);
+uint32_t dcsu_hal_checksum_data(uint32_t *data, uint32_t word_count, uint32_t extra_word);
 
 /**
  * \brief This function flags that an import should be completed
