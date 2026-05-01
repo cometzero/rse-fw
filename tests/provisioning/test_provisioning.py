@@ -838,6 +838,17 @@ def run_plain_data_type_rejected(test_state: TestState):
         ),
     )
 
+def run_certificate_type_rejected(test_state: TestState):
+    return _run_rejected_cm_provisioning_message_type(
+        test_state,
+        "Provisioning comms certificate invalid type",
+        "RSE_PROVISIONING_MESSAGE_TYPE_CERTIFICATE",
+        _get_expected_error_codes(
+            PROVISIONING_MESSAGE_INVALID_TYPE_ERROR_NAME,
+            PROVISIONING_MESSAGE_CERT_REJECTED_ERROR_NAME,
+        ),
+    )
+
 def add_tests_to_suite():
     framework.add_test_suite(
         framework.TestSuite(
@@ -948,6 +959,17 @@ def add_tests_to_suite():
                     is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
                     setup_test=_setup_provisioning_shared_test,
                     companion_function=run_authenticated_plain_data_type_rejected,
+                    validate_final_state=validate_rejected_provisioning,
+                    reset_on_success=True,
+                    reset_on_failure=True,
+                    timeout=timedelta(seconds=30),
+                ),
+                framework.Test(
+                    id="RSE_TEST_PROVISIONING_COMMS_003",
+                    name="Reject certificate message type",
+                    is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+                    setup_test=_setup_provisioning_shared_test,
+                    companion_function=run_certificate_type_rejected,
                     validate_final_state=validate_rejected_provisioning,
                     reset_on_success=True,
                     reset_on_failure=True,
