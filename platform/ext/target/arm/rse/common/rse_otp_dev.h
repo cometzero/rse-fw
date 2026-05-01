@@ -34,6 +34,22 @@ extern const struct rse_otp_area_info_t soc_area_info;
 #define OTP_OFFSET(x) (((uintptr_t)&x) - OTP_BASE_S)
 
 /**
+ * \brief Offset of the OTPW write-enable control register from
+ *        \ref OTP_WRAPPER_BASE_S.
+ */
+#define OTPW_WRITE_ENABLE_REG_OFFSET 0x0904u
+/**
+ * \brief Magic value written to the OTPW write-enable register to permit
+ *        OTP writes.
+ */
+#define OTPW_WRITE_ENABLE_VALUE      0x0FA1AFE1u
+/**
+ * \brief Value written to the OTPW write-enable register to block OTP
+ *        writes.
+ */
+#define OTPW_WRITE_DISABLE_VALUE     0x00000000u
+
+/**
  * \brief Checks whether the provided area pointer is valid.
  *
  * Validity is determined by checking that both the \c offset and \c size

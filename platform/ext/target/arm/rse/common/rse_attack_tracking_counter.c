@@ -14,9 +14,6 @@
 
 #define MINOR_ATTACK_TRACKING_COUNTER_MAX 128
 #define MAJOR_LFT_COUNTER_WORD_SIZE (sizeof(P_RSE_OTP_HEADER->lft_counter) / sizeof(uint32_t))
-#define OTPW_WRITE_ENABLE_REG_OFFSET 0x0904u
-#define OTPW_WRITE_ENABLE_VALUE      0x0FA1AFE1u
-#define OTPW_WRITE_DISABLE_VALUE     0x00000000u
 
 static volatile uint32_t *get_otpw_write_enable_reg(void)
 {

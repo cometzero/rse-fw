@@ -10,9 +10,11 @@
  * \brief Driver for Arm LCM.
  */
 
+#include <assert.h>
+#include <stddef.h>
+#include <stdint.h>
 #include "lcm_drv.h"
 #include "lcm_otp_layout.h"
-
 #include "platform_base_address.h"
 #include "tfm_hal_device_header.h"
 #include "rse_debug_config.h"
@@ -25,10 +27,7 @@
 #include "fih.h"
 #define LCM_RANDOM_DELAY() fih_delay()
 #endif
-
-#include <stddef.h>
-#include <stdint.h>
-#include <assert.h>
+#include "rse_otp_dev.h"
 
 #ifdef _LCM_FORCE_LCS
 #undef lcm_get_lcs
@@ -70,13 +69,9 @@ static const uint32_t dummy_key_value[] = {[0 ... 7] = 0x04030201UL};
 /* FixMe: Remove when the FVP models the OTPW write-enable register yet */
 static uint32_t g_otp_write_mask = 0x0;
 
-#define OTPW_WRITE_ENABLE_OFFSET 0x0904u
-#define OTPW_WRITE_ENABLE_VALUE  0x0FA1AFE1u
-#define OTPW_WRITE_DISABLE_VALUE 0x00000000u
-
 static inline volatile uint32_t *otpw_write_enable_reg_get(void)
 {
-    return &g_otp_write_mask; /* (volatile uint32_t *)(OTP_WRAPPER_BASE_S + OTPW_WRITE_ENABLE_OFFSET); */
+    return &g_otp_write_mask; /* (volatile uint32_t *)(OTP_WRAPPER_BASE_S + OTPW_WRITE_ENABLE_REG_OFFSET); */
 }
 
 static inline bool otp_write_is_locked(void)
