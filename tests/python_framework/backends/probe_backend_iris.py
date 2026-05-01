@@ -93,11 +93,19 @@ class Backend:
 
         self.rse_target = self.model.get_target(self.rse_target_name + ".cpu")
         self._program_memory_space = self._get_program_memory_space(self.rse_target)
+        self._secure_memory_space = self._get_secure_memory_space(self.rse_target)
         self._cached_is_running = False
 
     @staticmethod
     def _get_program_memory_space(target: iris.debug.Target) -> str | None:
         for candidate in ("Memory", "Current", "N", "SP", "NP"):
+            if candidate in target.memory_spaces_by_name:
+                return candidate
+        return None
+
+    @staticmethod
+    def _get_secure_memory_space(target: iris.debug.Target) -> str | None:
+        for candidate in ("S", "Secure", "SP", "Physical Memory (Secure)"):
             if candidate in target.memory_spaces_by_name:
                 return candidate
         return None
@@ -189,7 +197,8 @@ class Backend:
         value = b""
         for _, a, s, c in self._aligned_iterator(bytes(size), address):
             memory_target, target_address = self._memory_target_and_address(a)
-            value += memory_target.read_memory(target_address, size=s, count=c);
+            memory_space = self._secure_memory_space if memory_target is self.rse_target else None
+            value += memory_target.read_memory(target_address, memory_space=memory_space, size=s, count=c);
         logger.debug("Read {} bytes from {} : {}".format(size, address, value.hex()))
         return value
 
