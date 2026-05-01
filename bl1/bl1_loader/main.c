@@ -17,6 +17,7 @@
 #include "platform_regs.h"
 #include "rse_otp_dev.h"
 #include "rse_persistent_data.h"
+#include "rse_postcodes.h"
 #include "rse_sam_config.h"
 #include "rse_security_state.h"
 #include "rse_zero_count_regions.h"
@@ -340,6 +341,7 @@ static enum tfm_plat_err_t verify_bl1_main(void)
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_HASH_CHECK_COMPLETE);
 
     EXTRA_BL1_LOG_INFO("BL1_loader: BL1 main hash verified\n");
 
@@ -366,7 +368,9 @@ static enum tfm_plat_err_t copy_bl1_main_image(void)
         return TFM_PLAT_ERR_BL1_LOADER_IMAGE_TOO_LARGE;
     }
 
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_LOAD_START);
     memcpy((void *)BL1_MAIN_CODE_START, (const void *)BL1_MAIN_ROM_ADDR, BL1_MAIN_ROM_SIZE);
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_LOAD_COMPLETE);
 
     return TFM_PLAT_ERR_SUCCESS;
 }
@@ -501,6 +505,7 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
 
 #ifdef BL1_LOADER_INIT_STDIO
     stdio_init();
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_UART_INIT_COMPLETE);
     INFO("BL1_loader: Platform init done\n");
 #endif
 
@@ -523,6 +528,8 @@ int main(void)
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_CRYPTO_INIT_FAILED);
         bl1_loader_panic();
     }
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_CRYPTO_INIT_COMPLETE);
+
     plat_err = bl1_loader_prepare_bl1_main();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         bl1_loader_panic();

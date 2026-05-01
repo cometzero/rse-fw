@@ -155,6 +155,7 @@ target_include_directories(bl1_loader_psa_crypto_interface
         ${CMAKE_SOURCE_DIR}/interface/include/psa
         ${CMAKE_SOURCE_DIR}/platform/include
         ${CMAKE_CURRENT_SOURCE_DIR}/crypto
+        ${RSE_SUBPLATFORM_PAL_CONFIG_DIR}
         ${TF_PSA_CRYPTO_PATH}/core
         ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src
         ${TF_PSA_CRYPTO_PATH}/drivers/builtin/include

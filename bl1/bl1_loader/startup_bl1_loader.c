@@ -264,6 +264,7 @@ static inline void __attribute__ ((always_inline)) erase_vm0_and_vm1(void)
  *----------------------------------------------------------------------------*/
 void __NO_RETURN Reset_Handler(void)
 {
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_ROM_BOOT_START);
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_RESET_HANDLER_START);
 
     /* Disable No-Write Allocate mode for the DCache to avoid DCache being

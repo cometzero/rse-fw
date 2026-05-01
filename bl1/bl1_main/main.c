@@ -200,8 +200,6 @@ static int32_t bl1_main_crypto_init(void)
         return TFM_PLAT_ERR_BL1_MAIN_CRYPTO_INIT_FAILED;
     }
 
-    rse_set_major_postcode(RSE_MAJOR_POSTCODE_CRYPTO_INIT_COMPLETE);
-
     status = psa_generate_random(delay_seed, sizeof(delay_seed));
     if (status != PSA_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_CRYPTO_INIT_FAILED);
@@ -215,8 +213,6 @@ static int32_t bl1_main_crypto_init(void)
     if (!RSE_BOOT_SELF_TESTS_CHECK_OK(self_tests)) {
         return (int32_t)self_tests;
     }
-
-    rse_set_major_postcode(RSE_MAJOR_POSTCODE_ROM_SELF_TEST_PASS);
 #endif /* RSE_ENABLE_ROM_SELF_TESTS */
 
     status = psa_generate_random(prbg_seed, sizeof(prbg_seed));
@@ -575,6 +571,8 @@ int bl1_main_validate_image_at_addr(bl1_main_image_t *image)
 {
     int rc;
 
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL2_IMAGE_AUTH_START);
+
     rc = is_image_signature_valid(image);
     if (rc != 0) {
         ERROR("BL2 image signature failed to validate\n");
@@ -624,6 +622,8 @@ static int bl1_main_finish_first_verified_boot(uint32_t image_id,
 
 int copy_image(uint32_t image_id, bl1_main_image_t *image)
 {
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL2_CODE_LOAD_FROM_FLASH_START);
+
 #ifdef TFM_BL1_MEMORY_MAPPED_FLASH
     bl1_main_image_t *image_to_copy;
     /* If we have memory-mapped flash, we can do the decrypt directly from the
@@ -650,7 +650,7 @@ int copy_image(uint32_t image_id, bl1_main_image_t *image)
     }
 #endif /* TFM_BL1_MEMORY_MAPPED_FLASH */
 
-    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_LOAD_COMPLETE);
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL2_CODE_LOAD_FROM_FLASH_DONE);
 
     return 0;
 }
@@ -796,7 +796,6 @@ static int attempt_image_boot(uint32_t image_id, uint32_t *image_load_addr)
         return rc;
     }
 
-    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_LOAD_START);
     rc = bl1_main_validate_image(image_id, (bl1_main_image_t *)*image_load_addr);
 
     return rc;
@@ -1330,7 +1329,7 @@ int main(void)
         }
     } while (rc != 0);
 
-    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_HASH_CHECK_COMPLETE);
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL2_IMAGE_AUTH_SUCCESSFUL);
 
 #ifdef TFM_BL1_MAIN_IMAGE_BINDING
     plat_err = bl1_invalidate_binding_key();

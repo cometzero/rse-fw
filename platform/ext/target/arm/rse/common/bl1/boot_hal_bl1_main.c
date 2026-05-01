@@ -155,6 +155,7 @@ static enum tfm_plat_err_t rse_caliptra_init(void)
     }
 
     if (caliptra_available) {
+        rse_set_major_postcode(RSE_MAJOR_POSTCODE_CALIPTRA_ROM_START);
         caliptra_err = caliptra_init(&CALIPTRA_DEV_S);
         if (caliptra_err != CALIPTRA_ERROR_NONE) {
             return (enum tfm_plat_err_t)caliptra_err;
@@ -541,10 +542,14 @@ int rse_bl1_main_pre_load(uint32_t image_id)
         return plat_err;
     }
 
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_HOST_FLASH_DISCOVERY_START);
+
     plat_err = host_flash_atu_setup_image_input_slots(HOST_FLASH_IMAGE_LOAD_UUID, image_offsets);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
+
+    rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL1_MAIN_HOST_FLASH_DISCOVERED);
 #endif
 
     return 0;
