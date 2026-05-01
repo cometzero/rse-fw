@@ -13,9 +13,13 @@
 #if defined(BL1_LOADER) || defined(BL1_MAIN)
 #include "lfsr_delay.h"
 #define DPA_RANDOM_DELAY() lfsr_delay_random()
+#define DPA_SUSPEND_DELAY_RESEED() lfsr_delay_suspend_reseed()
+#define DPA_RESUME_DELAY_RESEED() lfsr_delay_resume_reseed()
 #else
 #include "fih.h"
 #define DPA_RANDOM_DELAY() fih_delay()
+#define DPA_SUSPEND_DELAY_RESEED() ((void)0)
+#define DPA_RESUME_DELAY_RESEED() ((void)0)
 #endif
 
 #define ROUND_UP(x, bound) ((((x) + bound - 1) / bound) * bound)
@@ -39,6 +43,9 @@ void dpa_hardened_word_copy(volatile uint32_t *dst,
     if (!word_count) {
         return;
     }
+
+    /* Avoid PSA random reseed re-entering CC3XX while this copy is active. */
+    DPA_SUSPEND_DELAY_RESEED();
 
     if (word_count > CHUNK_WORD_SIZE) {
         /* Split src into chunks */
@@ -76,4 +83,6 @@ void dpa_hardened_word_copy(volatile uint32_t *dst,
             dst[permutation_buf[idx]] = src[permutation_buf[idx]];
         }
     }
+
+    DPA_RESUME_DELAY_RESEED();
 }

@@ -27,6 +27,11 @@
 #define LFSR_DELAY_RESEED_INTERVAL 1024U
 #endif /* LFSR_DELAY_RESEED_INTERVAL */
 
+#ifndef LFSR_DELAY_NO_RESEED
+static bool reseed_in_progress;
+static uint32_t reseed_suspend_count;
+#endif /* !LFSR_DELAY_NO_RESEED */
+
 static struct rse_lfsr_delay_state_t *get_delay_state(void)
 {
     return &RSE_PERSISTENT_DATA->bl1_data.lfsr_delay_state;
@@ -92,7 +97,12 @@ static void reseed_delay_state(struct rse_lfsr_delay_state_t *delay_state)
     uint32_t seed;
     psa_status_t status;
 
+    /* The PSA random path can use hardened copies, which also add delays. */
+    reseed_in_progress = true;
+    delay_state->count = 0U;
     status = psa_generate_random((uint8_t *)&seed, sizeof(seed));
+    reseed_in_progress = false;
+
     assert(status == PSA_SUCCESS);
     if (status == PSA_SUCCESS) {
         set_delay_state(delay_state, seed);
@@ -100,6 +110,23 @@ static void reseed_delay_state(struct rse_lfsr_delay_state_t *delay_state)
         delay_state->count = 0U;
     }
 #endif /* LFSR_DELAY_NO_RESEED */
+}
+
+void lfsr_delay_suspend_reseed(void)
+{
+#ifndef LFSR_DELAY_NO_RESEED
+    reseed_suspend_count++;
+#endif /* !LFSR_DELAY_NO_RESEED */
+}
+
+void lfsr_delay_resume_reseed(void)
+{
+#ifndef LFSR_DELAY_NO_RESEED
+    assert(reseed_suspend_count > 0U);
+    if (reseed_suspend_count > 0U) {
+        reseed_suspend_count--;
+    }
+#endif /* !LFSR_DELAY_NO_RESEED */
 }
 
 /* Insert a pseudo-random delay.
@@ -113,10 +140,20 @@ void lfsr_delay_random(void)
     struct rse_lfsr_delay_state_t *delay_state = get_delay_state();
     volatile uint32_t n = lfsr_next(delay_state) & 0x1FU;
 
+#ifdef LFSR_DELAY_NO_RESEED
     delay_state->count++;
     if (delay_state->count >= LFSR_DELAY_RESEED_INTERVAL) {
         reseed_delay_state(delay_state);
     }
+#else
+    if (!reseed_in_progress) {
+        delay_state->count++;
+        if ((delay_state->count >= LFSR_DELAY_RESEED_INTERVAL) &&
+            (reseed_suspend_count == 0U)) {
+            reseed_delay_state(delay_state);
+        }
+    }
+#endif /* LFSR_DELAY_NO_RESEED */
 
     while (n-- != 0U) {
         __NOP();

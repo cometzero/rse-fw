@@ -23,6 +23,15 @@
 void lfsr_delay_seed(const uint8_t *seed, size_t seed_len);
 
 /**
+ * @brief Defer PSA-based delay reseeding in unsafe call paths
+ *
+ * Delay count still advances while reseeds are suspended. The next
+ * unsuspended delay performs the pending reseed.
+ */
+void lfsr_delay_suspend_reseed(void);
+void lfsr_delay_resume_reseed(void);
+
+/**
  * @brief Insert a bounded pseudo-random delay
  *
  * Advances the internal generator state and inserts a short busy-wait delay
