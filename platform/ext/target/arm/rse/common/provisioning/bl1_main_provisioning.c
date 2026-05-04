@@ -161,6 +161,7 @@ get_provisioning_message(enum lcm_lcs_t lcs,
          * starts sending provisioning RX commands
          */
         if (!got_tx_response && (rx_handled != RX_COMMAND_TYPE_HANDLED_NONE)) {
+            FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_PROVISIONING_INVALID_MESSAGE);
             return TFM_PLAT_ERR_BL1_MAIN_PROVISIONING_INVALID_MESSAGE;
         }
 
@@ -170,6 +171,7 @@ get_provisioning_message(enum lcm_lcs_t lcs,
         }
     }
 
+    FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_PROVISIONING_NOT_REQUIRED);
     return TFM_PLAT_ERR_BL1_MAIN_PROVISIONING_NOT_REQUIRED;
 #else  /* !RSE_ENABLE_DCSU_PROVISIONING_COMMS */
     if (!rse_provisioning_message_is_valid(*provisioning_message)) {

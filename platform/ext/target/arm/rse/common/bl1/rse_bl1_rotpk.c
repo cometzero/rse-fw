@@ -63,6 +63,7 @@ int bl1_otp_read_key(enum tfm_bl1_key_id_t key_id, uint8_t *key_buf,
 
     rotpk_size = is_cm ? RSE_OTP_CM_ROTPK_SIZE : RSE_OTP_DM_ROTPK_SIZE;
     if (key_buf_len < rotpk_size) {
+        FATAL_ERR(TFM_PLAT_ERR_BL1_ROTPK_READ_BUFFER_TOO_SMALL);
         return (int)TFM_PLAT_ERR_BL1_ROTPK_READ_BUFFER_TOO_SMALL;
     }
     memcpy(key_buf, is_cm ? (const uint8_t *)P_RSE_OTP_CM_ROTPK->rotpk[rotpk_idx]
