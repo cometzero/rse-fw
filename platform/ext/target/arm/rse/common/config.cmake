@@ -395,6 +395,7 @@ set(TFM_MULTI_CORE_TOPOLOGY             ON)
 if (PLATFORM_PSA_ADAC_SECURE_DEBUG)
     set(TFM_PARTITION_ADAC                          ON      CACHE BOOL  "Enable Authenticated Debug partition")
 endif()
+set(SECURE_DEBUG_ROTPK_HASH_ALG SHA384 CACHE STRING "Algorithm to use for Secure debug")
 
 ######################## TEST ##################################################
 

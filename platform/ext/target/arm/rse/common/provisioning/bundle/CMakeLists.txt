@@ -366,6 +366,15 @@ if (NOT DEFINED CM_BUNDLE_SCRIPT_ARGS)
         )
     endif()
 
+    if (DEFINED SECURE_DEBUG_ROTPK_HASH_PATH)
+        list(APPEND CM_BUNDLE_SCRIPT_ARGS
+            --non_secret_cm:cm.rotpk_areas_0.rotpk_3=${SECURE_DEBUG_ROTPK_HASH_PATH}
+            --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_3 RSE_ROTPK_HASH_ALG_${SECURE_DEBUG_ROTPK_HASH_ALG}
+            --non_secret_cm:cm.rotpk_areas_0.rotpk_policy_3 RSE_ROTPK_POLICY_SIG_REQUIRED
+            --non_secret_cm:cm.rotpk_areas_0.rotpk_type_3 RSE_ROTPK_TYPE_ECDSA
+        )
+    endif()
+
     if (RSE_OTP_HAS_BL1_MAIN_HASH)
         list(APPEND CM_BUNDLE_SCRIPT_ARGS
             --non_secret_cm:bl1_patch.bl1_main_hash=${CMAKE_BINARY_DIR}/bin/bl1_main_hash.bin

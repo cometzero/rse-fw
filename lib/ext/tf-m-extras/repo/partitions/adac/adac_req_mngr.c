@@ -22,7 +22,7 @@
 
 #include "tfm_log.h"
 
-#define ROTPK_SIZE 32
+#define ROTPK_SIZE RSE_ROTPK_SIZE_FROM_ALG(SECURE_DEBUG_ROTPK_HASH_ALG)
 
 static uint8_t secure_debug_rotpk[ROTPK_SIZE];
 
