@@ -29,3 +29,11 @@ then
 fi
 
 source ${SOURCE_DIR}/scripts/run/${RUN_PLATFORM}/${RUN_PLATFORM}.sh
+
+if test "${VERIFY_CALIPTRA_MEASUREMENTS:-0}" = "1"
+then
+    echo "====================== Verifying Caliptra measurements ======================"
+    python3 ${SOURCE_DIR}/scripts/run/fvp/arm/rse/common/caliptra/caliptra_verify_measurements.py \
+        --fvp-log "${RUN_DIR}/uart/fvp.log" \
+        --bin-dir "${BUILD_DIR}/bin"
+fi
