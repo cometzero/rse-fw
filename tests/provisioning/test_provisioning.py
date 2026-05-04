@@ -396,7 +396,27 @@ def _setup_provisioning_tp_mode_transition_test(target_tp_mode: framework.TP_MOD
 
     return _setup
 
+def _setup_provisioning_with_soc_uid_test(state: framework.BeforeState):
+    state, test_state = _setup_provisioning_shared_test(state, return_test_state=True)
+    state.otp_state = _ensure_soc_id_fields(state.otp_state)
+    test_state.otp_state = state.otp_state
+    test_state.soc_uid = provisioning_test_helpers.get_soc_uid_from_otp_state(state.otp_state)
+    test_state.before_state_lcs = state.lcs
+    test_state.before_state_tp_mode = state.tp_mode
+    return state, test_state
 
+
+def setup_provisioning_suite():
+    framework.release_target_execution()
+    status = dcsu_protocol.import_ready()
+    test_assert(status == 0, "Provisioning TP-mode initial IMPORT_READY failed")
+    return test_passed()
+
+def setup_provisioning_dcsu_suite():
+    framework.release_target_execution()
+    status = dcsu_protocol.import_ready()
+    test_assert(status == 0, "Provisioning initial IMPORT_READY failed")
+    return test_passed()
 def _submit_blob_with_tp_mode_transition(blob, expected_report: dcsu_protocol.provisioning_message_report):
     status = import_ready()
     test_assert(status == 0, "Provisioning TP-mode transition IMPORT_READY failed")
@@ -835,6 +855,44 @@ def test_blob_with_non_matching_tp_mode_and_key_is_rejected(test_state: TestStat
     return test_passed()
 
 
+def test_blob_with_non_matching_lcs_is_rejected(test_state: TestState):
+    test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+    test_assert(
+        test_state.before_state_lcs == framework.LCS.LCM_LCS_DM,
+        f"Provisioning comms LCS mismatch requires DM start state, got {test_state.before_state_lcs.name}",
+    )
+    test_assert(
+        test_state.before_state_tp_mode == framework.TP_MODE.LCM_TP_MODE_TCI,
+        "Provisioning comms LCS mismatch requires TCI TP mode, got "
+        f"{test_state.before_state_tp_mode.name}",
+    )
+    test_assert(
+        test_state.soc_uid is not None and any(test_state.soc_uid),
+        "Provisioning comms LCS mismatch setup did not provide a SoC UID",
+    )
+
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    blob = provisioning_test_helpers.get_cm_provisioning_blob(test_state.before_state_tp_mode)
+
+    status = dcsu_test_helpers.submit_blob(blob)
+    test_assert(
+        status != dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        "CM provisioning blob should be rejected in non-matching DM LCS",
+    )
+
+    error_code_name = error_codes.get_error_code_name(status)
+    if error_code_name is not None:
+        test_assert(
+            error_code_name == "TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_PURPOSE",
+            "CM provisioning blob with non-matching LCS failed with "
+            f"{_format_status(status)} instead of TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_PURPOSE",
+        )
+
+    return test_passed()
+
+
 def run_dm_provisioning(test_state: TestState):
     _complete_preloaded_dcsu_provisioning_if_needed(test_state, "DM provisioning")
 
@@ -1219,6 +1277,20 @@ PROVISIONING_COMMS_TESTS = [
         ),
         state_setup=_setup_provisioning_tp_mode_transition_test(framework.TP_MODE.LCM_TP_MODE_PCI),
         companion_function=test_blob_with_non_matching_tp_mode_and_key_is_rejected,
+        validate_final_state=validate_tp_mode_unchanged_only,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_034",
+        name="Test blob with non-matching LCS",
+        is_lcs_state_valid=lambda lcs_state: lcs_state == framework.LCSState(
+            framework.LCS.LCM_LCS_DM,
+            framework.TP_MODE.LCM_TP_MODE_TCI,
+        ),
+        state_setup=_setup_provisioning_with_soc_uid_test,
+        companion_function=test_blob_with_non_matching_lcs_is_rejected,
         validate_final_state=validate_tp_mode_unchanged_only,
         reset_on_success=True,
         reset_on_failure=True,
