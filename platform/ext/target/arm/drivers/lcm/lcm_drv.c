@@ -249,6 +249,7 @@ enum lcm_error_t lcm_get_tp_mode(struct lcm_dev_t *dev, enum lcm_tp_mode_t *mode
     double_check_mode = (enum lcm_tp_mode_t)p_lcm->tp_mode;
 
     if (*mode != double_check_mode) {
+        FATAL_ERR(LCM_ERROR_GET_TP_MODE_CORRUPTION_DETECTED);
         return LCM_ERROR_GET_TP_MODE_CORRUPTION_DETECTED;
     }
 
@@ -336,6 +337,7 @@ enum lcm_error_t lcm_get_sp_enabled(struct lcm_dev_t *dev, enum lcm_bool_t *enab
     double_check_sp_mode = (enum lcm_bool_t)p_lcm->sp_enable;
 
     if (double_check_sp_mode != *enabled) {
+        FATAL_ERR(LCM_ERROR_GET_SP_ENABLED_CORRUPTION_DETECTED);
         return LCM_ERROR_GET_SP_ENABLED_CORRUPTION_DETECTED;
     }
 
@@ -462,10 +464,12 @@ enum lcm_error_t lcm_get_lcs(struct lcm_dev_t *dev, enum lcm_lcs_t *lcs)
     double_check_lcs = (enum lcm_lcs_t)p_lcm->lcs_value;
 
     if (*lcs != double_check_lcs) {
+        FATAL_ERR(LCM_ERROR_GET_LCS_CORRUPTION_DETECTED);
         return LCM_ERROR_GET_LCS_CORRUPTION_DETECTED;
     }
 
     if (*lcs == LCM_LCS_INVALID) {
+        FATAL_ERR(LCM_ERROR_GET_LCS_INVALID_LCS);
         return LCM_ERROR_GET_LCS_INVALID_LCS;
     }
 
@@ -604,6 +608,7 @@ static enum lcm_error_t cm_to_dm(struct lcm_dev_t *dev, uint16_t gppc_val)
     }
 
     if (config_val != 0) {
+        FATAL_ERR(LCM_ERROR_CM_TO_DM_WRITE_VERIFY_FAIL);
         return LCM_ERROR_CM_TO_DM_WRITE_VERIFY_FAIL;
     }
 
@@ -669,7 +674,7 @@ static enum lcm_error_t dm_to_se(struct lcm_dev_t *dev)
     /* This OTP field doesn't read-back as written, but that isn't an error */
     err = lcm_otp_write(dev, offsetof(struct lcm_otp_layout_t, dm_config),
                         sizeof(uint32_t), (uint8_t *)&config_val);
-    if (!(err == LCM_ERROR_NONE || err == LCM_ERROR_OTP_WRITE_WRITE_VERIFY_FAIL)) {
+    if (!(err == LCM_ERROR_NONE || err == LCM_ERROR_OTP_WRITE_NO_HW_KEY_VERIFY_FAIL)) {
         FATAL_ERR(err);
         return err;
     }
@@ -856,6 +861,7 @@ static enum lcm_error_t write_zero_count_if_needed(struct lcm_dev_t *dev,
     assert((zero_bits & ~((1 << mapping->bit_size) - 1)) == 0);
 
     if (zero_bits & ~((1 << mapping->bit_size) - 1)) {
+        FATAL_ERR(LCM_ERROR_ZERO_COUNT_INVALID);
         return LCM_ERROR_ZERO_COUNT_INVALID;
     }
 
@@ -903,7 +909,8 @@ static enum lcm_error_t otp_write_hw_key_with_verify(struct lcm_dev_t *dev, uint
     otp_write_unchecked(dev, offset, len, p_buf_word);
 
     if (p_lcm->write_hw_key_verify & (1 << LCM_WRITE_HW_KEY_VERIFY_FAILED_OFFSET)) {
-        return LCM_ERROR_OTP_WRITE_WRITE_VERIFY_FAIL;
+        FATAL_ERR(LCM_ERROR_OTP_WRITE_HW_KEY_VERIFY_FAIL);
+        return LCM_ERROR_OTP_WRITE_HW_KEY_VERIFY_FAIL;
     }
 
     return LCM_ERROR_NONE;
@@ -938,8 +945,8 @@ static enum lcm_error_t otp_write_no_hw_key_verify(struct lcm_dev_t *dev, uint32
     /* Verify the write is correct */
     for (idx = 0; idx < len / sizeof(uint32_t); idx++) {
         if (p_buf_word[idx] != p_lcm->raw_otp[(offset / sizeof(uint32_t)) + idx]) {
-            NONFATAL_ERR(LCM_ERROR_OTP_WRITE_WRITE_VERIFY_FAIL);
-            return LCM_ERROR_OTP_WRITE_WRITE_VERIFY_FAIL;
+            NONFATAL_ERR(LCM_ERROR_OTP_WRITE_NO_HW_KEY_VERIFY_FAIL);
+            return LCM_ERROR_OTP_WRITE_NO_HW_KEY_VERIFY_FAIL;
         }
     }
 
@@ -1112,6 +1119,7 @@ static enum lcm_error_t check_dcu_mask(struct lcm_dev_t *dev, uint32_t *val)
 
     for (idx = 0; idx < LCM_DCU_WIDTH_IN_BYTES / sizeof(uint32_t); idx++) {
         if (val[idx] & ~p_lcm->dcu_disable_mask[idx]) {
+            FATAL_ERR(LCM_ERROR_DCU_CHECK_MASK_MISMATCH);
             return LCM_ERROR_DCU_CHECK_MASK_MISMATCH;
         }
     }
