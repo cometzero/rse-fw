@@ -9,6 +9,7 @@
 #include <assert.h>
 
 #include "fip_parser.h"
+#include "fatal_error.h"
 #include "tfm_plat_defs.h"
 #include "flash_layout.h"
 #include "Driver_Flash.h"
@@ -39,10 +40,12 @@ enum tfm_plat_err_t fip_get_entry_by_uuid(const ARM_DRIVER_FLASH *flash_dev,
     rc = flash_dev->ReadData(fip_offset, &toc_header,
                              sizeof(toc_header) / data_width);
     if (rc != sizeof(toc_header) / data_width) {
+        FATAL_ERR(TFM_PLAT_ERR_FIP_TOC_HEADER_INVALID_READ);
         return TFM_PLAT_ERR_FIP_TOC_HEADER_INVALID_READ;
     }
 
     if (toc_header.name != TOC_HEADER_NAME) {
+        FATAL_ERR(TFM_PLAT_ERR_FIP_TOC_HEADER_INVALID_NAME);
         return TFM_PLAT_ERR_FIP_TOC_HEADER_INVALID_NAME;
     }
 
@@ -51,12 +54,14 @@ enum tfm_plat_err_t fip_get_entry_by_uuid(const ARM_DRIVER_FLASH *flash_dev,
     do {
         /* Prevent reading out of bounds */
         if (idx + sizeof(toc_entry) > atu_slot_size) {
+            FATAL_ERR(TFM_PLAT_ERR_FIP_TOC_ENTRY_OVERFLOW);
             return TFM_PLAT_ERR_FIP_TOC_ENTRY_OVERFLOW;
         }
 
         rc = flash_dev->ReadData(fip_offset + idx, &toc_entry,
                                  sizeof(toc_entry) / data_width);
         if (rc != sizeof(toc_entry) / data_width) {
+            FATAL_ERR(TFM_PLAT_ERR_FIP_TOC_ENTRY_INVALID_READ);
             return TFM_PLAT_ERR_FIP_TOC_ENTRY_INVALID_READ;
         }
 
@@ -70,6 +75,7 @@ enum tfm_plat_err_t fip_get_entry_by_uuid(const ARM_DRIVER_FLASH *flash_dev,
              * perform safe type-conversion.
              */
             if (toc_entry.size > UINT32_MAX) {
+                FATAL_ERR(TFM_PLAT_ERR_FIP_TOC_ENTRY_INVALID_SIZE);
                 return TFM_PLAT_ERR_FIP_TOC_ENTRY_INVALID_SIZE;
             }
 
