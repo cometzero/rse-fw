@@ -239,6 +239,23 @@ def validate_tp_mode_transition_only(
     return test_passed()
 
 
+def validate_tp_mode_unchanged_only(
+    test_state: TestState,
+    after_state: framework.AfterState,
+):
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+
+    actual_tp_mode = after_state.otp_state.header.lcm_hardware_area.tp_mode_config.get_value()
+    expected_tp_mode = otp_helpers.lcm_tp_mode_register_value(test_state.before_state_tp_mode)
+    test_assert(
+        actual_tp_mode == expected_tp_mode,
+        "Provisioning comms invalid TP mode changed TP mode unexpectedly: "
+        f"expected 0x{expected_tp_mode:08x}, got 0x{actual_tp_mode:08x}",
+    )
+
+    return test_passed()
+
+
 def validate_cm_provisioning(
     test_state: TestState,
     after_state: framework.AfterState,
@@ -430,10 +447,26 @@ def _submit_blob_with_tp_mode_transition(blob, expected_report: dcsu_protocol.pr
 
         test_assert(False, f"Unexpected DCSU command {command.name} during provisioning TP-mode transition")
 
-
 def _get_fuzz_input(test_state: TestState, stage_name: str) -> int:
     test_assert(test_state.fuzz_input is not None, f"{stage_name} fuzz input was not configured")
     return test_state.fuzz_input
+
+
+def _set_blob_raw_tp_mode(blob, raw_tp_mode: int):
+    args = framework.get_args()
+    purpose = blob.blob.header.purpose.get_value()
+    tp_mode_offset = int(
+        args.provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_PURPOSE_TP_MODE_OFFSET,
+        0,
+    )
+    tp_mode_mask = int(
+        args.provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_PURPOSE_TP_MODE_MASK,
+        0,
+    )
+    purpose &= ~(tp_mode_mask << tp_mode_offset)
+    purpose |= (raw_tp_mode & tp_mode_mask) << tp_mode_offset
+    blob.blob.header.purpose.set_value(purpose)
+    return blob
 
 
 def run_cm_provisioning_until_dm(test_state: TestState):
@@ -588,6 +621,43 @@ def test_blob_transitions_tp_mode_automatically(test_state: TestState):
         status == dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
         f"Provisioning TP-mode transition blob submit failed with {_format_status(status)}",
     )
+
+    return test_passed()
+
+
+def test_blob_with_invalid_tp_mode_is_rejected(test_state: TestState):
+    test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+    test_assert(test_state.target_tp_mode is not None, "Target TP mode was not configured")
+    test_assert(
+        test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
+        f"Provisioning comms invalid TP mode requires CM start state, got {test_state.before_state_lcs.name}",
+    )
+    test_assert(
+        test_state.before_state_tp_mode == framework.TP_MODE.LCM_TP_MODE_VIRGIN,
+        "Provisioning comms invalid TP mode requires VIRGIN TP mode, got "
+        f"{test_state.before_state_tp_mode.name}",
+    )
+    test_assert(test_state.soc_uid is not None and any(test_state.soc_uid), "Provisioning comms invalid TP mode setup did not provide a SoC UID")
+
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    blob = provisioning_test_helpers.get_cm_provisioning_blob(test_state.target_tp_mode)
+    blob = _set_blob_raw_tp_mode(blob, 0b11)
+
+    status = dcsu_test_helpers.submit_blob(blob)
+    test_assert(
+        status != dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        "Blob with invalid TP mode 0b11 should be rejected",
+    )
+
+    error_code_name = error_codes.get_error_code_name(status)
+    if error_code_name is not None:
+        test_assert(
+            error_code_name == "TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_TP_MODE",
+            "Blob with invalid TP mode 0b11 failed with "
+            f"{_format_status(status)} instead of TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_TP_MODE",
+        )
 
     return test_passed()
 
@@ -916,6 +986,17 @@ PROVISIONING_COMMS_TESTS = [
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(minutes=2),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_029",
+        name="Test blob with TP mode 0b11 is rejected",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_TP_MODE_STATES,
+        state_setup=_setup_provisioning_tp_mode_transition_test(framework.TP_MODE.LCM_TP_MODE_PCI),
+        companion_function=test_blob_with_invalid_tp_mode_is_rejected,
+        validate_final_state=validate_tp_mode_unchanged_only,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
     ),
 ]
 

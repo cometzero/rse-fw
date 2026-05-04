@@ -56,6 +56,10 @@ def write_soc_identity_fields(family_id: bytes, ieee_ecid: bytes):
 
 def submit_blob(blob):
     if blob is not None:
+        status = dcsu_protocol.import_ready()
+        if status != 0:
+            return status
+
         status = dcsu_protocol.import_data(
             provisioning_helpers.provisioning_blob_to_bytes(blob),
             offset=0,
