@@ -18,5 +18,8 @@
       "name": "ADAC_REQUEST",
       "handling": "SLIH",
     }
+  ],
+  "dependencies": [
+      "TFM_CRYPTO",
   ]
 }
