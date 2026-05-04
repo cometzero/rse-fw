@@ -631,21 +631,25 @@ verify_params_sizes(const struct x509_v3_cert_s *cert,
     /* ECDSA-384 signature must by 96 bytes */
     if (provisioned_params->signature_size !=
         (ECDSA_384_SIGNATURE_R_PART_SIZE + ECDSA_384_SIGNATURE_S_PART_SIZE)) {
+        FATAL_ERR(TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_SIGNATURE_INVALID_SIZE);
         return TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_SIGNATURE_INVALID_SIZE;
     }
 
     if (provisioned_params->endorsement_cert_ski_size !=
         sizeof(cert->tbs_certificate.extensions.authority_key.authority_key_bytes)) {
+        FATAL_ERR(TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_SKI_INVALID_SIZE);
         return TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_SKI_INVALID_SIZE;
     }
 
     /*  0x01 | SOC_INFO_REG | SoC UID */
     if ((1 + sizeof(dynamic_params->soc_info_reg_val) + dynamic_params->soc_uid_size) !=
         sizeof(cert->tbs_certificate.serial_number.data)) {
+        FATAL_ERR(TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_SERIAL_NUMBER_INVALID_SIZE);
         return TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_SERIAL_NUMBER_INVALID_SIZE;
     }
 
     if (dynamic_params->rak_pub_size != (sizeof(cert->tbs_certificate.key_info.key) - 1)) {
+        FATAL_ERR(TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_KEY_INVALID_SIZE);
         return TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_KEY_INVALID_SIZE;
     }
 
@@ -852,12 +856,18 @@ static enum tfm_plat_err_t encode_ecdsa256_public_key(uint8_t *buf, size_t buf_s
         (struct subject_ecdsa256_public_key_info_s *)buf;
 
     if (buf_size < sizeof(*pk_info)) {
-        return TFM_PLAT_ERR_ASN1_PUBLIC_KEY_BUFFER_INVALID_SIZE;
+        FATAL_ERR(TFM_PLAT_ERR_ASN1_PUBLIC_KEY_ECDSA256_BUFFER_INVALID_SIZE);
+        return TFM_PLAT_ERR_ASN1_PUBLIC_KEY_ECDSA256_BUFFER_INVALID_SIZE;
     }
 
-    if ((public_key->public_key_x_size != ECDSA_256_PUBLIC_KEY_X_SIZE) ||
-        (public_key->public_key_y_size != ECDSA_256_PUBLIC_KEY_Y_SIZE)) {
-        return TFM_PLAT_ERR_ASN1_PUBLIC_KEY_INVALID_KEY_SIZE;
+    if (public_key->public_key_x_size != ECDSA_256_PUBLIC_KEY_X_SIZE) {
+        FATAL_ERR(TFM_PLAT_ERR_ASN1_PUBLIC_KEY_ECDSA256_INVALID_X_SIZE);
+        return TFM_PLAT_ERR_ASN1_PUBLIC_KEY_ECDSA256_INVALID_X_SIZE;
+    }
+
+    if (public_key->public_key_y_size != ECDSA_256_PUBLIC_KEY_Y_SIZE) {
+        FATAL_ERR(TFM_PLAT_ERR_ASN1_PUBLIC_KEY_ECDSA256_INVALID_Y_SIZE);
+        return TFM_PLAT_ERR_ASN1_PUBLIC_KEY_ECDSA256_INVALID_Y_SIZE;
     }
 
     /* Do not use compound literal for whole struct as there is
@@ -895,12 +905,18 @@ static enum tfm_plat_err_t encode_ecdsa384_public_key(uint8_t *buf, size_t buf_s
         (struct subject_ecdsa384_public_key_info_s *)buf;
 
     if (buf_size < sizeof(*pk_info)) {
-        return TFM_PLAT_ERR_ASN1_PUBLIC_KEY_BUFFER_INVALID_SIZE;
+        FATAL_ERR(TFM_PLAT_ERR_ASN1_PUBLIC_KEY_ECDSA384_BUFFER_INVALID_SIZE);
+        return TFM_PLAT_ERR_ASN1_PUBLIC_KEY_ECDSA384_BUFFER_INVALID_SIZE;
     }
 
-    if ((public_key->public_key_x_size != ECDSA_384_PUBLIC_KEY_X_SIZE) ||
-        (public_key->public_key_y_size != ECDSA_384_PUBLIC_KEY_Y_SIZE)) {
-        return TFM_PLAT_ERR_ASN1_PUBLIC_KEY_INVALID_KEY_SIZE;
+    if (public_key->public_key_x_size != ECDSA_384_PUBLIC_KEY_X_SIZE) {
+        FATAL_ERR(TFM_PLAT_ERR_ASN1_PUBLIC_KEY_ECDSA384_INVALID_X_SIZE);
+        return TFM_PLAT_ERR_ASN1_PUBLIC_KEY_ECDSA384_INVALID_X_SIZE;
+    }
+
+    if (public_key->public_key_y_size != ECDSA_384_PUBLIC_KEY_Y_SIZE) {
+        FATAL_ERR(TFM_PLAT_ERR_ASN1_PUBLIC_KEY_ECDSA384_INVALID_Y_SIZE);
+        return TFM_PLAT_ERR_ASN1_PUBLIC_KEY_ECDSA384_INVALID_Y_SIZE;
     }
 
     /* Do not use compound literal for whole struct as there is
@@ -940,6 +956,7 @@ enum tfm_plat_err_t rse_asn1_ecdsa_public_key_get(uint8_t *buf, size_t buf_size,
     case RSE_ASN1_ECDSA_PUBLIC_KEY_CURVE_SECP384R1:
         return encode_ecdsa384_public_key(buf, buf_size, public_key, out_len);
     default:
+        FATAL_ERR(TFM_PLAT_ERR_ASN1_PUBLIC_KEY_INVALID_CURVE);
         return TFM_PLAT_ERR_ASN1_PUBLIC_KEY_INVALID_CURVE;
     }
 }
