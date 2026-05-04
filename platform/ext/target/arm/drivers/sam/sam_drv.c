@@ -18,6 +18,7 @@
 
 #include "sam_drv.h"
 
+#include "fatal_error.h"
 #include "sam_reg_map.h"
 #include "tfm_hal_device_header.h"
 #include "tfm_utils.h"
@@ -153,7 +154,8 @@ enum sam_error_t sam_enable_event(const struct sam_dev_t *dev,
     struct sam_reg_map_t *regs = get_sam_dev_base(dev);
 
     if (event_id > SAM_EVENT_ID_MAX) {
-        return SAM_ERROR_INVALID_ARGUMENT;
+        FATAL_ERR(SAM_ERROR_ENABLE_EVENT_INVALID_EVENT_ID);
+        return SAM_ERROR_ENABLE_EVENT_INVALID_EVENT_ID;
     }
 
     if (!(regs->samim[SAMEx_IDX(event_id)] & SAMEx_MASK(event_id))) {
@@ -170,7 +172,8 @@ enum sam_error_t sam_disable_event(const struct sam_dev_t *dev,
     struct sam_reg_map_t *regs = get_sam_dev_base(dev);
 
     if (event_id > SAM_EVENT_ID_MAX) {
-        return SAM_ERROR_INVALID_ARGUMENT;
+        FATAL_ERR(SAM_ERROR_DISABLE_EVENT_INVALID_EVENT_ID);
+        return SAM_ERROR_DISABLE_EVENT_INVALID_EVENT_ID;
     }
 
     if (regs->samim[SAMEx_IDX(event_id)] & SAMEx_MASK(event_id)) {
@@ -191,8 +194,14 @@ enum sam_error_t sam_set_event_response(const struct sam_dev_t *dev,
     uint32_t rrl_val;
     uint32_t event_enabled;
 
-    if ((event_id > SAM_EVENT_ID_MAX) || (response > SAM_RESPONSE_ACTION_MAX)) {
-        return SAM_ERROR_INVALID_ARGUMENT;
+    if (event_id > SAM_EVENT_ID_MAX) {
+        FATAL_ERR(SAM_ERROR_SET_EVENT_RESPONSE_INVALID_EVENT_ID);
+        return SAM_ERROR_SET_EVENT_RESPONSE_INVALID_EVENT_ID;
+    }
+
+    if (response > SAM_RESPONSE_ACTION_MAX) {
+        FATAL_ERR(SAM_ERROR_SET_EVENT_RESPONSE_INVALID_RESPONSE);
+        return SAM_ERROR_SET_EVENT_RESPONSE_INVALID_RESPONSE;
     }
 
     old_reg_val = regs->samrrls[SAMRRLS_IDX(event_id)];
@@ -225,7 +234,8 @@ enum sam_error_t sam_register_event_handler(struct sam_dev_t *dev,
                                             sam_event_handler_t event_handler)
 {
     if (event_id > SAM_EVENT_ID_MAX) {
-        return SAM_ERROR_INVALID_ARGUMENT;
+        FATAL_ERR(SAM_ERROR_REGISTER_EVENT_HANDLER_INVALID_EVENT_ID);
+        return SAM_ERROR_REGISTER_EVENT_HANDLER_INVALID_EVENT_ID;
     }
 
     dev->event_handlers[event_id] = event_handler;
@@ -251,7 +261,8 @@ enum sam_error_t sam_clear_event(const struct sam_dev_t *dev,
     struct sam_reg_map_t *regs = get_sam_dev_base(dev);
 
     if (event_id > SAM_EVENT_ID_MAX) {
-        return SAM_ERROR_INVALID_ARGUMENT;
+        FATAL_ERR(SAM_ERROR_CLEAR_EVENT_INVALID_EVENT_ID);
+        return SAM_ERROR_CLEAR_EVENT_INVALID_EVENT_ID;
     }
 
     regs->samecl[SAMEx_IDX(event_id)] |= SAMEx_MASK(event_id);
@@ -272,7 +283,8 @@ enum sam_error_t sam_handle_event(const struct sam_dev_t *dev,
                                   enum sam_event_id_t event_id)
 {
     if (event_id > SAM_EVENT_ID_MAX) {
-        return SAM_ERROR_INVALID_ARGUMENT;
+        FATAL_ERR(SAM_ERROR_HANDLE_EVENT_INVALID_EVENT_ID);
+        return SAM_ERROR_HANDLE_EVENT_INVALID_EVENT_ID;
     }
 
     if (sam_is_event_pending(dev, event_id)) {
