@@ -281,6 +281,30 @@ def validate_sp_mode_enabled_only(
     return test_passed()
 
 
+def validate_sp_mode_disabled_only(
+    test_state: TestState,
+    after_state: framework.AfterState,
+):
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+
+    actual_tp_mode = after_state.otp_state.header.lcm_hardware_area.tp_mode_config.get_value()
+    expected_tp_mode = otp_helpers.lcm_tp_mode_register_value(test_state.before_state_tp_mode)
+    test_assert(
+        actual_tp_mode == expected_tp_mode,
+        "Provisioning comms SP-mode rejection changed TP mode unexpectedly: "
+        f"expected 0x{expected_tp_mode:08x}, got 0x{actual_tp_mode:08x}",
+    )
+
+    actual_sp_mode = after_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value()
+    test_assert(
+        (actual_sp_mode & LCM_CM_CONFIG_2_SP_ENABLED_MASK) == 0,
+        "Provisioning comms SP-mode rejection enabled SP mode unexpectedly in CM config 2: "
+        f"got 0x{actual_sp_mode:08x}",
+    )
+
+    return test_passed()
+
+
 def validate_cm_provisioning(
     test_state: TestState,
     after_state: framework.AfterState,
@@ -462,6 +486,21 @@ def _setup_provisioning_tp_mode_transition_test(target_tp_mode: framework.TP_MOD
     return _setup
 
 def _setup_provisioning_with_soc_uid_test(state: framework.BeforeState):
+    if (
+        state.lcs == framework.LCS.LCM_LCS_CM
+        and state.tp_mode == framework.TP_MODE.LCM_TP_MODE_VIRGIN
+    ):
+        requested_state = state
+        requested_state.provisioning_message = None
+        requested_state.otp_state = _ensure_soc_id_fields(requested_state.otp_state)
+
+        test_state = _make_test_state(requested_state)
+        test_state.otp_state = requested_state.otp_state
+        test_state.soc_uid = provisioning_test_helpers.get_soc_uid_from_otp_state(requested_state.otp_state)
+        test_state.before_state_lcs = requested_state.lcs
+        test_state.before_state_tp_mode = requested_state.tp_mode
+        return requested_state, test_state
+
     state, test_state = _setup_provisioning_shared_test(state, return_test_state=True)
     state.otp_state = _ensure_soc_id_fields(state.otp_state)
     test_state.otp_state = state.otp_state
@@ -995,6 +1034,54 @@ def test_blob_sp_bit_enters_sp_mode(test_state: TestState):
     return test_passed()
 
 
+def test_blob_sp_mode_when_tp_mode_does_not_allow_it(test_state: TestState):
+    test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+    test_assert(
+        test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
+        f"Provisioning comms SP-mode negative test requires CM start state, got {test_state.before_state_lcs.name}",
+    )
+    test_assert(
+        test_state.before_state_tp_mode == framework.TP_MODE.LCM_TP_MODE_VIRGIN,
+        "Provisioning comms SP-mode negative test requires VIRGIN TP mode, got "
+        f"{test_state.before_state_tp_mode.name}",
+    )
+    test_assert(
+        test_state.soc_uid is not None and any(test_state.soc_uid),
+        "Provisioning comms SP-mode negative setup did not provide a SoC UID",
+    )
+    test_assert(
+        (test_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value() & LCM_CM_CONFIG_2_SP_ENABLED_MASK) == 0,
+        "Provisioning comms SP-mode negative test requires SP mode to start disabled",
+    )
+
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+        test_state.before_state_tp_mode,
+        sp_required=True,
+    )
+
+    status = dcsu_test_helpers.submit_blob(blob)
+    test_assert(
+        status != dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        "Blob with SP bit set in VIRGIN TP mode should be rejected",
+    )
+
+    error_code_name = error_codes.get_error_code_name(status)
+    if error_code_name is not None:
+        test_assert(
+            error_code_name in {
+                "LCM_ERROR_SET_LCS_INVALID_TP_MODE",
+                "TFM_PLAT_ERR_PROVISIONING_INVALID_SP_MODE",
+            },
+            "Blob with SP bit set in VIRGIN TP mode failed with "
+            f"{_format_status(status)} instead of an expected SP/TP validation error",
+        )
+
+    return test_passed()
+
+
 def run_dm_provisioning(test_state: TestState):
     _complete_preloaded_dcsu_provisioning_if_needed(test_state, "DM provisioning")
 
@@ -1474,6 +1561,20 @@ PROVISIONING_COMMS_TESTS = [
         state_setup=_setup_provisioning_with_soc_uid_test,
         companion_function=test_blob_sp_bit_enters_sp_mode,
         validate_final_state=validate_sp_mode_enabled_only,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_037",
+        name="Test blob SP mode when LCS does not allow it",
+        is_lcs_state_valid=lambda lcs_state: lcs_state == framework.LCSState(
+            framework.LCS.LCM_LCS_CM,
+            framework.TP_MODE.LCM_TP_MODE_VIRGIN,
+        ),
+        state_setup=_setup_provisioning_with_soc_uid_test,
+        companion_function=test_blob_sp_mode_when_tp_mode_does_not_allow_it,
+        validate_final_state=validate_sp_mode_disabled_only,
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=30),

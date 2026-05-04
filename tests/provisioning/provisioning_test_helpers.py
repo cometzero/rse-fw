@@ -227,6 +227,7 @@ def build_personalized_flash_image(base_flash_image: bytes, soc_uid: bytes) -> b
 
 def _tp_mode_enum(target_tp_mode: framework.TP_MODE):
     tp_mode_enum_name = {
+        framework.TP_MODE.LCM_TP_MODE_VIRGIN: "RSE_PROVISIONING_AUTH_MSG_REQUIRES_TP_MODE_VIRGIN",
         framework.TP_MODE.LCM_TP_MODE_TCI: "RSE_PROVISIONING_AUTH_MSG_REQUIRES_TP_MODE_TCI",
         framework.TP_MODE.LCM_TP_MODE_PCI: "RSE_PROVISIONING_AUTH_MSG_REQUIRES_TP_MODE_PCI",
     }[target_tp_mode]
@@ -329,7 +330,6 @@ def get_cm_provisioning_blob(
     base_blob = framework.get_args().cm_provisioning_blob
     if chained:
         base_blob = _set_blob_chained_metadata(copy.deepcopy(base_blob))
-
     encryption_tp_mode = (
         framework.TP_MODE.LCM_TP_MODE_TCI
         if tp_mode == framework.TP_MODE.LCM_TP_MODE_VIRGIN
