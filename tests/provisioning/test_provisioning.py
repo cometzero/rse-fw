@@ -257,6 +257,30 @@ def validate_tp_mode_unchanged_only(
     return test_passed()
 
 
+def validate_sp_mode_enabled_only(
+    test_state: TestState,
+    after_state: framework.AfterState,
+):
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+
+    actual_tp_mode = after_state.otp_state.header.lcm_hardware_area.tp_mode_config.get_value()
+    expected_tp_mode = otp_helpers.lcm_tp_mode_register_value(test_state.before_state_tp_mode)
+    test_assert(
+        actual_tp_mode == expected_tp_mode,
+        "Provisioning comms SP-mode entry changed TP mode unexpectedly: "
+        f"expected 0x{expected_tp_mode:08x}, got 0x{actual_tp_mode:08x}",
+    )
+
+    actual_sp_mode = after_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value()
+    test_assert(
+        (actual_sp_mode & LCM_CM_CONFIG_2_SP_ENABLED_MASK) != 0,
+        "Provisioning comms SP-mode entry did not enable SP mode in CM config 2: "
+        f"got 0x{actual_sp_mode:08x}",
+    )
+
+    return test_passed()
+
+
 def validate_cm_provisioning(
     test_state: TestState,
     after_state: framework.AfterState,
@@ -934,6 +958,43 @@ def test_blob_with_non_matching_lcs_is_rejected(test_state: TestState):
     return test_passed()
 
 
+def test_blob_sp_bit_enters_sp_mode(test_state: TestState):
+    test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+    test_assert(
+        test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
+        f"Provisioning comms SP-mode entry requires CM start state, got {test_state.before_state_lcs.name}",
+    )
+    test_assert(
+        test_state.before_state_tp_mode == framework.TP_MODE.LCM_TP_MODE_TCI,
+        "Provisioning comms SP-mode entry requires TCI TP mode, got "
+        f"{test_state.before_state_tp_mode.name}",
+    )
+    test_assert(
+        test_state.soc_uid is not None and any(test_state.soc_uid),
+        "Provisioning comms SP-mode entry setup did not provide a SoC UID",
+    )
+    test_assert(
+        (test_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value() & LCM_CM_CONFIG_2_SP_ENABLED_MASK) == 0,
+        "Provisioning comms SP-mode entry test requires SP mode to start disabled",
+    )
+
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+        test_state.before_state_tp_mode,
+        sp_required=True,
+    )
+
+    status = dcsu_test_helpers.submit_blob(blob)
+    test_assert(
+        status == dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        f"Blob with SP bit set should enable SP mode, failed with {_format_status(status)}",
+    )
+
+    return test_passed()
+
+
 def run_dm_provisioning(test_state: TestState):
     _complete_preloaded_dcsu_provisioning_if_needed(test_state, "DM provisioning")
 
@@ -1399,6 +1460,20 @@ PROVISIONING_COMMS_TESTS = [
         state_setup=_setup_provisioning_with_soc_uid_test,
         companion_function=test_blob_with_chained_blob_sequencing_is_rejected,
         validate_final_state=validate_sp_mode_disabled_only,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_036",
+        name="Test blob SP bit enters SP mode when set_sp is set",
+        is_lcs_state_valid=lambda lcs_state: lcs_state == framework.LCSState(
+            framework.LCS.LCM_LCS_CM,
+            framework.TP_MODE.LCM_TP_MODE_TCI,
+        ),
+        state_setup=_setup_provisioning_with_soc_uid_test,
+        companion_function=test_blob_sp_bit_enters_sp_mode,
+        validate_final_state=validate_sp_mode_enabled_only,
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=30),
