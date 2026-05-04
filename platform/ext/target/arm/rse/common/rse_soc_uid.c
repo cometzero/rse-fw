@@ -115,6 +115,7 @@ static enum tfm_plat_err_t rse_lock_soc_uid(void)
 
 #ifdef RSE_OTP_HAS_SOC_AREA
     if (!P_RSE_OTP_SOC_IS_VALID) {
+        FATAL_ERR(TFM_PLAT_ERR_COD_SOC_AREA_NOT_VALID);
         return TFM_PLAT_ERR_COD_SOC_AREA_NOT_VALID;
     }
 #endif /* RSE_OTP_HAS_SOC_AREA */

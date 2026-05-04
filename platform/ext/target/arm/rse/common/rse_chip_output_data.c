@@ -83,6 +83,7 @@ static enum tfm_plat_err_t check_otp_soc_id_fields(void)
     bool soc_uid_is_generated = false;
 #ifdef RSE_OTP_HAS_SOC_AREA
     if (!P_RSE_OTP_SOC_IS_VALID) {
+        FATAL_ERR(TFM_PLAT_ERR_COD_SOC_AREA_NOT_VALID);
         return TFM_PLAT_ERR_COD_SOC_AREA_NOT_VALID;
     }
 #endif /* RSE_OTP_HAS_SOC_AREA */
@@ -189,6 +190,7 @@ enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
     if (!fetch_fields_from_cm_area) {
         return TFM_PLAT_ERR_SUCCESS;
     } else if (!P_RSE_OTP_CM_IS_VALID) {
+        FATAL_ERR(TFM_PLAT_ERR_COD_FIELDS_NOT_PROVISIONED);
         return TFM_PLAT_ERR_COD_FIELDS_NOT_PROVISIONED;
     }
 
@@ -248,6 +250,7 @@ rse_get_chip_output_data(struct rse_chip_output_data_structure_t *cod_data)
 
     /* Check if we have COD data (rse_otp_cod_cm_area_t) in OTP */
     if (!is_rse_chip_output_data_available_in_otp()) {
+        FATAL_ERR(TFM_PLAT_ERR_COD_DATA_NOT_PROVISIONED);
         return TFM_PLAT_ERR_COD_DATA_NOT_PROVISIONED;
     }
 
