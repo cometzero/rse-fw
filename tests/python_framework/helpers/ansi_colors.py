@@ -1,3 +1,8 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026, Arm Limited. All rights reserved.
+#
+# SPDX-License-Identifier: BSD-3-Clause
+#
+
 def red(text: str) -> str:
     return "\033[1;31m" + text + "\033[1;0m"
 

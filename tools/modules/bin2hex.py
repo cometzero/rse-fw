@@ -1,5 +1,9 @@
 #!/usr/bin/python
+#
 # Copyright (c) 2008-2018 Alexander Belchenko
+#
+# SPDX-License-Identifier: BSD-3-Clause
+#
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms,

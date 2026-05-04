@@ -1,3 +1,8 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026, Arm Limited. All rights reserved.
+#
+# SPDX-License-Identifier: BSD-3-Clause
+#
+
 import argparse
 
 def pre_parse_args(name, help, parser):

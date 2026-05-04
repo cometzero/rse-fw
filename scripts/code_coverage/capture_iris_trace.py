@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 
+#
 # Copyright (c) 2026, Arm Limited. All rights reserved.
+#
 # SPDX-License-Identifier: BSD-3-Clause
+#
 
 """Capture an IRIS instruction trace and emit Cobertura XML."""
 

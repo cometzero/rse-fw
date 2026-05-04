@@ -1,11 +1,10 @@
 # -*- coding: utf-8 -*-
-#-------------------------------------------------------------------------------
+#
 # Copyright (c) 2019-2022, Arm Limited. All rights reserved.
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
-#-------------------------------------------------------------------------------
-
+#
 # Configuration file for the Sphinx documentation builder.
 #
 # This file does only contain a selection of the most common options. For a
