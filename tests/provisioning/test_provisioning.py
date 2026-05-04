@@ -12,6 +12,7 @@ import logging
 from dataclasses import dataclass, replace
 from datetime import timedelta
 
+import test_framework.axf as axf_helpers
 import test_framework.framework as framework
 import test_framework.helpers.error_codes as error_codes
 import test_framework.probe as probe_module
@@ -22,7 +23,9 @@ from test_framework.helpers import persistent_data as persistent_data_helpers
 import test_framework.helpers.provisioning as provisioning_helpers
 from test_framework.helpers.output_helpers import test_assert, test_passed
 from tests.dcsu import dcsu_test_helpers
+from tests.dcsu import dcsu_protocol
 from tests.dcsu.dcsu_protocol import dcsu_tx_message_error, import_ready
+from tests.provisioning import provisioning_test_helpers
 
 logger = logging.getLogger(__name__)
 
@@ -218,6 +221,24 @@ def run_tp_mode_provisioning(test_state: TestState):
     return test_passed()
 
 
+def validate_tp_mode_transition_only(
+    test_state: TestState,
+    after_state: framework.AfterState,
+):
+    test_assert(hasattr(test_state, "target_tp_mode"), "Target TP mode was not configured")
+
+    actual_tp_mode = after_state.otp_state.header.lcm_hardware_area.tp_mode_config.get_value()
+    expected_tp_mode = otp_helpers.lcm_tp_mode_register_value(test_state.target_tp_mode)
+    test_assert(
+        actual_tp_mode == expected_tp_mode,
+        "Provisioning comms TP-mode transition did not update TP mode to "
+        f"{test_state.target_tp_mode.name}: expected 0x{expected_tp_mode:08x}, "
+        f"got 0x{actual_tp_mode:08x}",
+    )
+
+    return test_passed()
+
+
 def validate_cm_provisioning(
     test_state: TestState,
     after_state: framework.AfterState,
@@ -337,6 +358,77 @@ def _setup_provisioning_shared_test(
     if return_test_state:
         return requested_state, provisioning_test_state
     return requested_state
+
+
+def _setup_provisioning_tp_mode_transition_test(target_tp_mode: framework.TP_MODE):
+    def _setup(state: framework.BeforeState):
+        requested_state = state
+        requested_state.provisioning_message = None
+        requested_state.otp_state = _ensure_soc_id_fields(requested_state.otp_state)
+
+        test_state = _make_test_state(
+            requested_state,
+            target_lcs_state=framework.LCSState(requested_state.lcs, target_tp_mode),
+        )
+        test_state.otp_state = requested_state.otp_state
+        test_state.soc_uid = provisioning_test_helpers.get_soc_uid_from_otp_state(requested_state.otp_state)
+        test_state.target_tp_mode = target_tp_mode
+        test_state.before_state_lcs = requested_state.lcs
+        test_state.before_state_tp_mode = requested_state.tp_mode
+        return requested_state, test_state
+
+    return _setup
+
+
+def _submit_blob_with_tp_mode_transition(blob, expected_report: dcsu_protocol.provisioning_message_report):
+    status = import_ready()
+    test_assert(status == 0, "Provisioning TP-mode transition IMPORT_READY failed")
+
+    status = dcsu_protocol.import_data(
+        provisioning_helpers.provisioning_blob_to_bytes(blob),
+        offset=0,
+        checksum=False,
+    )
+    if status != dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS:
+        return status
+
+    status = dcsu_protocol.tx_command_send(
+        dcsu_protocol.dcsu_tx_command.DCSU_TX_COMMAND_COMPLETE_IMPORT_DATA
+    )
+    if status != dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS:
+        return status
+
+    saw_expected_report = False
+    while True:
+        command = dcsu_protocol.rx_wait_for_any_command()
+
+        if command == dcsu_protocol.dcsu_rx_command.DCSU_RX_COMMAND_REPORT_STATUS:
+            data = dcsu_protocol.rx_command_receive(command)
+            test_assert(data is not None, "Provisioning TP-mode transition returned an empty status report")
+
+            provisioning_status = dcsu_protocol.provisioning_message_status(int.from_bytes(data[0:4], "little"))
+            report = dcsu_protocol.provisioning_message_report(int.from_bytes(data[4:8], "little"))
+
+            if provisioning_status == dcsu_protocol.provisioning_message_status.PROVISIONING_STATUS_ERROR:
+                return int.from_bytes(data[8:12], "little")
+
+            if report == expected_report:
+                saw_expected_report = True
+
+            if provisioning_status == dcsu_protocol.provisioning_message_status.PROVISIONING_STATUS_SUCCESS_COMPLETE:
+                return dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS
+
+            continue
+
+        if command == dcsu_protocol.dcsu_rx_command.DCSU_RX_COMMAND_IMPORT_READY:
+            dcsu_protocol.rx_command_receive(command)
+            test_assert(
+                saw_expected_report,
+                f"Provisioning TP-mode transition reset before reporting {expected_report.name}",
+            )
+            return dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS
+
+        test_assert(False, f"Unexpected DCSU command {command.name} during provisioning TP-mode transition")
 
 
 def _get_fuzz_input(test_state: TestState, stage_name: str) -> int:
@@ -462,6 +554,42 @@ def run_fuzzed_invalid_top_level_message_type_is_rejected(test_state: TestState)
         f"{stage_name} ({hex(invalid_type)})",
         _get_expected_error_codes("TFM_PLAT_ERR_PROVISIONING_MESSAGE_INVALID_TYPE"),
     )
+
+
+def test_blob_transitions_tp_mode_automatically(test_state: TestState):
+    test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+    test_assert(test_state.target_tp_mode is not None, "Target TP mode was not configured")
+    test_assert(
+        test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
+        f"Provisioning comms TP-mode transition requires CM start state, got {test_state.before_state_lcs.name}",
+    )
+    test_assert(
+        test_state.before_state_tp_mode == framework.TP_MODE.LCM_TP_MODE_VIRGIN,
+        "Provisioning comms TP-mode transition requires VIRGIN TP mode, got "
+        f"{test_state.before_state_tp_mode.name}",
+    )
+    test_assert(test_state.soc_uid is not None and any(test_state.soc_uid), "Provisioning comms TP-mode transition setup did not provide a SoC UID")
+
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    blob = provisioning_test_helpers.get_cm_provisioning_blob(test_state.target_tp_mode)
+
+    expected_report = {
+        framework.TP_MODE.LCM_TP_MODE_PCI: dcsu_protocol.provisioning_message_report.PROVISIONING_REPORT_SET_TP_MODE_PCI,
+        framework.TP_MODE.LCM_TP_MODE_TCI: dcsu_protocol.provisioning_message_report.PROVISIONING_REPORT_SET_TP_MODE_TCI,
+    }[test_state.target_tp_mode]
+
+    status = _submit_blob_with_tp_mode_transition(
+        blob,
+        expected_report,
+    )
+    test_assert(
+        status == dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        f"Provisioning TP-mode transition blob submit failed with {_format_status(status)}",
+    )
+
+    return test_passed()
 
 
 def run_dm_provisioning(test_state: TestState):
@@ -777,6 +905,17 @@ PROVISIONING_COMMS_TESTS = [
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_028",
+        name="Test blob transitions TP mode automatically",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_TP_MODE_STATES,
+        state_setup=_setup_provisioning_tp_mode_transition_test(framework.TP_MODE.LCM_TP_MODE_PCI),
+        companion_function=test_blob_transitions_tp_mode_automatically,
+        validate_final_state=validate_tp_mode_transition_only,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(minutes=2),
     ),
 ]
 
