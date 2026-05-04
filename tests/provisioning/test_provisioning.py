@@ -662,6 +662,35 @@ def test_blob_with_invalid_tp_mode_is_rejected(test_state: TestState):
     return test_passed()
 
 
+def test_blob_without_tp_mode_transition_does_not_change_tp_mode(test_state: TestState):
+    test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+    test_assert(test_state.target_tp_mode is not None, "Target TP mode was not configured")
+    test_assert(
+        test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
+        f"Provisioning comms TP mode unset requires CM start state, got {test_state.before_state_lcs.name}",
+    )
+    test_assert(
+        test_state.before_state_tp_mode == framework.TP_MODE.LCM_TP_MODE_VIRGIN,
+        "Provisioning comms TP mode unset requires VIRGIN TP mode, got "
+        f"{test_state.before_state_tp_mode.name}",
+    )
+    test_assert(test_state.soc_uid is not None and any(test_state.soc_uid), "Provisioning comms TP mode unset setup did not provide a SoC UID")
+
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    blob = provisioning_test_helpers.get_cm_provisioning_blob(test_state.target_tp_mode)
+    blob = _set_blob_raw_tp_mode(blob, 0b00)
+
+    status = dcsu_test_helpers.submit_blob(blob)
+    test_assert(
+        status != dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        "Blob with TP mode unset unexpectedly succeeded",
+    )
+
+    return test_passed()
+
+
 def run_dm_provisioning(test_state: TestState):
     _complete_preloaded_dcsu_provisioning_if_needed(test_state, "DM provisioning")
 
@@ -993,6 +1022,17 @@ PROVISIONING_COMMS_TESTS = [
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_TP_MODE_STATES,
         state_setup=_setup_provisioning_tp_mode_transition_test(framework.TP_MODE.LCM_TP_MODE_PCI),
         companion_function=test_blob_with_invalid_tp_mode_is_rejected,
+        validate_final_state=validate_tp_mode_unchanged_only,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_030",
+        name="Test blob with TP mode unset does not set TP mode",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_TP_MODE_STATES,
+        state_setup=_setup_provisioning_tp_mode_transition_test(framework.TP_MODE.LCM_TP_MODE_PCI),
+        companion_function=test_blob_without_tp_mode_transition_does_not_change_tp_mode,
         validate_final_state=validate_tp_mode_unchanged_only,
         reset_on_success=True,
         reset_on_failure=True,
