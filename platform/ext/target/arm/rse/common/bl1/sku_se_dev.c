@@ -166,23 +166,27 @@ static enum tfm_plat_err_t apply_otp_feature_control_ps_fc(uint32_t *dcsu_swdefi
 
         lcm_err = lcm_dcu_get_disable_mask(&LCM_DEV_S, (uint8_t *)&dcu_disable_mask);
         if (lcm_err != LCM_ERROR_NONE) {
-            return TFM_PLAT_ERR_DCU_FEATURE_CONTROL_ERROR;
+            FATAL_ERR(TFM_PLAT_ERR_DCU_FEATURE_CONTROL_GET_DISABLE_MASK_FAILED);
+            return TFM_PLAT_ERR_DCU_FEATURE_CONTROL_GET_DISABLE_MASK_FAILED;
         }
 
         if ((dcu_disable_mask[SKU_DCU_EN_REG] & feature_en_mask) != feature_en_mask) {
+            FATAL_ERR(TFM_PLAT_ERR_DCU_FEATURE_CONTROL_SIGNAL_DISABLED);
             return TFM_PLAT_ERR_DCU_FEATURE_CONTROL_SIGNAL_DISABLED;
         }
 
         lcm_err = lcm_dcu_get_enabled(&LCM_DEV_S, (uint8_t *)&dcu_lines);
         if (lcm_err != LCM_ERROR_NONE) {
-            return TFM_PLAT_ERR_DCU_FEATURE_CONTROL_ERROR;
+            FATAL_ERR(TFM_PLAT_ERR_DCU_FEATURE_CONTROL_GET_ENABLED_FAILED);
+            return TFM_PLAT_ERR_DCU_FEATURE_CONTROL_GET_ENABLED_FAILED;
         }
 
         dcu_lines[SKU_DCU_EN_REG] |= feature_en_mask;
 
         lcm_err = lcm_dcu_set_enabled(&LCM_DEV_S, (uint8_t *)&dcu_lines);
         if (lcm_err != LCM_ERROR_NONE) {
-            return TFM_PLAT_ERR_DCU_FEATURE_CONTROL_ERROR;
+            FATAL_ERR(TFM_PLAT_ERR_DCU_FEATURE_CONTROL_SET_ENABLED_FAILED);
+            return TFM_PLAT_ERR_DCU_FEATURE_CONTROL_SET_ENABLED_FAILED;
         }
     }
 
