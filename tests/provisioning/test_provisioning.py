@@ -735,6 +735,59 @@ def test_blob_with_tp_mode_transition_is_rejected_outside_virgin(test_state: Tes
     return test_passed()
 
 
+def test_blob_with_non_matching_tp_mode_but_correct_key_is_rejected(test_state: TestState):
+    test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+    test_assert(test_state.target_tp_mode is not None, "Target TP mode was not configured")
+    test_assert(
+        test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
+        f"Provisioning comms TP-mode mismatch requires CM start state, got {test_state.before_state_lcs.name}",
+    )
+    test_assert(
+        test_state.before_state_tp_mode == framework.TP_MODE.LCM_TP_MODE_TCI,
+        "Provisioning comms TP-mode mismatch requires TCI TP mode, got "
+        f"{test_state.before_state_tp_mode.name}",
+    )
+    test_assert(
+        test_state.target_tp_mode == framework.TP_MODE.LCM_TP_MODE_PCI,
+        "Provisioning comms TP-mode mismatch must encode PCI in the blob, got "
+        f"{test_state.target_tp_mode.name}",
+    )
+    test_assert(
+        test_state.soc_uid is not None and any(test_state.soc_uid),
+        "Provisioning comms TP-mode mismatch setup did not provide a SoC UID",
+    )
+
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    blob = provisioning_test_helpers.get_cm_provisioning_blob(test_state.before_state_tp_mode)
+    blob = _set_blob_raw_tp_mode(
+        blob,
+        framework.get_args().provisioning_message_config.enums[
+            "rse_provisioning_auth_msg_required_tp_mode_config_t"
+        ].dict["RSE_PROVISIONING_AUTH_MSG_REQUIRES_TP_MODE_PCI"].get_value(),
+    )
+
+    status = dcsu_test_helpers.submit_blob(blob)
+    test_assert(
+        status != dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        "Blob with non-matching TP mode and correct key should be rejected",
+    )
+
+    error_code_name = error_codes.get_error_code_name(status)
+    if error_code_name is not None:
+        test_assert(
+            error_code_name in {
+                "TFM_PLAT_ERR_PROVISIONING_INVALID_TP_MODE",
+                "CC3XX_ERR_ECDSA_SIGNATURE_INVALID",
+            },
+            "Blob with non-matching TP mode and correct key failed with "
+            f"{_format_status(status)} instead of an expected TP-mode/signature validation error",
+        )
+
+    return test_passed()
+
+
 def run_dm_provisioning(test_state: TestState):
     _complete_preloaded_dcsu_provisioning_if_needed(test_state, "DM provisioning")
 
@@ -1091,6 +1144,20 @@ PROVISIONING_COMMS_TESTS = [
         ),
         state_setup=_setup_provisioning_tp_mode_transition_test(framework.TP_MODE.LCM_TP_MODE_PCI),
         companion_function=test_blob_with_tp_mode_transition_is_rejected_outside_virgin,
+        validate_final_state=validate_tp_mode_unchanged_only,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_032",
+        name="Test blob with non-matching TP mode but correct key is rejected",
+        is_lcs_state_valid=lambda lcs_state: lcs_state == framework.LCSState(
+            framework.LCS.LCM_LCS_CM,
+            framework.TP_MODE.LCM_TP_MODE_TCI,
+        ),
+        state_setup=_setup_provisioning_tp_mode_transition_test(framework.TP_MODE.LCM_TP_MODE_PCI),
+        companion_function=test_blob_with_non_matching_tp_mode_but_correct_key_is_rejected,
         validate_final_state=validate_tp_mode_unchanged_only,
         reset_on_success=True,
         reset_on_failure=True,
