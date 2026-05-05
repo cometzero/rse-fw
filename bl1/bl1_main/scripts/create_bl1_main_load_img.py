@@ -8,6 +8,7 @@
 
 import sign_data
 import encrypt_data
+from cryptography.hazmat.primitives import hashes
 
 import logging
 logger = logging.getLogger("TF-M.{}".format(__name__))
@@ -47,7 +48,8 @@ def parse_args(args : argparse.Namespace,
                                           "image_security_counter",
                                           "image_flags",
                                           "soc_uid",
-                                          "bl1_main_load_image_config"], prefix)
+                                          "bl1_main_load_image_config",
+                                          "hash_output_file"], prefix)
     out["encrypt_args"] = encrypt_data.parse_args(args)
     for i in range(int(out["bl1_main_load_image_config"].TFM_BL1_MAIN_SIGNER_AMOUNT)):
         out["signer_{}_args".format(i)] = sign_data.parse_args(args,
@@ -106,6 +108,18 @@ def get_data_to_encrypt(bl1_main_load_image_config : BL1_main_load_image_config)
     config = bl1_main_load_image_config.defines
     return image.protected_values.encrypted_data.to_bytes()
 
+def write_hash_output(hash_output_file : str,
+                      config,
+                      image_bytes : bytes,
+                      ) -> None:
+    hash_alg = convert_hash_define(getattr(config, "TFM_BL1_MAIN_MEASUREMENT_HASH_ALG"),
+                                   "TFM_BL1_HASH_ALG")
+    digest = hashes.Hash(hash_alg())
+    digest.update(image_bytes)
+
+    with open(hash_output_file, "wb") as out_file:
+        out_file.write(digest.finalize())
+
 def create_bl1_main_load_image(bl1_main_load_image_config : BL1_main_load_image_config,
                                bl1_main_load_image_bin : bytes,
                                image_version: [int] = [0, 0, 0, 0],
@@ -114,6 +128,7 @@ def create_bl1_main_load_image(bl1_main_load_image_config : BL1_main_load_image_
                                soc_uid : bytes = None,
                                encrypted_data : bytes = None,
                                encrypt_args : dict = {},
+                               hash_output_file : str = None,
                                **kwargs
                                ):
     image = bl1_main_load_image_config.image
@@ -129,6 +144,7 @@ def create_bl1_main_load_image(bl1_main_load_image_config : BL1_main_load_image_
         f.write(data_to_be_protected)
 
     image.protected_values.set_value_from_bytes(data_to_be_protected)
+    image_to_be_hashed = image.protected_values.to_bytes()
 
     # Encrypting the data
     if hasattr(config, "TFM_BL1_MAIN_IMAGE_ENCRYPTION"):
@@ -142,6 +158,9 @@ def create_bl1_main_load_image(bl1_main_load_image_config : BL1_main_load_image_
                                                            **encrypt_args)
 
         image.protected_values.ctr_iv.set_value_from_bytes(iv)
+        # BL1_main decrypts the payload before hashing protected_values, so export the
+        # hash over the plaintext protected_values layout, with the IV already populated.
+        image_to_be_hashed = image.protected_values.to_bytes()
         image.protected_values.encrypted_data.set_value_from_bytes(encrypted_data)
 
     # Signing the data
@@ -186,6 +205,9 @@ def create_bl1_main_load_image(bl1_main_load_image_config : BL1_main_load_image_
 
     logger.debug(image)
 
+    if hash_output_file:
+        write_hash_output(hash_output_file, config, image_to_be_hashed)
+
     return image.to_bytes()
 
 script_description = """
@@ -202,6 +224,7 @@ if __name__ == "__main__":
     add_arguments(parser, "", True)
 
     parser.add_argument("--image_output_file", help="BL1_main load image output file", required=True)
+    parser.add_argument("--hash_output_file", help="BL1_main load image hash output file", required=False)
     parser.add_argument("--log_level", help="log level", required=False, default="ERROR", choices=logging._levelToName.values())
 
     args = parser.parse_args()

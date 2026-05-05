@@ -228,8 +228,18 @@ add_custom_target(${BL1_MAIN_SIGNING_TARGET_NAME}_signed_bin
     SOURCES ${bin_dir}/${BL1_MAIN_OUTPUT_SIGNED_BIN}
 )
 
+set(BL1_MAIN_OUTPUT_HASH_BIN ${BL1_MAIN_SIGNING_TARGET_NAME}_hash.bin)
+
+add_custom_target(${BL1_MAIN_SIGNING_TARGET_NAME}_hash_bin
+    ALL
+    SOURCES ${BL1_MAIN_OUTPUT_HASH_BIN}
+    SOURCES ${bin_dir}/${BL1_MAIN_OUTPUT_HASH_BIN}
+)
+
 add_custom_command(OUTPUT ${BL1_MAIN_OUTPUT_SIGNED_BIN}
     OUTPUT ${bin_dir}/${BL1_MAIN_OUTPUT_SIGNED_BIN}
+    ${BL1_MAIN_OUTPUT_HASH_BIN}
+    ${bin_dir}/${BL1_MAIN_OUTPUT_HASH_BIN}
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_bl1_main_load_img.py
     DEPENDS bl1_main_load_image_config
     DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/config/bl1_main_load_image_config.pickle
@@ -241,6 +251,7 @@ add_custom_command(OUTPUT ${BL1_MAIN_OUTPUT_SIGNED_BIN}
                     --bl1_main_load_image_config ${CMAKE_CURRENT_BINARY_DIR}/config/bl1_main_load_image_config.pickle
                     --bl1_main_load_image_bin ${bin_dir}/${BL1_MAIN_INPUT_BIN}
                     --image_output_file ${BL1_MAIN_OUTPUT_SIGNED_BIN}
+                    --hash_output_file=${BL1_MAIN_OUTPUT_HASH_BIN}
                     --signer_0:sign_alg ${TFM_BL1_MAIN_CM_SIGNING_ALG}
                     --signer_0:sign_key ${TFM_BL1_MAIN_CM_SIGNING_KEY_PATH}
                     --signer_0:sign_hash_alg ${TFM_BL1_MAIN_MEASUREMENT_HASH_ALG}
@@ -254,6 +265,7 @@ add_custom_command(OUTPUT ${BL1_MAIN_OUTPUT_SIGNED_BIN}
                     $<$<BOOL:${TFM_BL1_MAIN_IMAGE_ENCRYPTION}>:--encrypt_alg=AES_CTR>
                     $<$<BOOL:${TFM_BL1_MAIN_IMAGE_ENCRYPTION}>:--kdf_alg=sp800-108_cmac>
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/${BL1_MAIN_OUTPUT_SIGNED_BIN} ${bin_dir}
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/${BL1_MAIN_OUTPUT_HASH_BIN} ${bin_dir}
 )
 
 if (BL2)
