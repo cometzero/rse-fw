@@ -442,7 +442,8 @@ enum tfm_plat_err_t host_flash_atu_setup_image_input_slots(uuid_t image_uuid, ui
               ((uint8_t*)&image_uuid)[2],
               ((uint8_t*)&image_uuid)[3]);
 
-        return TFM_PLAT_ERR_HOST_FLASH_SETUP_IMAGE_SLOT_NO_FIP_MAPPED;
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_SETUP_IMAGE_INPUT_SLOTS_NO_FIP_MAPPED);
+        return TFM_PLAT_ERR_HOST_FLASH_SETUP_IMAGE_INPUT_SLOTS_NO_FIP_MAPPED;
     }
 
     return TFM_PLAT_ERR_SUCCESS;
@@ -704,7 +705,8 @@ enum tfm_plat_err_t host_flash_atu_setup_image_input_slots_by_type_uuid(uuid_t t
     }
 
     if (!image_mapped[0] && !image_mapped[1]) {
-        return TFM_PLAT_ERR_HOST_FLASH_SETUP_IMAGE_SLOT_NO_FIP_MAPPED;
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_SETUP_IMAGE_INPUT_SLOTS_BY_TYPE_UUID_NO_FIP_MAPPED);
+        return TFM_PLAT_ERR_HOST_FLASH_SETUP_IMAGE_INPUT_SLOTS_BY_TYPE_UUID_NO_FIP_MAPPED;
     }
 
     return TFM_PLAT_ERR_SUCCESS;
