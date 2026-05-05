@@ -31,8 +31,8 @@ foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
             device/rse_expansion_device_definition.c
             ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi/cfi_drv.c
             ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c
-            $<$<BOOL:${RSE_USE_LOCAL_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c>
-            $<$<BOOL:${RSE_USE_LOCAL_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_pl011.c>
+            $<$<AND:$<BOOL:${RSE_ROM_BL1_LOGGING}>,$<BOOL:${RSE_USE_LOCAL_UART}>>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c>
+            $<$<AND:$<BOOL:${RSE_ROM_BL1_LOGGING}>,$<BOOL:${RSE_USE_LOCAL_UART}>>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_pl011.c>
     )
 endforeach()
 
@@ -63,8 +63,8 @@ endforeach()
 target_sources(bl1_loader
     PRIVATE
         device/rse_expansion_device_definition.c
-        $<$<BOOL:${RSE_USE_LOCAL_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c>
-        $<$<BOOL:${RSE_USE_LOCAL_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_pl011.c>
+        $<$<AND:$<BOOL:${RSE_ROM_BL1_LOGGING}>,$<BOOL:${RSE_USE_LOCAL_UART}>>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c>
+        $<$<AND:$<BOOL:${RSE_ROM_BL1_LOGGING}>,$<BOOL:${RSE_USE_LOCAL_UART}>>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_pl011.c>
 )
 
 target_include_directories(bl1_loader
