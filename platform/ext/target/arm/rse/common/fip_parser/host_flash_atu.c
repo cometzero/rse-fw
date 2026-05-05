@@ -359,7 +359,8 @@ enum tfm_plat_err_t host_flash_atu_get_fip_offsets(bool fip_found[2], uint64_t f
     }
 
     if (!fip_found[bootable_fip_index]) {
-        return TFM_PLAT_ERR_HOST_FLASH_SETUP_IMAGE_SLOT_NO_FIP_FOUND;
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_GET_FIP_OFFSETS_BOOTABLE_FIP_NOT_FOUND);
+        return TFM_PLAT_ERR_HOST_FLASH_GET_FIP_OFFSETS_BOOTABLE_FIP_NOT_FOUND;
     }
     /* MCUBoot requires that we map both regions. If we can only have the offset
      * of one, then map it to both slots.
@@ -767,7 +768,8 @@ enum tfm_plat_err_t host_flash_atu_get_image_offsets_by_image_type_uuid(uuid_t i
     }
 
     if (!fip_found[0] && !fip_found[1]) {
-        return TFM_PLAT_ERR_HOST_FLASH_SETUP_IMAGE_SLOT_NO_FIP_FOUND;
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_GET_IMAGE_OFFSETS_BY_IMAGE_TYPE_UUID_NO_FIP_FOUND);
+        return TFM_PLAT_ERR_HOST_FLASH_GET_IMAGE_OFFSETS_BY_IMAGE_TYPE_UUID_NO_FIP_FOUND;
     }
 
     /* Process both FIP slots */
