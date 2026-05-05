@@ -656,6 +656,7 @@ static enum tfm_plat_err_t host_flash_atu_get_image_offsets_by_type_uuid(uuid_t 
     }
 
     if (!image_found) {
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_SETUP_IMAGE_SLOT_GPT_PARTITION_NOT_FOUND);
         return TFM_PLAT_ERR_HOST_FLASH_SETUP_IMAGE_SLOT_GPT_PARTITION_NOT_FOUND;
     }
 
