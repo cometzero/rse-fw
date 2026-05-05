@@ -93,7 +93,8 @@ enum tfm_plat_err_t gpt_get_list_entry_by_name(uint32_t list_base, uint32_t list
      * here.
      */
     if (list_entry_size > sizeof(gpt_entry_t)) {
-        return TFM_PLAT_ERR_GPT_ENTRY_INVALID_SIZE;
+        FATAL_ERR(TFM_PLAT_ERR_GPT_ENTRY_BY_NAME_ENTRY_SIZE_EXCEEDS_STRUCT);
+        return TFM_PLAT_ERR_GPT_ENTRY_BY_NAME_ENTRY_SIZE_EXCEEDS_STRUCT;
     }
 
     /* Check for overflow */
@@ -147,7 +148,8 @@ enum tfm_plat_err_t gpt_get_list_entry_by_image_uuid(uint32_t list_base,
      * here.
      */
     if (list_entry_size != sizeof(gpt_entry_t)) {
-        return TFM_PLAT_ERR_GPT_ENTRY_INVALID_SIZE;
+        FATAL_ERR(TFM_PLAT_ERR_GPT_ENTRY_BY_IMAGE_UUID_ENTRY_SIZE_MISMATCH);
+        return TFM_PLAT_ERR_GPT_ENTRY_BY_IMAGE_UUID_ENTRY_SIZE_MISMATCH;
     }
 
     /* Check for overflow */
@@ -199,7 +201,8 @@ enum tfm_plat_err_t gpt_get_list_entry_by_type_uuid(uint32_t list_base,
      * here.
      */
     if (list_entry_size != sizeof(gpt_entry_t)) {
-        return TFM_PLAT_ERR_GPT_ENTRY_INVALID_SIZE;
+        FATAL_ERR(TFM_PLAT_ERR_GPT_ENTRY_BY_TYPE_UUID_ENTRY_SIZE_MISMATCH);
+        return TFM_PLAT_ERR_GPT_ENTRY_BY_TYPE_UUID_ENTRY_SIZE_MISMATCH;
     }
 
     /* Check for overflow */
@@ -279,11 +282,13 @@ enum tfm_plat_err_t gpt_populate_table(uint32_t table_base,
     }
 
     if (header.list_entry_size != sizeof(gpt_entry_t)) {
-        return TFM_PLAT_ERR_GPT_ENTRY_INVALID_SIZE;
+        FATAL_ERR(TFM_PLAT_ERR_GPT_POPULATE_TABLE_HEADER_ENTRY_SIZE_MISMATCH);
+        return TFM_PLAT_ERR_GPT_POPULATE_TABLE_HEADER_ENTRY_SIZE_MISMATCH;
     }
 
     if (header.list_entry_size == 0) {
-        return TFM_PLAT_ERR_GPT_ENTRY_INVALID_SIZE;
+        FATAL_ERR(TFM_PLAT_ERR_GPT_POPULATE_TABLE_HEADER_ENTRY_SIZE_ZERO);
+        return TFM_PLAT_ERR_GPT_POPULATE_TABLE_HEADER_ENTRY_SIZE_ZERO;
     }
 
     if (header.list_num > (UINT32_MAX / sizeof(gpt_entry_t))) {
@@ -332,7 +337,8 @@ enum tfm_plat_err_t gpt_populate_table(uint32_t table_base,
     raw_size = (size_t)list_bytes;
 
     if (raw_size % data_width) {
-        return TFM_PLAT_ERR_GPT_ENTRY_INVALID_SIZE;
+        FATAL_ERR(TFM_PLAT_ERR_GPT_POPULATE_TABLE_RAW_SIZE_ALIGNMENT_INVALID);
+        return TFM_PLAT_ERR_GPT_POPULATE_TABLE_RAW_SIZE_ALIGNMENT_INVALID;
     }
 
     rc = FLASH_DEV_NAME.ReadData(list_base - FLASH_BASE_ADDRESS,
