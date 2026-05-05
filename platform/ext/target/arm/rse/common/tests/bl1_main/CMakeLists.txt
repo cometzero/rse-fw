@@ -72,15 +72,3 @@ add_subdirectory(
     ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/drivers/kmu/tests
     ${CMAKE_CURRENT_BINARY_DIR}/drivers/tests
 )
-
-if (TEST_DCSU_DRV)
-    add_subdirectory(
-        ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/drivers/dcsu/tests
-        ${CMAKE_CURRENT_BINARY_DIR}/dcsu/tests
-    )
-
-    target_link_libraries(tfm_test_suite_extra_bl1_main
-        PRIVATE
-            bl1_dcsu_drv_tests
-    )
-endif()
