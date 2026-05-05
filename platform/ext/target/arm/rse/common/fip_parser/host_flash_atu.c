@@ -350,7 +350,8 @@ enum tfm_plat_err_t host_flash_atu_get_fip_offsets(bool fip_found[2], uint64_t f
     }
 
     if (!metadata_found[0] && !metadata_found[1]) {
-        return TFM_PLAT_ERR_HOST_FLASH_SETUP_IMAGE_SLOT_NO_METADATA_FOUND;
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_GET_FIP_OFFSETS_NO_METADATA_FOUND);
+        return TFM_PLAT_ERR_HOST_FLASH_GET_FIP_OFFSETS_NO_METADATA_FOUND;
     }
 
     plat_err = get_active_index(&bootable_fip_index, NULL);
@@ -766,7 +767,8 @@ enum tfm_plat_err_t host_flash_atu_get_image_offsets_by_image_type_uuid(uuid_t i
     }
 
     if (!metadata_found[0] && !metadata_found[1]) {
-        return TFM_PLAT_ERR_HOST_FLASH_SETUP_IMAGE_SLOT_NO_METADATA_FOUND;
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_GET_IMAGE_OFFSETS_BY_IMAGE_TYPE_UUID_NO_METADATA_FOUND);
+        return TFM_PLAT_ERR_HOST_FLASH_GET_IMAGE_OFFSETS_BY_IMAGE_TYPE_UUID_NO_METADATA_FOUND;
     }
 
     if (!fip_found[0] && !fip_found[1]) {
