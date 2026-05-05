@@ -22,6 +22,11 @@ project(
     LANGUAGES C
 )
 
+set(UNITTEST_HOST_STDIO_BACKEND
+    ${TFM_ROOT_DIR}/platform/ext/target/arm/rse/common/unittests/src/host_uart_stdout.c)
+set(UNITTEST_UART_STDOUT_INCLUDE_DIR
+    ${TFM_ROOT_DIR}/platform/ext/common)
+
 enable_testing()
 include(CTest)
 
@@ -39,6 +44,15 @@ set_target_properties(cmsis PROPERTIES COMPILE_OPTIONS "-m32" LINK_FLAGS "-m32")
 
 function(generate_test UNIT_NAME UNIT_PATH)
         include(${UNIT_PATH}/utcfg.cmake)
+
+        if(NOT DEFINED UNIT_TEST_USE_HOST_STDIO_BACKEND)
+            set(UNIT_TEST_USE_HOST_STDIO_BACKEND ON)
+        endif()
+
+        if(UNIT_TEST_USE_HOST_STDIO_BACKEND)
+            list(APPEND UNIT_TEST_DEPS ${UNITTEST_HOST_STDIO_BACKEND})
+            list(APPEND UNIT_TEST_INCLUDE_DIRS ${UNITTEST_UART_STDOUT_INCLUDE_DIR})
+        endif()
 
         # Generate runner for the test
         add_custom_command(
