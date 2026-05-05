@@ -92,6 +92,10 @@ KNOWN_NON_ERROR_VALUES = {
     0xFFFFFFFF,
 }
 
+KNOWN_NON_ERROR_IDENTIFIERS = {
+    "TFM_PLAT_ERR_GPT_STRNCMP_COMPARISON_FAILED",
+}
+
 IGNORED_MISSING_IDENTIFIER_SUFFIXES = (
     "_NONE",
     "_SUCCESS",
@@ -1596,6 +1600,7 @@ def main() -> int:
             occurrence.kind == "return"
             and direct_identifier
             and direct_identifier in error_codes
+            and direct_identifier not in KNOWN_NON_ERROR_IDENTIFIERS
             and error_codes[direct_identifier] not in KNOWN_NON_ERROR_VALUES
             and not has_matching_log_before_return(
                 occurrence,

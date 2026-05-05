@@ -29,12 +29,13 @@ static enum tfm_plat_err_t gpt_strncmp(const gpt_entry_t *entry,
      * strlen(), i.e. without the NULL terminator
      */
     if (str_len > gpt_maxlen) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_STRNCMP_INVALID_INPUT);
         return TFM_PLAT_ERR_GPT_STRNCMP_INVALID_INPUT;
     }
 
     /* Checks that also both are NULL terminated strings */
     for (idx = 0; idx <= str_len; idx++) {
-      if ((uint16_t)str[idx] != entry->name[idx]) {
+        if ((uint16_t)str[idx] != entry->name[idx]) {
             return TFM_PLAT_ERR_GPT_STRNCMP_COMPARISON_FAILED;
         }
     }
@@ -56,16 +57,19 @@ enum tfm_plat_err_t gpt_get_header(uint32_t table_base, size_t atu_slot_size,
     int rc;
 
     if (atu_slot_size < sizeof(gpt_header_t)) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_HEADER_INVALID_SIZE);
         return TFM_PLAT_ERR_GPT_HEADER_INVALID_SIZE;
     }
 
     rc = FLASH_DEV_NAME.ReadData(table_base - FLASH_BASE_ADDRESS, header,
                                  sizeof(gpt_header_t) / data_width);
     if (rc != sizeof(gpt_header_t) / data_width) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_HEADER_INVALID_READ);
         return TFM_PLAT_ERR_GPT_HEADER_INVALID_READ;
     }
 
     if (memcmp(header->signature, "EFI PART", sizeof(header->signature))) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_HEADER_INVALID_SIGNATURE);
         return TFM_PLAT_ERR_GPT_HEADER_INVALID_SIGNATURE;
     }
 

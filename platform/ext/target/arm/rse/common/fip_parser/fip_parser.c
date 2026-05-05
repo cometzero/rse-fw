@@ -13,6 +13,7 @@
 #include "tfm_plat_defs.h"
 #include "flash_layout.h"
 #include "Driver_Flash.h"
+#include "fatal_error.h"
 
 enum tfm_plat_err_t fip_get_entry_by_uuid(const ARM_DRIVER_FLASH *flash_dev,
                                           uint32_t fip_offset, uint32_t atu_slot_size,
@@ -90,5 +91,6 @@ enum tfm_plat_err_t fip_get_entry_by_uuid(const ARM_DRIVER_FLASH *flash_dev,
     } while (memcmp(&null_uuid, &toc_entry.uuid, sizeof(uuid_t)));
 
     /* UUID not found, return error. */
+    NONFATAL_ERR(TFM_PLAT_ERR_GPT_TOC_ENTRY_NOT_FOUND);
     return TFM_PLAT_ERR_GPT_TOC_ENTRY_NOT_FOUND;
 }
