@@ -108,7 +108,8 @@ enum tfm_plat_err_t gpt_get_list_entry_by_name(uint32_t list_base, uint32_t list
         rc = FLASH_DEV_NAME.ReadData(idx - FLASH_BASE_ADDRESS, entry,
                                      sizeof(gpt_entry_t));
         if (rc != sizeof(gpt_entry_t) / data_width) {
-            return TFM_PLAT_ERR_GPT_ENTRY_INVALID_READ;
+            FATAL_ERR(TFM_PLAT_ERR_GPT_ENTRY_BY_NAME_INVALID_READ);
+            return TFM_PLAT_ERR_GPT_ENTRY_BY_NAME_INVALID_READ;
         }
 
         /* name_size is the size in bytes of the array associated to the string,
@@ -161,7 +162,8 @@ enum tfm_plat_err_t gpt_get_list_entry_by_image_uuid(uint32_t list_base,
         rc = FLASH_DEV_NAME.ReadData(idx - FLASH_BASE_ADDRESS, entry,
                                      sizeof(gpt_entry_t));
         if (rc != sizeof(gpt_entry_t) / data_width) {
-            return TFM_PLAT_ERR_GPT_ENTRY_INVALID_READ;
+            FATAL_ERR(TFM_PLAT_ERR_GPT_ENTRY_BY_IMAGE_UUID_INVALID_READ);
+            return TFM_PLAT_ERR_GPT_ENTRY_BY_IMAGE_UUID_INVALID_READ;
         }
 
         if (memcmp(&(entry->unique_uuid), &image_uuid, sizeof(image_uuid)) == 0) {
@@ -213,7 +215,8 @@ enum tfm_plat_err_t gpt_get_list_entry_by_type_uuid(uint32_t list_base,
         rc = FLASH_DEV_NAME.ReadData(idx - FLASH_BASE_ADDRESS, &entries[entry_cnt],
                                      sizeof(gpt_entry_t));
         if (rc != sizeof(gpt_entry_t) / data_width) {
-            return TFM_PLAT_ERR_GPT_ENTRY_INVALID_READ;
+            FATAL_ERR(TFM_PLAT_ERR_GPT_ENTRY_BY_TYPE_UUID_INVALID_READ);
+            return TFM_PLAT_ERR_GPT_ENTRY_BY_TYPE_UUID_INVALID_READ;
         }
 
         if (memcmp(&entries[entry_cnt].type_uuid, &type_uuid, sizeof(type_uuid)) == 0) {
@@ -321,7 +324,8 @@ enum tfm_plat_err_t gpt_populate_table(uint32_t table_base,
 
     caps = FLASH_DEV_NAME.GetCapabilities();
     if (caps.data_width >= ARRAY_SIZE(data_width_byte)) {
-        return TFM_PLAT_ERR_GPT_ENTRY_INVALID_READ;
+        FATAL_ERR(TFM_PLAT_ERR_GPT_POPULATE_TABLE_INVALID_DATA_WIDTH);
+        return TFM_PLAT_ERR_GPT_POPULATE_TABLE_INVALID_DATA_WIDTH;
     }
     data_width = data_width_byte[caps.data_width];
 
@@ -335,7 +339,8 @@ enum tfm_plat_err_t gpt_populate_table(uint32_t table_base,
                                  entries,
                                  raw_size / data_width);
     if (rc != (int)(raw_size / data_width)) {
-        return TFM_PLAT_ERR_GPT_ENTRY_INVALID_READ;
+        FATAL_ERR(TFM_PLAT_ERR_GPT_POPULATE_TABLE_INVALID_READ);
+        return TFM_PLAT_ERR_GPT_POPULATE_TABLE_INVALID_READ;
     }
 
     *table = tbl;
