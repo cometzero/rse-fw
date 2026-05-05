@@ -52,8 +52,14 @@ enum tfm_plat_err_t setup_aligned_atu_slot(uint64_t physical_address, uint32_t s
     uint64_t aligned_physical_address;
     enum atu_error_t atu_err;
 
-    if (alignment_offset == NULL || atu_slot_size == NULL) {
-        return TFM_PLAT_ERR_HOST_FLASH_SETUP_ATU_SLOT_INVALID_INPUT;
+    if (alignment_offset == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_SETUP_ATU_SLOT_ALIGNMENT_OFFSET_NULL);
+        return TFM_PLAT_ERR_HOST_FLASH_SETUP_ATU_SLOT_ALIGNMENT_OFFSET_NULL;
+    }
+
+    if (atu_slot_size == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_SETUP_ATU_SLOT_SIZE_NULL);
+        return TFM_PLAT_ERR_HOST_FLASH_SETUP_ATU_SLOT_SIZE_NULL;
     }
 
     aligned_physical_address = ALIGN_DOWN(physical_address, boundary);
@@ -66,13 +72,34 @@ enum tfm_plat_err_t setup_aligned_atu_slot(uint64_t physical_address, uint32_t s
      * within the host flash, the parameters must not overflow, and we cannot
      * map further than the bounds of the logical address slot.
      */
-    if (aligned_physical_address < IMAGE_INPUT_BASE_PHYSICAL
-        || aligned_physical_address + *atu_slot_size > IMAGE_INPUT_BASE_PHYSICAL + HOST_FLASH0_SIZE
-        || aligned_physical_address + *atu_slot_size < aligned_physical_address
-        || aligned_physical_address + *atu_slot_size < *atu_slot_size
-        || *atu_slot_size > HOST_IMAGE_MAX_SIZE
-        || *alignment_offset > boundary) {
-        return TFM_PLAT_ERR_HOST_FLASH_SETUP_ATU_SLOT_INVALID_INPUT;
+    if (aligned_physical_address < IMAGE_INPUT_BASE_PHYSICAL) {
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_SETUP_ATU_SLOT_PHYSICAL_BELOW_INPUT_BASE);
+        return TFM_PLAT_ERR_HOST_FLASH_SETUP_ATU_SLOT_PHYSICAL_BELOW_INPUT_BASE;
+    }
+
+    if (aligned_physical_address + *atu_slot_size > IMAGE_INPUT_BASE_PHYSICAL + HOST_FLASH0_SIZE) {
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_SETUP_ATU_SLOT_END_EXCEEDS_HOST_FLASH);
+        return TFM_PLAT_ERR_HOST_FLASH_SETUP_ATU_SLOT_END_EXCEEDS_HOST_FLASH;
+    }
+
+    if (aligned_physical_address + *atu_slot_size < aligned_physical_address) {
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_SETUP_ATU_SLOT_END_OVERFLOW_ALIGNED_PHYSICAL);
+        return TFM_PLAT_ERR_HOST_FLASH_SETUP_ATU_SLOT_END_OVERFLOW_ALIGNED_PHYSICAL;
+    }
+
+    if (aligned_physical_address + *atu_slot_size < *atu_slot_size) {
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_SETUP_ATU_SLOT_END_OVERFLOW_SLOT_SIZE);
+        return TFM_PLAT_ERR_HOST_FLASH_SETUP_ATU_SLOT_END_OVERFLOW_SLOT_SIZE;
+    }
+
+    if (*atu_slot_size > HOST_IMAGE_MAX_SIZE) {
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_SETUP_ATU_SLOT_SIZE_EXCEEDS_HOST_IMAGE_MAX);
+        return TFM_PLAT_ERR_HOST_FLASH_SETUP_ATU_SLOT_SIZE_EXCEEDS_HOST_IMAGE_MAX;
+    }
+
+    if (*alignment_offset > boundary) {
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_SETUP_ATU_SLOT_ALIGNMENT_OFFSET_EXCEEDS_BOUNDARY);
+        return TFM_PLAT_ERR_HOST_FLASH_SETUP_ATU_SLOT_ALIGNMENT_OFFSET_EXCEEDS_BOUNDARY;
     }
 
     /* If the region is used (e.g BL2 mapped the previous image earlier), clear it first */
