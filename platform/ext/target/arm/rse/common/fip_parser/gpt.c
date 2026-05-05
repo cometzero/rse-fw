@@ -122,7 +122,8 @@ enum tfm_plat_err_t gpt_get_list_entry_by_name(uint32_t list_base, uint32_t list
         }
     }
 
-    return TFM_PLAT_ERR_GPT_ENTRY_NOT_FOUND;
+    NONFATAL_ERR(TFM_PLAT_ERR_GPT_ENTRY_BY_NAME_NOT_FOUND);
+    return TFM_PLAT_ERR_GPT_ENTRY_BY_NAME_NOT_FOUND;
 }
 
 enum tfm_plat_err_t gpt_get_list_entry_by_image_uuid(uint32_t list_base,
@@ -173,7 +174,8 @@ enum tfm_plat_err_t gpt_get_list_entry_by_image_uuid(uint32_t list_base,
         }
     }
 
-    return TFM_PLAT_ERR_GPT_ENTRY_NOT_FOUND;
+    FATAL_ERR(TFM_PLAT_ERR_GPT_ENTRY_BY_IMAGE_UUID_NOT_FOUND);
+    return TFM_PLAT_ERR_GPT_ENTRY_BY_IMAGE_UUID_NOT_FOUND;
 }
 
 enum tfm_plat_err_t gpt_get_list_entry_by_type_uuid(uint32_t list_base,
@@ -183,7 +185,7 @@ enum tfm_plat_err_t gpt_get_list_entry_by_type_uuid(uint32_t list_base,
                                                     size_t atu_slot_size,
                                                     gpt_entry_t entries[2])
 {
-    enum tfm_plat_err_t err = TFM_PLAT_ERR_GPT_ENTRY_NOT_FOUND;
+    enum tfm_plat_err_t err = TFM_PLAT_ERR_GPT_ENTRY_BY_TYPE_UUID_NOT_FOUND;
     ARM_FLASH_CAPABILITIES DriverCapabilities = FLASH_DEV_NAME.GetCapabilities();
     /* Valid entries for data item width */
     const size_t data_width_byte[] = {
@@ -228,7 +230,12 @@ enum tfm_plat_err_t gpt_get_list_entry_by_type_uuid(uint32_t list_base,
         }
     }
 
-    return err;
+    if (err == TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    FATAL_ERR(TFM_PLAT_ERR_GPT_ENTRY_BY_TYPE_UUID_NOT_FOUND);
+    return TFM_PLAT_ERR_GPT_ENTRY_BY_TYPE_UUID_NOT_FOUND;
 }
 
 enum tfm_plat_err_t gpt_populate_table(uint32_t table_base,
@@ -396,7 +403,8 @@ enum tfm_plat_err_t gpt_table_get_entry_by_name(const gpt_table_t *table,
         }
     }
 
-    return TFM_PLAT_ERR_GPT_ENTRY_NOT_FOUND;
+    FATAL_ERR(TFM_PLAT_ERR_GPT_TABLE_ENTRY_BY_NAME_NOT_FOUND);
+    return TFM_PLAT_ERR_GPT_TABLE_ENTRY_BY_NAME_NOT_FOUND;
 }
 
 enum tfm_plat_err_t gpt_table_get_entry_by_uuid(const gpt_table_t *table,
@@ -427,5 +435,6 @@ enum tfm_plat_err_t gpt_table_get_entry_by_uuid(const gpt_table_t *table,
         }
     }
 
-    return TFM_PLAT_ERR_GPT_ENTRY_NOT_FOUND;
+    FATAL_ERR(TFM_PLAT_ERR_GPT_TABLE_ENTRY_BY_UUID_NOT_FOUND);
+    return TFM_PLAT_ERR_GPT_TABLE_ENTRY_BY_UUID_NOT_FOUND;
 }
