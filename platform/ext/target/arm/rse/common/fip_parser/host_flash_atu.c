@@ -12,6 +12,7 @@
 #include "atu_config.h"
 #include "atu_rse_lib.h"
 #include "fip_parser.h"
+#include "fatal_error.h"
 #include "host_base_address.h"
 #include "platform_base_address.h"
 #include "rse_postcodes.h"
@@ -427,7 +428,8 @@ enum tfm_plat_err_t host_flash_atu_setup_image_output_slots(uint64_t image_load_
     enum atu_error_t atu_err;
 
     if (image_max_size < HOST_IMAGE_HEADER_SIZE) {
-        return TFM_PLAT_ERR_HOST_FLASH_ATU_INVALID_INPUT;
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_ATU_SETUP_IMAGE_OUTPUT_SLOTS_INVALID_SIZE);
+        return TFM_PLAT_ERR_HOST_FLASH_ATU_SETUP_IMAGE_OUTPUT_SLOTS_INVALID_SIZE;
     }
 
     /* Initialize ATU header region */
@@ -464,8 +466,14 @@ enum tfm_plat_err_t host_flash_atu_get_gpt_partition_offset_by_image_uuid(uuid_t
     enum atu_error_t atu_err;
     gpt_entry_t entry;
 
-    if (image_offset == NULL || image_size == NULL) {
-        return TFM_PLAT_ERR_HOST_FLASH_ATU_INVALID_INPUT;
+    if (image_offset == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_ATU_GET_GPT_PARTITION_BY_IMAGE_UUID_OFFSET_NULL);
+        return TFM_PLAT_ERR_HOST_FLASH_ATU_GET_GPT_PARTITION_BY_IMAGE_UUID_OFFSET_NULL;
+    }
+
+    if (image_size == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_ATU_GET_GPT_PARTITION_BY_IMAGE_UUID_SIZE_NULL);
+        return TFM_PLAT_ERR_HOST_FLASH_ATU_GET_GPT_PARTITION_BY_IMAGE_UUID_SIZE_NULL;
     }
 
     physical_address = IMAGE_INPUT_BASE_PHYSICAL +
@@ -517,8 +525,19 @@ enum tfm_plat_err_t host_flash_atu_get_gpt_partition_offset_by_type_uuid(uuid_t 
     uint8_t idx;
     enum atu_error_t atu_err;
 
-    if (image_found == NULL || image_offset == NULL || image_size == NULL) {
-        return TFM_PLAT_ERR_HOST_FLASH_ATU_INVALID_INPUT;
+    if (image_found == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_ATU_GET_GPT_PARTITION_BY_TYPE_UUID_IMAGE_FOUND_NULL);
+        return TFM_PLAT_ERR_HOST_FLASH_ATU_GET_GPT_PARTITION_BY_TYPE_UUID_IMAGE_FOUND_NULL;
+    }
+
+    if (image_offset == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_ATU_GET_GPT_PARTITION_BY_TYPE_UUID_OFFSET_NULL);
+        return TFM_PLAT_ERR_HOST_FLASH_ATU_GET_GPT_PARTITION_BY_TYPE_UUID_OFFSET_NULL;
+    }
+
+    if (image_size == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_ATU_GET_GPT_PARTITION_BY_TYPE_UUID_SIZE_NULL);
+        return TFM_PLAT_ERR_HOST_FLASH_ATU_GET_GPT_PARTITION_BY_TYPE_UUID_SIZE_NULL;
     }
 
     physical_address = IMAGE_INPUT_BASE_PHYSICAL +
@@ -573,8 +592,14 @@ static enum tfm_plat_err_t host_flash_atu_get_image_offsets_by_type_uuid(uuid_t 
     uuid_t image_uuid;
     bool image_found = false;
 
-    if (image_offset == NULL || image_size == NULL){
-        return TFM_PLAT_ERR_HOST_FLASH_ATU_INVALID_INPUT;
+    if (image_offset == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_ATU_GET_IMAGE_OFFSETS_BY_TYPE_UUID_OFFSET_NULL);
+        return TFM_PLAT_ERR_HOST_FLASH_ATU_GET_IMAGE_OFFSETS_BY_TYPE_UUID_OFFSET_NULL;
+    }
+
+    if (image_size == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_ATU_GET_IMAGE_OFFSETS_BY_TYPE_UUID_SIZE_NULL);
+        return TFM_PLAT_ERR_HOST_FLASH_ATU_GET_IMAGE_OFFSETS_BY_TYPE_UUID_SIZE_NULL;
     }
 
     plat_err = host_flash_atu_get_gpt_header(&header);
@@ -627,7 +652,8 @@ enum tfm_plat_err_t host_flash_atu_setup_image_input_slots_by_type_uuid(uuid_t t
     bool image_mapped[2] = {false};
 
     if (offsets == NULL) {
-        return TFM_PLAT_ERR_HOST_FLASH_ATU_INVALID_INPUT;
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_ATU_SETUP_IMAGE_INPUT_SLOTS_BY_TYPE_UUID_OFFSETS_NULL);
+        return TFM_PLAT_ERR_HOST_FLASH_ATU_SETUP_IMAGE_INPUT_SLOTS_BY_TYPE_UUID_OFFSETS_NULL;
     }
 
     plat_err = host_flash_atu_get_image_offsets_by_type_uuid(type_uuid, &gpt_offset, &image_size);
@@ -692,7 +718,8 @@ enum tfm_plat_err_t host_flash_atu_get_image_offsets_by_image_type_uuid(uuid_t i
     uint64_t private_metadata_offsets[1];
 
     if (img_offset == NULL) {
-        return TFM_PLAT_ERR_HOST_FLASH_ATU_INVALID_INPUT;
+        FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_ATU_GET_IMAGE_OFFSETS_BY_IMAGE_TYPE_UUID_OFFSETS_NULL);
+        return TFM_PLAT_ERR_HOST_FLASH_ATU_GET_IMAGE_OFFSETS_BY_IMAGE_TYPE_UUID_OFFSETS_NULL;
     }
 
     plat_err = host_flash_atu_get_fip_and_metadata_offsets(fip_found, fip_offsets,
