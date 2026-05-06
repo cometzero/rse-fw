@@ -97,6 +97,7 @@ static enum tfm_plat_err_t check_otp_soc_id_fields(void)
     }
 
     if (!ieee_ecid_is_generated()) {
+        FATAL_ERR(TFM_PLAT_ERR_IEEE_ECID_NOT_GENERATED);
         return TFM_PLAT_ERR_IEEE_ECID_NOT_GENERATED;
     }
 
