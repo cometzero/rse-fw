@@ -263,10 +263,10 @@ int boot_save_shared_data(const struct image_header *hdr,
         return 1;
     }
 
-    metadata.sw_type_size = sizeof(boot_measurement_sw_type[slot_id]) - 1;
-
     memcpy(metadata.sw_type, boot_measurement_sw_type[slot_id],
            sizeof(boot_measurement_sw_type[slot_id]));
+
+    metadata.sw_type_size = strlen(boot_measurement_sw_type[slot_id]);
 
     rc = collect_image_measurement_and_metadata(hdr, fap,
                                                 &metadata,
