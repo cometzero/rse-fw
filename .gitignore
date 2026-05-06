@@ -37,3 +37,6 @@ compile_commands.json
 
 # AGENTS.md override for user customization
 AGENTS.override.md
+
+# Codex marker
+.codex
