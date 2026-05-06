@@ -10,6 +10,9 @@
 #include "kmu_drv.h"
 #include "rse_kmu_keys.h"
 #include "rse_postcodes.h"
+#ifdef RSE_ROTPK_AUTHENTICATION
+#include "rse_rotpk_auth.h"
+#endif /* RSE_ROTPK_AUTHENTICATION */
 #include "rse_security_state.h"
 
 static inline bool use_zero_key_image(const bl1_main_image_t *image)
@@ -74,6 +77,32 @@ int bl1_setup_initial_keys(void)
 {
     const bool insecure_state = !rse_is_in_secure_state();
     enum kmu_error_t kmu_err;
+#ifdef RSE_ROTPK_AUTHENTICATION
+    enum tfm_plat_err_t plat_err;
+    bool use_test_rotpks;
+
+    plat_err = rse_should_use_test_rotpks(&use_test_rotpks);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
+
+    if (!use_test_rotpks) {
+        plat_err = rse_setup_cm_rotpk_authentication_key();
+        if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+            return plat_err;
+        }
+
+        plat_err = rse_setup_dm_rotpk_authentication_key();
+        if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+            return plat_err;
+        }
+
+        plat_err = rse_rotpk_auth_verify_current_otp_areas();
+        if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+            return plat_err;
+        }
+    }
+#endif /* RSE_ROTPK_AUTHENTICATION */
 
     if (insecure_state) {
         kmu_err = kmu_invalidate_hardware_keys(&KMU_DEV_S);
