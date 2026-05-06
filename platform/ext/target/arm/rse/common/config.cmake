@@ -388,7 +388,6 @@ else()
 endif()
 
 set(TFM_MULTI_CORE_TOPOLOGY             ON)
-set(RSE_RECORD_DEBUG_OPENED_IN_OTP      OFF        CACHE BOOL "Record newly opened RSE debug in OTP device status")
 
 if (PLATFORM_PSA_ADAC_SECURE_DEBUG)
     set(TFM_PARTITION_ADAC                          ON      CACHE BOOL  "Enable Authenticated Debug partition")

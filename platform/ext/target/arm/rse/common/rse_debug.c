@@ -42,7 +42,6 @@ static bool rse_debug_would_be_enabled(const uint32_t *request)
     return any_bits_overlap(request, mask);
 }
 
-#ifdef RSE_RECORD_DEBUG_OPENED_IN_OTP
 static bool request_opens_new_rse_debug(const uint32_t *request,
                                         const uint32_t *default_debug_vector)
 {
@@ -56,7 +55,6 @@ static bool request_opens_new_rse_debug(const uint32_t *request,
 
     return false;
 }
-#endif /* RSE_RECORD_DEBUG_OPENED_IN_OTP */
 
 #ifdef RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION
 static enum tfm_plat_err_t get_high_value_dcu_mask(uint32_t *mask)
@@ -277,7 +275,6 @@ static enum tfm_plat_err_t get_default_debug_vector(uint32_t *debug_vector)
 #endif /* RSE_SUBPLATFORM_OVERRIDE_DEBUG_STATE_HOOKS */
 }
 
-#ifdef RSE_RECORD_DEBUG_OPENED_IN_OTP
 static enum tfm_plat_err_t record_rse_debug_opened(void)
 {
     uint32_t original_device_status;
@@ -294,16 +291,15 @@ static enum tfm_plat_err_t record_rse_debug_opened(void)
     }
 
     err = lcm_otp_write(&LCM_DEV_S,
-                            offsetof(struct rse_otp_header_area_t, device_status),
-                            sizeof(device_status),
-                            (uint8_t *)&device_status);
+                        offsetof(struct rse_otp_header_area_t, device_status),
+                        sizeof(device_status),
+                        (uint8_t *)&device_status);
     if (err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)err;
     }
 
     return TFM_PLAT_ERR_SUCCESS;
 }
-#endif /* RSE_RECORD_DEBUG_OPENED_IN_OTP */
 
 static enum tfm_plat_err_t set_debug_vector(uint32_t *debug_vector)
 {
@@ -409,7 +405,6 @@ enum tfm_plat_err_t handle_early_rse_debug_req(void)
         return err;
     }
 
-#ifdef RSE_RECORD_DEBUG_OPENED_IN_OTP
     if (pending_debug_req &&
         request_opens_new_rse_debug(requested_debug_vector,
                                     default_debug_vector)) {
@@ -418,7 +413,6 @@ enum tfm_plat_err_t handle_early_rse_debug_req(void)
             return err;
         }
     }
-#endif /* RSE_RECORD_DEBUG_OPENED_IN_OTP */
 
     clear_debug_request();
 
