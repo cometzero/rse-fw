@@ -12,7 +12,7 @@ SOURCE_DIR=$(realpath ${SOURCE_DIR:-"$SCRIPT_DIR/../"})
 source ${SOURCE_DIR}/tools/util.sh
 
 : "${IRIS_PORT:=$(get_unused_port)}"
-: "${GDB_PORT:=$(get_unused_port)}"
+: "${GDB_PORT:=$(get_unused_port "$((IRIS_PORT + 1))")}"
 
 export IRIS_PORT GDB_PORT
 
