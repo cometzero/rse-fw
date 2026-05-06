@@ -5,6 +5,7 @@
  *
  */
 #include "device_definition.h"
+#include "rse_kmu_keys.h"
 #include "rse_otp_dev.h"
 #include "rse_permanently_disable_device.h"
 #include "rse_provisioning_blob_library.h"
@@ -109,6 +110,17 @@ enum tfm_plat_err_t do_cm_provision(void) {
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
+
+#ifdef RSE_ROTPK_AUTHENTICATION
+    const uint8_t key_label[] = "CM_ROTPK_AUTHENTICATION_KEY_DERIVATION";
+
+    err = rse_setup_rotpk_authentication_key_from_seed(
+        RSE_KMU_SLOT_CM_ROTPK_AUTHENTICATION_KEY, key_label, sizeof(key_label),
+        generated_key_buf, sizeof(generated_key_buf));
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+#endif /* RSE_ROTPK_AUTHENTICATION */
 
     INFO("Provisioning DMA ICS\n");
     err = (enum tfm_plat_err_t)lcm_otp_write(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_HEADER->dma_ics),

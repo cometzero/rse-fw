@@ -889,25 +889,32 @@ enum tfm_plat_err_t rse_setup_provisioning_key(const uint8_t *label, size_t labe
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-enum tfm_plat_err_t rse_setup_cm_authentication_key(void)
+static enum tfm_plat_err_t setup_authentication_key(
+    enum rse_kmu_slot_id_t seed_slot,
+    enum rse_kmu_slot_id_t output_slot,
+    const uint8_t *key_label,
+    size_t key_label_len,
+    bool invalidate_seed)
 {
     enum tfm_plat_err_t err;
     enum kmu_error_t kmu_err;
     enum rse_kmu_slot_id_t input_slot;
     const uint32_t *key_buf;
-    const uint8_t key_label[] = "CM_AUTHENTICATION_KEY_DERIVATION";
     const boot_state_include_mask_t boot_state_config = RSE_BOOT_STATE_INCLUDE_NONE;
 
-    err = setup_hardware_key_or_zero_key(
-        RSE_KMU_SLOT_CM_AUTHENTICATION_KEY_SEED, &input_slot, &key_buf);
+    if (is_kmu_slot_locked(output_slot)) {
+        return TFM_PLAT_ERR_SUCCESS;
+    }
+
+    err = setup_hardware_key_or_zero_key(seed_slot, &input_slot, &key_buf);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
 
     err =  setup_key_from_derivation(
                 (enum kmu_hardware_keyslot_t)input_slot, key_buf,
-                key_label, sizeof(key_label), NULL, 0,
-                RSE_KMU_SLOT_CM_AUTHENTICATION_KEY,
+                key_label, key_label_len, NULL, 0,
+                output_slot,
                 &aes_key0_export_config, NULL,
                 false, boot_state_config);
     if (err != TFM_PLAT_ERR_SUCCESS) {
@@ -915,12 +922,47 @@ enum tfm_plat_err_t rse_setup_cm_authentication_key(void)
     }
 
     /* Lock the key slot */
-    kmu_err = kmu_set_key_locked(&KMU_DEV_S, RSE_KMU_SLOT_CM_AUTHENTICATION_KEY);
+    kmu_err = kmu_set_key_locked(&KMU_DEV_S, output_slot);
     if (kmu_err != KMU_ERROR_NONE) {
         return (enum tfm_plat_err_t) kmu_err;
     }
 
-    kmu_err = kmu_set_slot_invalid(&KMU_DEV_S, RSE_KMU_SLOT_CM_AUTHENTICATION_KEY_SEED);
+    if (invalidate_seed) {
+        kmu_err = kmu_set_slot_invalid(&KMU_DEV_S, seed_slot);
+        if (kmu_err != KMU_ERROR_NONE) {
+            return (enum tfm_plat_err_t)kmu_err;
+        }
+    }
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
+enum tfm_plat_err_t rse_setup_rotpk_authentication_key_from_seed(
+    enum rse_kmu_slot_id_t output_slot,
+    const uint8_t *key_label,
+    size_t key_label_len,
+    const uint32_t *seed_buf,
+    size_t seed_buf_len)
+{
+    enum tfm_plat_err_t err;
+    enum kmu_error_t kmu_err;
+
+    if ((key_label == NULL) || (seed_buf == NULL)) {
+        FATAL_ERR(TFM_PLAT_ERR_INVALID_INPUT);
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
+    err = setup_key_from_derivation(
+              (enum kmu_hardware_keyslot_t)0, seed_buf,
+              key_label, key_label_len, NULL, 0,
+              output_slot, &aes_key0_export_config, NULL,
+              false, RSE_BOOT_STATE_INCLUDE_NONE);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    /* TODO FIXME remove this when all keys can be locked. */
+    kmu_err = kmu_set_key_locked(&KMU_DEV_S, output_slot);
     if (kmu_err != KMU_ERROR_NONE) {
         return (enum tfm_plat_err_t)kmu_err;
     }
@@ -928,43 +970,44 @@ enum tfm_plat_err_t rse_setup_cm_authentication_key(void)
     return TFM_PLAT_ERR_SUCCESS;
 }
 
+enum tfm_plat_err_t rse_setup_cm_authentication_key(void)
+{
+    const uint8_t key_label[] = "CM_AUTHENTICATION_KEY_DERIVATION";
+
+    /* This is the final BL1 derivation from the CM authentication seed. */
+    return setup_authentication_key(RSE_KMU_SLOT_CM_AUTHENTICATION_KEY_SEED,
+                                    RSE_KMU_SLOT_CM_AUTHENTICATION_KEY,
+                                    key_label, sizeof(key_label), true);
+}
+
 enum tfm_plat_err_t rse_setup_dm_authentication_key(void)
 {
-    enum tfm_plat_err_t err;
-    enum kmu_error_t kmu_err;
-    enum rse_kmu_slot_id_t input_slot;
-    const uint32_t *key_buf;
     const uint8_t key_label[] = "DM_AUTHENTICATION_KEY_DERIVATION";
-    const boot_state_include_mask_t boot_state_config = RSE_BOOT_STATE_INCLUDE_NONE;
 
-    err = setup_hardware_key_or_zero_key(
-        RSE_KMU_SLOT_DM_AUTHENTICATION_KEY_SEED, &input_slot, &key_buf);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
-    }
+    /* This is the final BL1 derivation from the DM authentication seed. */
+    return setup_authentication_key(RSE_KMU_SLOT_DM_AUTHENTICATION_KEY_SEED,
+                                    RSE_KMU_SLOT_DM_AUTHENTICATION_KEY,
+                                    key_label, sizeof(key_label), true);
+}
 
-    err =  setup_key_from_derivation(
-                (enum kmu_hardware_keyslot_t)input_slot, key_buf,
-                key_label, sizeof(key_label), NULL, 0,
-                RSE_KMU_SLOT_DM_AUTHENTICATION_KEY,
-                &aes_key0_export_config, NULL,
-                false, boot_state_config);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
-    }
+enum tfm_plat_err_t rse_setup_cm_rotpk_authentication_key(void)
+{
+    const uint8_t key_label[] = "CM_ROTPK_AUTHENTICATION_KEY_DERIVATION";
 
-    /* Lock the key slot */
-    kmu_err = kmu_set_key_locked(&KMU_DEV_S, RSE_KMU_SLOT_DM_AUTHENTICATION_KEY);
-    if (kmu_err != KMU_ERROR_NONE) {
-        return (enum tfm_plat_err_t) kmu_err;
-    }
+    /* Keep the seed valid for the later CM authentication-key derivation. */
+    return setup_authentication_key(RSE_KMU_SLOT_CM_AUTHENTICATION_KEY_SEED,
+                                    RSE_KMU_SLOT_CM_ROTPK_AUTHENTICATION_KEY,
+                                    key_label, sizeof(key_label), false);
+}
 
-    kmu_err = kmu_set_slot_invalid(&KMU_DEV_S, RSE_KMU_SLOT_DM_AUTHENTICATION_KEY_SEED);
-    if (kmu_err != KMU_ERROR_NONE) {
-        return (enum tfm_plat_err_t)kmu_err;
-    }
+enum tfm_plat_err_t rse_setup_dm_rotpk_authentication_key(void)
+{
+    const uint8_t key_label[] = "DM_ROTPK_AUTHENTICATION_KEY_DERIVATION";
 
-    return TFM_PLAT_ERR_SUCCESS;
+    /* Keep the seed valid for the later DM authentication-key derivation. */
+    return setup_authentication_key(RSE_KMU_SLOT_DM_AUTHENTICATION_KEY_SEED,
+                                    RSE_KMU_SLOT_DM_ROTPK_AUTHENTICATION_KEY,
+                                    key_label, sizeof(key_label), false);
 }
 
 enum tfm_plat_err_t rse_setup_cm_image_encryption_keys(bool use_zero_key)

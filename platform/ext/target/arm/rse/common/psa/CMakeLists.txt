@@ -55,6 +55,7 @@ if (BL2)
         INTERFACE
             ${CMAKE_SOURCE_DIR}/interface/include
             ${CMAKE_SOURCE_DIR}/interface/include/psa
+            ${CMAKE_CURRENT_SOURCE_DIR}/../cc3xx/opaque-keys
     )
 endif()
 
@@ -71,6 +72,11 @@ target_sources(platform_s
     PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}/../cc3xx/opaque-keys/crypto_opaque_keys.c
 )
+
+target_include_directories(platform_s
+        INTERFACE
+            ${CMAKE_CURRENT_SOURCE_DIR}/../cc3xx/opaque-keys
+    )
 
 if(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE AND NOT INTERNAL_FLASH_AVAILABLE)
     target_include_directories(tfm_psa_rot_partition_its_psa_crypto_interface

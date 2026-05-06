@@ -1,3 +1,5 @@
+KMU_DEV_S
+kmu_set_key_locked
 tfm_log
 tfm_vprintf
 rse_permanently_disable_device
@@ -13,6 +15,7 @@ rse_blob_check_area_is_empty
 rse_blob_erase_buffer_with_lfsr_random
 rse_blob_generate_random_key
 rse_blob_generate_cod
+rse_setup_rotpk_authentication_key_from_seed
 lcm_set_lcs
 rse_zc_region_write_zero_count
 rse_provisioning_get_message
