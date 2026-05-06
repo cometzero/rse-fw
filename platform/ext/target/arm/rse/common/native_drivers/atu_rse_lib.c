@@ -1220,7 +1220,11 @@ enum atu_error_t atu_rse_free_addr(struct atu_lib_t *atu, uint32_t log_addr)
 
     switch (p_atu->aturgpv[atu_slot_idx]) {
     case 0:
-        FATAL_ERR(ATU_ERR_FREE_ADDR_SLOT_ZERO_USERS);
+       /* The address matched an enabled dynamic slot, but the slot has no
+        * recorded users. Report the inconsistent ATU bookkeeping and leave the
+        * slot unchanged; callers decide whether cleanup failure is fatal.
+        */
+        NONFATAL_ERR(ATU_ERR_FREE_ADDR_SLOT_ZERO_USERS);
         return ATU_ERR_FREE_ADDR_SLOT_ZERO_USERS;
     case 1:
         err = atu_rse_set_region_general_purpose_value(dev, atu_slot_idx, 0U);
