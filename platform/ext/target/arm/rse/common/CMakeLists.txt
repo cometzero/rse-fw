@@ -363,6 +363,7 @@ target_sources(platform_s
         nv_counters.c
         $<$<BOOL:${RSE_SUBPLATFORM_PAL_DEFAULT_ROTPK}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_rotpk_mapping.c>
         $<$<BOOL:${RSE_SUBPLATFORM_PAL_DEFAULT_NV_COUNTERS}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_nv_counter_mapping.c>
+        $<$<BOOL:${RSE_ROTPK_AUTHENTICATION}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_rotpk_auth.c>
         ./rse_rotpk_revocation.c
         $<$<BOOL:${TFM_PARTITION_INITIAL_ATTESTATION}>:${CMAKE_CURRENT_SOURCE_DIR}/attest_hal.c>
         $<$<BOOL:${TFM_PARTITION_INITIAL_ATTESTATION}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_asn1_encoding.c>
@@ -416,6 +417,7 @@ target_compile_definitions(platform_s
         CMSIS_device_header="rse.h"
         $<$<BOOL:${PLATFORM_SVC_HANDLERS}>:PLATFORM_SVC_HANDLERS>
         $<$<BOOL:${RSE_USE_SDS_LIB}>:RSE_USE_SDS_LIB>
+        $<$<BOOL:${RSE_ROTPK_AUTHENTICATION}>:RSE_ROTPK_AUTHENTICATION>
         RSE_SUBPLATFORM_PAL_DEFAULT_IOCTL=${RSE_SUBPLATFORM_PAL_DEFAULT_IOCTL}
     PUBLIC
         $<$<BOOL:${TFM_PARTITION_DTPM_CLIENT}>:CS_GPIO=${CS_GPIO}>
@@ -576,6 +578,7 @@ if (BL2)
             $<$<BOOL:${PLATFORM_DEFAULT_BL2_ENC_KEY_SELECT}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/rse_bl2_rotkw.c>
             $<$<BOOL:${RSE_SUBPLATFORM_PAL_DEFAULT_ROTPK}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_rotpk_mapping.c>
             $<$<BOOL:${RSE_SUBPLATFORM_PAL_DEFAULT_NV_COUNTERS}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_nv_counter_mapping.c>
+            $<$<BOOL:${RSE_ROTPK_AUTHENTICATION}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_rotpk_auth.c>
             $<$<BOOL:${RSE_XIP}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/sic_boot.c>
             ${PLATFORM_DIR}/ext/target/arm/drivers/gpio/pl061/gpio_pl061_drv.c
             ./platform_fatal_error.c
@@ -661,6 +664,7 @@ if (BL2)
             $<$<BOOL:${MCUBOOT_IMAGE_MULTI_SIG_SUPPORT}>:MCUBOOT_IMAGE_MULTI_SIG_SUPPORT>
             $<$<BOOL:${MCUBOOT_IMAGE_BINDING}>:MCUBOOT_IMAGE_BINDING>
             $<$<BOOL:${MCUBOOT_ROTPK_SIGN_POLICY}>:MCUBOOT_ROTPK_SIGN_POLICY>
+            $<$<BOOL:${RSE_ROTPK_AUTHENTICATION}>:RSE_ROTPK_AUTHENTICATION>
             MAX_KEYS_PER_IMAGE=${MCUBOOT_ROTPK_MAX_KEYS_PER_IMAGE}
     )
 
@@ -699,6 +703,7 @@ set(RSE_BL1_PLATFORM_COMMON_SOURCES
     ./bl1/rse_bl1_rotpk.c
     $<$<BOOL:${RSE_SUBPLATFORM_PAL_DEFAULT_ROTPK}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_rotpk_mapping.c>
     $<$<BOOL:${RSE_SUBPLATFORM_PAL_DEFAULT_NV_COUNTERS}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_nv_counter_mapping.c>
+    $<$<BOOL:${RSE_ROTPK_AUTHENTICATION}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_rotpk_auth.c>
     ./otp_lcm.c
     ./tfm_hal_platform_reset.c
     $<$<AND:$<BOOL:${RSE_ROM_BL1_LOGGING}>,$<BOOL:${RSE_DEBUG_UART}>>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_cmsdk.c>
@@ -789,6 +794,7 @@ target_compile_definitions(platform_bl1_main_interface
     INTERFACE
         $<$<BOOL:${TFM_PARTITION_DELEGATED_ATTESTATION}>:RSE_BOOT_KEYS_CCA>
         $<$<BOOL:${TFM_PARTITION_DPE}>:RSE_BOOT_KEYS_DPE>
+        $<$<BOOL:${RSE_ROTPK_AUTHENTICATION}>:RSE_ROTPK_AUTHENTICATION>
         KMU_CONFIG_EXTERNAL_SECURE_WORD_COPY
 )
 
