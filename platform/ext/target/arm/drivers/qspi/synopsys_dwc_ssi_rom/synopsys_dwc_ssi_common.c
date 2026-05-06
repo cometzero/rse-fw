@@ -10,6 +10,8 @@
 
 #include <string.h>
 #include "tfm_log.h"
+#include "platform_error_codes.h"
+#include "fatal_error.h"
 
 static volatile dwc_ssi_registers_t *g_dwc_ssi = (dwc_ssi_registers_t *)IO_QSPI_BOOT_REG_ACCESS_S;
 
@@ -84,6 +86,7 @@ bool read_sfdp_with_rxd(uint32_t rx_sample_delay, uint32_t baudr) {
     g_dwc_ssi->dr[0] = SFDP_ADDR;
     if (!wait_for_tfe_and_busy(__func__)) {
         ERROR("Timeout: SFDP sig cmd send\r\n");
+        NONFATAL_ERR(TFM_PLAT_ERR_FLASH_SFDP_READ_WITH_RXD_BUSY_WAIT_TIMEOUT);
         return false;
     }
 
@@ -94,6 +97,7 @@ bool read_sfdp_with_rxd(uint32_t rx_sample_delay, uint32_t baudr) {
 
         if (timeout == 0) {
             ERROR("Timeout: SFDP sig cmd read\r\n");
+            NONFATAL_ERR(TFM_PLAT_ERR_FLASH_SFDP_READ_WITH_RXD_RXFLR_TIMEOUT);
             break;
         }
         sfdp_header[i] = g_dwc_ssi->dr[0];
@@ -203,6 +207,7 @@ static bool wait_for_flash_reset_done(bool legacy_status_poll_supported)
 
     while (timeout-- > 0) {
         if (!dwc_ssi_read_flash_status(&status)) {
+            FATAL_ERR(TFM_PLAT_ERR_FLASH_READ_STATUS_FAILED);
             return false;
         }
 
@@ -212,6 +217,7 @@ static bool wait_for_flash_reset_done(bool legacy_status_poll_supported)
     }
 
     ERROR("Timeout waiting for flash reset\r\n");
+    FATAL_ERR(TFM_PLAT_ERR_FLASH_STATUS_READ_TIMEOUT);
     return false;
 }
 
@@ -225,20 +231,24 @@ bool dwc_ssi_reset_flash_from_sfdp(uint8_t reset_seq, bool legacy_status_poll_su
         INFO("Resetting flash using SFDP 66h/99h sequence\r\n");
         if (!dwc_ssi_single_spi_cmd(FLASH_RESET_ENABLE_CMD) ||
             !dwc_ssi_single_spi_cmd(FLASH_RESET_CMD)) {
+            FATAL_ERR(TFM_PLAT_ERR_FLASH_RESET_SEQ_66_99_FAILED);
             return false;
         }
     } else if (reset_seq & SFDP_BFPT_RESET_SEQ_F0) {
         INFO("Resetting flash using SFDP F0h sequence\r\n");
         if (!dwc_ssi_single_spi_cmd(FLASH_ALT_RESET_CMD)) {
+            FATAL_ERR(TFM_PLAT_ERR_FLASH_RESET_SEQ_F0_FAILED);
             return false;
         }
     } else if (reset_seq & (SFDP_BFPT_RESET_SEQ_4W_8_CLK |
                             SFDP_BFPT_RESET_SEQ_4W_10_CLK |
                             SFDP_BFPT_RESET_SEQ_4W_16_CLK)) {
         ERROR("SFDP reset requires unsupported 4-wire rescue clocks\r\n");
+        FATAL_ERR(TFM_PLAT_ERR_FLASH_RESET_SEQ_4W_CLK_UNSUPPORTED);
         return false;
     } else {
         ERROR("SFDP reset sequence is unsupported\r\n");
+        FATAL_ERR(TFM_PLAT_ERR_FLASH_RESET_SEQ_UNSUPPORTED);
         return false;
     }
 

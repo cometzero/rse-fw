@@ -12,6 +12,31 @@
 #include "rse_expansion_base_address.h"
 #include "rse_subplatform_expansion_regs.h"
 
+#if TFM_UNIQUE_ERROR_CODES == 1
+#include "error_codes_mapping.h"
+#else
+#define DWC_SSI_ROM_ERROR_BASE 0x1u
+#endif /* TFM_UNIQUE_ERROR_CODES */
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+enum dwc_ssi_error_t {
+    DWC_SSI_FLASH_ERROR_NONE = 0x0,
+    DWC_SSI_FLASH_HEADER_CHECK_CMD_TIMEOUT = DWC_SSI_ROM_ERROR_BASE,
+    DWC_SSI_FLASH_HEADER_CHECK_DATA_READ_TIMEOUT,
+    DWC_SSI_FLASH_SET_ENHV_CONFREG_TIMEOUT,
+    DWC_SSI_FLASH_GET_ENHV_CONFREG_BUSY_WAIT_TIMEOUT,
+    DWC_SSI_FLASH_GET_ENHV_CONFREG_RXFLR_TIMEOUT,
+    DWC_SSI_FLASH_JEDEC_ID_BUSY_WAIT_TIMEOUT,
+    DWC_SSI_FLASH_JEDEC_ID_RXFLR_TIMEOUT,
+    DWC_SSI_FLASH_SINGLE_SPI_CMD_BUSY_WAIT_TIMEOUT,
+    DWC_SSI_FLASH_READ_STATUS_BUSY_WAIT_TIMEOUT,
+    DWC_SSI_FLASH_READ_STATUS_RXFLR_TIMEOUT,
+    DWC_SSI_FLASH_INITALIZE_SETUP_RX_SAMPLE_DELAY_AND_BAUDR_FAILED,
+};
+
 typedef struct dwc_ssi_registers {
     uint32_t volatile ctrlr0;
     uint32_t volatile ctrlr1;

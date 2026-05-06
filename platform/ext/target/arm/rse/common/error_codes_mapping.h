@@ -70,4 +70,8 @@
 #endif
 #endif /* RSE_HAS_CALIPTRA */
 
+#ifndef DWC_SSI_ROM_ERROR_BASE
+#define DWC_SSI_ROM_ERROR_BASE 0x11000000
+#endif
+
 #endif /* __ERROR_CODES_MAPPING_H__ */
