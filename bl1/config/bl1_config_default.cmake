@@ -96,7 +96,7 @@ set(TFM_BL1_MAIN_ENABLE_MLDSA              OFF         CACHE BOOL      "Enable M
 set(TFM_BL1_MAIN_IMAGE_ENCRYPTION          ON          CACHE STRING    "Whether to encrypt images loaded by BL1 main")
 set(TFM_BL1_MAIN_SIGNER_AMOUNT             1           CACHE STRING    "Maximum amount of possible signatures on BL1 main image")
 set(TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES     OFF         CACHE STRING    "Whether to allow individual key signing policies for the BL1 main image")
-set(TFM_BL1_MAIN_ROTPK_HASH_ALG            SHA256      CACHE STRING    "Algorithm to use for ROTPK comparison")
+set(TFM_BL1_MAIN_ROTPK_HASH_ALG            SHA384      CACHE STRING    "Algorithm to use for ROTPK comparison")
 
 set(TFM_BL1_IMAGE_VERSION_BL2           "1.9.0+0"   CACHE STRING    "Image version of BL2 image")
 set(TFM_BL1_IMAGE_SECURITY_COUNTER_BL2  1           CACHE STRING    "Security counter value to include with BL2 image")

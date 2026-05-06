@@ -30,5 +30,8 @@ set(TFM_PARTITION_PROTECTED_STORAGE     ON       CACHE BOOL    "Enable Protected
 set(SFCP_NUMBER_NODES                   4        CACHE STRING "Amount of nodes in the SFCP system, by default equal to number of RSEs")
 set(MULTI_RSE_TOPOLOGY_FILE             ${CMAKE_CURRENT_LIST_DIR}/sfcp/rd1ae.tgf CACHE STRING "Topology file for RSE to RSE BL1 communication")
 
+set(TFM_BL1_MAIN_ROTPK_HASH_ALG         SHA256   CACHE STRING "Algorithm to use for ROTPK comparison")
+set(MCUBOOT_SIGNATURE_TYPE              "EC-P256" CACHE STRING "Algorithm to use for signature validation [RSA-2048, RSA-3072, EC-P256, EC-P384]")
+
 # Once all cache options are set, set common options as fallback
 include(${CMAKE_CURRENT_LIST_DIR}/../../common/config.cmake)
