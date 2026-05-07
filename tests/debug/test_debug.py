@@ -135,12 +135,17 @@ def test_certified_debug_request_programs_dcu_registers(test_state: TestState):
 
     entry_breakpoint = probe.breakpoint(function_addr)
     try:
-        probe.continue_execution(True)
+        execution_helpers.release_target_execution(block_until_breakpoint=True)
         current_pc = execution_helpers.read_program_counter(probe)
         if current_pc is not None:
+            current_function = axf_helpers.resolve_function_name_for_address("bl1_main", current_pc)
+            current_location = f"0x{current_pc:08X}"
+            if current_function is not None:
+                current_location = f"{current_location} ({current_function})"
             test_assert(
                 current_pc in (function_addr, function_addr | 1),
-                f"Execution halted at unexpected PC 0x{current_pc:08X}, expected 0x{function_addr:08X}",
+                f"Execution halted at unexpected PC {current_location}, "
+                f"expected 0x{function_addr:08X} (handle_debug_request_from_runtime)",
             )
 
         execution_helpers.finish_current_function()
