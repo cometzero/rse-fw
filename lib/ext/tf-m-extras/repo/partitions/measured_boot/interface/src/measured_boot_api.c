@@ -17,23 +17,23 @@ psa_status_t tfm_measured_boot_read_measurement(uint8_t index,
                                                 bool *is_locked)
 {
     psa_status_t status;
-    struct measured_boot_read_iovec_in_t read_iov_in = {
+    struct measured_boot_read_v2_iovec_in_t read_iov_in = {
         .index = index,
     };
 
-    struct measured_boot_read_iovec_out_t read_iov_out;
+    struct measured_boot_read_v2_iovec_out_t read_iov_out;
 
     psa_invec in_vec[] = {
         {.base = &read_iov_in,
-         .len = sizeof(struct measured_boot_read_iovec_in_t)},
+         .len = sizeof(struct measured_boot_read_v2_iovec_in_t)},
     };
 
     psa_outvec out_vec[] = {
         {.base = &read_iov_out,
-         .len = sizeof(struct measured_boot_read_iovec_out_t)},
+         .len = sizeof(struct measured_boot_read_v2_iovec_out_t)},
     };
 
-    status = psa_call(TFM_MEASURED_BOOT_HANDLE, TFM_MEASURED_BOOT_READ,
+    status = psa_call(TFM_MEASURED_BOOT_HANDLE, TFM_MEASURED_BOOT_READ_V2,
                       in_vec, IOVEC_LEN(in_vec),
                       out_vec, IOVEC_LEN(out_vec));
 
@@ -49,7 +49,7 @@ psa_status_t tfm_measured_boot_extend_measurement(uint8_t index,
                                                   const struct rse_boot_measurement_t *measurement,
                                                   bool lock_measurement)
 {
-    struct measured_boot_extend_iovec_t extend_iov = {
+    struct measured_boot_extend_v2_iovec_t extend_iov = {
         .index = index,
         .lock_measurement = lock_measurement,
         .measurement_algo = measurement->metadata.measurement_algo,
@@ -86,7 +86,7 @@ psa_status_t tfm_measured_boot_extend_measurement(uint8_t index,
     }
 
     psa_invec in_vec[] = {
-        {.base = &extend_iov, .len = sizeof(struct measured_boot_extend_iovec_t)},
+        {.base = &extend_iov, .len = sizeof(struct measured_boot_extend_v2_iovec_t)},
         {.base = measurement->metadata.signer.signer_id,
          .len = measurement->metadata.signer.signer_id_size},
         {.base = measurement->value.hash_buf, .len = measurement->value.hash_buf_size},
@@ -104,7 +104,7 @@ psa_status_t tfm_measured_boot_extend_measurement(uint8_t index,
     }
 
     return psa_call(TFM_MEASURED_BOOT_HANDLE,
-                    TFM_MEASURED_BOOT_EXTEND,
+                    TFM_MEASURED_BOOT_EXTEND_V2,
                     in_vec, IOVEC_LEN(in_vec),
                     NULL, 0);
 }

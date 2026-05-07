@@ -419,7 +419,7 @@ psa_status_t collect_shared_measurements(void)
     uint8_t *tlv_curr;
     uint8_t claim;
     psa_status_t status = PSA_ERROR_GENERIC_ERROR;
-    uint8_t version[sizeof(struct rse_boot_measurement_version)];
+    uint8_t version[VERSION_MAX_SIZE];
     size_t version_size;
 
     /* Collect the measurements from the shared data area and store them. */
