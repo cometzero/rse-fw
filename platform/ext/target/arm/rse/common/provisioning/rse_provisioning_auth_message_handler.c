@@ -315,6 +315,7 @@ static enum tfm_plat_err_t aes_generic_message_operation(psa_algorithm_t alg,
      */
     if (!message_needs_secret_decryption(header) &&
         message_needs_code_data_decryption(header)) {
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_DECRYPTION_CONFIG);
         return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_DECRYPTION_CONFIG;
     }
 

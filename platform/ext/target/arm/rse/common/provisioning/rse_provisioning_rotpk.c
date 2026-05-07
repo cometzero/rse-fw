@@ -112,6 +112,7 @@ enum tfm_plat_err_t get_asn1_from_raw_ec(const uint8_t *x, size_t x_size, const 
         asn1_curve = RSE_ASN1_ECDSA_PUBLIC_KEY_CURVE_SECP384R1;
         break;
     default:
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_CURVE);
         return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_CURVE;
     }
 
@@ -158,6 +159,7 @@ calc_key_hash_from_header(const struct rse_provisioning_authentication_header_t 
         break;
     default:
         assert(0);
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_HASH_ALG);
         return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_HASH_ALG;
     }
 
@@ -214,8 +216,14 @@ get_check_hash_cm_dm_rotpk(const struct rse_provisioning_authentication_header_t
     rotpk_num = (header->metadata >> RSE_PROVISIONING_AUTH_MSG_DETAILS_CM_ROTPK_NUMBER_OFFSET) &
                 RSE_PROVISIONING_AUTH_MSG_DETAILS_CM_ROTPK_NUMBER_MASK;
     rotpk_idx = rotpk_num;
-    if (rotpk_idx >= (cm_rotpk ? RSE_OTP_CM_ROTPK_AMOUNT : RSE_OTP_DM_ROTPK_AMOUNT)) {
+    if (cm_rotpk && rotpk_idx >= RSE_OTP_CM_ROTPK_AMOUNT) {
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_CM_ROTPK);
         return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_CM_ROTPK;
+    }
+
+    if (!cm_rotpk && rotpk_idx >= RSE_OTP_DM_ROTPK_AMOUNT) {
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_DM_ROTPK);
+        return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_DM_ROTPK;
     }
 
 #ifdef RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES
@@ -233,6 +241,7 @@ get_check_hash_cm_dm_rotpk(const struct rse_provisioning_authentication_header_t
     }
 
     if (memcmp(key_hash_from_otp, key_hash_from_blob, RSE_ROTPK_SIZE_FROM_ALG(hash_alg))) {
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_HASH_VALUE);
         return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_HASH_VALUE;
     }
 #ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
@@ -274,17 +283,20 @@ get_non_rom_rotpk(const struct rse_provisioning_authentication_header_t *header,
     switch (provisioning_rotpk_get_non_rom_rotpk_config(header)) {
     case RSE_PROVISIONING_AUTH_MSG_DETAILS_NON_ROM_PK_TYPE_CM_ROTPK:
         if (!message_check_cm_rotpk_lcs(lcs)) {
+            FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_CM_ROTPK_LCS);
             return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_CM_ROTPK_LCS;
         }
 
         return get_check_hash_cm_dm_rotpk(header, public_key, true);
     case RSE_PROVISIONING_AUTH_MSG_DETAILS_NON_ROM_PK_TYPE_DM_ROTPK:
         if (!message_check_dm_rotpk_lcs(lcs)) {
+            FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_DM_ROTPK_LCS);
             return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_DM_ROTPK_LCS;
         }
 
         return get_check_hash_cm_dm_rotpk(header, public_key, false);
     default:
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_NOT_IN_ROM_ROTPK_CONFIG);
         return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_NOT_IN_ROM_ROTPK_CONFIG;
     }
 }
