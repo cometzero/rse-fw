@@ -14,6 +14,16 @@
 #include "mldsa_crypto_psa.h"
 #include <assert.h>
 
+int mldsa_derive_key(uint8_t *seed, uint8_t *private_key, uint8_t *public_key)
+{
+    int rc;
+    rc = mld_sign_keypair_internal(public_key, private_key, seed, NULL);
+    if (rc) {
+        return PSA_ERROR_GENERIC_ERROR;
+    }
+    return PSA_SUCCESS;
+}
+
 int mldsa_generate_keypair(uint8_t *public_key, uint8_t *private_key)
 {
     return mld_sign_keypair(public_key, private_key, NULL);

@@ -18,6 +18,27 @@ extern "C" {
 #define MLDSA_PUBLIC_KEY_SIZE 2592
 #define MLDSA_SIGNATURE_SIZE 4627
 #define MLDSA_PRIVATE_KEY_SIZE 4896
+#define MLDSA_SEED_SIZE 32
+
+/**
+ * \brief Derives an ML-DSA key pair from a caller-supplied seed.
+ *
+ * This function deterministically expands \p seed into an ML-DSA private key
+ * and its corresponding public key.
+ *
+ * \param[in]  seed         Input seed used to derive the key pair. The buffer
+ *                          must contain the seed size required by the selected
+ *                          ML-DSA parameter set.
+ * \param[out] private_key  Buffer that receives the derived ML-DSA private key.
+ *                          It must be large enough to hold the full private key
+ *                          encoding for the selected parameter set.
+ * \param[out] public_key   Buffer that receives the derived ML-DSA public key.
+ *                          It must be large enough to hold the full public key
+ *                          encoding for the selected parameter set.
+ *
+ * \retval FIH_SUCCESS on success, non-zero on error.
+ */
+int mldsa_derive_key(uint8_t *seed, uint8_t *private_key, uint8_t *public_key);
 
 /**
  * \brief Generate a signature for a message using ML-DSA.

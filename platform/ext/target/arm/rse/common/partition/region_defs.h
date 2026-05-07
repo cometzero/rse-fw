@@ -208,10 +208,10 @@
 
 #ifdef TFM_BL1_MAIN_ENABLE_MLDSA
 #if defined(RSE_BL1_TEST_BINARY)
-/* Testing uses signing and key generation which consumes more memory */
+/* Testing uses memory optimized MLDSA functions that is not used in production */
 #define MLDSA_DATA_SIZE   (0x27880)
 #else
-#define MLDSA_DATA_SIZE   (0x19A28)
+#define MLDSA_DATA_SIZE   (0x33840)
 #endif /* RSE_BL1_TEST_BINARY */
 #else
 #define MLDSA_DATA_SIZE   (0)

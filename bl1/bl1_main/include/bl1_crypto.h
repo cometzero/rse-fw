@@ -173,6 +173,42 @@ psa_status_t bl1_derive_key(psa_key_id_t key, const uint8_t *label,
                             size_t output_length);
 
 /**
+ * @brief Derives an ML-DSA public/private key pair from seed
+ *        generated using counter-mode KDF complying with NIST
+ *        SP800-108r1-upd1 where the PRF is the AES cipher in
+ *        CMAC mode of operation as per NIST SP800-38B.
+ *
+ *
+ * @param[in]  key_id              ID of the input key from which to derive the
+ *                                 ML-DSA key pair.
+ * @param[in]  key_id              ID of the input key from which to derive material
+ * @param[in]  label               Label to associated to the derivation. NULL terminated string
+ * @param[in]  label_length        Size in bytes of the string comprising of the terminator
+ * @param[in]  context             Context bytes to associate to the derivation
+ * @param[in]  context_length      Size in bytes of the \p context parameter
+ * @param[out] output_public_key   Buffer that receives the derived ML-DSA
+ *                                 public key.
+ * @param[in]  output_public_size  Size in bytes of \p output_public_key. This
+ *                                 must be large enough to hold the ML-DSA
+ *                                 public key for the selected parameter set
+ *                                 (for example, \c MLDSA_PUBLIC_KEY_SIZE).
+ * @param[out] output_private_key  Buffer that receives the derived ML-DSA
+ *                                 private key.
+ * @param[in]  output_private_size Size in bytes of \p output_private_key. This
+ *                                 must be large enough to hold the ML-DSA
+ *                                 private key for the selected parameter set
+ *                                 (for example, \c MLDSA_PRIVATE_KEY_SIZE).
+ *
+ * @return FIH_SUCCESS on success, non-zero on error.
+ */
+enum tfm_plat_err_t bl1_mldsa_derive_key(
+    enum tfm_bl1_key_id_t key_id,
+    const uint8_t *label, size_t label_length,
+    const uint8_t *context, size_t context_length,
+    uint8_t *output_public_key, size_t output_public_size,
+    uint8_t *output_private_key, size_t output_private_size);
+
+/**
  * @brief Derives an ECC (private) key for the specified curve. The key derivation
  *        procedure must follow a recommended procedure to generate a uniform number
  *        over the interval [1, n-1] where n is the order of the specified curve
@@ -194,7 +230,7 @@ psa_status_t bl1_derive_key(psa_key_id_t key, const uint8_t *label,
  *
  * @return 0 on success, non-zero on error
  */
-int bl1_ecc_derive_key(enum tfm_bl1_ecdsa_curve_t curve, enum tfm_bl1_key_id_t key_id,
+enum tfm_plat_err_t bl1_ecc_derive_key(enum tfm_bl1_ecdsa_curve_t curve, enum tfm_bl1_key_id_t key_id,
                        const uint8_t *label, size_t label_length,
                        const uint8_t *context, size_t context_length,
                        uint32_t *output_key, size_t output_size);
