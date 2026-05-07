@@ -19,6 +19,7 @@ set_default CHECKPATCH "/opt/checkpatch/checkpatch.pl"
 CHECKPATCH_EXCLUDE_DIRS=(   \
     "lib/ext/tf-m-tools"    \
     "lib/ext/mldsa-native"    \
+    "lib/ext/t_cose"    \
 )
 
 if ! test -e ${CHECKPATCH}
