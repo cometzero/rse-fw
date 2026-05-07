@@ -11,6 +11,7 @@
 #include "caliptra_drv.h"
 
 /* Check configs */
+#include "bl1_main_config.h"
 #include "rse_otp_config.h"
 #include "rse_rom_config.h"
 #include "rse_rotpk_policy.h"
