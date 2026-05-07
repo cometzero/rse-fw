@@ -445,7 +445,7 @@ static void test_common_otp_write_null_check(struct test_result_t *ret)
 
     err = tfm_plat_otp_write(write_test_info[0].id, 1, NULL);
 
-    TEST_ASSERT(err == TFM_PLAT_ERR_OTP_WRITE_INVALID_INPUT,
+    TEST_ASSERT(err == TFM_PLAT_ERR_PLAT_OTP_WRITE_INPUT_NULL,
             "Failed NULL check on otp write");
 
     ret->val = TEST_PASSED;

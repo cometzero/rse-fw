@@ -53,7 +53,8 @@ int bl1_otp_read_key(enum tfm_bl1_key_id_t key_id, uint8_t *key_buf,
 
     if (!bl1_key_id_to_rotpk(key_id, &is_cm, &rotpk_idx) ||
         rotpk_idx == (uint32_t)CM_ROTPK_INVALID) {
-        return TFM_PLAT_ERR_OTP_READ_INVALID_ID;
+        FATAL_ERR(TFM_PLAT_ERR_BL1_ROTPK_READ_INVALID_ROTPK_IDX);
+        return TFM_PLAT_ERR_BL1_ROTPK_READ_INVALID_ROTPK_IDX;
     }
 
     if (key_size != NULL) {

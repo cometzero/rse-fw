@@ -278,7 +278,8 @@ static enum tfm_plat_err_t otp_write(uint32_t offset, uint32_t len,
     enum lcm_error_t err;
 
     if (buf_len > len) {
-        return TFM_PLAT_ERR_OTP_WRITE_INVALID_INPUT;
+        FATAL_ERR(TFM_PLAT_ERR_OTP_WRITE_BUFFER_TOO_LARGE);
+        return TFM_PLAT_ERR_OTP_WRITE_BUFFER_TOO_LARGE;
     }
 
     err = lcm_otp_write(&LCM_DEV_S, offset, buf_len, buf);
@@ -373,6 +374,7 @@ static enum tfm_plat_err_t load_area_info(enum lcm_lcs_t lcs)
             !P_RSE_OTP_DYNAMIC_IS_VALID ? true : has_invalid_pointers;
 #endif
         if (has_invalid_pointers) {
+            FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_RMA_AREA_SETUP_FAILED);
             return TFM_PLAT_ERR_OTP_INIT_RMA_AREA_SETUP_FAILED;
         }
     }
@@ -939,8 +941,8 @@ enum tfm_plat_err_t tfm_plat_otp_write(enum tfm_otp_element_id_t id,
                                        size_t in_len, const uint8_t *in)
 {
     if (in == NULL) {
-        FATAL_ERR(TFM_PLAT_ERR_OTP_WRITE_INVALID_INPUT);
-        return TFM_PLAT_ERR_OTP_WRITE_INVALID_INPUT;
+        FATAL_ERR(TFM_PLAT_ERR_PLAT_OTP_WRITE_INPUT_NULL);
+        return TFM_PLAT_ERR_PLAT_OTP_WRITE_INPUT_NULL;
     }
 
     if (id >= PLAT_OTP_ID_MAX) {

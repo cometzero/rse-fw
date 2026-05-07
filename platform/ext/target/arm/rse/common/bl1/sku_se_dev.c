@@ -55,8 +55,14 @@ static enum tfm_plat_err_t ensure_sku_area_info_loaded(void)
     cm_area_info.raw_data = P_RSE_OTP_HEADER->cm_area_info.raw_data;
     dynamic_area_info.raw_data = P_RSE_OTP_HEADER->dynamic_area_info.raw_data;
 
-    if (!P_RSE_OTP_CM_IS_VALID || !P_RSE_OTP_DYNAMIC_IS_VALID) {
-        return TFM_PLAT_ERR_OTP_ID_NOT_SET_UP;
+    if (!P_RSE_OTP_CM_IS_VALID) {
+        FATAL_ERR(TFM_PLAT_ERR_SKU_AREA_INFO_CM_NOT_SET_UP);
+        return TFM_PLAT_ERR_SKU_AREA_INFO_CM_NOT_SET_UP;
+    }
+
+    if (!P_RSE_OTP_DYNAMIC_IS_VALID) {
+        FATAL_ERR(TFM_PLAT_ERR_SKU_AREA_INFO_DYNAMIC_NOT_SET_UP);
+        return TFM_PLAT_ERR_SKU_AREA_INFO_DYNAMIC_NOT_SET_UP;
     }
 
     return TFM_PLAT_ERR_SUCCESS;

@@ -79,7 +79,8 @@ static enum tfm_plat_err_t get_key_hash_from_otp(bool is_cm, uint32_t rotpk_idx,
     enum tfm_plat_err_t err;
 
     if (rotpk_idx == (uint32_t)CM_ROTPK_INVALID) {
-        return TFM_PLAT_ERR_OTP_READ_INVALID_ID;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_ROTPK_GET_KEY_HASH_INVALID_ROTPK_IDX);
+        return TFM_PLAT_ERR_PROVISIONING_ROTPK_GET_KEY_HASH_INVALID_ROTPK_IDX;
     }
     memcpy(rotpk_hash, is_cm ? (const uint8_t *)P_RSE_OTP_CM_ROTPK->rotpk[rotpk_idx]
                              : (const uint8_t *)P_RSE_OTP_DM_ROTPK->rotpk[rotpk_idx],

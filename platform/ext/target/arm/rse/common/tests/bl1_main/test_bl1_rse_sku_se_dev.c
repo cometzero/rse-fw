@@ -19,8 +19,12 @@ static enum tfm_plat_err_t get_dynamic_area_offset(uint32_t field_offset, uint32
 {
     const struct rse_otp_area_info_t dynamic_header_info = P_RSE_OTP_HEADER->dynamic_area_info;
 
-    if (dynamic_header_info.offset == 0 || dynamic_header_info.size == 0) {
-        return TFM_PLAT_ERR_OTP_ID_NOT_SET_UP;
+    if (dynamic_header_info.offset == 0) {
+        return TFM_PLAT_ERR_SKU_DYNAMIC_AREA_OFFSET_NULL;
+    }
+
+    if (dynamic_header_info.size == 0) {
+        return TFM_PLAT_ERR_SKU_DYNAMIC_AREA_SIZE_NULL;
     }
 
     *offset = dynamic_header_info.offset + field_offset;
