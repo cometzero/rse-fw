@@ -15,6 +15,7 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 import struct
 import argparse
 import logging
+from dilithium_py.ml_dsa import ML_DSA_87
 logger = logging.getLogger("TF-M.{}".format(__name__))
 
 
@@ -158,3 +159,26 @@ def derive_ecc_key(input_key: bytes,
 
     # Perform modular reduction using the desired curve order
     return int.from_bytes(derived_key, byteorder="big") % CURVES[curve]["order"]
+
+def derive_mldsa_public_key(input_key: bytes,
+                   context: bytes,
+                   label: str,
+                   **kdf_args: dict
+                   ):
+    """
+    Derives a MLDSA Public key from seed.
+
+    Args:
+        input_key (bytes): Input secret key material for derivation
+        context (bytes): Context bytes
+        label (str): Label string
+    """
+
+    l_bytes = 32
+    align16 = lambda num: (num + 15) & ~15
+
+    # Derive a key using SP 800-108 with AES-CMAC as PRF in Counter mode
+    derived_key = derive_symmetric_key(input_key, context, label, align16(l_bytes))
+
+    pk, sk = ML_DSA_87.key_derive(derived_key)
+    return pk

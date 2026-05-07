@@ -6,7 +6,7 @@
 #-------------------------------------------------------------------------------
 
 from __future__ import annotations
-
+import os
 import copy
 from dataclasses import dataclass
 
@@ -18,6 +18,10 @@ import rse.provisioning_message_config as provisioning_message_module
 from rse.provisioning_config import Provisioning_config
 from rse.provisioning_message_config import Provisioning_message_config
 from tfm_tools.crypto_conversion_utils import convert_hash_define
+from tfm_tools.c_macro import C_macro
+from pathlib import Path
+from functools import lru_cache
+from elftools.elf.elffile import ELFFile
 
 from . import keys as key_helpers
 
@@ -101,6 +105,21 @@ def _otp_dma_ics_hash(otp_state) -> bytes:
     digest.update(otp_state.header.dma_ics.to_bytes())
     return digest.finalize()
 
+def _cod_rak_pub_size() -> int:
+    from .. import framework
+
+    args = framework.get_args()
+    chip_output_data_h = os.path.join(
+        os.path.dirname(args.rse_otp_layout_h_file),
+        "rse_chip_output_data.h",
+    )
+
+    macros = C_macro.from_h_file(
+        chip_output_data_h,
+        args.compile_includes,
+        args.compile_defines,
+    )
+    return int(macros.RSE_COD_RAK_PUB_SIZE)
 
 def _cod_layout(otp_state) -> dict[str, int]:
     soc_id_area = _soc_id_area(otp_state)
@@ -112,7 +131,7 @@ def _cod_layout(otp_state) -> dict[str, int]:
         "soc_family_id": len(soc_id_area.family_id.to_bytes()),
         "soc_ieee_ecid": len(soc_id_area.ieee_ecid.to_bytes()),
         "soc_die_id": 4,
-        "rak_pub": len(otp_state.cm.cod.rak_pub.to_bytes()),
+        "rak_pub": _cod_rak_pub_size(),
         "cm_prov_blob_version": 4,
         "bl1_main_hash": len(otp_state.bl1_patch.bl1_main_hash.to_bytes()),
         "dma_ics_hash": 48,
@@ -125,7 +144,8 @@ def chip_output_data_reply_size(otp_state) -> int:
 
 def _expected_chip_output_data(otp_state, cmake_cache: dict[str, str], tp_mode_name: str) -> ChipOutputData:
     soc_id_area = _soc_id_area(otp_state)
-    rak_pub = key_helpers.derive_rak_public_key(otp_state.header.lcm_hardware_area.huk.to_bytes())
+    rak_algorithm = key_helpers.get_rak_algorithm(cmake_cache)
+    rak_pub = key_helpers.derive_rak_public_key(otp_state.header.lcm_hardware_area.huk.to_bytes(), rak_algorithm)
     cod_fields = b"".join(
         (
             soc_id_area.unique_id.to_bytes(),

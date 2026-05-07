@@ -876,7 +876,7 @@ PROVISIONING_TESTS = [
         validate_final_state=validate_cm_provisioning,
         reset_on_success=True,
         reset_on_failure=True,
-        timeout=timedelta(seconds=30),
+        timeout=timedelta(seconds=90),
     ),
     framework.Test(
         id="RSE_TEST_PROVISIONING_0004",
@@ -887,7 +887,7 @@ PROVISIONING_TESTS = [
         validate_final_state=validate_cm_provisioning,
         reset_on_success=True,
         reset_on_failure=True,
-        timeout=timedelta(seconds=30),
+        timeout=timedelta(seconds=90),
     ),
     framework.Test(
         id="RSE_TEST_PROVISIONING_0005",

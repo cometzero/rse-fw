@@ -13,7 +13,8 @@ from dataclasses import dataclass
 from cryptography.hazmat.primitives import cmac
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers import algorithms
-from tfm_tools.key_derivation import derive_ecc_key, derive_symmetric_key
+from tfm_tools.key_derivation import derive_ecc_key, derive_mldsa_public_key, derive_symmetric_key
+from enum import Enum
 
 
 @dataclass(frozen=True)
@@ -105,7 +106,22 @@ def derive_rak_private_key(huk: bytes) -> int:
     return derive_ecc_key(iak_seed, bytes(), "RAPK_PRIV", curve="P-384")
 
 
-def derive_rak_public_key(huk: bytes) -> bytes:
+class RakAlgorithm(str, Enum):
+      ECDSA = "ecdsa"
+      MLDSA = "mldsa"
+
+
+def get_rak_algorithm(cmake_cache: dict[str, str]) -> RakAlgorithm:
+    return (
+        RakAlgorithm.MLDSA
+        if cmake_cache.get("RAK_IS_MLDSA_KEY", "OFF") == "ON"
+        else RakAlgorithm.ECDSA
+    )
+
+def derive_rak_public_key(huk: bytes, algorithm: RakAlgorithm) -> bytes:
+    if algorithm is RakAlgorithm.MLDSA:
+        iak_seed = derive_symmetric_key(huk, bytes(), "BL1_IAK_SEED_DERIVATION", 32)
+        return derive_mldsa_public_key(iak_seed, bytes(), "RAPK_PRIV")
     private_key = ec.derive_private_key(derive_rak_private_key(huk), ec.SECP384R1())
     public_numbers = private_key.public_key().public_numbers()
     return (

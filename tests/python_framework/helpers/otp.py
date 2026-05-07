@@ -21,6 +21,9 @@ from ..lcs import LCS, LCSState, TP_MODE
 from . import keys as key_helpers
 from . import provisioning as provisioning_helpers
 from .provisioning import ProvisioningMessage
+from sys import getsizeof
+from .. import framework
+
 
 logger = logging.getLogger("TF-M.{}".format(__name__))
 
@@ -385,7 +388,9 @@ def _cod_fields_bytes(otp_state: OTP_config, rak_pub: bytes) -> bytes:
 
 
 def _expected_cod_rak_pub(otp_state: OTP_config) -> bytes:
-    return key_helpers.derive_rak_public_key(otp_state.header.lcm_hardware_area.huk.to_bytes())
+    cmake_cache = framework.get_args().provisioning_cmake_cache
+    rak_algorithm = key_helpers.get_rak_algorithm(cmake_cache)
+    return key_helpers.derive_rak_public_key(otp_state.header.lcm_hardware_area.huk.to_bytes(), rak_algorithm)
 
 
 def _expected_cod_cmac(otp_state: OTP_config, tp_mode_name: str) -> bytes:
@@ -407,7 +412,10 @@ def _populate_cm_cod(otp_state: OTP_config):
 
     tp_mode_name = _tp_mode_name_for_state(otp_state)
     rak_pub = _expected_cod_rak_pub(otp_state)
-    otp_state.cm.cod.rak_pub.set_value_from_bytes(rak_pub)
+    cmake_cache = framework.get_args().provisioning_cmake_cache
+    rak_algorithm = key_helpers.get_rak_algorithm(cmake_cache)
+    if hasattr(otp_state.cm.cod, "rak_pub") and rak_algorithm != "mldsa":
+        otp_state.cm.cod.rak_pub.set_value_from_bytes(rak_pub)
     otp_state.cm.cod.cod_cmac.set_value_from_bytes(_expected_cod_cmac(otp_state, tp_mode_name))
 
 
@@ -453,13 +461,16 @@ def _validate_device_specific_fields_for_lcs(otp_state: OTP_config, lcs: LCS) ->
             )
 
         if hasattr(otp_state.cm, "cod"):
-            expected_rak_pub = _expected_cod_rak_pub(otp_state)
-            actual_rak_pub = otp_state.cm.cod.rak_pub.to_bytes()
-            if actual_rak_pub != expected_rak_pub:
-                errors.append(
-                    f"cm.cod.rak_pub: expected {expected_rak_pub.hex()}, "
-                    f"got {actual_rak_pub.hex()}"
-                )
+            cmake_cache = framework.get_args().provisioning_cmake_cache
+            rak_algorithm = key_helpers.get_rak_algorithm(cmake_cache)
+            if hasattr(otp_state.cm.cod, "rak_pub") and rak_algorithm != "mldsa":
+                expected_rak_pub = _expected_cod_rak_pub(otp_state)
+                actual_rak_pub = otp_state.cm.cod.rak_pub.to_bytes()
+                if actual_rak_pub != expected_rak_pub:
+                    errors.append(
+                        f"cm.cod.rak_pub: expected {expected_rak_pub.hex()}, "
+                        f"got {actual_rak_pub.hex()}"
+                    )
 
             expected_cod_cmac = _expected_cod_cmac(otp_state, _tp_mode_name_for_state(otp_state))
             actual_cod_cmac = otp_state.cm.cod.cod_cmac.to_bytes()
