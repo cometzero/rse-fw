@@ -727,6 +727,20 @@ def main(requires_probe : bool = False):
         os.path.join(default_source_dir, "build", "build-spe", "platform", "target", "common", "common",
                      "config", "error_codes_mapping.csv"),
     )
+    default_provisioning_bundle_bin = _first_existing_path(
+        os.path.join(default_build_dir, "build-spe", "platform", "target", "common", "common",
+                     "provisioning", "bundle", "bin"),
+        os.path.join(default_build_dir, "build-spe", "platform", "target", "common",
+                     "provisioning", "bundle", "bin"),
+        os.path.join(default_source_dir, "build", "build-spe", "platform", "target", "common",
+                     "common", "provisioning", "bundle", "bin"),
+        os.path.join(default_source_dir, "build", "build-spe", "platform", "target", "common",
+                     "provisioning", "bundle", "bin"),
+    )
+    default_cm_provisioning_code_elf = os.path.join(default_provisioning_bundle_bin,
+                                                    "cm_provisioning_code.axf")
+    default_dm_provisioning_code_elf = os.path.join(default_provisioning_bundle_bin,
+                                                    "dm_provisioning_code.axf")
 
     parser = argparse.ArgumentParser(allow_abbrev=False,
                                      formatter_class=argparse.ArgumentDefaultsHelpFormatter,
@@ -838,11 +852,13 @@ def main(requires_probe : bool = False):
             cm_blob_file.read(),
             provisioning_message_config,
         )
+        args.cm_provisioning_blob.provisioning_code_elf = default_cm_provisioning_code_elf
     with open(args.dm_provisioning_blob, "rb") as dm_blob_file:
         args.dm_provisioning_blob = provisioning_helpers.load_provisioning_blob(
             dm_blob_file.read(),
             provisioning_message_config,
         )
+        args.dm_provisioning_blob.provisioning_code_elf = default_dm_provisioning_code_elf
 
     default_otp_state = execution.otp_config_from_bytes(args.otp_image)
 

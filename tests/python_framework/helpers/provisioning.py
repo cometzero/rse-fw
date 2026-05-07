@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+from elftools.elf.elffile import ELFFile
 
 import rse.provisioning_message_config as provisioning_message_module
 from rse.provisioning_config import Provisioning_config
@@ -319,10 +320,20 @@ def extract_provisioning_message(
     if secret_values_decryption == provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_SECRET_VALUES_DECRYPTION_AES.get_value():
         secret_values = _decrypt_aes_ctr(secret_values, encryption_key, blob_header.iv.to_bytes())
 
-    cm_data_size = provisioning_config.non_secret_cm_layout.get_size()
+    provisioning_code_elf = getattr(blob, "provisioning_code_elf", None)
+    if provisioning_code_elf:
+        with open(provisioning_code_elf, "rb") as elf_file:
+            elf = ELFFile(elf_file)
+            data_section = elf.get_section_by_name("DATA")
+            symbol_table = elf.get_section_by_name(".symtab")
+            data_limit = symbol_table.get_symbol_by_name("Image$$DATA$$Limit")[0]
+            if data_section:
+                data = data[data_limit["st_value"] - data_section["sh_addr"]:]
+
     cm_secret_size = provisioning_config.secret_cm_layout.get_size()
-    dm_data_size = provisioning_config.non_secret_dm_layout.get_size()
+    cm_data_size = provisioning_config.non_secret_cm_layout.get_size()
     dm_secret_size = provisioning_config.secret_dm_layout.get_size()
+    dm_data_size = provisioning_config.non_secret_dm_layout.get_size()
 
     if len(data) >= cm_data_size and len(secret_values) >= cm_secret_size:
         kind = "cm"
