@@ -34,11 +34,6 @@
 enum lcm_error_t lcm_get_lcs(struct lcm_dev_t *dev, enum lcm_lcs_t *lcs);
 #endif
 
-#if (LCM_VERSION == 0) || (LCM_VERSION == 1)
-#define LCM_DCU_PARITY
-#define LCM_DCU_PAIR_COUNT 13
-#endif
-
 #if LCM_VERSION == 1
 #define LCM_HAS_WRITE_HW_KEY_VERIFY
 #endif
@@ -49,8 +44,7 @@ enum lcm_error_t lcm_get_lcs(struct lcm_dev_t *dev, enum lcm_lcs_t *lcs);
 #define PAIRS_PER_WORD              (sizeof(uint32_t) * 8) / 2
 
 #ifndef LCM_DCU_PAIR_COUNT
-/* 4 DCU words, 16 pair each */
-#define LCM_DCU_PAIR_COUNT (PAIRS_PER_WORD*4)
+#error "LCM_DCU_PAIR_COUNT must be defined when LCM_DCU_PARITY is enabled"
 #endif /* LCM_DCU_PAIR_COUNT */
 #endif
 
