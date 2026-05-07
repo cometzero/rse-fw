@@ -171,7 +171,7 @@ def _halt_at_idle_thread(test_state: BootTestState, deadline_seconds: int) -> tu
     breakpoint_addrs = _probe_breakpoint_addresses(breakpoint_axf, breakpoint_symbol)
     for breakpoint_addr in breakpoint_addrs:
         probe.breakpoint(breakpoint_addr)
-    framework.release_target_execution()
+    execution_helpers.release_target_execution()
 
     deadline = time.monotonic() + deadline_seconds
     while probe.is_executing() and time.monotonic() < deadline:
