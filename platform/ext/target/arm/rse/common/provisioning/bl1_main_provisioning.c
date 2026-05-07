@@ -122,6 +122,7 @@ get_provisioning_message(enum lcm_lcs_t lcs,
 
         /* Blob must be in SRAM. */
         if (!blob_is_in_sram(message, size)) {
+            FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_MESSAGE_INVALID_LOCATION);
             return TFM_PLAT_ERR_PROVISIONING_MESSAGE_INVALID_LOCATION;
         }
 

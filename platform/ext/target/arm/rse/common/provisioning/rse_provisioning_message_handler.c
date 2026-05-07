@@ -71,9 +71,14 @@ enum tfm_plat_err_t handle_provisioning_message(const struct rse_provisioning_me
                                                 struct provisioning_message_handler_config *config,
                                                 void *ctx)
 {
-    if (msg_size < sizeof(msg->header) ||
-        msg->header.data_length > msg_size - sizeof(msg->header)) {
-        return TFM_PLAT_ERR_PROVISIONING_MESSAGE_INVALID_SIZE;
+    if (msg_size < sizeof(msg->header)) {
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_MESSAGE_SIZE_BELOW_HEADER);
+        return TFM_PLAT_ERR_PROVISIONING_MESSAGE_SIZE_BELOW_HEADER;
+    }
+
+    if (msg->header.data_length > msg_size - sizeof(msg->header)) {
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_MESSAGE_DATA_LENGTH_EXCEEDS_MESSAGE);
+        return TFM_PLAT_ERR_PROVISIONING_MESSAGE_DATA_LENGTH_EXCEEDS_MESSAGE;
     }
 
     switch (msg->header.type) {
