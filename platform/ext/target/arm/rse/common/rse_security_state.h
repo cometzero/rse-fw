@@ -24,12 +24,13 @@ extern "C" {
  * secure provisioning enabled, RSE debug is not enabled, and software has not
  * explicitly transitioned it into insecure state.
  *
- * If the required LCM state cannot be read, this function conservatively
- * returns false.
+ * \param[out] secure_state  Set to true if the RSE is in a secure state, false
+ *                           otherwise.
  *
- * \return true if the RSE is in a secure state, false otherwise.
+ * \return TFM_PLAT_ERR_SUCCESS on success, otherwise an error from the
+ *         underlying LCM accessors.
  */
-bool rse_is_in_secure_state(void);
+enum tfm_plat_err_t rse_is_in_secure_state(bool *secure_state);
 
 /**
  * \brief Checks whether image verification should use zero-security ROTPKs.

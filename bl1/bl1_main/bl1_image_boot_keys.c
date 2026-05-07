@@ -75,12 +75,18 @@ int bl1_prepare_insecure_image_boot(const bl1_main_image_t *image, bool setup_de
 
 int bl1_setup_initial_keys(void)
 {
-    const bool insecure_state = !rse_is_in_secure_state();
+    enum tfm_plat_err_t plat_err;
+    bool secure_state;
+    bool invalidate_keys;
     enum kmu_error_t kmu_err;
 #ifdef RSE_ROTPK_AUTHENTICATION
-    enum tfm_plat_err_t plat_err;
     bool use_test_rotpks;
+#endif /* RSE_ROTPK_AUTHENTICATION */
 
+    plat_err = rse_is_in_secure_state(&secure_state);
+    invalidate_keys = (plat_err != TFM_PLAT_ERR_SUCCESS) || !secure_state;
+
+#ifdef RSE_ROTPK_AUTHENTICATION
     plat_err = rse_should_use_test_rotpks(&use_test_rotpks);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
@@ -104,7 +110,7 @@ int bl1_setup_initial_keys(void)
     }
 #endif /* RSE_ROTPK_AUTHENTICATION */
 
-    if (insecure_state) {
+    if (invalidate_keys) {
         kmu_err = kmu_invalidate_hardware_keys(&KMU_DEV_S);
         if ((kmu_err != KMU_ERROR_NONE) && (kmu_err != KMU_ERROR_SLOT_INVALIDATED)) {
             return (int)kmu_err;

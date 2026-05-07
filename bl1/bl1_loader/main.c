@@ -457,7 +457,11 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
     wait_for_vm_erase_to_finish_and_enable_cache();
 
 #ifdef RSE_ENABLE_BRINGUP_HELPERS
-    if (!rse_is_in_secure_state()) {
+    bool secure_state = true;
+    enum tfm_plat_err_t plat_err;
+
+    plat_err = rse_is_in_secure_state(&secure_state);
+    if ((plat_err == TFM_PLAT_ERR_SUCCESS) && !secure_state) {
         rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_BRINGUP_HELPERS);
         rse_run_bringup_helpers_if_requested();
     }

@@ -14,6 +14,8 @@ static bool prevent_recursion = false;
 
 bool log_error_permissions_check(uint32_t err, bool is_fatal)
 {
+    bool secure_state = true;
+
     /* Avoid issues where one of the following functions also throws a fatal
      * error.
      */
@@ -23,7 +25,12 @@ bool log_error_permissions_check(uint32_t err, bool is_fatal)
 
     prevent_recursion = true;
 
-    if (!rse_is_in_secure_state()) {
+    if (rse_is_in_secure_state(&secure_state) != TFM_PLAT_ERR_SUCCESS) {
+        prevent_recursion = false;
+        return false;
+    }
+
+    if (!secure_state) {
         prevent_recursion = false;
         return true;
     }
