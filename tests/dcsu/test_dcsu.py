@@ -10,6 +10,7 @@ import os
 import sys
 import tempfile
 import types
+import copy
 
 from dataclasses import dataclass, replace
 from datetime import timedelta
@@ -27,11 +28,12 @@ if "test_framework" not in sys.modules:
     sys.modules["test_framework"] = test_framework_package
 
 import test_framework.framework as framework
+import test_framework.execution as execution_helpers
 import dcsu_protocol
 import dcsu_test_helpers
 from rse.otp_config import OTP_config
 from test_framework.helpers import error_codes, otp as otp_helpers, provisioning as provisioning_helpers
-from test_framework.helpers.output_helpers import test_assert, test_passed, test_skipped
+from test_framework.helpers.output_helpers import test_assert, test_passed, test_known_issue
 
 WORD_SIZE = 4
 
@@ -50,9 +52,6 @@ VALID_SOC_ID_LCS_STATES = [
     framework.LCSState(framework.LCS.LCM_LCS_CM, framework.TP_MODE.LCM_TP_MODE_TCI),
     framework.LCSState(framework.LCS.LCM_LCS_CM, framework.TP_MODE.LCM_TP_MODE_PCI),
 ]
-
-RMA_BOOT_BROKEN_SKIP_REASON = "RMA mode boot is currently broken"
-
 
 @dataclass
 class TestState:
@@ -101,9 +100,11 @@ def test_initial_import_ready():
 def setup_dcsu_suite():
     args = framework.get_args()
     if args.test_id == "RSE_TEST_DCSU_0010" and args.lcs == framework.LCS.LCM_LCS_RMA.name:
-        return test_skipped(RMA_BOOT_BROKEN_SKIP_REASON)
+        known_issue = test_known_issue("IOTPSW-7994", "Boot in RMA fails")
+        if known_issue is not None:
+            return known_issue
 
-    framework.release_target_execution()
+    execution_helpers.release_target_execution()
     return test_initial_import_ready()
 
 
@@ -294,7 +295,9 @@ class invalid_dcsu_rx_command(Enum):
 
 def test_invalid_command(test_state: TestState):
     if test_state.before_state_lcs == framework.LCS.LCM_LCS_RMA:
-        return test_skipped(RMA_BOOT_BROKEN_SKIP_REASON)
+        known_issue = test_known_issue("IOTPSW-7994", "Boot in RMA fails")
+        if known_issue is not None:
+            return known_issue
 
     probe = framework.get_probe()
     dummy_data = bytes([0xEF])
@@ -397,13 +400,12 @@ def validate_soc_id_programming_flow(after_state: framework.AfterState):
 
 def test_soc_config_programming_flow(test_state: TestState):
     test_assert(test_state.otp_state is not None, "OTP state was not configured for the test")
-    if not hasattr(test_state.otp_state.defines, "RSE_OTP_HAS_SOC_AREA"):
-        return test_skipped("SoC config area is not present in this OTP layout")
-    if getattr(framework.get_probe(), "name", None) == "iris":
-        # FIXME: On the FVP/IRIS path the model intermittently reports
-        # OTP_WRITE_FAILED for the soc_cfg_data_zc write even though the word is
-        # later visible in OTP, which points to a readback-verify race.
-        return test_skipped("FVP/IRIS race on soc_cfg_data_zc readback verify")
+    known_issue = test_known_issue(
+        "CEOSSFVP-11911",
+        "FVP/IRIS race on soc_cfg_data_zc readback verify",
+    )
+    if known_issue is not None:
+        return known_issue
 
     test_soc_config_area_with_too_large_offset(test_state)
     test_write_valid_soc_config_area(test_state)
@@ -472,12 +474,26 @@ def _is_valid_invalid_command_state(lcs_state: framework.LCSState) -> bool:
     return True
 
 
+def _is_dcsu_test_enabled(_: framework.BeforeState) -> tuple[bool, str]:
+    return True, ""
+
+
+def _is_soc_config_programming_enabled(state: framework.BeforeState) -> tuple[bool, str]:
+    if hasattr(state.otp_state.defines, "RSE_OTP_HAS_SOC_AREA"):
+        return True, ""
+
+    return False, "SoC config area is not present in this OTP layout"
+
+
 def _setup_dcsu_test(
     setup_fn,
 ) -> callable:
     def _setup(state: framework.BeforeState):
         # Remove the flash image so we can trigger the DCSU.
+        state = copy.deepcopy(state)
         state.flash_state = bytes(0)
+        state.bl2_image = None
+        state.rse_runtime_image = None
         test_state = TestState(
             otp_state=state.otp_state,
             config=state.config,
@@ -498,6 +514,7 @@ def _make_dcsu_test(
     setup_fn=None,
     validate_final_state_fn=None,
     is_lcs_state_valid_fn=None,
+    is_enabled_fn=None,
     *,
     reset_on_success=False,
     reset_on_failure=False,
@@ -507,6 +524,7 @@ def _make_dcsu_test(
         id=test_id,
         name=name,
         is_lcs_state_valid=is_lcs_state_valid_fn or _is_valid_dcsu_state,
+        is_enabled=is_enabled_fn or _is_dcsu_test_enabled,
         setup_test=_setup_dcsu_test(setup_fn),
         companion_function=test_fn,
         validate_final_state=validate_final_state_fn,
@@ -527,52 +545,28 @@ def setup_soc_uid_import_and_complete_flow(
 
 
 DCSU_TESTS = [
-    _make_dcsu_test(
-        "RSE_TEST_DCSU_0001",
-        "SoC ID programming flow",
-        test_soc_id_programming_flow,
-        validate_final_state_fn=validate_soc_id_programming_flow,
-        is_lcs_state_valid_fn=_is_valid_soc_id_dcsu_state,
-    ),
-    _make_dcsu_test(
-        "RSE_TEST_DCSU_0002",
-        "SoC config programming flow",
-        test_soc_config_programming_flow,
-        setup_fn=setup_soc_uid_generated,
-    ),
-    _make_dcsu_test(
-        "RSE_TEST_DCSU_0003",
-        "Data with checksum",
-        test_data_with_checksum,
-        timeout=timedelta(seconds=60),
-    ),
-    _make_dcsu_test(
-        "RSE_TEST_DCSU_0004",
-        "Data without checksum",
-        test_data_without_checksum,
-        timeout=timedelta(seconds=60),
-    ),
-    _make_dcsu_test(
-        "RSE_TEST_DCSU_0005",
-        "Data without checksum overwrite buffer",
-        test_data_without_checksum_outside_buffer,
-    ),
-    _make_dcsu_test(
-        "RSE_TEST_DCSU_0006",
-        "Data without checksum offset UINT32_MAX",
-        test_data_without_checksum_offset_max_size,
-    ),
-    _make_dcsu_test(
-        "RSE_TEST_DCSU_0007",
-        "Data without checksum data too large",
-        test_data_without_checksum_too_large,
-        timeout=timedelta(seconds=60),
-    ),
+    _make_dcsu_test("RSE_TEST_DCSU_0001", "SoC ID programming flow", test_soc_id_programming_flow,
+                    validate_final_state_fn=validate_soc_id_programming_flow,
+                    is_lcs_state_valid_fn=_is_valid_soc_id_dcsu_state),
+    _make_dcsu_test("RSE_TEST_DCSU_0002", "SoC config programming flow", test_soc_config_programming_flow,
+                    is_enabled_fn=_is_soc_config_programming_enabled,
+                    setup_fn=setup_soc_uid_generated),
+    _make_dcsu_test("RSE_TEST_DCSU_0003", "Data with checksum", test_data_with_checksum,
+                    timeout=timedelta(seconds=60)),
+    _make_dcsu_test("RSE_TEST_DCSU_0004", "Data without checksum", test_data_without_checksum,
+                    timeout=timedelta(seconds=60)),
+    _make_dcsu_test("RSE_TEST_DCSU_0005", "Data without checksum overwrite buffer", test_data_without_checksum_outside_buffer),
+    _make_dcsu_test("RSE_TEST_DCSU_0006", "Data without checksum offset UINT32_MAX", test_data_without_checksum_offset_max_size),
+    _make_dcsu_test("RSE_TEST_DCSU_0007", "Data without checksum data too large", test_data_without_checksum_too_large,
+                    timeout=timedelta(seconds=60)),
     _make_dcsu_test(
         "RSE_TEST_DCSU_0009",
         "Import and complete flow",
         test_import_and_complete_flow,
-        setup_fn=setup_soc_uid_import_and_complete_flow,
+        setup_fn=lambda state, test_state: setup_import_and_complete_flow(
+            state,
+            setup_soc_uid_generated(state, test_state),
+        ),
         reset_on_success=True,
     ),
     _make_dcsu_test(
@@ -581,11 +575,7 @@ DCSU_TESTS = [
         test_invalid_command,
         is_lcs_state_valid_fn=_is_valid_invalid_command_state,
     ),
-    _make_dcsu_test(
-        "RSE_TEST_DCSU_0011",
-        "Invalid checksum",
-        test_invalid_checksum,
-    ),
+    _make_dcsu_test("RSE_TEST_DCSU_0011", "Invalid checksum", test_invalid_checksum),
 ]
 
 
