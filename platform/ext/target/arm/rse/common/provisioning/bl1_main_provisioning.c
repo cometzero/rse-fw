@@ -190,7 +190,8 @@ enum tfm_plat_err_t tfm_plat_provisioning_is_required(bool *provisioning_require
     enum lcm_lcs_t lcs;
 
     if (provisioning_required == NULL) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+        FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_PROVISIONING_IS_REQUIRED_NULL);
+        return TFM_PLAT_ERR_BL1_MAIN_PROVISIONING_IS_REQUIRED_NULL;
     }
 
     err = lcm_get_lcs(&LCM_DEV_S, &lcs);

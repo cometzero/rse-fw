@@ -10,6 +10,7 @@
 #include "bl1_crypto.h"
 #include "cc3xx_drv.h"
 #include "device_definition.h"
+#include "fatal_error.h"
 #include "fih.h"
 #include "rse_bl1_random.h"
 #include "rse_chip_output_data.h"
@@ -84,7 +85,8 @@ enum tfm_plat_err_t rse_blob_encrypt_area(const uint8_t *input, size_t input_siz
 enum tfm_plat_err_t rse_blob_check_area_is_empty(const uint8_t *area, size_t area_size)
 {
     if ((area == NULL) && (area_size != 0)) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_BLOB_CHECK_AREA_IS_EMPTY_INVALID_INPUT);
+        return TFM_PLAT_ERR_PROVISIONING_BLOB_CHECK_AREA_IS_EMPTY_INVALID_INPUT;
     }
 
     return rse_check_zero_bit_count((uint8_t *)area, area_size, area_size * 8);
@@ -97,8 +99,14 @@ enum tfm_plat_err_t rse_blob_write_area_zero_count(const uint8_t *area, size_t a
     enum lcm_error_t lcm_err;
     uint32_t zero_count;
 
-    if ((zero_count_field == NULL) || ((area == NULL) && (area_size != 0))) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+    if (zero_count_field == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_BLOB_WRITE_AREA_ZERO_COUNT_FIELD_NULL);
+        return TFM_PLAT_ERR_PROVISIONING_BLOB_WRITE_AREA_ZERO_COUNT_FIELD_NULL;
+    }
+
+    if ((area == NULL) && (area_size != 0)) {
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_BLOB_WRITE_AREA_ZERO_COUNT_AREA_NULL_NONZERO_SIZE);
+        return TFM_PLAT_ERR_PROVISIONING_BLOB_WRITE_AREA_ZERO_COUNT_AREA_NULL_NONZERO_SIZE;
     }
 
     err = rse_count_zero_bits((uint8_t *)area, area_size, &zero_count);
@@ -120,7 +128,8 @@ enum tfm_plat_err_t rse_blob_generate_random_key(uint8_t *key_buf, size_t key_si
     cc3xx_err_t cc_err;
 
     if ((key_buf == NULL) && (key_size != 0)) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_BLOB_GENERATE_RANDOM_KEY_INVALID_INPUT);
+        return TFM_PLAT_ERR_PROVISIONING_BLOB_GENERATE_RANDOM_KEY_INVALID_INPUT;
     }
 
     cc_err = (cc3xx_err_t)rse_bl1_random_generate_fast(key_buf, key_size);
@@ -150,8 +159,14 @@ enum tfm_plat_err_t rse_blob_generate_cod(struct rse_non_secret_cm_provisioning_
     enum tfm_plat_err_t err;
     cc3xx_err_t cc_err;
 
-    if ((values == NULL) || (huk_buf == NULL)) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+    if (values == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_BLOB_GENERATE_COD_VALUES_NULL);
+        return TFM_PLAT_ERR_PROVISIONING_BLOB_GENERATE_COD_VALUES_NULL;
+    }
+
+    if (huk_buf == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_BLOB_GENERATE_COD_HUK_BUF_NULL);
+        return TFM_PLAT_ERR_PROVISIONING_BLOB_GENERATE_COD_HUK_BUF_NULL;
     }
 
     err = rse_setup_iak_seed(huk_buf, huk_size);
@@ -210,10 +225,34 @@ enum tfm_plat_err_t rse_blob_aes_ctr_encrypt(const uint8_t *input, size_t input_
 {
     cc3xx_err_t cc_err;
 
-    if (((input == NULL) && (input_size != 0)) || ((key == NULL) && (key_size != 0)) ||
-        ((iv == NULL) && (iv_size != 0)) || ((output == NULL) && (output_size != 0)) ||
-        (output_size < input_size) || (key_size != 32)) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+    if ((input == NULL) && (input_size != 0)) {
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_INPUT_NULL_NONZERO_SIZE);
+        return TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_INPUT_NULL_NONZERO_SIZE;
+    }
+
+    if ((key == NULL) && (key_size != 0)) {
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_KEY_NULL_NONZERO_SIZE);
+        return TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_KEY_NULL_NONZERO_SIZE;
+    }
+
+    if ((iv == NULL) && (iv_size != 0)) {
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_IV_NULL_NONZERO_SIZE);
+        return TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_IV_NULL_NONZERO_SIZE;
+    }
+
+    if ((output == NULL) && (output_size != 0)) {
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_OUTPUT_NULL_NONZERO_SIZE);
+        return TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_OUTPUT_NULL_NONZERO_SIZE;
+    }
+
+    if (output_size < input_size) {
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_OUTPUT_TOO_SMALL);
+        return TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_OUTPUT_TOO_SMALL;
+    }
+
+    if (key_size != 32) {
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_INVALID_KEY_SIZE);
+        return TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_INVALID_KEY_SIZE;
     }
 
     cc_err = cc3xx_lowlevel_aes_init(CC3XX_AES_DIRECTION_ENCRYPT, CC3XX_AES_MODE_CTR,

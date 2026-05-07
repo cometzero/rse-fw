@@ -14,6 +14,7 @@
 #include "tfm_plat_nv_counters.h"
 
 #include "device_definition.h"
+#include "fatal_error.h"
 #include "tfm_plat_otp.h"
 #include "psa_manifest/pid.h"
 
@@ -329,8 +330,14 @@ enum tfm_plat_err_t tfm_plat_nv_counter_permissions_check(int32_t client_id,
 enum tfm_plat_err_t tfm_plat_ns_counter_idx_to_nv_counter(uint32_t ns_counter_idx,
                                                           enum tfm_nv_counter_t *counter_id)
 {
-    if ((ns_counter_idx >= RSE_NV_COUNTER_HOST_AMOUNT) || (counter_id == NULL)) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+    if (ns_counter_idx >= RSE_NV_COUNTER_HOST_AMOUNT) {
+        FATAL_ERR(TFM_PLAT_ERR_NS_COUNTER_IDX_TO_NV_COUNTER_INVALID_COUNTER_IDX);
+        return TFM_PLAT_ERR_NS_COUNTER_IDX_TO_NV_COUNTER_INVALID_COUNTER_IDX;
+    }
+
+    if (counter_id == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_NS_COUNTER_IDX_TO_NV_COUNTER_COUNTER_ID_NULL);
+        return TFM_PLAT_ERR_NS_COUNTER_IDX_TO_NV_COUNTER_COUNTER_ID_NULL;
     }
 
     *counter_id = PLAT_NV_COUNTER_HOST_0 + ns_counter_idx;

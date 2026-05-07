@@ -250,10 +250,24 @@ enum tfm_plat_err_t gpt_populate_table(uint32_t table_base,
     size_t raw_size;
     int rc;
 
-    if ((table == NULL) || (table_buffer == NULL) ||
-        (table_buffer_size < sizeof(gpt_table_t)) ||
-        (region_size < sizeof(gpt_header_t))) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+    if (table == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_POPULATE_TABLE_TABLE_NULL);
+        return TFM_PLAT_ERR_GPT_POPULATE_TABLE_TABLE_NULL;
+    }
+
+    if (table_buffer == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_POPULATE_TABLE_TABLE_BUFFER_NULL);
+        return TFM_PLAT_ERR_GPT_POPULATE_TABLE_TABLE_BUFFER_NULL;
+    }
+
+    if (table_buffer_size < sizeof(gpt_table_t)) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_POPULATE_TABLE_TABLE_BUFFER_TOO_SMALL);
+        return TFM_PLAT_ERR_GPT_POPULATE_TABLE_TABLE_BUFFER_TOO_SMALL;
+    }
+
+    if (region_size < sizeof(gpt_header_t)) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_POPULATE_TABLE_REGION_TOO_SMALL);
+        return TFM_PLAT_ERR_GPT_POPULATE_TABLE_REGION_TOO_SMALL;
     }
 
     *table = NULL;
@@ -339,13 +353,29 @@ enum tfm_plat_err_t gpt_table_get_entry_by_name(const gpt_table_t *table,
     uint32_t idx;
     uint8_t *entry_ptr;
 
-    if ((table == NULL) || (name == NULL) || (entry == NULL) ||
-        (name_size == 0)) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+    if (table == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_TABLE_GET_ENTRY_BY_NAME_TABLE_NULL);
+        return TFM_PLAT_ERR_GPT_TABLE_GET_ENTRY_BY_NAME_TABLE_NULL;
+    }
+
+    if (name == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_TABLE_GET_ENTRY_BY_NAME_NAME_NULL);
+        return TFM_PLAT_ERR_GPT_TABLE_GET_ENTRY_BY_NAME_NAME_NULL;
+    }
+
+    if (entry == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_TABLE_GET_ENTRY_BY_NAME_ENTRY_NULL);
+        return TFM_PLAT_ERR_GPT_TABLE_GET_ENTRY_BY_NAME_ENTRY_NULL;
+    }
+
+    if (name_size == 0) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_TABLE_GET_ENTRY_BY_NAME_NAME_SIZE_ZERO);
+        return TFM_PLAT_ERR_GPT_TABLE_GET_ENTRY_BY_NAME_NAME_SIZE_ZERO;
     }
 
     if (name[name_size] != '\0') {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+        FATAL_ERR(TFM_PLAT_ERR_GPT_TABLE_GET_ENTRY_BY_NAME_NAME_NOT_NULL_TERMINATED);
+        return TFM_PLAT_ERR_GPT_TABLE_GET_ENTRY_BY_NAME_NAME_NOT_NULL_TERMINATED;
     }
 
     entry_ptr = (uint8_t *)table->entries;
@@ -367,8 +397,14 @@ enum tfm_plat_err_t gpt_table_get_entry_by_uuid(const gpt_table_t *table,
     uint32_t idx;
     uint8_t *entry_ptr;
 
-    if ((table == NULL) || (entry == NULL)) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+    if (table == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_TABLE_GET_ENTRY_BY_UUID_TABLE_NULL);
+        return TFM_PLAT_ERR_GPT_TABLE_GET_ENTRY_BY_UUID_TABLE_NULL;
+    }
+
+    if (entry == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_TABLE_GET_ENTRY_BY_UUID_ENTRY_NULL);
+        return TFM_PLAT_ERR_GPT_TABLE_GET_ENTRY_BY_UUID_ENTRY_NULL;
     }
 
     entry_ptr = (uint8_t *)table->entries;

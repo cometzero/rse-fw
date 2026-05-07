@@ -256,7 +256,8 @@ get_non_rom_rotpk(const struct rse_provisioning_authentication_header_t *header,
     enum tfm_plat_err_t err;
 
     if (used_zero_security_rotpk == NULL) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_ROTPK_GET_NON_ROM_INVALID_INPUT);
+        return TFM_PLAT_ERR_PROVISIONING_ROTPK_GET_NON_ROM_INVALID_INPUT;
     }
 
     lcm_err = lcm_get_lcs(&LCM_DEV_S, &lcs);
@@ -344,7 +345,8 @@ provisioning_rotpk_get(const struct rse_provisioning_authentication_header_t *he
                        bool *used_zero_security_rotpk)
 {
     if (used_zero_security_rotpk == NULL) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_ROTPK_GET_INVALID_INPUT);
+        return TFM_PLAT_ERR_PROVISIONING_ROTPK_GET_INVALID_INPUT;
     }
 
     if (provisioning_rotpk_is_non_rom(header)) {

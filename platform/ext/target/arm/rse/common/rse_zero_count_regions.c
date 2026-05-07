@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "device_definition.h"
+#include "fatal_error.h"
 #include "lcm_drv.h"
 #include "rse_otp_dev.h"
 #ifdef RSE_ROTPK_AUTHENTICATION
@@ -52,7 +53,8 @@ static enum tfm_plat_err_t reload_region_area_info(enum zero_count_regions_t reg
     case ZC_OTP_CM_ROTPK_AREA:
         cm_area_info.raw_data = P_RSE_OTP_HEADER->cm_area_info.raw_data;
         if (!P_RSE_OTP_CM_IS_VALID) {
-            return TFM_PLAT_ERR_INVALID_INPUT;
+            FATAL_ERR(TFM_PLAT_ERR_ZERO_COUNT_REGIONS_CM_AREA_INVALID);
+            return TFM_PLAT_ERR_ZERO_COUNT_REGIONS_CM_AREA_INVALID;
         }
 
         if (region_id == ZC_OTP_CM_ROTPK_AREA) {
@@ -65,7 +67,8 @@ static enum tfm_plat_err_t reload_region_area_info(enum zero_count_regions_t reg
     case ZC_OTP_BL1_PATCH_AREA:
         bl1_patch_area_info.raw_data = P_RSE_OTP_HEADER->bl1_patch_area_info.raw_data;
         if (!P_RSE_OTP_BL1_PATCH_IS_VALID) {
-            return TFM_PLAT_ERR_INVALID_INPUT;
+            FATAL_ERR(TFM_PLAT_ERR_ZERO_COUNT_REGIONS_BL1_PATCH_AREA_INVALID);
+            return TFM_PLAT_ERR_ZERO_COUNT_REGIONS_BL1_PATCH_AREA_INVALID;
         }
         break;
 
@@ -73,7 +76,8 @@ static enum tfm_plat_err_t reload_region_area_info(enum zero_count_regions_t reg
     case ZC_OTP_DM_ROTPK_AREA:
         dm_area_info.raw_data = P_RSE_OTP_HEADER->dm_area_info.raw_data;
         if (!P_RSE_OTP_DM_IS_VALID) {
-            return TFM_PLAT_ERR_INVALID_INPUT;
+            FATAL_ERR(TFM_PLAT_ERR_ZERO_COUNT_REGIONS_DM_AREA_INVALID);
+            return TFM_PLAT_ERR_ZERO_COUNT_REGIONS_DM_AREA_INVALID;
         }
 
         if (region_id == ZC_OTP_DM_ROTPK_AREA) {

@@ -8,6 +8,7 @@
 #include "rse_security_state.h"
 
 #include "device_definition.h"
+#include "fatal_error.h"
 #include "kmu_drv.h"
 #include "lcm_drv.h"
 #include "rse_debug_config.h"
@@ -25,7 +26,8 @@ enum tfm_plat_err_t rse_should_use_test_rotpks(bool *use_test_rotpks)
 #endif /* !RSE_OTP_HAS_SECURE_BOOT_PROPERTIES */
 
     if (use_test_rotpks == NULL) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+        FATAL_ERR(TFM_PLAT_ERR_SHOULD_USE_TEST_ROTPKS_INVALID_INPUT);
+        return TFM_PLAT_ERR_SHOULD_USE_TEST_ROTPKS_INVALID_INPUT;
     }
 
     lcm_err = lcm_get_sp_enabled(&LCM_DEV_S, &sp_enabled);

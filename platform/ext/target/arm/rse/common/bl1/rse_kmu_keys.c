@@ -352,7 +352,8 @@ static enum tfm_plat_err_t setup_key_from_buf(enum rse_kmu_slot_id_t slot,
     size_t kmu_slot_size;
 
     if (key_buf_size < key_size) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+        FATAL_ERR(TFM_PLAT_ERR_KMU_KEYS_SETUP_KEY_FROM_BUF_KEY_BUF_TOO_SMALL);
+        return TFM_PLAT_ERR_KMU_KEYS_SETUP_KEY_FROM_BUF_KEY_BUF_TOO_SMALL;
     }
 
     kmu_err = kmu_get_key_buffer_ptr(&KMU_DEV_S, slot, &p_kmu_slot_buf, &kmu_slot_size);
@@ -435,8 +436,8 @@ enum tfm_plat_err_t rse_setup_iak_seed(uint32_t *huk_buf, size_t huk_size)
     if (huk_buf) {
         assert(huk_size == 32);
         if (huk_size != 32) {
-            FATAL_ERR(TFM_PLAT_ERR_INVALID_INPUT);
-            return TFM_PLAT_ERR_INVALID_INPUT;
+            FATAL_ERR(TFM_PLAT_ERR_KMU_KEYS_SETUP_IAK_SEED_INVALID_HUK_SIZE);
+            return TFM_PLAT_ERR_KMU_KEYS_SETUP_IAK_SEED_INVALID_HUK_SIZE;
         }
     }
 
