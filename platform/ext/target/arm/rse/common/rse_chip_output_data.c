@@ -21,6 +21,11 @@
 #include "fatal_error.h"
 #include "psa/crypto.h"
 #include "rse_soc_uid.h"
+#include "bl1_crypto.h"
+#include "rse_provisioning_values.h"
+#include "cc3xx_drv.h"
+#include "rse_bl1_random.h"
+#include "mldsa_crypto_psa.h"
 
 /**
  * @brief Checks whether an OTP memory area contains any non-zero word.
@@ -59,7 +64,7 @@ static bool is_rse_chip_output_data_available_in_otp(void)
     const bool is_cmac_available =
         check_non_zero_area(P_RSE_OTP_CM->cod.cod_cmac,
                             sizeof(P_RSE_OTP_CM->cod.cod_cmac));
-#ifdef RSE_OTP_HAS_COD_RAK_PUB
+#if defined(RSE_OTP_HAS_COD_RAK_PUB) && !defined(RAK_IS_MLDSA_KEY)
     if (is_cmac_available) {
         return check_non_zero_area(
             P_RSE_OTP_CM->cod.rak_pub,
@@ -126,6 +131,7 @@ enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
     struct rse_chip_output_data_fields_t *cod_fields,
     bool fetch_fields_from_cm_area)
 {
+    enum tfm_plat_err_t err = TFM_PLAT_ERR_SUCCESS;
     enum lcm_error_t lcm_err;
     enum tfm_plat_err_t plat_err;
     size_t hash_size;
@@ -134,6 +140,12 @@ enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
     const size_t bl1_main_hash_offset = bl1_patch_area_info.offset +
                                         offsetof(struct rse_otp_bl1_patch_area_t, bl1_main_hash);
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
+#if !defined(RSE_OTP_HAS_COD_RAK_PUB) || defined(RAK_IS_MLDSA_KEY)
+    static uint8_t rak[RSE_COD_RAK_PRIV_SIZE];
+#ifndef RAK_IS_MLDSA_KEY
+    cc3xx_err_t cc_err;
+#endif
+#endif
 
 #if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
     plat_err = check_otp_soc_id_fields();
@@ -195,13 +207,42 @@ enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
         return TFM_PLAT_ERR_COD_FIELDS_NOT_PROVISIONED;
     }
 
-#ifdef RSE_OTP_HAS_COD_RAK_PUB
+#if defined(RSE_OTP_HAS_COD_RAK_PUB) && !defined(RAK_IS_MLDSA_KEY)
     lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_CM->cod.rak_pub),
                            sizeof(P_RSE_OTP_CM->cod.rak_pub),
                            (uint8_t *)cod_fields->rak_pub);
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
     }
+#else
+    err = rse_setup_iak_seed(NULL, 0);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        goto out;
+    }
+#if defined(RAK_IS_MLDSA_KEY)
+    err = bl1_mldsa_derive_key(TFM_BL1_KEY_IAK_SEED,
+                               (const uint8_t *)"RAPK_PRIV", sizeof("RAPK_PRIV"),
+                               NULL, 0, (uint8_t *)cod_fields->rak_pub, MLDSA_PUBLIC_KEY_SIZE,
+                               rak, MLDSA_PRIVATE_KEY_SIZE);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        goto out;
+    }
+#else
+    err = bl1_ecc_derive_key(TFM_BL1_CURVE_P384, TFM_BL1_KEY_IAK_SEED,
+                                (const uint8_t *)"RAPK_PRIV", sizeof("RAPK_PRIV"),
+                                NULL, 0, (uint32_t *)rak, sizeof(rak));
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        goto out;
+    }
+
+    cc_err = cc3xx_lowlevel_ecdsa_getpub(CC3XX_EC_CURVE_SECP_384_R1, (uint32_t *)rak, sizeof(rak),
+                                         (uint32_t *)&cod_fields->rak_pub[0], 48, NULL,
+                                         (uint32_t *)(&cod_fields->rak_pub[48]), 48, NULL);
+    if (cc_err != CC3XX_ERR_SUCCESS) {
+        err = (enum tfm_plat_err_t)cc_err;
+        goto out;
+    }
+#endif /* RAK_IS_MLDSA_KEY */
 #endif /* RSE_OTP_HASH_COD_RAK_PUB */
 
     lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_CM->
@@ -209,10 +250,14 @@ enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
                            sizeof(P_RSE_OTP_CM->provisioning_blob_version),
                            (uint8_t *)&(cod_fields->cm_prov_blob_version));
     if (lcm_err != LCM_ERROR_NONE) {
-        return (enum tfm_plat_err_t)lcm_err;
+        err = (enum tfm_plat_err_t)lcm_err;
     }
 
-    return TFM_PLAT_ERR_SUCCESS;
+#if !defined(RSE_OTP_HAS_COD_RAK_PUB) || defined(RAK_IS_MLDSA_KEY)
+out:
+    (void)rse_bl1_random_generate_fast(rak, sizeof(rak));
+#endif
+    return err;
 }
 
 enum tfm_plat_err_t

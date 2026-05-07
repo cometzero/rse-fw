@@ -28,11 +28,13 @@ extern "C" {
  *        required by the algorithm used to derive it and its expected
  *        type
  */
-#ifdef RSE_OTP_HAS_COD_RAK_PUB
-#define RSE_COD_RAK_PUB_SIZE RSE_OTP_COD_RAK_PUB_SIZE
+#if defined(RAK_IS_MLDSA_KEY)
+#define RSE_COD_RAK_PUB_SIZE (2592)
+#define RSE_COD_RAK_PRIV_SIZE (4896)
 #else
 #define RSE_COD_RAK_PUB_SIZE (96)
-#endif
+#define RSE_COD_RAK_PRIV_SIZE (48)
+#endif /* RAK_IS_MLDSA_KEY */
 
 #ifndef __PACKED_STRUCT
 #define __PACKED_STRUCT struct __attribute__((packed))
