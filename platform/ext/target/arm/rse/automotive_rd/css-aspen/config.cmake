@@ -34,7 +34,7 @@ set(RSE_USE_HOST_UART                   ON       CACHE BOOL    "Whether RSE shou
 set(RSE_USE_LOCAL_UART                  OFF      CACHE BOOL    "Whether RSE should use the local UART dedicated to RSE")
 set(TFM_ATTESTATION_SCHEME              "PSA"    CACHE STRING  "Attestation scheme to use [OFF, PSA, CCA, DPE, AP_NS]")
 set(TFM_BL1_MEMORY_MAPPED_FLASH         OFF      CACHE BOOL    "Whether BL1 can directly access flash content")
-set(TFM_EXTRAS_REPO_EXTRA_MANIFEST_LIST "partitions/measured_boot/measured_boot_manifest_list.yaml;partitions/scmi/scmi_comms_manifest_list.yaml" CACHE STRING "List of extra secure partition manifests")
+set(TFM_EXTRAS_REPO_EXTRA_MANIFEST_LIST "partitions/measured_boot/measured_boot_manifest_list.yaml" CACHE STRING "List of extra secure partition manifests")
 set(TFM_EXTRAS_REPO_EXTRA_PARTITIONS    "measured_boot;scmi"   CACHE STRING "List of extra secure partition directory name(s)")
 set(TFM_LOAD_NS_IMAGE                   OFF      CACHE BOOL    "Whether to load an NS image")
 set(TFM_MANIFEST_LIST                   "${CMAKE_CURRENT_LIST_DIR}/manifest/tfm_manifest_list.yaml" CACHE PATH "Platform specific Secure Partition manifests file")
@@ -60,3 +60,8 @@ set(FWU_DEVICE_IMPL_INFO_DEF_FILE       "${CMAKE_CURRENT_LIST_DIR}/fwu/tfm_fwu_i
 
 # Once all cache options are set, set common options as fallback
 include(${CMAKE_CURRENT_LIST_DIR}/../../common/config.cmake)
+
+# common/config.cmake appends the generic tf-m-extras SCMI manifest unconditionally.
+# CSS-Aspen uses the platform SCMI manifest from TFM_MANIFEST_LIST instead.
+list(REMOVE_ITEM TFM_EXTRAS_REPO_EXTRA_MANIFEST_LIST
+    "partitions/scmi/scmi_comms_manifest_list.yaml")

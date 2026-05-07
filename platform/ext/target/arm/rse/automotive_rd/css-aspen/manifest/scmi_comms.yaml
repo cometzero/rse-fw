@@ -11,7 +11,7 @@
   "priority": "NORMAL",
   "model": "IPC",
   "entry_point": "scmi_comms_main",
-  "stack_size": "0x400",
+  "stack_size": "0x500",
   "irqs": [
     {
       "source": "SCP_DOORBELL_IRQ",
@@ -19,11 +19,7 @@
       "handling": "SLIH",
     }
   ],
-  "mmio_regions" :[
-    {
-      "base": "SI_CL0_TO_RSE_SRAM_ADDR",
-      "size": 128,
-      "permission": "READ-WRITE",
-    }
-  ]
+  "dependencies": [
+    "TFM_CRYPTO"
+  ],
 }

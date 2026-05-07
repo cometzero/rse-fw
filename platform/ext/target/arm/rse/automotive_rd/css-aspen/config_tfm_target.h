@@ -77,9 +77,6 @@
 /* IRQ number triggered by SCP doorbell */
 #define SCP_DOORBELL_IRQ MHU_SI_CL0_TO_RSE_IRQn
 
-/* Memory address of SRAM for RSE to SCP communication using SCMI */
-#define SI_CL0_TO_RSE_SRAM_ADDR HOST_RSE_SI_SSRAM_ATU_BASE_S
-
 /* Define RSE Platform interrupts */
 #define PLATFORM_EXPANSION_INTERRUPT_LIST \
     EXPANSION_INTERRUPT(MHU_SI_CL0_TO_RSE_IRQn, SCP_DOORBELL_IRQ_HANDLER)
