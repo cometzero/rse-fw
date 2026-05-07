@@ -231,8 +231,8 @@ static void test_setup_key_from_otp_derivation_slot_size_check(struct test_resul
 
     err = setup_key_from_otp(SLOT,
             PLAT_OTP_ID_BOOT_SEED, &invalid_config, NULL, true);
-    TEST_ASSERT(err == TFM_PLAT_ERR_KEY_DERIVATION_OTP_SLOT_TOO_SMALL,
-            "Failed derivation slot size check");
+    TEST_ASSERT(err == TFM_PLAT_ERR_KEY_DERIVATION_KEY_FROM_OTP_SLOT_TOO_SMALL,
+                "Failed derivation slot size check");
 
     ret->val = TEST_PASSED;
 }

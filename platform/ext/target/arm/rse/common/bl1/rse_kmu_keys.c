@@ -177,6 +177,7 @@ enum tfm_plat_err_t setup_key_from_derivation(enum kmu_hardware_keyslot_t input_
     psa_status_t status;
 
     if (context != NULL && mask != RSE_BOOT_STATE_INCLUDE_NONE) {
+        FATAL_ERR(TFM_PLAT_ERR_KEY_DERIVATION_INVALID_BOOT_STATE_WITH_CONTEXT);
         return TFM_PLAT_ERR_KEY_DERIVATION_INVALID_BOOT_STATE_WITH_CONTEXT;
     }
 
@@ -198,6 +199,7 @@ enum tfm_plat_err_t setup_key_from_derivation(enum kmu_hardware_keyslot_t input_
     }
 
     if (key_size > kmu_slot_size) {
+        FATAL_ERR(TFM_PLAT_ERR_KEY_DERIVATION_DERIVATION_SLOT_TOO_SMALL);
         return TFM_PLAT_ERR_KEY_DERIVATION_DERIVATION_SLOT_TOO_SMALL;
     }
 
@@ -269,8 +271,8 @@ enum tfm_plat_err_t setup_key_from_otp(enum rse_kmu_slot_id_t slot,
     }
 
     if (key_size > kmu_slot_size) {
-        FATAL_ERR(TFM_PLAT_ERR_KEY_DERIVATION_OTP_SLOT_TOO_SMALL);
-        return TFM_PLAT_ERR_KEY_DERIVATION_OTP_SLOT_TOO_SMALL;
+        FATAL_ERR(TFM_PLAT_ERR_KEY_DERIVATION_KEY_FROM_OTP_SLOT_TOO_SMALL);
+        return TFM_PLAT_ERR_KEY_DERIVATION_KEY_FROM_OTP_SLOT_TOO_SMALL;
     }
 
     plat_err = tfm_plat_otp_read(otp_id, key_size, (uint8_t *)p_kmu_slot_buf);
@@ -311,6 +313,7 @@ enum tfm_plat_err_t setup_key_from_rng(enum rse_kmu_slot_id_t slot,
     }
 
     if (key_size > kmu_slot_size) {
+        FATAL_ERR(TFM_PLAT_ERR_KEY_DERIVATION_RNG_SLOT_TOO_SMALL);
         return TFM_PLAT_ERR_KEY_DERIVATION_RNG_SLOT_TOO_SMALL;
     }
 
@@ -352,8 +355,8 @@ static enum tfm_plat_err_t setup_key_from_buf(enum rse_kmu_slot_id_t slot,
     size_t kmu_slot_size;
 
     if (key_buf_size < key_size) {
-        FATAL_ERR(TFM_PLAT_ERR_KMU_KEYS_SETUP_KEY_FROM_BUF_KEY_BUF_TOO_SMALL);
-        return TFM_PLAT_ERR_KMU_KEYS_SETUP_KEY_FROM_BUF_KEY_BUF_TOO_SMALL;
+        FATAL_ERR(TFM_PLAT_ERR_KEY_DERIVATION_KEY_FROM_BUF_KEY_BUF_TOO_SMALL);
+        return TFM_PLAT_ERR_KEY_DERIVATION_KEY_FROM_BUF_KEY_BUF_TOO_SMALL;
     }
 
     kmu_err = kmu_get_key_buffer_ptr(&KMU_DEV_S, slot, &p_kmu_slot_buf, &kmu_slot_size);
@@ -362,7 +365,8 @@ static enum tfm_plat_err_t setup_key_from_buf(enum rse_kmu_slot_id_t slot,
     }
 
     if (key_size > kmu_slot_size) {
-        return TFM_PLAT_ERR_KEY_DERIVATION_OTP_SLOT_TOO_SMALL;
+        FATAL_ERR(TFM_PLAT_ERR_KEY_DERIVATION_KEY_FROM_BUF_SLOT_TOO_SMALL);
+        return TFM_PLAT_ERR_KEY_DERIVATION_KEY_FROM_BUF_SLOT_TOO_SMALL;
     }
 
     dpa_hardened_word_copy(p_kmu_slot_buf, key_buf, key_size / sizeof(uint32_t));
@@ -436,8 +440,8 @@ enum tfm_plat_err_t rse_setup_iak_seed(uint32_t *huk_buf, size_t huk_size)
     if (huk_buf) {
         assert(huk_size == 32);
         if (huk_size != 32) {
-            FATAL_ERR(TFM_PLAT_ERR_KMU_KEYS_SETUP_IAK_SEED_INVALID_HUK_SIZE);
-            return TFM_PLAT_ERR_KMU_KEYS_SETUP_IAK_SEED_INVALID_HUK_SIZE;
+            FATAL_ERR(TFM_PLAT_ERR_KEY_DERIVATION_IAK_SEED_INVALID_HUK_SIZE);
+            return TFM_PLAT_ERR_KEY_DERIVATION_IAK_SEED_INVALID_HUK_SIZE;
         }
     }
 
@@ -714,6 +718,7 @@ enum tfm_plat_err_t rse_rekey_session_key(const uint8_t *seed, size_t seed_len,
 
     /* Make sure we leave space for additional AEAD key */
     if ((input_key_id + 2 + 1) > RSE_KMU_SLOT_SESSION_KEY_MAX) {
+        FATAL_ERR(TFM_PLAT_ERR_KEY_DERIVATION_INVALID_SESSION_KEY_OUTPUT_SLOT);
         return TFM_PLAT_ERR_KEY_DERIVATION_INVALID_SESSION_KEY_OUTPUT_SLOT;
     }
 
