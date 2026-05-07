@@ -256,10 +256,13 @@ def extract_rse_runtime_image(flash_state: bytes):
 
 
 def materialize_flash_state(
-    flash_state: bytes,
+    flash_state: bytes | None,
     bl2_image,
     rse_runtime_image,
 ) -> bytes:
+    if flash_state is None:
+        return bytes()
+
     if bl2_image is None and rse_runtime_image is None:
         return flash_state
 

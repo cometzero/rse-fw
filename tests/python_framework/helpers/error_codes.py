@@ -10,6 +10,7 @@ import logging
 import os
 
 from enum import Enum
+from .. import probe as probe_module
 
 logger = logging.getLogger(__name__)
 
@@ -17,6 +18,8 @@ _error_code_csv_file: str | None = None
 _loaded_error_code_csv_file: str | None = None
 _error_code_names: dict[int, str] = {}
 _error_code_values: dict[str, int] = {}
+_DCSU_BOOT_STAGE_REGISTER = "BOOT_INFO"
+_DCSU_SW_DEFINED_1_REGISTER = "SW_DEFINDED1" # No, this isn't a typo (here)
 
 
 def set_error_code_csv_path(error_code_csv_file: str | None):
@@ -88,3 +91,31 @@ def get_error_code_name(error_code: int | Enum) -> str | None:
 def get_error_code_value(error_code_name: str) -> int | None:
     _load_error_code_names()
     return _error_code_values.get(error_code_name)
+
+def get_dcsu_error_string() -> str | None:
+    probe = probe_module.get_probe()
+    if probe is None:
+        return None
+
+    try:
+        error_code = probe.read_register("dcsu", _DCSU_SW_DEFINED_1_REGISTER)
+    except Exception:
+        logger.debug("Failed to read DCSU register %s", _DCSU_SW_DEFINED_1_REGISTER, exc_info=True)
+        return None
+
+    if error_code == 0:
+        return None
+
+    return get_error_code_name(error_code) or hex(error_code)
+
+
+def get_boot_stage() -> int | None:
+    probe = probe_module.get_probe()
+    if probe is None:
+        return None
+
+    try:
+        return probe.read_register("dcsu", _DCSU_BOOT_STAGE_REGISTER)
+    except Exception:
+        logger.debug("Failed to read DCSU register %s", _DCSU_BOOT_STAGE_REGISTER, exc_info=True)
+        return None

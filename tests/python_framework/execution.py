@@ -8,33 +8,57 @@
 from __future__ import annotations
 
 import copy
+import gzip
+import logging
 import os
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from rse.otp_config import OTP_config
+import test_framework.flash_image as flash_image_helpers
+import test_framework.helpers.provisioning as provisioning_helpers
 import test_framework.probe as probe_module
 from test_framework.lcs import LCS, TP_MODE
 
 if TYPE_CHECKING:
     from test_framework.helpers.persistent_data import PersistentDataState
 
+logger = logging.getLogger(__name__)
+
 @dataclass(eq=False)
 class ExecutionState:
     otp_state : OTP_config
-    flash_state : bytes
+    flash_state : bytes | None
+    bl2_image : object | None = None
+    rse_runtime_image : object | None = None
+    persistent_data_state: PersistentDataState | None = None
+    provisioning_message: object | None = None
 
     def __eq__(self, other):
         if not isinstance(other, ExecutionState):
             return NotImplemented
 
-        return self.flash_state == other.flash_state and self.otp_state.to_bytes() == other.otp_state.to_bytes()
+        return (
+            flash_image_helpers.materialize_flash_state(
+                self.flash_state,
+                self.bl2_image,
+                self.rse_runtime_image,
+            ) == flash_image_helpers.materialize_flash_state(
+                other.flash_state,
+                other.bl2_image,
+                other.rse_runtime_image,
+            )
+            and self.otp_state.to_bytes() == other.otp_state.to_bytes()
+            and self.persistent_data_state == other.persistent_data_state
+            and _provisioning_message_to_bytes(self.provisioning_message) == _provisioning_message_to_bytes(other.provisioning_message)
+        )
 
 @dataclass(eq=False)
 class BeforeState(ExecutionState):
@@ -42,21 +66,28 @@ class BeforeState(ExecutionState):
     lcs: LCS | None = None
     tp_mode: TP_MODE | None = None
     otp_config: OTP_config | None = None
-    persistent_data_state: PersistentDataState | None = None
 
 
 @dataclass(eq=False)
 class AfterState(ExecutionState):
-    uart_output : dict[str, str]
+    uart_output : dict[str, str] = field(default_factory=dict)
     timed_out : bool = False
 
 @dataclass
 class ExecutionContext:
     pid : int
+    child_process_group: int | None
+    terminal_fd: int | None
+    terminal_process_group: int | None
     log_dir : str
     otp_out_file_path : str
+    flash_in_file_path : str
     flash_out_file_path : str
+    flash_input_size : int
     persistent_data_file_path : str | None
+    persistent_data_state: PersistentDataState | None
+    provisioning_message: object | None
+    config: object | None
     timeout_remaining: timedelta
     last_timeout_update: datetime
     was_executing_on_last_timeout_tick: bool | None
@@ -68,6 +99,13 @@ otp_config_template: OTP_config | None = None
 show_fvp_output: bool = False
 use_gdb_script: bool = False
 timeout_tick_interval = timedelta(seconds=2)
+
+def _provisioning_message_to_bytes(provisioning_message: object | None) -> bytes | None:
+    if provisioning_message is None:
+        return None
+
+    return provisioning_helpers.provisioning_blob_to_bytes(provisioning_message)
+
 
 def get_probe():
     return probe_module.get_probe()
@@ -99,6 +137,56 @@ def set_use_gdb_script(enabled: bool):
 
 def is_using_gdb_script() -> bool:
     return use_gdb_script
+
+
+def release_target_execution(block_until_breakpoint: bool = False):
+    if use_gdb_script:
+        return None
+
+    probe = get_probe()
+    if probe is None or probe.is_executing():
+        return None
+
+    continue_execution = getattr(probe, "continue_execution")
+    return continue_execution(block_until_breakpoint)
+
+
+def _give_terminal_to_child_process_group(process: subprocess.Popen) -> tuple[int | None, int | None]:
+    if not use_gdb_script:
+        return None, None
+
+    try:
+        terminal_fd = sys.stdin.fileno()
+    except (AttributeError, OSError):
+        return None, None
+
+    if not os.isatty(terminal_fd):
+        return None, None
+
+    try:
+        terminal_process_group = os.tcgetpgrp(terminal_fd)
+        os.tcsetpgrp(terminal_fd, os.getpgid(process.pid))
+    except OSError:
+        logger.debug("Failed to pass terminal foreground to gdb process", exc_info=True)
+        return None, None
+
+    return terminal_fd, terminal_process_group
+
+
+def _restore_terminal_process_group(execution_context: ExecutionContext):
+    if execution_context.terminal_fd is None or execution_context.terminal_process_group is None:
+        return
+
+    previous_sigttou_handler = signal.getsignal(signal.SIGTTOU)
+    try:
+        signal.signal(signal.SIGTTOU, signal.SIG_IGN)
+        os.tcsetpgrp(execution_context.terminal_fd, execution_context.terminal_process_group)
+    except OSError:
+        logger.debug("Failed to restore terminal foreground process group", exc_info=True)
+    finally:
+        signal.signal(signal.SIGTTOU, previous_sigttou_handler)
+        execution_context.terminal_fd = None
+        execution_context.terminal_process_group = None
 
 
 def set_execution_timeout(execution_context: ExecutionContext, timeout: timedelta):
@@ -147,26 +235,42 @@ def start_execution(state: BeforeState,
     log_dir = tempfile.mkdtemp()
     _, otp_file_path = tempfile.mkstemp()
     _, flash_file_path = tempfile.mkstemp()
+    _, flash_out_file_path = tempfile.mkstemp()
     persistent_data_file_path = None
+    provisioning_message_file_path = None
 
+    flash_bytes = flash_image_helpers.materialize_flash_state(
+        state.flash_state,
+        state.bl2_image,
+        state.rse_runtime_image,
+    )
     with open(otp_file_path, "wb") as otp_file:
         otp_file.write(state.otp_state.to_bytes())
     with open(flash_file_path, "wb") as flash_file:
-        flash_file.write(state.flash_state)
+        flash_file.write(flash_bytes)
+    with open(flash_out_file_path, "wb") as flash_file:
+        flash_file.write(flash_bytes)
     if state.persistent_data_state is not None:
         _, persistent_data_file_path = tempfile.mkstemp()
         with open(persistent_data_file_path, "wb") as persistent_data_file:
             persistent_data_file.write(state.persistent_data_state.to_bytes())
+    if state.provisioning_message is not None:
+        _, provisioning_message_file_path = tempfile.mkstemp()
+        with open(provisioning_message_file_path, "wb") as provisioning_message_file:
+            provisioning_message_file.write(_provisioning_message_to_bytes(state.provisioning_message))
 
     env = os.environ.copy()
     env["LOG_DIR"] = log_dir
     env["FLASH_IMAGE"] = flash_file_path
+    env["FLASH_IMAGE_WRITEBACK"] = flash_out_file_path
+    env["FLASH_WRITE_AFTER_RESET"] = "1"
     env["OTP_FILE"] = otp_file_path
-    env["NO_PROVISIONING_PRELOAD"] = "1"
+    if provisioning_message_file_path is not None:
+        env["PROVISIONING_MESSAGE"] = provisioning_message_file_path
+    else:
+        env["NO_PROVISIONING_PRELOAD"] = "1"
     if state.persistent_data_state is not None and persistent_data_file_path is not None:
         env["PERSISTENT_DATA_FILE"] = persistent_data_file_path
-        env["PERSISTENT_DATA_SRAM_TARGET"] = state.persistent_data_state.sram_target
-        env["PERSISTENT_DATA_SRAM_OFFSET"] = hex(state.persistent_data_state.sram_offset)
 
         flag_register_init_value = state.persistent_data_state.get_flag_register_init_value()
         if flag_register_init_value is not None:
@@ -175,6 +279,8 @@ def start_execution(state: BeforeState,
         reset_syndrome_init_value = state.persistent_data_state.get_reset_syndrome_init_value()
         if reset_syndrome_init_value is not None:
             env["PERSISTENT_DATA_RESET_SYNDROME_INIT_VAL"] = hex(reset_syndrome_init_value)
+    else:
+        env["NO_PERSISTENT_DATA_PRELOAD"] = "1"
 
     probe = get_probe()
     if probe:
@@ -182,6 +288,14 @@ def start_execution(state: BeforeState,
         # wrapper must keep the model alive until the framework tears it down.
         env["PROBE_RUN"] = "1"
         env |= probe.get_env(start_paused, probe_args)
+
+    popen_kwargs = {
+        "start_new_session": True,
+    }
+    if use_gdb_script:
+        popen_kwargs = {
+            "process_group": 0,
+        }
 
     process = subprocess.Popen(
         [run_script],
@@ -191,8 +305,13 @@ def start_execution(state: BeforeState,
         stdout=None if show_fvp_output else subprocess.DEVNULL,
         stderr=None if show_fvp_output else subprocess.DEVNULL,
         shell=False,
-        start_new_session=True,
+        **popen_kwargs,
     )
+    terminal_fd, terminal_process_group = _give_terminal_to_child_process_group(process)
+    try:
+        child_process_group = os.getpgid(process.pid)
+    except ProcessLookupError:
+        child_process_group = None
 
     if probe and probe_args is not None:
         probe.setup_from_args(probe_args)
@@ -200,9 +319,18 @@ def start_execution(state: BeforeState,
     otp_out_file_path = _get_otp_output_file_path(source_dir, probe, otp_file_path)
 
     execution_started = True
-    execution_ctx = ExecutionContext(pid=process.pid, log_dir=log_dir, otp_out_file_path=otp_out_file_path,
-                                     flash_out_file_path=flash_file_path,
+    execution_ctx = ExecutionContext(pid=process.pid,
+                                     child_process_group=child_process_group,
+                                     terminal_fd=terminal_fd,
+                                     terminal_process_group=terminal_process_group,
+                                     log_dir=log_dir, otp_out_file_path=otp_out_file_path,
+                                     flash_in_file_path=flash_file_path,
+                                     flash_out_file_path=flash_out_file_path,
+                                     flash_input_size=len(flash_bytes),
                                      persistent_data_file_path=persistent_data_file_path,
+                                     persistent_data_state=copy.deepcopy(state.persistent_data_state),
+                                     provisioning_message=copy.deepcopy(state.provisioning_message),
+                                     config=copy.deepcopy(state.config),
                                      timeout_remaining=timeout,
                                      last_timeout_update=datetime.now(),
                                      was_executing_on_last_timeout_tick=None if probe is None else probe.is_executing())
@@ -264,13 +392,71 @@ def _read_otp_state_from_file(otp_file_path: str) -> OTP_config:
         return otp_config_from_bytes(otp_file.read())
 
 
-def _get_execution_state(execution_context: ExecutionContext) -> ExecutionState:
-    otp_state = _read_otp_state_from_file(execution_context.otp_out_file_path)
-
-    with open(execution_context.flash_out_file_path, "rb") as flash_file:
+def _read_flash_state_from_file(flash_file_path: str, input_flash_size: int | None = None) -> bytes:
+    with open(flash_file_path, "rb") as flash_file:
         flash_state = flash_file.read()
 
-    return ExecutionState(otp_state=otp_state, flash_state=flash_state)
+    try:
+        flash_state = gzip.decompress(flash_state)
+    except (OSError, EOFError):
+        pass
+
+    if input_flash_size is not None:
+        flash_state = flash_state[:input_flash_size]
+
+    return flash_state
+
+def _extract_afterstate_image(extractor, flash_state: bytes):
+    try:
+        return extractor(flash_state)
+    except Exception:
+        return None
+
+
+def _read_persistent_data_state_from_probe(
+    persistent_data_state: PersistentDataState | None,
+    config: object | None,
+) -> PersistentDataState | None:
+    probe = get_probe()
+    if probe is None or persistent_data_state is None or config is None:
+        return None
+
+    updated_persistent_data_state = copy.deepcopy(persistent_data_state)
+    persistent_data_size = len(updated_persistent_data_state.to_bytes())
+    persistent_data_base = int(config.PERSISTENT_DATA_BASE, 0)
+
+    try:
+        persistent_data = probe.read_memory(
+            persistent_data_base,
+            persistent_data_size,
+        )
+    except Exception:
+        logger.debug("Failed to read persistent data state from probe", exc_info=True)
+        return None
+
+    updated_persistent_data_state.base_address = persistent_data_base
+    updated_persistent_data_state.data.set_value_from_bytes(persistent_data)
+    return updated_persistent_data_state
+
+
+def _get_execution_state(execution_context: ExecutionContext) -> ExecutionState:
+    otp_state = _read_otp_state_from_file(execution_context.otp_out_file_path)
+    flash_state = _read_flash_state_from_file(
+        execution_context.flash_out_file_path,
+        input_flash_size=execution_context.flash_input_size,
+    )
+
+    return ExecutionState(
+        otp_state=otp_state,
+        flash_state=flash_state,
+        bl2_image=_extract_afterstate_image(flash_image_helpers.extract_bl2_image, flash_state),
+        rse_runtime_image=_extract_afterstate_image(flash_image_helpers.extract_rse_runtime_image, flash_state),
+        persistent_data_state=_read_persistent_data_state_from_probe(
+            execution_context.persistent_data_state,
+            execution_context.config,
+        ),
+        provisioning_message=copy.deepcopy(execution_context.provisioning_message),
+    )
 
 def get_current_state(execution_context: ExecutionContext,
                       after_state_type: type[AfterState] = AfterState):
@@ -278,6 +464,10 @@ def get_current_state(execution_context: ExecutionContext,
     uart_output = _read_uart_outputs(execution_context.log_dir)
     return after_state_type(otp_state=state.otp_state,
                             flash_state=state.flash_state,
+                            bl2_image=state.bl2_image,
+                            rse_runtime_image=state.rse_runtime_image,
+                            persistent_data_state=state.persistent_data_state,
+                            provisioning_message=state.provisioning_message,
                             uart_output=uart_output)
 
 def _get_final_state(execution_context: ExecutionContext,
@@ -286,6 +476,7 @@ def _get_final_state(execution_context: ExecutionContext,
     global execution_started
 
     execution_started = False
+    _restore_terminal_process_group(execution_context)
     state = get_current_state(execution_context, after_state_type)
     if (timed_out):
         state.timed_out = timed_out
@@ -338,7 +529,8 @@ def terminate_execution(execution_context: ExecutionContext,
         probe.disconnect()
 
     try:
-        os.killpg(os.getpgid(execution_context.pid), signal.SIGTERM)
+        process_group = execution_context.child_process_group or os.getpgid(execution_context.pid)
+        os.killpg(process_group, signal.SIGTERM)
     except ProcessLookupError:
         pass
 

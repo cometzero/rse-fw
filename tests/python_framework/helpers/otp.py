@@ -16,10 +16,8 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from rse.otp_config import OTP_config
 
-from ..execution import BeforeState
 from ..lcs import LCS, LCSState, TP_MODE
 from . import keys as key_helpers
-from . import provisioning as provisioning_helpers
 from .provisioning import ProvisioningMessage
 from sys import getsizeof
 from .. import framework
@@ -40,7 +38,11 @@ RMA_FLAG_SET_VALUE = 0xFFFFFFFF
 SOC_FAMILY_ID_DUMMY = bytes.fromhex("deadbeef")
 IEEE_ECID_DUMMY = bytes.fromhex("feedc0defeedc0defeedc0defeedc0de")
 
-_reference_start_states: dict[LCSState, BeforeState] = {}
+_reference_start_states = {}
+
+def set_reference_start_states(reference_start_states):
+    global _reference_start_states
+    _reference_start_states = copy.deepcopy(reference_start_states)
 
 OTP_AREA_AUTH_TAG_BITS = 21
 OTP_AREA_ZERO_COUNT_MASK = (1 << (32 - OTP_AREA_AUTH_TAG_BITS)) - 1
@@ -395,6 +397,7 @@ def _device_specific_field_paths_for_lcs(otp_state: OTP_config, lcs: LCS) -> set
             }
         )
 
+    if lcs in (LCS.LCM_LCS_DM, LCS.LCM_LCS_SE):
         soc_id_area = _soc_id_area(otp_state)
         if hasattr(otp_state.header, "soc_id_area"):
             soc_prefix = "header.soc_id_area"
@@ -469,8 +472,12 @@ def _expected_cod_cmac(otp_state: OTP_config, tp_mode_name: str) -> bytes:
     return key_helpers.aes_cmac(export_key, _cod_fields_bytes(otp_state, rak_pub))
 
 
-def _populate_cm_cod(otp_state: OTP_config):
-    if not hasattr(otp_state.cm, "cod"):
+def _chip_output_data_enabled(config: object | None) -> bool:
+    return config is None or hasattr(config, "RSE_ENABLE_CHIP_OUTPUT_DATA")
+
+
+def _populate_cm_cod(otp_state: OTP_config, config: object | None = None):
+    if not _chip_output_data_enabled(config) or not hasattr(otp_state.cm, "cod"):
         return
 
     tp_mode_name = _tp_mode_name_for_state(otp_state)
@@ -482,7 +489,11 @@ def _populate_cm_cod(otp_state: OTP_config):
     otp_state.cm.cod.cod_cmac.set_value_from_bytes(_expected_cod_cmac(otp_state, tp_mode_name))
 
 
-def _validate_device_specific_fields_for_lcs(otp_state: OTP_config, lcs: LCS) -> list[str]:
+def _validate_device_specific_fields_for_lcs(
+    otp_state: OTP_config,
+    lcs: LCS,
+    config: object | None = None,
+) -> list[str]:
     errors = []
 
     if lcs in (LCS.LCM_LCS_DM, LCS.LCM_LCS_SE):
@@ -540,7 +551,7 @@ def _validate_device_specific_fields_for_lcs(otp_state: OTP_config, lcs: LCS) ->
                     f"0x{expected_cm_char_zc:08x}, got 0x{actual_cm_char_zc:08x}"
                 )
 
-        if hasattr(otp_state.cm, "cod"):
+        if _chip_output_data_enabled(config) and hasattr(otp_state.cm, "cod"):
             cmake_cache = framework.get_args().provisioning_cmake_cache
             rak_algorithm = key_helpers.get_rak_algorithm(cmake_cache)
             if hasattr(otp_state.cm.cod, "rak_pub") and rak_algorithm != "mldsa":
@@ -559,6 +570,7 @@ def _validate_device_specific_fields_for_lcs(otp_state: OTP_config, lcs: LCS) ->
                     f"cm.cod.cod_cmac: expected {expected_cod_cmac.hex()}, "
                     f"got {actual_cod_cmac.hex()}"
                 )
+
 
     if lcs == LCS.LCM_LCS_SE:
         if not _has_high_entropy(otp_state.header.lcm_hardware_area.kp_dm.to_bytes()):
@@ -627,6 +639,7 @@ def _otp_state_validation_errors_against_reference(
     otp_state: OTP_config,
     reference_state: OTP_config,
     source_lcs: LCS,
+    config: object | None = None,
 ) -> list[str]:
     actual_fields = dict(_iter_otp_fields(otp_state))
     expected_fields = dict(_iter_otp_fields(reference_state))
@@ -671,7 +684,7 @@ def _otp_state_validation_errors_against_reference(
             )
 
     errors.extend(_validate_decrypted_secret_keys_against_reference(otp_state, reference_state, source_lcs))
-    errors.extend(_validate_device_specific_fields_for_lcs(otp_state, source_lcs))
+    errors.extend(_validate_device_specific_fields_for_lcs(otp_state, source_lcs, config))
     return errors
 
 
@@ -747,7 +760,11 @@ def _update_dm_transition_zero_counts(otp_state: OTP_config):
     )
 
 
-def apply_provisioning_message(otp_state: OTP_config, provisioning_message: ProvisioningMessage) -> OTP_config:
+def apply_provisioning_message(
+    otp_state: OTP_config,
+    provisioning_message: ProvisioningMessage,
+    config: object | None = None,
+) -> OTP_config:
     new_state = copy.deepcopy(otp_state)
     non_secret_values = provisioning_message.non_secret_values
     secret_values = provisioning_message.secret_values
@@ -786,7 +803,7 @@ def apply_provisioning_message(otp_state: OTP_config, provisioning_message: Prov
                 new_state.cm,
             )
             new_state.cm.secret_keys.set_value_from_bytes(encrypted_secret_keys)
-        _populate_cm_cod(new_state)
+        _populate_cm_cod(new_state, config)
         _update_cm_transition_zero_counts(new_state)
         return new_state
 
@@ -821,110 +838,19 @@ def generate_rma_state(otp_state: OTP_config) -> OTP_config:
     return new_state
 
 
-def build_start_states(
-    args,
-    default_otp_state: OTP_config,
-    otp_config: OTP_config,
-    persistent_data_state,
-    provisioning_message_config,
-    provisioning_config,
-    region_defines_config,
-) -> dict[LCSState, BeforeState]:
-    global _reference_start_states
-
-    cm_message = provisioning_helpers.extract_provisioning_message(
-        args.cm_provisioning_blob,
-        provisioning_message_config,
-        provisioning_config,
-        args.cm_provisioning_key,
-    )
-    dm_message = provisioning_helpers.extract_provisioning_message(
-        args.dm_provisioning_blob,
-        provisioning_message_config,
-        provisioning_config,
-        args.dm_provisioning_key,
-    )
-
-    cm_virgin = default_otp_state
-    cm_tci = set_tp_mode(cm_virgin, TP_MODE.LCM_TP_MODE_TCI)
-    cm_pci = set_tp_mode(cm_virgin, TP_MODE.LCM_TP_MODE_PCI)
-    dm_tci = apply_provisioning_message(cm_tci, cm_message)
-    dm_pci = apply_provisioning_message(cm_pci, cm_message)
-    se_tci = apply_provisioning_message(dm_tci, dm_message)
-    se_pci = apply_provisioning_message(dm_pci, dm_message)
-    rma_tci = generate_rma_state(se_tci)
-    rma_pci = generate_rma_state(se_pci)
-
-    def _before_state(otp_state: OTP_config, lcs: LCS, tp_mode: TP_MODE) -> BeforeState:
-        return BeforeState(
-            otp_state=otp_state,
-            flash_state=args.flash_image,
-            config=copy.deepcopy(region_defines_config),
-            lcs=lcs,
-            tp_mode=tp_mode,
-            otp_config=copy.deepcopy(otp_config),
-            persistent_data_state=copy.deepcopy(persistent_data_state),
-        )
-
-    _reference_start_states = {
-        LCSState(LCS.LCM_LCS_CM, TP_MODE.LCM_TP_MODE_VIRGIN): _before_state(
-            cm_virgin,
-            LCS.LCM_LCS_CM,
-            TP_MODE.LCM_TP_MODE_VIRGIN,
-        ),
-        LCSState(LCS.LCM_LCS_CM, TP_MODE.LCM_TP_MODE_TCI): _before_state(
-            cm_tci,
-            LCS.LCM_LCS_CM,
-            TP_MODE.LCM_TP_MODE_TCI,
-        ),
-        LCSState(LCS.LCM_LCS_CM, TP_MODE.LCM_TP_MODE_PCI): _before_state(
-            cm_pci,
-            LCS.LCM_LCS_CM,
-            TP_MODE.LCM_TP_MODE_PCI,
-        ),
-        LCSState(LCS.LCM_LCS_DM, TP_MODE.LCM_TP_MODE_TCI): _before_state(
-            dm_tci,
-            LCS.LCM_LCS_DM,
-            TP_MODE.LCM_TP_MODE_TCI,
-        ),
-        LCSState(LCS.LCM_LCS_DM, TP_MODE.LCM_TP_MODE_PCI): _before_state(
-            dm_pci,
-            LCS.LCM_LCS_DM,
-            TP_MODE.LCM_TP_MODE_PCI,
-        ),
-        LCSState(LCS.LCM_LCS_SE, TP_MODE.LCM_TP_MODE_TCI): _before_state(
-            se_tci,
-            LCS.LCM_LCS_SE,
-            TP_MODE.LCM_TP_MODE_TCI,
-        ),
-        LCSState(LCS.LCM_LCS_SE, TP_MODE.LCM_TP_MODE_PCI): _before_state(
-            se_pci,
-            LCS.LCM_LCS_SE,
-            TP_MODE.LCM_TP_MODE_PCI,
-        ),
-        LCSState(LCS.LCM_LCS_RMA, TP_MODE.LCM_TP_MODE_TCI): _before_state(
-            rma_tci,
-            LCS.LCM_LCS_RMA,
-            TP_MODE.LCM_TP_MODE_TCI,
-        ),
-        LCSState(LCS.LCM_LCS_RMA, TP_MODE.LCM_TP_MODE_PCI): _before_state(
-            rma_pci,
-            LCS.LCM_LCS_RMA,
-            TP_MODE.LCM_TP_MODE_PCI,
-        ),
-    }
-
-    return copy.deepcopy(_reference_start_states)
-
-
-def get_otp_state_validation_errors(otp_state: OTP_config, lcs: LCS, tp_mode: TP_MODE) -> list[str]:
+def get_otp_state_validation_errors(
+    otp_state: OTP_config,
+    lcs: LCS,
+    tp_mode: TP_MODE,
+    config: object | None = None,
+) -> list[str]:
     candidate_states = _source_reference_states_for_validation(lcs, tp_mode)
     if not candidate_states:
         raise RuntimeError("Reference start states have not been built for OTP validation")
 
     best_errors = None
     for source_lcs, reference_state in candidate_states:
-        errors = _otp_state_validation_errors_against_reference(otp_state, reference_state, source_lcs)
+        errors = _otp_state_validation_errors_against_reference(otp_state, reference_state, source_lcs, config)
         if not errors:
             return []
         if best_errors is None or len(errors) < len(best_errors):
@@ -933,33 +859,25 @@ def get_otp_state_validation_errors(otp_state: OTP_config, lcs: LCS, tp_mode: TP
     return best_errors or []
 
 
-def describe_otp_state_validation_errors(otp_state: OTP_config, lcs: LCS, tp_mode: TP_MODE) -> str:
-    errors = get_otp_state_validation_errors(otp_state, lcs, tp_mode)
+def describe_otp_state_validation_errors(
+    otp_state: OTP_config,
+    lcs: LCS,
+    tp_mode: TP_MODE,
+    config: object | None = None,
+) -> str:
+    errors = get_otp_state_validation_errors(otp_state, lcs, tp_mode, config)
     if not errors:
         return ""
     return "\n" + "\n".join(errors)
 
 
-def is_otp_valid_for_state(otp_state: OTP_config, lcs: LCS, tp_mode: TP_MODE) -> bool:
-    return not get_otp_state_validation_errors(otp_state, lcs, tp_mode)
-
-
-def describe_before_state(otp_state: OTP_config) -> str:
-    lcm = otp_state.header.lcm_hardware_area
-
-    return (
-        f"tp_mode_config=0x{lcm.tp_mode_config.get_value():08x}, "
-        f"cm_config_1=0x{lcm.cm_config_1.get_value():08x}, "
-        f"cm_config_2=0x{lcm.cm_config_2.get_value():08x}, "
-        f"dm_config=0x{lcm.dm_config.get_value():08x}, "
-        f"cm_rma_flag=0x{lcm.cm_rma_flag.get_value():08x}, "
-        f"dm_rma_flag=0x{lcm.dm_rma_flag.get_value():08x}, "
-        f"lcm_rotpk_nonzero={int(any(lcm.rotpk.to_bytes()))}, "
-        f"cm_area_info=0x{otp_state.header.cm_area_info.raw_data.get_value():08x}, "
-        f"bl1_patch_area_info=0x{otp_state.header.bl1_patch_area_info.raw_data.get_value():08x}, "
-        f"dm_area_info=0x{otp_state.header.dm_area_info.raw_data.get_value():08x}, "
-        f"dynamic_area_info=0x{otp_state.header.dynamic_area_info.raw_data.get_value():08x}"
-    )
+def is_otp_valid_for_state(
+    otp_state: OTP_config,
+    lcs: LCS,
+    tp_mode: TP_MODE,
+    config: object | None = None,
+) -> bool:
+    return not get_otp_state_validation_errors(otp_state, lcs, tp_mode, config)
 
 
 script_description = """

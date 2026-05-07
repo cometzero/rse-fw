@@ -8,11 +8,23 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
+from pathlib import Path
+import sys
 
-from tfm_tools import c_struct
 from tfm_tools.c_macro import C_macro
 
+try:
+    from rse.persistent_data_config import create_persistent_data_struct
+except ModuleNotFoundError:
+    source_dir = Path(os.environ.get("SOURCE_DIR", Path(__file__).resolve().parents[3]))
+    sys.path.insert(0, str(source_dir / "platform/ext/target/arm/rse/common/scripts/modules"))
+    from persistent_data_config import create_persistent_data_struct
+
 PERSISTENT_DATA_INITIALIZED_BIT = 31
+PROVISIONING_STAGING_STATUS_FIELD = "bl1_data.provisioning_staging_status"
+PROVISIONING_STAGING_STATUS_NO_MESSAGE = 0
+PROVISIONING_STAGING_STATUS_BL1_MAIN_MESSAGE = 1
 
 
 @dataclass(eq=False)
@@ -57,6 +69,14 @@ class PersistentDataState:
         return 1 << PERSISTENT_DATA_INITIALIZED_BIT
 
 
+def set_provisioning_staging_status(
+    persistent_data_state: PersistentDataState,
+    status: int = PROVISIONING_STAGING_STATUS_BL1_MAIN_MESSAGE,
+) -> PersistentDataState:
+    persistent_data_state.data.get_field(PROVISIONING_STAGING_STATUS_FIELD).set_value(status)
+    return persistent_data_state
+
+
 def create_persistent_data_state(
     layout_h_file: str,
     config_tfm_target_h_file: str,
@@ -73,9 +93,8 @@ def create_persistent_data_state(
     if not any(define.startswith("__ARM_ARCH_PROFILE=") for define in parse_defines):
         parse_defines.append("__ARM_ARCH_PROFILE='M'")
 
-    persistent_data = c_struct.C_struct.from_h_file(
+    persistent_data = create_persistent_data_struct(
         layout_h_file,
-        "rse_persistent_data",
         compiler,
         includes,
         parse_defines,

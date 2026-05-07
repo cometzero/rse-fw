@@ -26,6 +26,7 @@ SYSCTRL_RESET_MASK_OFFSET = 0x104
 SYSCTRL_SWRESET_OFFSET = 0x108
 SYSCTRL_SWRESET_SWRESETREQ_MASK = 1 << 5
 SYSCTRL_SWRESET_SWSYN_MASK = 0xFF << 24
+PERSISTENT_DATA_INITIALIZED_RESET_SYNDROME_MASK = 1 << 31
 ENABLE_CPU0_SYSTEM_RESET_REQUEST = 1 << 8
 
 IGNORED_REGISTER_WRITEBACK_WARNINGS = {
@@ -241,7 +242,10 @@ class Backend:
                 # Mirror tfm_hal_system_reset(): write SWRESETREQ and optional
                 # syndrome bits directly to the sysctrl SWRESET register. This
                 # register self-clears when reset fires, so readback is not useful.
-                swreset_value = SYSCTRL_SWRESET_SWRESETREQ_MASK
+                swreset_value = (
+                    SYSCTRL_SWRESET_SWRESETREQ_MASK
+                    | PERSISTENT_DATA_INITIALIZED_RESET_SYNDROME_MASK
+                )
                 self.rse_target.write_memory(
                     RSE_SYSCTRL_BASE_S + SYSCTRL_SWRESET_OFFSET,
                     bytearray(swreset_value.to_bytes(4, "little")),

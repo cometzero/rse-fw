@@ -11,23 +11,32 @@ import os
 import re
 import subprocess
 
+_NS_ADDRESS_ALIAS_OFFSET = 0x10000000
+_axf_paths: dict[str, str] = {}
 
-def _first_existing_path(*candidates: str) -> str:
-    for candidate in candidates:
-        if os.path.exists(candidate):
-            return candidate
-    return candidates[0]
+def _normalize_axf_name(axf_name: str) -> str:
+    return axf_name.removesuffix(".axf")
+
+
+def configure_axf_paths(args):
+    global _axf_paths
+    _axf_paths = {
+        "tfm_s": args.tfm_s_axf_file,
+        "tfm_ns": args.tfm_ns_axf_file,
+        "bl2": args.bl2_axf_file,
+        "bl1_main": args.bl1_main_axf_file,
+        "bl1_loader": args.bl1_loader_axf_file,
+        "cm_provisioning_code": args.cm_provisioning_axf_file,
+        "dm_provisioning_code": args.dm_provisioning_axf_file,
+    }
 
 
 def get_axf_path(axf_name: str) -> str:
-    source_dir = os.path.realpath(os.environ.get("SOURCE_DIR", "/workspace"))
-    build_dir = os.path.realpath(os.environ.get("BUILD_DIR", os.path.join(source_dir, "build")))
-    filename = axf_name if axf_name.endswith(".axf") else f"{axf_name}.axf"
-    return _first_existing_path(
-        os.path.join(build_dir, "bin", filename),
-        os.path.join(build_dir, "build-spe", "bin", filename),
-        os.path.join(build_dir, "api_ns", "bin", filename),
-    )
+    normalized_name = _normalize_axf_name(axf_name)
+    try:
+        return _axf_paths[normalized_name]
+    except KeyError as exc:
+        raise ValueError(f"AXF path for '{axf_name}' has not been configured") from exc
 
 
 def resolve_symbol(axf_name: str, symbol_name: str) -> int:
@@ -78,3 +87,37 @@ def resolve_function_final_instruction(axf_name: str, function_name: str) -> int
         )
 
     return last_instruction_addr
+
+
+def resolve_function_name_for_address(axf_name: str, address: int) -> str | None:
+    axf_path = get_axf_path(axf_name)
+    if not os.path.exists(axf_path):
+        return None
+
+    normalized_addresses = [address & ~1]
+
+    if _normalize_axf_name(axf_name) == "tfm_ns" and normalized_addresses[0] >= _NS_ADDRESS_ALIAS_OFFSET:
+        normalized_addresses.append(normalized_addresses[0] - _NS_ADDRESS_ALIAS_OFFSET)
+
+    for normalized_address in normalized_addresses:
+        output = subprocess.check_output(
+            ["arm-none-eabi-addr2line", "-f", "-C", "-e", axf_path, f"0x{normalized_address:08X}"],
+            text=True,
+        )
+        function_name = output.splitlines()[0].strip()
+        if function_name and function_name != "??":
+            return function_name
+
+    return None
+
+
+def resolve_function_name_for_address_in_order(
+    axf_names: list[str],
+    address: int,
+) -> tuple[str, str] | None:
+    for axf_name in axf_names:
+        function_name = resolve_function_name_for_address(axf_name, address)
+        if function_name is not None:
+            return axf_name, function_name
+
+    return None

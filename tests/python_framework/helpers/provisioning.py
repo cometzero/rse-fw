@@ -403,6 +403,57 @@ def derive_provisioning_key(cmake_cache: dict[str, str], key_owner: str, tp_mode
     return key_helpers.derive_provisioning_key(cmake_cache, key_owner, tp_mode_name)
 
 
+def _tp_mode_enum(provisioning_message_config: Provisioning_message_config, target_tp_mode):
+    tp_mode_enum_name = {
+        "LCM_TP_MODE_TCI": "RSE_PROVISIONING_AUTH_MSG_REQUIRES_TP_MODE_TCI",
+        "LCM_TP_MODE_PCI": "RSE_PROVISIONING_AUTH_MSG_REQUIRES_TP_MODE_PCI",
+    }[target_tp_mode.name]
+    return provisioning_message_config.enums[
+        "rse_provisioning_auth_msg_required_tp_mode_config_t"
+    ].dict[tp_mode_enum_name]
+
+
+def set_blob_tp_mode(blob, target_tp_mode, provisioning_message_config: Provisioning_message_config):
+    blob = copy.deepcopy(blob)
+    purpose = blob.blob.header.purpose.get_value()
+    tp_mode_offset = int(
+        provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_PURPOSE_TP_MODE_OFFSET,
+        0,
+    )
+    tp_mode_mask = int(
+        provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_PURPOSE_TP_MODE_MASK,
+        0,
+    )
+    purpose &= ~(tp_mode_mask << tp_mode_offset)
+    purpose |= _tp_mode_enum(provisioning_message_config, target_tp_mode).get_value() << tp_mode_offset
+    blob.blob.header.purpose.set_value(purpose)
+    return blob
+
+
+def retarget_provisioning_blob(
+    blob,
+    target_tp_mode,
+    signing_key: str,
+    encryption_key: bytes,
+    key_owner: str,
+):
+    from .. import framework
+
+    args = framework.get_args()
+    blob = set_blob_tp_mode(blob, target_tp_mode, args.provisioning_message_config)
+    source_encryption_key = key_helpers.derive_provisioning_key(
+        args.provisioning_cmake_cache,
+        key_owner,
+        key_helpers.get_source_tp_mode_name(args.provisioning_cmake_cache),
+    )
+    return sign_blob(
+        blob,
+        signing_key,
+        encryption_key,
+        source_encryption_key=source_encryption_key,
+    )
+
+
 def get_blob_sign_and_encrypt_kwargs(cmake_cache: dict[str, str], encryption_key: bytes,
                                      sign_key: str | None = None) -> dict:
     kwargs = {

@@ -9,8 +9,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+import time
 from ..lcs import LCSState
 
+import test_framework.execution as execution
 import test_framework.probe as probe_module
 
 def _state_matches(probe, lcs_state: LCSState) -> bool:
@@ -18,18 +20,24 @@ def _state_matches(probe, lcs_state: LCSState) -> bool:
     tp_mode = probe.read_register("lcm", "TP_MODE")
     return lcs == lcs_state.lcs and tp_mode == lcs_state.tp_mode
 
-def run_until_lcs_state(lcs_state: LCSState):
-    breakpoints = []
-    probe = probe_module.get_probe()
-    breakpoints.append(probe.register_watchpoint("lcm", "LCS_VALUE", on_read=False, on_write=True))
-    breakpoints.append(probe.register_watchpoint("lcm", "TP_MODE", on_read=False, on_write=True))
+def release_target_execution(block_until_breakpoint: bool = False):
+    return execution.release_target_execution(block_until_breakpoint)
 
-    while(1):
-        hit_bp = probe.continue_execution()
-        if hit_bp in breakpoints and _state_matches(probe, lcs_state):
-            for bp in breakpoints:
-                probe.remove_breakpoint(bp)
-                return
+
+def run_until_lcs_state(lcs_state: LCSState, timeout: timedelta = timedelta(seconds=30)):
+    probe = probe_module.get_probe()
+    if probe is None:
+        raise RuntimeError("Probe backend was not configured")
+
+    deadline = datetime.now() + timeout
+    while datetime.now() < deadline:
+        if _state_matches(probe, lcs_state):
+            return
+
+        release_target_execution()
+        time.sleep(0.05)
+
+    raise TimeoutError(f"Timed out waiting for {lcs_state.lcs.name}/{lcs_state.tp_mode.name}")
 
 
 def finish_current_function():

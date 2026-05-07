@@ -16,8 +16,11 @@ from typing import Callable
 from rse.otp_config import OTP_config
 from rse.provisioning_config import Provisioning_config
 from rse.provisioning_message_config import Provisioning_message_config
+import test_framework.flash_image as flash_image_helpers
+import test_framework.axf as axf_helpers
 import test_framework.probe as probe_module
 import test_framework.execution as execution
+from . import synthetic_states
 from enum import Enum,IntEnum
 from tfm_tools import c_include
 from tfm_tools.c_macro import C_macro
@@ -34,10 +37,47 @@ def _first_existing_path(*candidates: str) -> str:
             return candidate
     return candidates[0]
 
+
+def _default_provisioning_blob_path(build_dir: str, blob_kind: str) -> str:
+    provisioning_dir = os.path.join(build_dir, "bin", "provisioning")
+    return _first_existing_path(
+        os.path.join(provisioning_dir, f"{blob_kind}_provisioning_message.bin"),
+        os.path.join(provisioning_dir, f"{blob_kind}_provisioning_0_message.bin"),
+    )
+
+
+def _default_axf_path(build_dir: str, axf_name: str) -> str:
+    filename = axf_name if axf_name.endswith(".axf") else f"{axf_name}.axf"
+    return _first_existing_path(
+        os.path.join(build_dir, "bin", filename),
+        os.path.join(build_dir, "build-spe", "bin", filename),
+        os.path.join(build_dir, "build_test", "bin", filename),
+        os.path.join(build_dir, "api_ns", "bin", filename),
+    )
+
+
+def _default_provisioning_axf_path(build_dir: str, axf_name: str) -> str:
+    filename = axf_name if axf_name.endswith(".axf") else f"{axf_name}.axf"
+    return _first_existing_path(
+        os.path.join(
+            build_dir,
+            "build-spe",
+            "platform",
+            "target",
+            "common",
+            "common",
+            "provisioning",
+            "bundle",
+            "bin",
+            filename,
+        ),
+    )
+
 class Result(Enum):
     TEST_PASSED = "Passed"
     TEST_FAILED = "Failed"
     TEST_SKIPPED = "Skipped"
+    TEST_KNOWN_ISSUE = "Known Issue"
 
 BeforeState = execution.BeforeState
 AfterState = execution.AfterState
@@ -56,6 +96,7 @@ class TestTimeoutError(TimeoutError):
     pass
 
 LCSStatePredicate = Callable[[LCSState], bool]
+TestEnabledPredicate = Callable[[BeforeState], tuple[bool, str]]
 TestSetupFunction = Callable[[BeforeState], BeforeState | tuple[BeforeState, object]]
 CompanionFunction = Callable[[object], TestResult]
 ValidateFinalStateFunction = Callable[..., TestResult]
@@ -69,17 +110,22 @@ def _default_setup_test(state: BeforeState) -> BeforeState:
     return state
 
 
+def _default_is_enabled(_: BeforeState) -> tuple[bool, str]:
+    return True, ""
+
+
 @dataclass
 class Test:
     id: str | None = None
     name: str = ""
     desc: str | None = None
     is_lcs_state_valid: LCSStatePredicate = _default_is_lcs_state_valid
+    is_enabled: TestEnabledPredicate = _default_is_enabled
     setup_test: TestSetupFunction = _default_setup_test
     companion_function: CompanionFunction | None = None
     validate_final_state: ValidateFinalStateFunction | None = None
     reset_on_success: bool = False
-    reset_on_failure: bool = False
+    reset_on_failure: bool = True
     timeout: timedelta = field(default_factory=lambda: timedelta(seconds=5))
 
 @dataclass
@@ -136,16 +182,6 @@ def get_probe():
 def get_args():
     return parsed_args
 
-
-def release_target_execution():
-    if execution.is_using_gdb_script():
-        return
-
-    probe = get_probe()
-    if probe is None or probe.is_executing():
-        return
-
-    probe.continue_execution(False)
 
 start_states : dict[LCSState, BeforeState] = {
 }
@@ -220,6 +256,14 @@ def _combine_test_results(companion_result: TestResult, validate_result: TestRes
         if validate_result.message:
             messages.append(f"Final-state validation: {validate_result.message}")
         return TestResult(Result.TEST_SKIPPED, "; ".join(messages))
+
+    if companion_result.result == Result.TEST_KNOWN_ISSUE or validate_result.result == Result.TEST_KNOWN_ISSUE:
+        messages = []
+        if companion_result.message:
+            messages.append(f"Companion phase: {companion_result.message}")
+        if validate_result.message:
+            messages.append(f"Final-state validation: {validate_result.message}")
+        return TestResult(Result.TEST_KNOWN_ISSUE, "; ".join(messages))
 
     return validate_result if validate_result.message else companion_result
 
@@ -296,10 +340,7 @@ def _run_suite_hook(test_suite: TestSuite, hook_name: str) -> TestResult:
     if result is None:
         return TestResult(Result.TEST_PASSED, "")
 
-    if result.result == Result.TEST_PASSED:
-        return result
-
-    if result.result == Result.TEST_SKIPPED:
+    if result.result in (Result.TEST_PASSED, Result.TEST_SKIPPED, Result.TEST_KNOWN_ISSUE):
         return result
 
     message = f"Test suite {hook_name} failed"
@@ -363,18 +404,22 @@ def _halt_on_assert(args, current_probe, phase: str):
             return
 
 
-def _persistent_data_state_differs(requested_state: BeforeState, running_state: BeforeState | None) -> bool:
-    if running_state is None:
-        return requested_state.persistent_data_state is not None
-
-    return requested_state.persistent_data_state != running_state.persistent_data_state
-
 def _log_test_start(test: Test):
     message = f"> Executing '{_get_test_name(test)}' ({_get_test_id(test)})"
     description = _get_test_description(test)
     if description:
         message += f"\n  Description: '{description}'"
     print(ansi_colors.normal(message))
+
+
+def _disabled_test_result(base_state: BeforeState, reason: str) -> TestResult:
+    if reason:
+        return TestResult(Result.TEST_SKIPPED, reason)
+
+    if base_state.lcs is None or base_state.tp_mode is None:
+        return TestResult(Result.TEST_SKIPPED, "Disabled for this before state")
+
+    return TestResult(Result.TEST_SKIPPED, f"Disabled for before state {base_state.lcs.name}/{base_state.tp_mode.name}")
 
 def _format_elapsed_time(elapsed_seconds: float) -> str:
     return f"{elapsed_seconds:.2f}s"
@@ -388,6 +433,8 @@ def _log_test_result(test: Test, result: TestResult, elapsed_seconds: float | No
                 print(ansi_colors.green(f"  {result.message}"))
             case Result.TEST_SKIPPED:
                 print(ansi_colors.yellow(f"  {result.message}"))
+            case Result.TEST_KNOWN_ISSUE:
+                print(ansi_colors.cyan(f"  {result.message}"))
             case _:
                 print(ansi_colors.red(f"  {result.message}"))
 
@@ -395,11 +442,13 @@ def _log_test_result(test: Test, result: TestResult, elapsed_seconds: float | No
         Result.TEST_PASSED: "PASSED!",
         Result.TEST_FAILED: "FAILED!",
         Result.TEST_SKIPPED: "SKIPPED!",
+        Result.TEST_KNOWN_ISSUE: "KNOWN ISSUE!",
     }[result.result]
     colorize = {
         Result.TEST_PASSED: ansi_colors.green,
         Result.TEST_FAILED: ansi_colors.red,
         Result.TEST_SKIPPED: ansi_colors.yellow,
+        Result.TEST_KNOWN_ISSUE: ansi_colors.cyan,
     }[result.result]
     elapsed_suffix = ""
     if elapsed_seconds is not None:
@@ -412,7 +461,7 @@ def _color_summary_field(text: str, colorize, enabled: bool = True) -> str:
 
 
 def _log_summary(context: str, total_tests: int, executed_tests: int, passed_tests: int,
-                 skipped_tests: int, failed_tests: int):
+                 skipped_tests: int, known_issue_tests: int, failed_tests: int):
     print(ansi_colors.yellow(f"{context}:"))
     print(
         "Test Summary: "
@@ -420,11 +469,14 @@ def _log_summary(context: str, total_tests: int, executed_tests: int, passed_tes
         f"{executed_tests} Executed, "
         f"{ansi_colors.green(f'{passed_tests} Passed')}, "
         f"{_color_summary_field(f'{skipped_tests} Skipped', ansi_colors.yellow, skipped_tests != 0)}, "
+        f"{_color_summary_field(f'{known_issue_tests} Known Issue', ansi_colors.cyan, known_issue_tests != 0)}, "
         f"{_color_summary_field(f'{failed_tests} Failed', ansi_colors.red, failed_tests != 0)}."
     )
 
     if failed_tests != 0:
         result = ansi_colors.red("FAILED")
+    elif known_issue_tests != 0:
+        result = ansi_colors.cyan("KNOWN ISSUE")
     elif passed_tests == 0 and skipped_tests != 0:
         result = ansi_colors.yellow("SKIPPED")
     else:
@@ -514,7 +566,7 @@ def _build_start_states(
     provisioning_config: Provisioning_config,
     region_defines_config: C_macro,
 ) -> dict[LCSState, BeforeState]:
-    return otp_helpers.build_start_states(
+    return synthetic_states.build_start_states(
         args,
         default_otp_state,
         otp_config,
@@ -568,7 +620,6 @@ def run_test(
         execution_context is not None
         and crashed_after_state is None
         and requested_state == current_execution_state
-        and not _persistent_data_state_differs(requested_state, running_state)
     )
 
     if not can_reuse_execution:
@@ -673,9 +724,9 @@ def run_test(
     if execution_context is not None:
         if timed_out:
             pending_reset = current_probe is not None
-        elif result.result == Result.TEST_PASSED:
+        elif result.result in [Result.TEST_PASSED, Result.TEST_SKIPPED]:
             pending_reset = test.reset_on_success
-        elif result.result == Result.TEST_FAILED:
+        elif result.result in [Result.TEST_FAILED, Result.TEST_KNOWN_ISSUE]:
             pending_reset = test.reset_on_failure
         else:
             pending_reset = False
@@ -702,30 +753,17 @@ def main(requires_probe : bool = False):
                                                         os.path.join(default_source_dir,
                                                                      "build")))
     default_compile_commands = _first_existing_path(
-        os.path.join(default_build_dir, "compile_commands.json"),
         os.path.join(default_build_dir, "build-spe", "compile_commands.json"),
-        os.path.join(default_source_dir, "build", "compile_commands.json"),
-        os.path.join(default_source_dir, "build", "build-spe", "compile_commands.json"),
     )
     default_cmake_cache = _first_existing_path(
         os.path.join(default_build_dir, "build-spe", "CMakeCache.txt"),
-        os.path.join(default_build_dir, "CMakeCache.txt"),
-        os.path.join(default_source_dir, "build", "build-spe", "CMakeCache.txt"),
-        os.path.join(default_source_dir, "build", "CMakeCache.txt"),
     )
     default_otp_config_file = _first_existing_path(
-        os.path.join(default_build_dir, "api_ns", "platform", "config", "otp_config.pickle"),
         os.path.join(default_build_dir, "build-spe", "platform", "config", "otp_config.pickle"),
-        os.path.join(default_source_dir, "build", "api_ns", "platform", "config", "otp_config.pickle"),
-        os.path.join(default_source_dir, "build", "build-spe", "platform", "config", "otp_config.pickle"),
     )
     default_error_code_csv_file = _first_existing_path(
-        os.path.join(default_build_dir, "api_ns", "platform", "config", "error_codes_mapping.csv"),
         os.path.join(default_build_dir, "build-spe", "platform", "target", "common", "common", "config",
                      "error_codes_mapping.csv"),
-        os.path.join(default_source_dir, "build", "api_ns", "platform", "config", "error_codes_mapping.csv"),
-        os.path.join(default_source_dir, "build", "build-spe", "platform", "target", "common", "common",
-                     "config", "error_codes_mapping.csv"),
     )
     default_provisioning_bundle_bin = _first_existing_path(
         os.path.join(default_build_dir, "build-spe", "platform", "target", "common", "common",
@@ -756,8 +794,9 @@ def main(requires_probe : bool = False):
                         help="Use scripts/gdb.sh and always show FVP output")
     parser.add_argument("--halt_on_assert", action="store_true",
                         help="Halt the target on test_assert() failure and keep the run alive until Ctrl-C")
-    parser.add_argument("--flash_image", type=arg_type_bytes,
-                        default=os.path.join(default_build_dir, "bin", "flash.bin"))
+    parser.add_argument("--skip_known_issues", type=arg_type_bool, required=False, default=True,
+                        help="Skip tests or test paths marked as known issues")
+    flash_image_helpers.configure_flash_image_arguments(parser, default_build_dir)
     parser.add_argument("--otp_image", type=arg_type_bytes, required=False, default=bytes(16384))
     parser.add_argument("--otp_config_file",
                         required=False,
@@ -812,11 +851,11 @@ def main(requires_probe : bool = False):
     parser.add_argument("--cm_provisioning_blob",
                         type=arg_type_input_filepath,
                         required=False,
-                        default=os.path.join(default_build_dir, "bin", "provisioning", "cm_provisioning_0_message.bin"))
+                        default=_default_provisioning_blob_path(default_build_dir, "cm"))
     parser.add_argument("--dm_provisioning_blob",
                         type=arg_type_input_filepath,
                         required=False,
-                        default=os.path.join(default_build_dir, "bin", "provisioning", "dm_provisioning_0_message.bin"))
+                        default=_default_provisioning_blob_path(default_build_dir, "dm"))
     parser.add_argument("--cm_provisioning_key",
                         type=arg_type_bytes,
                         required=False,
@@ -825,6 +864,27 @@ def main(requires_probe : bool = False):
                         type=arg_type_bytes,
                         required=False,
                         default=os.path.join(default_build_dir, "bin", "keys", "kprov_dm.bin"))
+    parser.add_argument("--tfm_s_axf_file",
+                        required=False,
+                        default=_default_axf_path(default_build_dir, "tfm_s"))
+    parser.add_argument("--tfm_ns_axf_file",
+                        required=False,
+                        default=_default_axf_path(default_build_dir, "tfm_ns"))
+    parser.add_argument("--bl2_axf_file",
+                        required=False,
+                        default=_default_axf_path(default_build_dir, "bl2"))
+    parser.add_argument("--bl1_main_axf_file",
+                        required=False,
+                        default=_default_axf_path(default_build_dir, "bl1_main"))
+    parser.add_argument("--bl1_loader_axf_file",
+                        required=False,
+                        default=_default_axf_path(default_build_dir, "bl1_loader"))
+    parser.add_argument("--cm_provisioning_axf_file",
+                        required=False,
+                        default=_default_provisioning_axf_path(default_build_dir, "cm_provisioning_code"))
+    parser.add_argument("--dm_provisioning_axf_file",
+                        required=False,
+                        default=_default_provisioning_axf_path(default_build_dir, "dm_provisioning_code"))
 
     if (requires_probe):
         current_probe = probe_module.probe_from_argument_parser(parser)
@@ -834,14 +894,21 @@ def main(requires_probe : bool = False):
 
     args = parser.parse_args()
     parsed_args = args
+    axf_helpers.configure_axf_paths(args)
     logging.basicConfig(level=args.log_level, force=True)
     error_code_helpers.set_error_code_csv_path(args.error_code_csv_file)
     execution.set_use_gdb_script(args.gdb)
-    execution.set_show_fvp_output(args.gdb or logging.getLogger().isEnabledFor(logging.DEBUG))
+    show_subprocess_output = args.gdb or logging.getLogger().isEnabledFor(logging.INFO)
+    execution.set_show_fvp_output(show_subprocess_output)
+    flash_image_helpers.set_show_package_output(show_subprocess_output)
     args.compile_compiler, args.compile_includes, args.compile_defines = _load_compile_metadata(args)
+    args.flash_state = flash_image_helpers.load_flash_state(args)
     otp_config = _load_otp_config(args)
     execution.set_otp_config_template(otp_config)
     region_defines_config = _load_region_defines_config(args)
+    flash_image_helpers.configure_flash_images(args, region_defines_config)
+    args.bl2_image = flash_image_helpers.extract_bl2_image(args.flash_state)
+    args.rse_runtime_image = flash_image_helpers.extract_rse_runtime_image(args.flash_state)
     persistent_data_state = _load_persistent_data_state(args, region_defines_config)
     provisioning_message_config, provisioning_config = _load_provisioning_configs(args)
     args.provisioning_cmake_cache = provisioning_helpers.load_cmake_cache(args.cmake_cache_file)
@@ -883,6 +950,7 @@ def main(requires_probe : bool = False):
     executed_tests = 0
     passed_tests = 0
     skipped_tests = 0
+    known_issue_tests = 0
 
     for lcs_state in start_states.keys():
         for test_suite in testsuites:
@@ -898,6 +966,7 @@ def main(requires_probe : bool = False):
             suite_failed_tests = 0
             suite_passed_tests = 0
             suite_skipped_tests = 0
+            suite_known_issue_tests = 0
 
             print(
                 ansi_colors.yellow(
@@ -911,9 +980,10 @@ def main(requires_probe : bool = False):
 
             base_state = start_states[lcs_state]
             running_state = base_state
-            execution_context = execution_helpers.start_execution(base_state, probe_args=args)
+            execution_context = None
             pending_reset = False
             suite_setup_pending = True
+            ran_enabled_test = False
 
             try:
                 for t in suite_tests:
@@ -921,22 +991,27 @@ def main(requires_probe : bool = False):
                     suite_executed_tests += 1
                     _log_test_start(t)
 
-                    started_at = time.monotonic()
-                    result, execution_context, running_state, pending_reset, _ = run_test(
-                        t,
-                        test_suite,
-                        base_state,
-                        execution_context,
-                        running_state,
-                        pending_reset,
-                        suite_setup_pending,
-                        args,
-                        requires_probe,
-                        current_probe,
-                    )
-                    elapsed_seconds = time.monotonic() - started_at
-
-                    suite_setup_pending = pending_reset or execution_context is None
+                    enabled, disabled_reason = t.is_enabled(base_state)
+                    if not enabled:
+                        result = _disabled_test_result(base_state, disabled_reason)
+                        elapsed_seconds = None
+                    else:
+                        ran_enabled_test = True
+                        started_at = time.monotonic()
+                        result, execution_context, running_state, pending_reset, _ = run_test(
+                            t,
+                            test_suite,
+                            base_state,
+                            execution_context,
+                            running_state,
+                            pending_reset,
+                            suite_setup_pending,
+                            args,
+                            requires_probe,
+                            current_probe,
+                        )
+                        elapsed_seconds = time.monotonic() - started_at
+                        suite_setup_pending = pending_reset or execution_context is None
 
                     _log_test_result(t, result, elapsed_seconds)
                     if result.result == Result.TEST_FAILED:
@@ -948,12 +1023,20 @@ def main(requires_probe : bool = False):
                     elif result.result == Result.TEST_SKIPPED:
                         skipped_tests += 1
                         suite_skipped_tests += 1
+                    elif result.result == Result.TEST_KNOWN_ISSUE:
+                        known_issue_tests += 1
+                        suite_known_issue_tests += 1
 
-                teardown_result = _run_suite_hook(test_suite, "teardown")
-                if teardown_result.result == Result.TEST_FAILED:
-                    failed_tests += 1
-                    suite_failed_tests += 1
-                    print(ansi_colors.red(f"  {teardown_result.message}"))
+                if ran_enabled_test:
+                    teardown_result = _run_suite_hook(test_suite, "teardown")
+                    if teardown_result.result == Result.TEST_FAILED:
+                        failed_tests += 1
+                        suite_failed_tests += 1
+                        print(ansi_colors.red(f"  {teardown_result.message}"))
+                    elif teardown_result.result == Result.TEST_KNOWN_ISSUE:
+                        known_issue_tests += 1
+                        suite_known_issue_tests += 1
+                        print(ansi_colors.cyan(f"  {teardown_result.message}"))
             except Exception as e:
                 if execution_context is not None:
                     execution_helpers.terminate_execution(execution_context, AfterState)
@@ -968,6 +1051,7 @@ def main(requires_probe : bool = False):
                 executed_tests=suite_executed_tests,
                 passed_tests=suite_passed_tests,
                 skipped_tests=suite_skipped_tests,
+                known_issue_tests=suite_known_issue_tests,
                 failed_tests=suite_failed_tests,
             )
 
@@ -981,6 +1065,7 @@ def main(requires_probe : bool = False):
         executed_tests=executed_tests,
         passed_tests=passed_tests,
         skipped_tests=skipped_tests,
+        known_issue_tests=known_issue_tests,
         failed_tests=failed_tests,
     )
 
