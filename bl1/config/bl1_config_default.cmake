@@ -87,6 +87,10 @@ else()
     set(TFM_BL1_MAIN_ENABLE_ECDSA              ON          CACHE BOOL      "Enable LMS PQ crypto for BL2 verification")
 endif()
 
+if (RAK_IS_MLDSA_KEY)
+    set(TFM_BL1_MAIN_ENABLE_MLDSA              ON          CACHE BOOL      "Enable MLDSA crypto for BL2 verification")
+endif()
+
 # Cached variables are only set once so this make sure to turn off
 # any configs that hasn't been explicitly set.
 set(TFM_BL1_MAIN_ENABLE_LMS                OFF         CACHE BOOL      "Enable ECDSA crypto for BL2 verification")

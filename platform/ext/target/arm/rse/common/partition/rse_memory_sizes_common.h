@@ -54,7 +54,7 @@
 
 /* Memory allocated to storing persistent data */
 #ifndef PERSISTENT_DATA_SIZE
-#define PERSISTENT_DATA_SIZE (0x2400)
+#define PERSISTENT_DATA_SIZE (0x2800)
 #endif
 
 #ifndef SHARED_BOOT_MEASUREMENT_SIZE
@@ -102,7 +102,7 @@
 #endif /* !ROM_BL1_MAIN_CODE_SIZE */
 
 #ifndef BL1_MAIN_DATA_REGION_SIZE
-#define BL1_MAIN_DATA_REGION_SIZE (0x5900) /* 22.25 KiB */
+#define BL1_MAIN_DATA_REGION_SIZE (0x6900) /* 26.25 KiB */
 #endif
 
 //==============================================================================

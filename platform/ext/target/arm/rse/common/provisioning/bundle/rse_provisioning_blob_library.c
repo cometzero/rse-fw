@@ -19,6 +19,7 @@
 #include "rse_provisioning_blob_library.h"
 #include "rse_zero_count.h"
 #include "psa/crypto.h"
+#include "mldsa_crypto_psa.h"
 
 enum tfm_plat_err_t rse_blob_encrypt_area(const uint8_t *input, size_t input_size, uint8_t *output,
                                           size_t output_size, uint32_t area_offset,
@@ -150,14 +151,15 @@ enum tfm_plat_err_t rse_blob_erase_buffer_with_lfsr_random(uint8_t *buf, size_t 
 enum tfm_plat_err_t rse_blob_generate_cod(struct rse_non_secret_cm_provisioning_values_t *values,
                                           uint32_t *huk_buf, size_t huk_size)
 {
-    FIH_DECLARE(fih_rc, FIH_FAILURE);
     union {
         struct rse_chip_output_data_fields_t fields;
         uint32_t align;
     } cod_fields = {0};
-    uint32_t rak[48 / sizeof(uint32_t)];
     enum tfm_plat_err_t err;
+    static uint8_t rak[RSE_COD_RAK_PRIV_SIZE];
+#ifndef RAK_IS_MLDSA_KEY
     cc3xx_err_t cc_err;
+#endif
 
     if (values == NULL) {
         FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_BLOB_GENERATE_COD_VALUES_NULL);
@@ -178,24 +180,36 @@ enum tfm_plat_err_t rse_blob_generate_cod(struct rse_non_secret_cm_provisioning_
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
-
-    FIH_CALL(bl1_ecc_derive_key, fih_rc, TFM_BL1_CURVE_P384, TFM_BL1_KEY_IAK_SEED,
-             (const uint8_t *)"RAPK_PRIV", sizeof("RAPK_PRIV"), NULL, 0, rak, sizeof(rak));
-    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
-        return fih_ret_decode_zero_equality(fih_rc);
+#if defined(RAK_IS_MLDSA_KEY)
+    err = bl1_mldsa_derive_key(TFM_BL1_KEY_IAK_SEED,
+                                (const uint8_t *)"RAPK_PRIV", sizeof("RAPK_PRIV"),
+                                NULL, 0, &cod_fields.fields.rak_pub[0], MLDSA_PUBLIC_KEY_SIZE,
+                                rak, MLDSA_PRIVATE_KEY_SIZE);
+    if (err) {
+        err = TFM_PLAT_ERR_SYSTEM_ERR;
+        goto out;
     }
+#else
+    err = bl1_ecc_derive_key(TFM_BL1_CURVE_P384, TFM_BL1_KEY_IAK_SEED,
+             (const uint8_t *)"RAPK_PRIV", sizeof("RAPK_PRIV"), NULL, 0,
+             (uint32_t *)rak, sizeof(rak));
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        goto out;
+    }
+#endif /* RAK_IS_MLDSA_KEY */
 
     cod_fields.fields.cm_prov_blob_version = values->cm.provisioning_blob_version;
-
-    cc_err = cc3xx_lowlevel_ecdsa_getpub(CC3XX_EC_CURVE_SECP_384_R1, rak, sizeof(rak),
+#ifndef RAK_IS_MLDSA_KEY
+    cc_err = cc3xx_lowlevel_ecdsa_getpub(CC3XX_EC_CURVE_SECP_384_R1, (uint32_t *)rak, sizeof(rak),
                                          (uint32_t *)&cod_fields.fields.rak_pub[0], 48, NULL,
                                          (uint32_t *)&cod_fields.fields.rak_pub[48], 48, NULL);
     if (cc_err != CC3XX_ERR_SUCCESS) {
         err = (enum tfm_plat_err_t)cc_err;
         goto out;
     }
+#endif
 
-#ifdef RSE_OTP_HAS_COD_RAK_PUB
+#if defined(RSE_OTP_HAS_COD_RAK_PUB) && !defined(RAK_IS_MLDSA_KEY)
     memcpy(values->cm.cod.rak_pub, cod_fields.fields.rak_pub, sizeof(values->cm.cod.rak_pub));
 #endif
 
@@ -213,7 +227,7 @@ enum tfm_plat_err_t rse_blob_generate_cod(struct rse_non_secret_cm_provisioning_
                                             sizeof(values->cm.cod.cod_cmac));
 
 out:
-    (void)rse_blob_erase_buffer_with_lfsr_random((uint8_t *)rak, sizeof(rak));
+    (void)rse_blob_erase_buffer_with_lfsr_random(rak, sizeof(rak));
 
     return err;
 }
