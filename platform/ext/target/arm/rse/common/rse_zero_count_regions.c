@@ -238,6 +238,7 @@ static enum tfm_plat_err_t get_zero_count_region(enum zero_count_regions_t regio
             sizeof(P_RSE_OTP_SOC_ID->family_id) + sizeof(P_RSE_OTP_SOC_ID->ieee_ecid);
         region_details->zero_count_offset =
             offsetof(struct rse_otp_header_area_t, soc_id_area.zero_count_id);
+        break;
 #endif /* RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER */
     default:
         return TFM_PLAT_ERR_UNSUPPORTED;
