@@ -53,6 +53,7 @@ file(REAL_PATH "${CMAKE_SOURCE_DIR}/../" TOP_LEVEL_PROJECT_DIR)
 
 add_compile_options(
     -Wall
+    -Wimplicit-fallthrough
     -Wno-format
     -Warray-parameter
     -Wnull-dereference

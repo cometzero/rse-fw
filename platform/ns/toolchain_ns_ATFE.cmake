@@ -51,6 +51,7 @@ add_compile_options(
     -Wno-ignored-optimization-argument
     -Wno-unused-command-line-argument
     -Wall
+    -Wimplicit-fallthrough
     -Wno-error=cpp
     -fdata-sections
     -ffunction-sections

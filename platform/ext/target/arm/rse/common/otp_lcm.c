@@ -376,7 +376,7 @@ static enum tfm_plat_err_t load_area_info(enum lcm_lcs_t lcs)
             return TFM_PLAT_ERR_OTP_INIT_RMA_AREA_SETUP_FAILED;
         }
     }
-        /* Allowing fallthrough */
+        /* fall through */
     case LCM_LCS_CM:
         return TFM_PLAT_ERR_SUCCESS;
     default:

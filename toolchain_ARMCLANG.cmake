@@ -63,6 +63,7 @@ include(mcpu_features)
 
 add_compile_options(
     -Wall
+    -Wimplicit-fallthrough
     -fdata-sections
     -ffunction-sections
     -fno-builtin
