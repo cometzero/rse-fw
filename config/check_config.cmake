@@ -115,6 +115,10 @@ tfm_invalid_config(BL2_SANITIZE AND NOT BL2_SANITIZE IN_LIST BL2_SANITIZER_ALLOW
 get_property(TFM_SANITIZER_ALLOWED_VALUES CACHE TFM_SANITIZE PROPERTY STRINGS)
 tfm_invalid_config(TFM_SANITIZE AND NOT TFM_SANITIZE IN_LIST TFM_SANITIZER_ALLOWED_VALUES)
 
+#################### TF-M CoRIM generation config check ########################
+
+tfm_invalid_config(TFM_GENERATE_CORIM_REFERENCE_VALUES AND NOT PLATFORM_DEFAULT_IMAGE_SIGNING)
+
 ###################### Compiler check for FP support ###########################
 
 include(config/cp_check.cmake)

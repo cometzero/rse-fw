@@ -1,0 +1,23 @@
+{#
+SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+
+SPDX-License-Identifier: BSD-3-Clause
+
+#}
+{
+  "corim-id": {{ corim_id | tojson }},
+  "profile": "http://arm.com/cca/ssd/1",
+  "validity": {
+    "not-before": "2026-04-24T12:36:32Z",
+    "not-after": "2026-12-31T00:00:00Z"
+  },
+  "entities": [
+    {
+      "name": "Arm Limited",
+      "regid": "https://arm.com",
+      "roles": [
+        "manifestCreator"
+      ]
+    }
+  ]
+}

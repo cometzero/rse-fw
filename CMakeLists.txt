@@ -87,6 +87,12 @@ if(IS_DIRECTORY ${CONFIG_TFM_TEST_DIR})
     add_subdirectory(${CONFIG_TFM_TEST_DIR} ${CMAKE_CURRENT_BINARY_DIR}/tf-m-tests)
 endif()
 
+########################## Post build steps ####################################
+
+if (TFM_GENERATE_CORIM_REFERENCE_VALUES)
+    add_subdirectory(tools/corim)
+endif()
+
 ############################ Config Check ######################################
 
 include(${CMAKE_SOURCE_DIR}/config/check_config.cmake)

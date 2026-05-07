@@ -1,0 +1,59 @@
+{#
+SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+
+SPDX-License-Identifier: BSD-3-Clause
+
+#}
+{
+  "lang": "en-GB",
+  "tag-identity": {
+    "id": {{ tag_identity_id | tojson }},
+    "version": 0
+  },
+  "entities": [
+    {
+      "name": "Arm Limited",
+      "regid": "https://arm.com",
+      "roles": [
+        "tagCreator",
+        "creator",
+        "maintainer"
+      ]
+    }
+  ],
+  "triples": {
+    "reference-values": [
+      {
+        "environment": {
+          "class": {
+            "id": {
+              "type": "psa.impl-id",
+              "value": {{ implementation_id | tojson }}
+            },
+            "vendor": "Arm Limited",
+            "model": {{ model | tojson }}
+          }
+        },
+        "measurements": [
+{% for reference_value in software_reference_values %}
+          {
+            "key": {
+              "type": "psa.refval-id",
+              "value": {
+                "label": {{ reference_value.label | tojson }},
+                "version": {{ reference_value.version | tojson }},
+                "signer-id": {{ reference_value.signer_id | tojson }}
+              }
+            },
+            "value": {
+              "digests": [
+                {{ reference_value.digest | tojson }}
+              ]
+            }
+          }{% if not loop.last %},{% endif %}
+{% endfor %}
+        ]
+      }
+    ]
+  }
+}
