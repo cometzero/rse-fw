@@ -87,6 +87,15 @@ int bl1_main_get_image_soc_unique_id(uint32_t image_id,
         soc_unique_id, expected_soc_unique_id_len);
 }
 
+int bl1_main_get_image_flags(uint32_t image_id, uint32_t *flags)
+{
+    return bl1_main_read_image_protected_value(
+        image_id,
+        offsetof(bl1_main_image_t, protected_values.flags) -
+            offsetof(bl1_main_image_t, protected_values),
+        flags, sizeof(*flags));
+}
+
 #ifndef TFM_BL1_MEMORY_MAPPED_FLASH
 int bl1_main_copy_image_header(uint32_t image_id, bl1_main_image_t *image)
 {

@@ -72,6 +72,16 @@ int bl1_main_get_image_soc_unique_id(uint32_t image_id,
                                      uint8_t *soc_unique_id);
 
 /**
+ * @brief Reads the authenticated image flags recorded in the image metadata.
+ *
+ * @param[in]  image_id  Identifier of the image whose flags are requested.
+ * @param[out] flags     Output pointer for the image flags.
+ *
+ * @return 0 on success, non-zero on error.
+ */
+int bl1_main_get_image_flags(uint32_t image_id, uint32_t *flags);
+
+/**
  * @brief Selects the active BL2 image
  *
  * @note This function must not return an invalid image index. If no active

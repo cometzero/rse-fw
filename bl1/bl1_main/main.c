@@ -73,9 +73,9 @@ static __NO_RETURN void bl1_panic(void)
     }
 }
 
-static inline bool bl1_main_image_is_insecure(const bl1_main_image_t *image)
+static inline bool bl1_main_image_flags_are_insecure(uint32_t flags)
 {
-    return (image->protected_values.flags & TFM_BL1_MAIN_IMAGE_FLAG_INSECURE_ZERO_KEY) != 0U;
+    return (flags & TFM_BL1_MAIN_IMAGE_FLAG_INSECURE_ZERO_KEY) != 0U;
 }
 
 #ifdef TFM_BL1_MAIN_IMAGE_BINDING
@@ -691,13 +691,15 @@ static inline struct boot_arm_vector_table *bl1_main_vector_table_from_image(bl1
 }
 
 #if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
-static int check_image_soc_unique_id(uint32_t image_id, bool unset_is_allowed)
+static int check_image_soc_unique_id(uint32_t image_id)
 {
     uint32_t image_soc_unique_id[
         sizeof(((bl1_main_image_t *)0)->protected_values.soc_unique_id) /
         sizeof(uint32_t)];
+    uint32_t image_flags;
     const uintptr_t otp_soc_unique_id_addr = (const uintptr_t)P_RSE_OTP_SOC_ID->unique_id;
     const uint32_t *otp_soc_unique_id = (const uint32_t *)otp_soc_unique_id_addr;
+    bool unset_is_allowed;
 
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CHECK_SOC_UID);
 
@@ -706,8 +708,15 @@ static int check_image_soc_unique_id(uint32_t image_id, bool unset_is_allowed)
          sizeof(uint32_t)) == 0,
         "SoC unique ID size must be word-aligned");
 
-    int rc = bl1_main_get_image_soc_unique_id(image_id,
-                                              (uint8_t *)image_soc_unique_id);
+    int rc = bl1_main_get_image_flags(image_id, &image_flags);
+    if (rc != 0) {
+        return rc;
+    }
+
+    unset_is_allowed = !bl1_main_image_flags_are_insecure(image_flags);
+
+    rc = bl1_main_get_image_soc_unique_id(image_id,
+                                          (uint8_t *)image_soc_unique_id);
     if (rc != 0) {
         return rc;
     }
@@ -715,33 +724,13 @@ static int check_image_soc_unique_id(uint32_t image_id, bool unset_is_allowed)
     for (size_t idx = 0; idx < ARRAY_SIZE(image_soc_unique_id); idx++) {
         if ((!(image_soc_unique_id[idx] == 0 && unset_is_allowed))
              && image_soc_unique_id[idx] != otp_soc_unique_id[idx]) {
+            if (!unset_is_allowed) {
+                ERROR("BL2 insecure image is not SoC UID bound\n");
+            }
             return -1;
         }
     }
 
-    return 0;
-}
-
-static int bl1_main_check_insecure_image_soc_unique_id(uint32_t image_id,
-                                                       const bl1_main_image_t *image)
-{
-    if (!bl1_main_image_is_insecure(image)) {
-        return 0;
-    }
-
-    if (check_image_soc_unique_id(image_id, false) != 0) {
-        ERROR("BL2 insecure image is not SoC UID bound\n");
-        return -1;
-    }
-
-    return 0;
-}
-#else
-static int bl1_main_check_insecure_image_soc_unique_id(uint32_t image_id,
-                                                       const bl1_main_image_t *image)
-{
-    (void)image_id;
-    (void)image;
     return 0;
 }
 #endif /* defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER) */
@@ -797,7 +786,7 @@ static int check_image_protected_values(uint32_t image_id,
     }
 
 #if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
-    int rc = check_image_soc_unique_id(image_id, false);
+    int rc = check_image_soc_unique_id(image_id);
     if (rc != 0) {
         return rc;
     }
@@ -953,13 +942,6 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
     }
     INFO("BL2 image validated successfully\n");
 
-    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CHECK_SOC_UID);
-    rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
-    if (rc != 0) {
-        ERROR("BL2 image insecure-state transition failed\n");
-        return rc;
-    }
-
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
     rc = bl1_prepare_insecure_image_boot_nonfih(image, false);
     if (rc != 0) {
@@ -997,13 +979,6 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
         return rc;
     }
     INFO("BL2 image validated successfully\n");
-
-    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CHECK_SOC_UID);
-    rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
-    if (rc != 0) {
-        ERROR("BL2 image insecure-state transition failed\n");
-        return rc;
-    }
 
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
     rc = bl1_prepare_insecure_image_boot_nonfih(image, true);
@@ -1050,12 +1025,6 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
     if (rc == 0) {
         /* Subsequent boot */
         INFO("BL2 image binding tag present; Validate image binding\n");
-        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CHECK_SOC_UID);
-        rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
-        if (rc != 0) {
-            ERROR("BL2 image insecure-state transition failed\n");
-            return rc;
-        }
         rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
         rc = bl1_prepare_insecure_image_boot_nonfih(image, false);
         if (rc != 0) {
@@ -1094,12 +1063,6 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
                 ERROR("BL2 image failed to validate\n");
                 return rc;
             }
-            rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CHECK_SOC_UID);
-            rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
-            if (rc != 0) {
-                ERROR("BL2 image insecure-state transition failed\n");
-                return rc;
-            }
             rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
             rc = bl1_prepare_insecure_image_boot_nonfih(image, false);
             if (rc != 0) {
@@ -1121,12 +1084,6 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
             return rc;
         }
 
-        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CHECK_SOC_UID);
-        rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
-        if (rc != 0) {
-            ERROR("BL2 image insecure-state transition failed\n");
-            return rc;
-        }
         rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
         rc = bl1_prepare_insecure_image_boot_nonfih(image, false);
         if (rc != 0) {
@@ -1193,12 +1150,6 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
             ERROR("BL2 image failed to copy\n");
             return rc;
         }
-        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CHECK_SOC_UID);
-        rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
-        if (rc != 0) {
-            ERROR("BL2 image insecure-state transition failed\n");
-            return rc;
-        }
         rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
         rc = bl1_prepare_insecure_image_boot_nonfih(image, false);
         if (rc != 0) {
@@ -1241,12 +1192,6 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
             return rc;
         }
 
-        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CHECK_SOC_UID);
-        rc = bl1_main_check_insecure_image_soc_unique_id(image_id, image);
-        if (rc != 0) {
-            ERROR("BL2 image insecure-state transition failed\n");
-            return rc;
-        }
         rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
         rc = bl1_prepare_insecure_image_boot_nonfih(image, true);
         if (rc != 0) {
