@@ -22,6 +22,10 @@ if (${TFM_PARTITION_DTPM_CLIENT})
     add_subdirectory(dtpm)
 endif()
 
+if (${RSE_FDT_SUPPORT})
+    add_subdirectory(libfdt)
+endif()
+
 # BL1 main has a fixed ROM budget, so keep mldsa-native size-optimised
 # when a Debug build was explicitly requested.
 set(SAVED_BUILD_TYPE ${CMAKE_BUILD_TYPE})

@@ -43,6 +43,10 @@
 	path = lib/ext/mldsa-native/repo
 	url = ../ext/mldsa-native
 	branch = main
+[submodule "lib/ext/libfdt/repo"]
+	path = lib/ext/libfdt/repo
+	url = ../ext/libfdt
+	branch = main
 
 # Nested submodules retained within imported tf-m-tests history
 [submodule "lib/ext/tf-m-tests/repo/lib/ext/erpc/repo"]

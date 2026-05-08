@@ -712,6 +712,11 @@ if (BL2)
         PRIVATE
             sam_interrupts.c
     )
+
+    target_link_libraries(platform_bl2
+        PRIVATE
+            $<$<BOOL:${RSE_FDT_SUPPORT}>:libfdt>
+    )
 endif()
 
 #========================= Platform BL1 =======================================#

@@ -164,6 +164,7 @@ target_link_libraries(bl2
         $<$<BOOL:${TEST_BL2}>:mcuboot_tests>
     PUBLIC
         bl2_crypto
+        $<$<BOOL:${RSE_FDT_SUPPORT}>:libfdt>
 )
 
 target_compile_options(bl2
