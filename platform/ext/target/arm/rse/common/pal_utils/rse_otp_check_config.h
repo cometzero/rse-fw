@@ -8,13 +8,11 @@
 #ifndef __RSE_OTP_CHECK_CONFIG_H__
 #define __RSE_OTP_CHECK_CONFIG_H__
 
-#if RSE_OTP_CM_ROTPK_AMOUNT > 6
-#error ">6 ROTPKs overflows allocated space for key types"
-#endif
+_Static_assert(RSE_OTP_CM_ROTPK_AMOUNT <= 6,
+               ">6 ROTPKs overflows allocated space for key types");
 
-#if RSE_OTP_DM_ROTPK_AMOUNT > 6
-#error ">6 ROTPKs overflows allocated space for key types"
-#endif
+_Static_assert(RSE_OTP_DM_ROTPK_AMOUNT <= 6,
+               ">6 ROTPKs overflows allocated space for key types");
 
 #if defined(MCUBOOT_HW_KEY) != defined(RSE_OTP_CM_ROTPK_IS_HASH_NOT_KEY)
 #error "MCUBOOT_HW_KEY requires RSE_OTP_CM_ROTPK_IS_HASH_NOT_KEY"
@@ -36,20 +34,19 @@
 #error "RSE ID provisioning requires RSE_OTP_HAS_RSE_ID"
 #endif
 
-#if (RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG != 256) && \
-    (RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG != 384) && \
-    (RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG != 512)
-#error "RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG must be 256, 384 or 512"
+_Static_assert((RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG == 256) ||
+               (RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG == 384) ||
+               (RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG == 512),
+               "RSE_OTP_CONFIG_BL1_MAIN_HASH_ALG must be 256, 384 or 512");
+
+#if defined(RSE_OTP_AUTHENTICATION)
+_Static_assert(((RSE_OTP_CM_ROTPK_AMOUNT * RSE_OTP_CM_ROTPK_SIZE * 8) + 64) < UINT16_MAX,
+               "RSE_OTP_AUTHENTICATION limits the size of the CM ROTPKs to (UINT16_MAX / 8) - 32");
 #endif
 
-#if defined(RSE_OTP_AUTHENTICATION) && \
-    ((RSE_OTP_CM_ROTPK_AMOUNT * RSE_OTP_CM_ROTPK_SIZE * 8) + 64) >= UINT16_MAX
-#error "RSE_OTP_AUTHENTICATION limits the size of the CM ROTPKs to (UINT16_MAX / 8) - 32"
-#endif
-
-#if defined(RSE_OTP_AUTHENTICATION) && \
-    ((RSE_OTP_DM_ROTPK_AMOUNT * RSE_OTP_DM_ROTPK_SIZE * 8) + 64) >= UINT16_MAX
-#error "RSE_OTP_AUTHENTICATION limits the size of the DM ROTPKs to (UINT16_MAX / 8) - 32"
+#if defined(RSE_OTP_AUTHENTICATION)
+_Static_assert(((RSE_OTP_DM_ROTPK_AMOUNT * RSE_OTP_DM_ROTPK_SIZE * 8) + 64) < UINT16_MAX,
+               "RSE_OTP_AUTHENTICATION limits the size of the DM ROTPKs to (UINT16_MAX / 8) - 32");
 #endif
 
 #if defined(TFM_BL1_MAIN_IMAGE_ENCRYPTION) && !defined(RSE_OTP_HAS_CM_IMAGE_ENCRYPTION_KEYS)
