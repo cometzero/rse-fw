@@ -12,7 +12,7 @@ import types
 import logging
 import copy
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 
 TESTS_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), ".."))
@@ -849,165 +849,215 @@ def run_certificate_type_rejected(test_state: TestState):
         ),
     )
 
+
+def is_cm_provisioning_state(lcs_state: framework.LCSState) -> bool:
+    return lcs_state in VALID_CM_PROVISIONING_STATES
+
+
+def is_dm_provisioning_state(lcs_state: framework.LCSState) -> bool:
+    return lcs_state.lcs == framework.LCS.LCM_LCS_DM
+
+
+def setup_provisioning_shared_test(state: framework.BeforeState):
+    return _setup_provisioning_shared_test(state)
+
+
+def setup_bound_soc_uid_provisioning_test(state: framework.BeforeState):
+    return _setup_provisioning_shared_test(state, bind_soc_uid=True)
+
+
+PROVISIONING_TESTS = [
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_0003",
+        name="CM provisioning",
+        is_lcs_state_valid=is_cm_provisioning_state,
+        setup_test=setup_provisioning_shared_test,
+        companion_function=run_cm_provisioning,
+        validate_final_state=validate_cm_provisioning,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_0004",
+        name="CM provisioning with SoC UID binding",
+        is_lcs_state_valid=is_cm_provisioning_state,
+        setup_test=setup_bound_soc_uid_provisioning_test,
+        companion_function=run_cm_provisioning,
+        validate_final_state=validate_cm_provisioning,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_0005",
+        name="DM provisioning",
+        is_lcs_state_valid=is_dm_provisioning_state,
+        setup_test=setup_provisioning_shared_test,
+        companion_function=run_dm_provisioning,
+        validate_final_state=validate_dm_provisioning,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_0006",
+        name="DM provisioning with SoC UID binding",
+        is_lcs_state_valid=is_dm_provisioning_state,
+        setup_test=setup_bound_soc_uid_provisioning_test,
+        companion_function=run_dm_provisioning,
+        validate_final_state=validate_dm_provisioning,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
+    ),
+]
+
+
+PROVISIONING_TP_MODE_TESTS = [
+    _make_tp_mode_test("RSE_TEST_PROVISIONING_0001", "Set TP mode to TCI", framework.TP_MODE.LCM_TP_MODE_TCI),
+    _make_tp_mode_test("RSE_TEST_PROVISIONING_0002", "Set TP mode to PCI", framework.TP_MODE.LCM_TP_MODE_PCI),
+]
+
+PROVISIONING_PERSONALIZED_BL2_BOOT_TESTS = [
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_0007",
+        name="Prepare personalized BL2 image from COD SoC UID",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        setup_test=_setup_provisioning_shared_test,
+        companion_function=run_prepare_personalized_bl2_boot,
+        timeout=timedelta(minutes=2),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_0008",
+        name="Boot personalized BL2 image",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        setup_test=setup_personalized_bl2_boot_test,
+        companion_function=run_personalized_bl2_boot_test,
+        timeout=timedelta(seconds=30),
+    ),
+]
+
+PROVISIONING_COMMS_TESTS = [
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_001",
+        name="Reject plain-data message type",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        setup_test=_setup_provisioning_shared_test,
+        companion_function=run_plain_data_type_rejected,
+        validate_final_state=validate_rejected_provisioning,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_002",
+        name="Reject authenticated-plain message type",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        setup_test=_setup_provisioning_shared_test,
+        companion_function=run_authenticated_plain_data_type_rejected,
+        validate_final_state=validate_rejected_provisioning,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_003",
+        name="Reject certificate message type",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        setup_test=_setup_provisioning_shared_test,
+        companion_function=run_certificate_type_rejected,
+        validate_final_state=validate_rejected_provisioning,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_004",
+        name="Test all invalid types are rejected",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        setup_test=_setup_provisioning_shared_test,
+        companion_function=test_all_invalid_top_level_message_types_are_rejected,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(minutes=2),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_005",
+        name="Test blob size < header size is rejected",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        setup_test=_setup_provisioning_shared_test,
+        companion_function=test_blob_size_less_than_header_is_rejected,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_006",
+        name="Test blob signature size > max value is rejected",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        setup_test=_setup_provisioning_shared_test,
+        companion_function=test_blob_signature_size_exceeds_max_is_rejected,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
+    ),
+]
+
+PROVISIONING_SUITES = [
+    framework.TestSuite(
+        name="Provisioning TP Mode",
+        setup_function=setup_provisioning_suite,
+        tests=PROVISIONING_TP_MODE_TESTS,
+    ),
+    framework.TestSuite(
+        name="Provisioning",
+        setup_function=setup_provisioning_dcsu_suite,
+        setup_timeout=timedelta(seconds=30),
+        tests=PROVISIONING_TESTS,
+    ),
+    framework.TestSuite(
+        name="Provisioning Personalized BL2 Boot",
+        tests=PROVISIONING_PERSONALIZED_BL2_BOOT_TESTS,
+    ),
+    framework.TestSuite(
+        name="Provisioning Comms",
+        setup_function=setup_provisioning_dcsu_suite,
+        setup_timeout=timedelta(seconds=30),
+        tests=PROVISIONING_COMMS_TESTS,
+    ),
+]
+
+
+def get_provisioning_suites(test_names: list[str] | None = None):
+    available_tests = {
+        test.id
+        for test_suite in PROVISIONING_SUITES
+        for test in test_suite.tests
+    }
+
+    if not test_names:
+        return [replace(test_suite, tests=list(test_suite.tests)) for test_suite in PROVISIONING_SUITES]
+
+    unknown_tests = set(test_names) - available_tests
+    if unknown_tests:
+        raise ValueError(
+            f"Unknown provisioning tests: {', '.join(sorted(unknown_tests))}"
+        )
+
+    return [
+        replace(
+            test_suite,
+            tests=[test for test in test_suite.tests if test.id in test_names],
+        )
+        for test_suite in PROVISIONING_SUITES
+        if any(test.id in test_names for test in test_suite.tests)
+    ]
+
+
 def add_tests_to_suite():
-    framework.add_test_suite(
-        framework.TestSuite(
-            name="Provisioning TP Mode",
-            setup_function=setup_provisioning_suite,
-            tests=[
-                _make_tp_mode_test("RSE_TEST_PROVISIONING_0001", "Set TP mode to TCI", framework.TP_MODE.LCM_TP_MODE_TCI),
-                _make_tp_mode_test("RSE_TEST_PROVISIONING_0002", "Set TP mode to PCI", framework.TP_MODE.LCM_TP_MODE_PCI),
-            ],
-        )
-    )
-    framework.add_test_suite(
-        framework.TestSuite(
-            name="Provisioning",
-            setup_function=setup_provisioning_dcsu_suite,
-            setup_timeout=timedelta(seconds=30),
-            tests=[
-                framework.Test(
-                    id="RSE_TEST_PROVISIONING_0003",
-                    name="CM provisioning",
-                    is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-                    setup_test=_setup_provisioning_shared_test,
-                    companion_function=run_cm_provisioning,
-                    validate_final_state=validate_cm_provisioning,
-                    reset_on_success=True,
-                    reset_on_failure=True,
-                    timeout=timedelta(seconds=30),
-                ),
-                framework.Test(
-                    id="RSE_TEST_PROVISIONING_0004",
-                    name="CM provisioning with SoC UID binding",
-                    is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-                    setup_test=lambda state: _setup_provisioning_shared_test(state, bind_soc_uid=True),
-                    companion_function=run_cm_provisioning,
-                    validate_final_state=validate_cm_provisioning,
-                    reset_on_success=True,
-                    reset_on_failure=True,
-                    timeout=timedelta(seconds=30),
-                ),
-                framework.Test(
-                    id="RSE_TEST_PROVISIONING_0005",
-                    name="DM provisioning",
-                    is_lcs_state_valid=lambda lcs_state: lcs_state.lcs == framework.LCS.LCM_LCS_DM,
-                    setup_test=_setup_provisioning_shared_test,
-                    companion_function=run_dm_provisioning,
-                    validate_final_state=validate_dm_provisioning,
-                    reset_on_success=True,
-                    reset_on_failure=True,
-                    timeout=timedelta(seconds=30),
-                ),
-                framework.Test(
-                    id="RSE_TEST_PROVISIONING_0006",
-                    name="DM provisioning with SoC UID binding",
-                    is_lcs_state_valid=lambda lcs_state: lcs_state.lcs == framework.LCS.LCM_LCS_DM,
-                    setup_test=lambda state: _setup_provisioning_shared_test(state, bind_soc_uid=True),
-                    companion_function=run_dm_provisioning,
-                    validate_final_state=validate_dm_provisioning,
-                    reset_on_success=True,
-                    reset_on_failure=True,
-                    timeout=timedelta(seconds=30),
-                ),
-            ],
-        )
-    )
-    framework.add_test_suite(
-        framework.TestSuite(
-            name="Provisioning Personalized BL2 Boot",
-            tests=[
-                framework.Test(
-                    id="RSE_TEST_PROVISIONING_0007",
-                    name="Prepare personalized BL2 image from COD SoC UID",
-                    is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-                    setup_test=_setup_provisioning_shared_test,
-                    companion_function=run_prepare_personalized_bl2_boot,
-                    timeout=timedelta(minutes=2),
-                ),
-                framework.Test(
-                    id="RSE_TEST_PROVISIONING_0008",
-                    name="Boot personalized BL2 image",
-                    is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-                    setup_test=setup_personalized_bl2_boot_test,
-                    companion_function=run_personalized_bl2_boot_test,
-                    timeout=timedelta(seconds=30),
-                ),
-            ],
-        )
-    )
-    framework.add_test_suite(
-        framework.TestSuite(
-            name="Provisioning Comms",
-            setup_function=setup_provisioning_dcsu_suite,
-            setup_timeout=timedelta(seconds=30),
-            tests=[
-                framework.Test(
-                    id="RSE_TEST_PROVISIONING_COMMS_001",
-                    name="Reject plain-data message type",
-                    is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-                    setup_test=_setup_provisioning_shared_test,
-                    companion_function=run_plain_data_type_rejected,
-                    validate_final_state=validate_rejected_provisioning,
-                    reset_on_success=True,
-                    reset_on_failure=True,
-                    timeout=timedelta(seconds=30),
-                ),
-                framework.Test(
-                    id="RSE_TEST_PROVISIONING_COMMS_002",
-                    name="Reject authenticated-plain message type",
-                    is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-                    setup_test=_setup_provisioning_shared_test,
-                    companion_function=run_authenticated_plain_data_type_rejected,
-                    validate_final_state=validate_rejected_provisioning,
-                    reset_on_success=True,
-                    reset_on_failure=True,
-                    timeout=timedelta(seconds=30),
-                ),
-                framework.Test(
-                    id="RSE_TEST_PROVISIONING_COMMS_003",
-                    name="Reject certificate message type",
-                    is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-                    setup_test=_setup_provisioning_shared_test,
-                    companion_function=run_certificate_type_rejected,
-                    validate_final_state=validate_rejected_provisioning,
-                    reset_on_success=True,
-                    reset_on_failure=True,
-                    timeout=timedelta(seconds=30),
-                ),
-                framework.Test(
-                    id="RSE_TEST_PROVISIONING_COMMS_004",
-                    name="Test all invalid types are rejected",
-                    is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-                    setup_test=_setup_provisioning_shared_test,
-                    companion_function=test_all_invalid_top_level_message_types_are_rejected,
-                    reset_on_success=True,
-                    reset_on_failure=True,
-                    timeout=timedelta(minutes=2),
-                ),
-                framework.Test(
-                    id="RSE_TEST_PROVISIONING_COMMS_005",
-                    name="Test blob size < header size is rejected",
-                    is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-                    setup_test=_setup_provisioning_shared_test,
-                    companion_function=test_blob_size_less_than_header_is_rejected,
-                    reset_on_success=True,
-                    reset_on_failure=True,
-                    timeout=timedelta(seconds=30),
-                ),
-                framework.Test(
-                    id="RSE_TEST_PROVISIONING_COMMS_006",
-                    name="Test blob signature size > max value is rejected",
-                    is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-                    setup_test=_setup_provisioning_shared_test,
-                    companion_function=test_blob_signature_size_exceeds_max_is_rejected,
-                    reset_on_success=True,
-                    reset_on_failure=True,
-                    timeout=timedelta(seconds=30),
-                ),
-            ],
-        )
-    )
+    for test_suite in get_provisioning_suites():
+        framework.add_test_suite(test_suite)
 
 
 # Future provisioning coverage is intentionally disabled for now while the

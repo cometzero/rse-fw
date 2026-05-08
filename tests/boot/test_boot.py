@@ -10,7 +10,7 @@ import sys
 import time
 import types
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 
 TEST_DIR = os.path.realpath(os.path.dirname(__file__))
@@ -90,22 +90,49 @@ def test_boot_reaches_end_of_bl1_main(test_state: BootTestState):
     return test_passed()
 
 
-def add_tests_to_suite():
-    framework.add_test_suite(
-        framework.TestSuite(
-            name="Boot",
-            tests=[
-                framework.Test(
-                    id="RSE_TEST_BOOT_0001",
-                    name="Boot reaches end of BL1 main",
-                    is_lcs_state_valid=_is_boot_lcs,
-                    setup_test=setup_boot_test,
-                    companion_function=test_boot_reaches_end_of_bl1_main,
-                    timeout=timedelta(seconds=30),
-                ),
-            ],
+BOOT_TESTS = [
+    framework.Test(
+        id="RSE_TEST_BOOT_0001",
+        name="Boot reaches end of BL1 main",
+        is_lcs_state_valid=_is_boot_lcs,
+        setup_test=setup_boot_test,
+        companion_function=test_boot_reaches_end_of_bl1_main,
+        timeout=timedelta(seconds=30),
+    ),
+]
+
+
+BOOT_SUITES = [
+    framework.TestSuite(
+        name="Boot",
+        tests=BOOT_TESTS,
+    ),
+]
+
+
+def get_boot_suites(test_names: list[str] | None = None):
+    available_tests = {test.id for test in BOOT_TESTS}
+
+    if not test_names:
+        return [replace(test_suite, tests=list(test_suite.tests)) for test_suite in BOOT_SUITES]
+
+    unknown_tests = set(test_names) - available_tests
+    if unknown_tests:
+        raise ValueError(f"Unknown boot tests: {', '.join(sorted(unknown_tests))}")
+
+    return [
+        replace(
+            test_suite,
+            tests=[test for test in test_suite.tests if test.id in test_names],
         )
-    )
+        for test_suite in BOOT_SUITES
+        if any(test.id in test_names for test in test_suite.tests)
+    ]
+
+
+def add_tests_to_suite():
+    for test_suite in get_boot_suites():
+        framework.add_test_suite(test_suite)
 
 
 if __name__ == "__main__":

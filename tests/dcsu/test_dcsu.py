@@ -11,7 +11,7 @@ import sys
 import tempfile
 import types
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from enum import Enum
 
@@ -515,46 +515,113 @@ def _make_dcsu_test(
         timeout=timeout,
     )
 
-def add_tests_to_suite():
-    framework.add_test_suite(
-        framework.TestSuite(
-            name="DCSU",
-            setup_function=setup_dcsu_suite,
-            setup_timeout=timedelta(seconds=30),
-            tests=[
-        _make_dcsu_test("RSE_TEST_DCSU_0001", "SoC ID programming flow", test_soc_id_programming_flow,
-                        validate_final_state_fn=validate_soc_id_programming_flow,
-                        is_lcs_state_valid_fn=_is_valid_soc_id_dcsu_state),
-        _make_dcsu_test("RSE_TEST_DCSU_0002", "SoC config programming flow", test_soc_config_programming_flow,
-                        setup_fn=setup_soc_uid_generated),
-        _make_dcsu_test("RSE_TEST_DCSU_0003", "Data with checksum", test_data_with_checksum,
-                        timeout=timedelta(seconds=60)),
-        _make_dcsu_test("RSE_TEST_DCSU_0004", "Data without checksum", test_data_without_checksum,
-                        timeout=timedelta(seconds=60)),
-        _make_dcsu_test("RSE_TEST_DCSU_0005", "Data without checksum overwrite buffer", test_data_without_checksum_outside_buffer),
-        _make_dcsu_test("RSE_TEST_DCSU_0006", "Data without checksum offset UINT32_MAX", test_data_without_checksum_offset_max_size),
-        _make_dcsu_test("RSE_TEST_DCSU_0007", "Data without checksum data too large", test_data_without_checksum_too_large,
-                        timeout=timedelta(seconds=60)),
-        _make_dcsu_test(
-            "RSE_TEST_DCSU_0009",
-            "Import and complete flow",
-            test_import_and_complete_flow,
-            setup_fn=lambda state, test_state: setup_import_and_complete_flow(
-                state,
-                setup_soc_uid_generated(state, test_state),
-            ),
-            reset_on_success=True,
-        ),
-        _make_dcsu_test(
-            "RSE_TEST_DCSU_0010",
-            "Invalid command",
-            test_invalid_command,
-            is_lcs_state_valid_fn=_is_valid_invalid_command_state,
-        ),
-        _make_dcsu_test("RSE_TEST_DCSU_0011", "Invalid checksum", test_invalid_checksum),
-            ],
-        )
+
+def setup_soc_uid_import_and_complete_flow(
+    state: framework.BeforeState,
+    test_state: TestState,
+) -> TestState:
+    return setup_import_and_complete_flow(
+        state,
+        setup_soc_uid_generated(state, test_state),
     )
+
+
+DCSU_TESTS = [
+    _make_dcsu_test(
+        "RSE_TEST_DCSU_0001",
+        "SoC ID programming flow",
+        test_soc_id_programming_flow,
+        validate_final_state_fn=validate_soc_id_programming_flow,
+        is_lcs_state_valid_fn=_is_valid_soc_id_dcsu_state,
+    ),
+    _make_dcsu_test(
+        "RSE_TEST_DCSU_0002",
+        "SoC config programming flow",
+        test_soc_config_programming_flow,
+        setup_fn=setup_soc_uid_generated,
+    ),
+    _make_dcsu_test(
+        "RSE_TEST_DCSU_0003",
+        "Data with checksum",
+        test_data_with_checksum,
+        timeout=timedelta(seconds=60),
+    ),
+    _make_dcsu_test(
+        "RSE_TEST_DCSU_0004",
+        "Data without checksum",
+        test_data_without_checksum,
+        timeout=timedelta(seconds=60),
+    ),
+    _make_dcsu_test(
+        "RSE_TEST_DCSU_0005",
+        "Data without checksum overwrite buffer",
+        test_data_without_checksum_outside_buffer,
+    ),
+    _make_dcsu_test(
+        "RSE_TEST_DCSU_0006",
+        "Data without checksum offset UINT32_MAX",
+        test_data_without_checksum_offset_max_size,
+    ),
+    _make_dcsu_test(
+        "RSE_TEST_DCSU_0007",
+        "Data without checksum data too large",
+        test_data_without_checksum_too_large,
+        timeout=timedelta(seconds=60),
+    ),
+    _make_dcsu_test(
+        "RSE_TEST_DCSU_0009",
+        "Import and complete flow",
+        test_import_and_complete_flow,
+        setup_fn=setup_soc_uid_import_and_complete_flow,
+        reset_on_success=True,
+    ),
+    _make_dcsu_test(
+        "RSE_TEST_DCSU_0010",
+        "Invalid command",
+        test_invalid_command,
+        is_lcs_state_valid_fn=_is_valid_invalid_command_state,
+    ),
+    _make_dcsu_test(
+        "RSE_TEST_DCSU_0011",
+        "Invalid checksum",
+        test_invalid_checksum,
+    ),
+]
+
+
+DCSU_SUITES = [
+    framework.TestSuite(
+        name="DCSU",
+        setup_function=setup_dcsu_suite,
+        setup_timeout=timedelta(seconds=30),
+        tests=DCSU_TESTS,
+    ),
+]
+
+
+def get_dcsu_suites(test_names: list[str] | None = None):
+    available_tests = {test.id for test in DCSU_TESTS}
+
+    if not test_names:
+        return [replace(test_suite, tests=list(test_suite.tests)) for test_suite in DCSU_SUITES]
+
+    unknown_tests = set(test_names) - available_tests
+    if unknown_tests:
+        raise ValueError(f"Unknown DCSU tests: {', '.join(sorted(unknown_tests))}")
+
+    return [
+        replace(
+            test_suite,
+            tests=[test for test in test_suite.tests if test.id in test_names],
+        )
+        for test_suite in DCSU_SUITES
+        if any(test.id in test_names for test in test_suite.tests)
+    ]
+
+
+def add_tests_to_suite():
+    for test_suite in get_dcsu_suites():
+        framework.add_test_suite(test_suite)
 
 
 if __name__ == "__main__":
