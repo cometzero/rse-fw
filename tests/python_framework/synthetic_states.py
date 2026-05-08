@@ -14,6 +14,7 @@ from rse.otp_config import OTP_config
 from test_framework.execution import BeforeState
 from test_framework.lcs import LCS, LCSState, TP_MODE
 from test_framework.helpers import bl1_image as bl1_image_helpers
+from test_framework.helpers import keys as key_helpers
 from test_framework.helpers import mcuboot_image as mcuboot_image_helpers
 from test_framework.helpers import otp as otp_helpers
 from test_framework.helpers import provisioning as provisioning_helpers
@@ -25,6 +26,7 @@ _persistent_data_state = None
 _region_defines_config = None
 _otp_states: dict[LCSState, OTP_config] = {}
 _reference_start_states: dict[LCSState, BeforeState] = {}
+_provisioning_blobs: dict[LCSState, object | None] = {}
 
 
 def _clone_bl1_image(image):
@@ -59,6 +61,7 @@ def _clone_before_state(state: BeforeState) -> BeforeState:
         flash_state=state.flash_state,
         bl2_image=_clone_bl1_image(state.bl2_image),
         rse_runtime_image=_clone_mcuboot_image(state.rse_runtime_image),
+        provisioning_message=copy.deepcopy(state.provisioning_message),
         config=copy.deepcopy(state.config),
         lcs=state.lcs,
         tp_mode=state.tp_mode,
@@ -123,6 +126,10 @@ def get_persistent_data_state_for_state(lcs: LCS, tp_mode: TP_MODE):
     return copy.deepcopy(_persistent_data_state)
 
 
+def get_provisioning_blob_for_state(lcs: LCS, tp_mode: TP_MODE):
+    return copy.deepcopy(_provisioning_blobs.get(_lcs_state(lcs, tp_mode)))
+
+
 
 def get_before_state_for_state(lcs: LCS, tp_mode: TP_MODE) -> BeforeState:
     return BeforeState(
@@ -130,6 +137,7 @@ def get_before_state_for_state(lcs: LCS, tp_mode: TP_MODE) -> BeforeState:
         flash_state=get_flash_state_for_state(lcs, tp_mode),
         bl2_image=get_bl2_image_for_state(lcs, tp_mode),
         rse_runtime_image=get_rse_runtime_image_for_state(lcs, tp_mode),
+        provisioning_message=None,
         config=get_config_for_state(lcs, tp_mode),
         lcs=get_lcs_for_state(lcs, tp_mode),
         tp_mode=get_tp_mode_for_state(lcs, tp_mode),
@@ -175,6 +183,7 @@ def build_start_states(
     global _region_defines_config
     global _otp_states
     global _reference_start_states
+    global _provisioning_blobs
 
     _args = args
     _otp_config = otp_config
@@ -214,6 +223,55 @@ def build_start_states(
         LCSState(LCS.LCM_LCS_SE, TP_MODE.LCM_TP_MODE_PCI): se_pci,
         LCSState(LCS.LCM_LCS_RMA, TP_MODE.LCM_TP_MODE_TCI): rma_tci,
         LCSState(LCS.LCM_LCS_RMA, TP_MODE.LCM_TP_MODE_PCI): rma_pci,
+    }
+
+    build_keys = key_helpers.get_build_keys(args.provisioning_cmake_cache)
+
+    _provisioning_blobs = {
+        LCSState(LCS.LCM_LCS_CM, TP_MODE.LCM_TP_MODE_TCI): provisioning_helpers.retarget_provisioning_blob(
+            args.cm_provisioning_blob,
+            TP_MODE.LCM_TP_MODE_TCI,
+            build_keys.cm_provisioning_signing_key,
+            key_helpers.derive_provisioning_key(
+                args.provisioning_cmake_cache,
+                "CM",
+                TP_MODE.LCM_TP_MODE_TCI.name,
+            ),
+            "CM",
+        ),
+        LCSState(LCS.LCM_LCS_CM, TP_MODE.LCM_TP_MODE_PCI): provisioning_helpers.retarget_provisioning_blob(
+            args.cm_provisioning_blob,
+            TP_MODE.LCM_TP_MODE_PCI,
+            build_keys.cm_provisioning_signing_key,
+            key_helpers.derive_provisioning_key(
+                args.provisioning_cmake_cache,
+                "CM",
+                TP_MODE.LCM_TP_MODE_PCI.name,
+            ),
+            "CM",
+        ),
+        LCSState(LCS.LCM_LCS_DM, TP_MODE.LCM_TP_MODE_TCI): provisioning_helpers.retarget_provisioning_blob(
+            args.dm_provisioning_blob,
+            TP_MODE.LCM_TP_MODE_TCI,
+            build_keys.cm_provisioning_signing_key,
+            key_helpers.derive_provisioning_key(
+                args.provisioning_cmake_cache,
+                "DM",
+                TP_MODE.LCM_TP_MODE_TCI.name,
+            ),
+            "DM",
+        ),
+        LCSState(LCS.LCM_LCS_DM, TP_MODE.LCM_TP_MODE_PCI): provisioning_helpers.retarget_provisioning_blob(
+            args.dm_provisioning_blob,
+            TP_MODE.LCM_TP_MODE_PCI,
+            build_keys.cm_provisioning_signing_key,
+            key_helpers.derive_provisioning_key(
+                args.provisioning_cmake_cache,
+                "DM",
+                TP_MODE.LCM_TP_MODE_PCI.name,
+            ),
+            "DM",
+        ),
     }
 
     _reference_start_states = {

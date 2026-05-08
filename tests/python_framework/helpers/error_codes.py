@@ -56,8 +56,11 @@ def _load_error_code_names():
     _error_code_names = {}
     _error_code_values = {}
 
-    if _error_code_csv_file is None or not os.path.isfile(_error_code_csv_file):
-        return
+    if _error_code_csv_file is None:
+        raise RuntimeError("Error code CSV path was not configured")
+
+    if not os.path.isfile(_error_code_csv_file):
+        raise FileNotFoundError(f"Error code CSV file does not exist: {_error_code_csv_file}")
 
     with open(_error_code_csv_file, newline="", encoding="utf-8") as csv_file:
         reader = csv.reader(csv_file, skipinitialspace=True)
@@ -77,6 +80,13 @@ def _load_error_code_names():
                 _error_code_values[name] = parsed_value
             except ValueError:
                 logger.debug("Skipping malformed error code row in %s: %s", _error_code_csv_file, row)
+
+    if not _error_code_values:
+        raise RuntimeError(f"No error codes were loaded from CSV: {_error_code_csv_file}")
+
+
+def validate_error_code_csv():
+    _load_error_code_names()
 
 
 def get_error_code_name(error_code: int | Enum) -> str | None:

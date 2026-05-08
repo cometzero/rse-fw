@@ -60,13 +60,14 @@ def write_soc_identity_fields(family_id: bytes, ieee_ecid: bytes):
 
 
 def submit_blob(blob, stage_name: str):
-    status = dcsu_protocol.import_data(
-        provisioning_helpers.provisioning_blob_to_bytes(blob),
-        offset=0,
-        checksum=False,
-    )
-    if status != dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS:
-        return status
+    if blob is not None:
+        status = dcsu_protocol.import_data(
+            provisioning_helpers.provisioning_blob_to_bytes(blob),
+            offset=0,
+            checksum=False,
+        )
+        if status != dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS:
+            return status
 
     status = dcsu_protocol.complete_import()
     return status

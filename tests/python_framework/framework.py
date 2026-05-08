@@ -11,6 +11,8 @@ import signal
 import inspect
 import re
 import copy
+import secrets
+import hashlib
 
 from dataclasses import dataclass, field
 from typing import Callable
@@ -99,9 +101,11 @@ class TestTimeoutError(TimeoutError):
 LCSStatePredicate = Callable[[LCSState], bool]
 TestEnabledPredicate = Callable[[BeforeState], tuple[bool, str]]
 StateSetupFunction = Callable[[BeforeState], BeforeState | tuple[BeforeState, object]]
+FuzzStateSetupFunction = Callable[[BeforeState, object], BeforeState | tuple[BeforeState, object]]
 CompanionFunction = Callable[[object], TestResult]
 ValidateFinalStateFunction = Callable[..., TestResult]
 SuiteExecutionSetupFunction = Callable[[execution_helpers.ExecutionContext], TestResult | None]
+DrbgFactory = Callable[[bytes], object]
 
 
 def _default_is_lcs_state_valid(_: LCSState) -> bool:
@@ -120,6 +124,50 @@ def _clone_before_state(state: BeforeState) -> BeforeState:
     return copy.deepcopy(state)
 
 
+class Sha256CounterDrbg:
+    def __init__(self, seed: bytes):
+        self.seed = seed
+        self.counter = 0
+        self.buffer = b""
+
+    def randbytes(self, length: int) -> bytes:
+        while len(self.buffer) < length:
+            self.buffer += hashlib.sha256(
+                self.seed + self.counter.to_bytes(8, "big")
+            ).digest()
+            self.counter += 1
+
+        output = self.buffer[:length]
+        self.buffer = self.buffer[length:]
+        return output
+
+    def rand_u32(self) -> int:
+        return int.from_bytes(self.randbytes(4), "big")
+
+
+def arg_type_timedelta(arg: str) -> timedelta:
+    match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([smhdSMHD]?)\s*", arg)
+    if match is None:
+        raise ValueError(f"Invalid duration '{arg}', expected formats like 30s or 1m")
+
+    value = float(match.group(1))
+    unit = match.group(2).lower() or "s"
+    scale = {
+        "s": 1,
+        "m": 60,
+        "h": 60 * 60,
+        "d": 24 * 60 * 60,
+    }[unit]
+    return timedelta(seconds=value * scale)
+
+
+def _resolve_timeout(timeout: timedelta | Callable[[], timedelta]) -> timedelta:
+    resolved_timeout = timeout() if callable(timeout) else timeout
+    if not isinstance(resolved_timeout, timedelta):
+        raise TypeError(f"Expected timeout to resolve to timedelta, got {type(resolved_timeout).__name__}")
+    return resolved_timeout
+
+
 @dataclass
 class Test:
     id: str | None = None
@@ -132,7 +180,17 @@ class Test:
     validate_final_state: ValidateFinalStateFunction | None = None
     reset_on_success: bool = False
     reset_on_failure: bool = True
-    timeout: timedelta = field(default_factory=lambda: timedelta(seconds=5))
+    timeout: timedelta | Callable[[], timedelta] = field(default_factory=lambda: timedelta(seconds=5))
+
+
+def _default_fuzz_state_setup(state: BeforeState, _drbg: object) -> BeforeState:
+    return state
+
+
+@dataclass
+class FuzzTest(Test):
+    state_setup: FuzzStateSetupFunction = _default_fuzz_state_setup
+    drbg_factory: DrbgFactory = Sha256CounterDrbg
 
 @dataclass
 class TestSuite:
@@ -249,7 +307,7 @@ def _disarm_test_timeout(previous_handler, previous_timer):
         signal.setitimer(signal.ITIMER_REAL, previous_timer[0], previous_timer[1])
 
 def _timeout_test_result(test: Test) -> TestResult:
-    return TestResult(Result.TEST_FAILED, f"Timed out after {test.timeout}")
+    return TestResult(Result.TEST_FAILED, f"Timed out after {_resolve_timeout(test.timeout)}")
 
 
 def _combine_test_results(companion_result: TestResult, validate_result: TestResult) -> TestResult:
@@ -285,6 +343,20 @@ def _run_test_with_timeout(test: Test, func, timeout: timedelta, track_probe_exe
         return func()
     finally:
         _disarm_test_timeout(previous_handler, previous_timer)
+
+
+def _run_state_setup(
+    test: Test,
+    base_state: BeforeState,
+    drbg: object | None = None,
+):
+    cloned_state = _clone_before_state(base_state)
+    if isinstance(test, FuzzTest):
+        if drbg is None:
+            raise ValueError(f"Fuzz test '{_get_test_name(test)}' requires a DRBG")
+        return test.state_setup(cloned_state, drbg)
+
+    return test.state_setup(cloned_state)
 
 
 def _split_state_setup_result(
@@ -410,6 +482,11 @@ def _get_restart_timeout(timeout: timedelta, current_probe) -> timedelta:
     return timeout + getattr(current_probe, "setup_time", timedelta())
 
 
+def _derive_fuzz_test_seed(base_seed: bytes, test: FuzzTest) -> bytes:
+    test_identity = _get_test_id(test)
+    return hashlib.sha256(base_seed + test_identity.encode("utf-8")).digest()
+
+
 def _halt_on_assert(args, current_probe, phase: str):
     if not getattr(args, "halt_on_assert", False):
         return
@@ -453,6 +530,16 @@ def _log_test_start(test: Test):
     if description:
         message += f"\n  Description: '{description}'"
     print(ansi_colors.normal(message))
+
+
+def _log_fuzz_iteration(test: FuzzTest, iteration: int, elapsed_seconds: float, budget: timedelta):
+    used = min(elapsed_seconds, budget.total_seconds())
+    print(
+        ansi_colors.normal(
+            f"> Fuzz iteration {iteration} for '{_get_test_name(test)}' "
+            f"[{_format_elapsed_time(used)}/{_format_elapsed_time(budget.total_seconds())}]"
+        )
+    )
 
 
 def _disabled_test_result(base_state: BeforeState, reason: str) -> TestResult:
@@ -642,14 +729,15 @@ def run_test(
     args,
     requires_probe: bool,
     current_probe,
+    drbg: object | None = None,
 ) -> tuple[TestResult, execution_helpers.ExecutionContext | None, BeforeState, bool, bool]:
-    timeout = test.timeout
+    timeout = _resolve_timeout(test.timeout)
     try:
         requested_state, test_state = _split_state_setup_result(
             test,
             _run_test_with_timeout(
                 test,
-                lambda: test.state_setup(_clone_before_state(base_state)),
+                lambda: _run_state_setup(test, base_state, drbg),
                 timeout,
                 track_probe_execution=False,
             ),
@@ -800,6 +888,75 @@ def run_test(
 
     return result, execution_context, running_state, pending_reset, False
 
+
+def run_fuzz_test(
+    test: FuzzTest,
+    test_suite: TestSuite,
+    base_state: BeforeState,
+    execution_context: execution_helpers.ExecutionContext | None,
+    running_state: BeforeState,
+    pending_reset: bool,
+    suite_execution_setup_pending: bool,
+    args,
+    requires_probe: bool,
+    current_probe,
+) -> tuple[TestResult, execution_helpers.ExecutionContext | None, BeforeState, bool, bool]:
+    budget = args.fuzz_budget
+    budget_seconds = budget.total_seconds()
+    fuzz_started_at = time.monotonic()
+    drbg_seed = _derive_fuzz_test_seed(args.fuzz_seed, test)
+    drbg = test.drbg_factory(drbg_seed)
+    completed_iterations = 0
+    last_result = TestResult(Result.TEST_PASSED, "")
+
+    while True:
+        elapsed_before_iteration = time.monotonic() - fuzz_started_at
+        if elapsed_before_iteration >= budget_seconds:
+            break
+        _log_fuzz_iteration(test, completed_iterations + 1, elapsed_before_iteration, budget)
+
+        last_result, execution_context, running_state, pending_reset, _ = run_test(
+            test,
+            test_suite,
+            base_state,
+            execution_context,
+            running_state,
+            pending_reset,
+            suite_execution_setup_pending,
+            args,
+            requires_probe,
+            current_probe,
+            drbg=drbg,
+        )
+        completed_iterations += 1
+        suite_execution_setup_pending = (
+            test_suite.suite_execution_setup is not None
+            and (pending_reset or execution_context is None)
+        )
+
+        if last_result.result != Result.TEST_PASSED:
+            message = f"Fuzz iteration {completed_iterations} failed with seed {drbg_seed.hex()}"
+            if last_result.message:
+                message += f": {last_result.message}"
+            return (
+                TestResult(last_result.result, message),
+                execution_context,
+                running_state,
+                pending_reset,
+                suite_execution_setup_pending,
+            )
+
+    return (
+        TestResult(
+            Result.TEST_PASSED,
+            f"Completed {completed_iterations} fuzz iterations (time budget exhausted, seed {drbg_seed.hex()})",
+        ),
+        execution_context,
+        running_state,
+        pending_reset,
+        suite_execution_setup_pending,
+    )
+
 def main(requires_probe : bool = False):
     import argparse
     global parsed_args
@@ -827,6 +984,8 @@ def main(requires_probe : bool = False):
         os.path.join(default_build_dir, "build-spe", "platform", "config", "otp_config.pickle"),
     )
     default_error_code_csv_file = _first_existing_path(
+        os.path.join(default_build_dir, "build-spe", "platform", "target", "common", "config",
+                     "error_codes_mapping.csv"),
         os.path.join(default_build_dir, "build-spe", "platform", "target", "common", "common", "config",
                      "error_codes_mapping.csv"),
     )
@@ -861,6 +1020,11 @@ def main(requires_probe : bool = False):
                         help="Halt the target on test_assert() failure and keep the run alive until Ctrl-C")
     parser.add_argument("--skip_known_issues", type=arg_type_bool, required=False, default=True,
                         help="Skip tests or test paths marked as known issues")
+    parser.add_argument("--fuzz_seed", type=arg_type_bytes, required=False, default=None,
+                        help="Seed for deterministic fuzz tests, supplied as raw bytes or hex")
+    parser.add_argument("--fuzz_budget", type=arg_type_timedelta, required=False,
+                        default=timedelta(minutes=5),
+                        help="Time budget for each fuzz test, e.g. 30s or 1m")
     flash_image_helpers.configure_flash_image_arguments(parser, default_build_dir)
     parser.add_argument("--otp_image", type=arg_type_bytes, required=False, default=bytes(16384))
     parser.add_argument("--otp_config_file",
@@ -958,10 +1122,21 @@ def main(requires_probe : bool = False):
         current_probe = None
 
     args = parser.parse_args()
+    if args.fuzz_budget <= timedelta():
+        parser.error("--fuzz_budget must be greater than zero")
+    generated_fuzz_seed = args.fuzz_seed is None
+    if args.fuzz_seed is None:
+        args.fuzz_seed = secrets.token_bytes(32)
     parsed_args = args
     axf_helpers.configure_axf_paths(args)
     logging.basicConfig(level=args.log_level, force=True)
+    if generated_fuzz_seed:
+        logging.info("Using fuzz seed %s", args.fuzz_seed.hex())
     error_code_helpers.set_error_code_csv_path(args.error_code_csv_file)
+    try:
+        error_code_helpers.validate_error_code_csv()
+    except (FileNotFoundError, RuntimeError) as exc:
+        parser.error(str(exc))
     execution.set_use_gdb_script(args.gdb)
     show_subprocess_output = args.gdb or logging.getLogger().isEnabledFor(logging.INFO)
     execution.set_show_fvp_output(show_subprocess_output)
@@ -1063,23 +1238,37 @@ def main(requires_probe : bool = False):
                     else:
                         ran_enabled_test = True
                         started_at = time.monotonic()
-                        result, execution_context, running_state, pending_reset, _ = run_test(
-                            t,
-                            test_suite,
-                            base_state,
-                            execution_context,
-                            running_state,
-                            pending_reset,
-                            suite_execution_setup_pending,
-                            args,
-                            requires_probe,
-                            current_probe,
-                        )
+                        if isinstance(t, FuzzTest):
+                            result, execution_context, running_state, pending_reset, suite_execution_setup_pending = run_fuzz_test(
+                                t,
+                                test_suite,
+                                base_state,
+                                execution_context,
+                                running_state,
+                                pending_reset,
+                                suite_execution_setup_pending,
+                                args,
+                                requires_probe,
+                                current_probe,
+                            )
+                        else:
+                            result, execution_context, running_state, pending_reset, _ = run_test(
+                                t,
+                                test_suite,
+                                base_state,
+                                execution_context,
+                                running_state,
+                                pending_reset,
+                                suite_execution_setup_pending,
+                                args,
+                                requires_probe,
+                                current_probe,
+                            )
+                            suite_execution_setup_pending = (
+                                test_suite.suite_execution_setup is not None
+                                and (pending_reset or execution_context is None)
+                            )
                         elapsed_seconds = time.monotonic() - started_at
-                        suite_execution_setup_pending = (
-                            test_suite.suite_execution_setup is not None
-                            and (pending_reset or execution_context is None)
-                        )
 
                     _log_test_result(t, result, elapsed_seconds)
                     if result.result == Result.TEST_FAILED:

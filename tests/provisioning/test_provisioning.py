@@ -8,13 +8,16 @@
 import os
 import sys
 import types
+import copy
+import logging
 
 from dataclasses import dataclass, replace
 from datetime import timedelta
 
 TESTS_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), ".."))
 PYTHON_FRAMEWORK_DIR = os.path.join(TESTS_DIR, "python_framework")
-for path in [TESTS_DIR]:
+DCSU_DIR = os.path.join(TESTS_DIR, "dcsu")
+for path in [TESTS_DIR, DCSU_DIR]:
     if path not in sys.path:
         sys.path.append(path)
 
@@ -23,7 +26,7 @@ if "test_framework" not in sys.modules:
     test_framework_package.__path__ = [PYTHON_FRAMEWORK_DIR]
     sys.modules["test_framework"] = test_framework_package
 
-import test_framework.axf as axf_helpers
+import test_framework.flash_image as flash_image_helpers
 import test_framework.framework as framework
 import test_framework.helpers.error_codes as error_codes
 import test_framework.probe as probe_module
@@ -33,6 +36,11 @@ import test_framework.helpers.otp as otp_helpers
 from test_framework.helpers import persistent_data as persistent_data_helpers
 import test_framework.helpers.provisioning as provisioning_helpers
 from test_framework.helpers.output_helpers import test_assert, test_passed
+import dcsu_protocol
+import dcsu_test_helpers
+import provisioning_test_helpers
+
+logger = logging.getLogger(__name__)
 
 VALID_TP_MODE_STATES = [
     framework.LCSState(framework.LCS.LCM_LCS_CM, framework.TP_MODE.LCM_TP_MODE_VIRGIN),
@@ -57,8 +65,15 @@ class TestState:
     lcs_state: framework.LCSState | None = None
     config: object | None = None
     target_tp_mode: framework.TP_MODE | None = None
+    otp_state: object | None = None
+    flash_state: bytes | None = None
+    provisioning_message: object | None = None
+    base_provisioning_message: object | None = None
+    before_state_lcs: framework.LCS | None = None
+    before_state_tp_mode: framework.TP_MODE | None = None
     bind_soc_uid: bool = False
     soc_uid: bytes | None = None
+    fuzz_input: int | None = None
 
 
 provisioning_test_state: TestState | None = None
@@ -139,23 +154,11 @@ def _get_dm_provisioning_encryption_key(tp_mode: framework.TP_MODE) -> bytes:
 
 
 def _get_cm_provisioning_blob(tp_mode: framework.TP_MODE):
-    return provisioning_helpers.retarget_provisioning_blob(
-        framework.get_args().cm_provisioning_blob,
-        tp_mode,
-        _get_cm_provisioning_signing_key(),
-        _get_cm_provisioning_encryption_key(tp_mode),
-        "CM",
-    )
+    return provisioning_test_helpers.get_cm_provisioning_blob(tp_mode)
 
 
 def _get_dm_provisioning_blob(tp_mode: framework.TP_MODE):
-    return provisioning_helpers.retarget_provisioning_blob(
-        framework.get_args().dm_provisioning_blob,
-        tp_mode,
-        _get_dm_provisioning_signing_key(),
-        _get_dm_provisioning_encryption_key(tp_mode),
-        "DM",
-    )
+    return provisioning_test_helpers.get_dm_provisioning_blob(tp_mode)
 
 
 def _bind_provisioning_blob_to_soc_uid(
@@ -198,9 +201,16 @@ def _get_preloaded_provisioning_state(
     requested_state = state
     requested_state.provisioning_message = None
 
+    if _dcsu_provisioning_comms_enabled(requested_state.config):
+        requested_state.otp_state = _ensure_soc_id_fields(requested_state.otp_state)
+
     if requested_state.persistent_data_state is not None:
+        staging_status = persistent_data_helpers.PROVISIONING_STAGING_STATUS_BL1_MAIN_MESSAGE
+        if _dcsu_provisioning_comms_enabled(requested_state.config):
+            staging_status = persistent_data_helpers.PROVISIONING_STAGING_STATUS_NO_MESSAGE
         requested_state.persistent_data_state = persistent_data_helpers.set_provisioning_staging_status(
-            requested_state.persistent_data_state
+            requested_state.persistent_data_state,
+            staging_status,
         )
 
     blob, key_owner = _get_provisioning_blob_for_state(requested_state)
@@ -310,14 +320,78 @@ def validate_dm_provisioning(
     return test_passed()
 
 
+def _make_test_state(
+    state: framework.BeforeState,
+    *,
+    target_tp_mode: framework.TP_MODE | None = None,
+    bind_soc_uid: bool = False,
+    soc_uid: bytes | None = None,
+    base_provisioning_message: object | None = None,
+    fuzz_input: int | None = None,
+) -> TestState:
+    return TestState(
+        lcs_state=framework.LCSState(state.lcs, state.tp_mode),
+        config=state.config,
+        target_tp_mode=target_tp_mode,
+        otp_state=copy.deepcopy(state.otp_state),
+        flash_state=flash_image_helpers.materialize_flash_state(
+            state.flash_state,
+            state.bl2_image,
+            state.rse_runtime_image,
+        ),
+        provisioning_message=copy.deepcopy(state.provisioning_message),
+        base_provisioning_message=copy.deepcopy(
+            state.provisioning_message if base_provisioning_message is None else base_provisioning_message
+        ),
+        before_state_lcs=state.lcs,
+        before_state_tp_mode=state.tp_mode,
+        bind_soc_uid=bind_soc_uid,
+        soc_uid=soc_uid,
+        fuzz_input=fuzz_input,
+    )
+
+
+def _validate_otp_before_state(
+    otp_state,
+    lcs: framework.LCS,
+    tp_mode: framework.TP_MODE,
+    stage_name: str,
+    config: object | None = None,
+):
+    _validate_otp_state_for_lcs_state(
+        otp_state,
+        framework.LCSState(lcs, tp_mode),
+        stage_name,
+        config,
+    )
+
+
+def _validate_provisioning_comms_before_state(test_state: TestState, stage_name: str):
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+
+    if _dcsu_provisioning_comms_enabled(test_state.config):
+        test_assert(
+            _soc_id_fields_are_set(test_state.otp_state),
+            f"{stage_name} expected SoC ID fields to be preseeded in OTP for DCSU provisioning comms",
+        )
+        return
+
+    _validate_otp_before_state(
+        test_state.otp_state,
+        framework.LCS.LCM_LCS_CM,
+        test_state.before_state_tp_mode,
+        stage_name,
+    )
+
+
 def _setup_tp_mode_test(target_tp_mode: framework.TP_MODE):
     def _setup(state: framework.BeforeState):
         requested_state = state
         requested_state.provisioning_message = None
 
-        return requested_state, TestState(
-            lcs_state=framework.LCSState(requested_state.lcs, requested_state.tp_mode),
-            config=requested_state.config,
+        return requested_state, _make_test_state(
+            requested_state,
             target_tp_mode=target_tp_mode,
         )
 
@@ -366,31 +440,20 @@ def _get_valid_top_level_message_types():
     }
 
 
-def _get_invalid_top_level_message_types():
-    message_type_enum = framework.get_args().provisioning_message_config.enums[
-        "rse_provisioning_message_type_t"
-    ]
+def _next_fuzzed_invalid_top_level_message_type(drbg) -> int:
     valid_types = _get_valid_top_level_message_types()
-    invalid_types = {
-        enum_value.get_value()
-        for name, enum_value in message_type_enum.dict.items()
-        if name.startswith("_")
-    }
-    invalid_types.add(0)
-
-    for valid_type in valid_types:
-        if valid_type > 0:
-            invalid_types.add(valid_type - 1)
-        if valid_type < 0xFFFFFFFF:
-            invalid_types.add(valid_type + 1)
-
-    return sorted(invalid_type for invalid_type in invalid_types if invalid_type not in valid_types)
+    while True:
+        candidate = drbg.rand_u32()
+        if candidate not in valid_types:
+            return candidate
 
 
 def _setup_provisioning_shared_test(
     state: framework.BeforeState,
     bind_soc_uid: bool = False,
     return_test_state: bool = False,
+    provisioning_message_transform=None,
+    fuzz_drbg=None,
 ):
     global provisioning_test_state
 
@@ -402,12 +465,28 @@ def _setup_provisioning_shared_test(
         requested_state.provisioning_message is not None,
         f"No provisioning message is available for {state.lcs.name}/{state.tp_mode.name}",
     )
+    base_provisioning_message = copy.deepcopy(requested_state.provisioning_message)
+    fuzz_input = None
+    if provisioning_message_transform is not None:
+        transformed_message = (
+            provisioning_message_transform(
+                copy.deepcopy(requested_state.provisioning_message),
+                fuzz_drbg,
+            )
+            if fuzz_drbg is not None
+            else provisioning_message_transform(copy.deepcopy(requested_state.provisioning_message))
+        )
+        if isinstance(transformed_message, tuple):
+            requested_state.provisioning_message, fuzz_input = transformed_message
+        else:
+            requested_state.provisioning_message = transformed_message
 
-    provisioning_test_state = TestState(
-        lcs_state=framework.LCSState(requested_state.lcs, requested_state.tp_mode),
-        config=requested_state.config,
+    provisioning_test_state = _make_test_state(
+        requested_state,
         bind_soc_uid=bind_soc_uid,
         soc_uid=soc_uid,
+        base_provisioning_message=base_provisioning_message,
+        fuzz_input=fuzz_input,
     )
     if return_test_state:
         return requested_state, provisioning_test_state
@@ -422,7 +501,21 @@ def _get_provisioning_test_state(test_state: TestState | None) -> TestState:
     return provisioning_test_state
 
 
+def _get_base_test_provisioning_message(test_state: TestState, stage_name: str):
+    test_assert(
+        test_state.base_provisioning_message is not None,
+        f"{stage_name} base provisioning message was not configured",
+    )
+    return copy.deepcopy(test_state.base_provisioning_message)
+
+
+def _get_fuzz_input(test_state: TestState, stage_name: str) -> int:
+    test_assert(test_state.fuzz_input is not None, f"{stage_name} fuzz input was not configured")
+    return test_state.fuzz_input
+
+
 def run_cm_provisioning_until_dm(test_state: TestState):
+    _complete_preloaded_dcsu_provisioning_if_needed(test_state, "CM provisioning")
     lcs_state = _test_lcs_state(test_state)
     probe_execution_helpers.run_until_lcs_state(
         framework.LCSState(framework.LCS.LCM_LCS_DM, lcs_state.tp_mode)
@@ -431,29 +524,50 @@ def run_cm_provisioning_until_dm(test_state: TestState):
 
 
 def setup_provisioning_suite(_execution_context):
-    probe_execution_helpers.resume_execution()
     return test_passed()
 
 
-def _breakpoint_was_hit(hit_breakpoints, expected_breakpoint) -> bool:
-    if hit_breakpoints is None:
-        return False
-    if not isinstance(hit_breakpoints, (list, tuple, set)):
-        hit_breakpoints = [hit_breakpoints]
-
-    expected_number = getattr(expected_breakpoint, "number", None)
-    for hit_breakpoint in hit_breakpoints:
-        if hit_breakpoint == expected_breakpoint:
-            return True
-        if expected_number is not None and hit_breakpoint == expected_number:
-            return True
-        if expected_number is not None and getattr(hit_breakpoint, "number", None) == expected_number:
-            return True
-
-    return False
-
 def _chip_output_data_enabled(config: object | None) -> bool:
-    return config is not None and hasattr(config, "RSE_ENABLE_CHIP_OUTPUT_DATA")
+    if config is None or not hasattr(config, "RSE_ENABLE_CHIP_OUTPUT_DATA"):
+        return False
+
+    value = getattr(config, "RSE_ENABLE_CHIP_OUTPUT_DATA")
+    if isinstance(value, bool):
+        return value
+
+    normalized = str(value).strip('"').upper()
+    return normalized in {"1", "ON", "TRUE", "YES"}
+
+
+def _dcsu_provisioning_comms_enabled(config: object | None) -> bool:
+    return config is not None and hasattr(config, "RSE_ENABLE_DCSU_PROVISIONING_COMMS")
+
+
+def _dcsu_import_ready_if_needed(test_state: TestState, stage_name: str):
+    if not _dcsu_provisioning_comms_enabled(test_state.config):
+        return
+
+    status = dcsu_protocol.import_ready()
+    test_assert(status == 0, f"{stage_name} IMPORT_READY failed with {_format_status(status)}")
+
+
+def _complete_preloaded_dcsu_provisioning_if_needed(test_state: TestState, stage_name: str):
+    if not _dcsu_provisioning_comms_enabled(test_state.config):
+        return
+
+    status = _submit_preloaded_dcsu_provisioning_if_needed(test_state, stage_name)
+    test_assert(
+        status == dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        f"{stage_name} COMPLETE_IMPORT failed with {_format_status(status)}",
+    )
+
+
+def _submit_preloaded_dcsu_provisioning_if_needed(test_state: TestState, stage_name: str):
+    if not _dcsu_provisioning_comms_enabled(test_state.config):
+        return None
+
+    _dcsu_import_ready_if_needed(test_state, stage_name)
+    return dcsu_test_helpers.submit_blob(None, stage_name)
 
 
 def _config_value(config: object, name: str) -> str | None:
@@ -517,198 +631,15 @@ def _validate_cod_from_persistent_data(
     return test_passed()
 
 
-def test_all_invalid_top_level_message_types_are_rejected(test_state: TestState):
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
-    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
-
-    _validate_otp_before_state(
-        test_state.otp_state,
-        framework.LCS.LCM_LCS_CM,
-        test_state.before_state_tp_mode,
-        "Provisioning comms invalid top-level message type",
+def run_fuzzed_invalid_top_level_message_type_is_rejected(test_state: TestState):
+    stage_name = "Provisioning comms invalid top-level message type fuzz"
+    _validate_provisioning_comms_before_state(test_state, stage_name)
+    invalid_type = _get_fuzz_input(test_state, stage_name)
+    return _run_rejected_cm_provisioning(
+        test_state,
+        f"{stage_name} ({hex(invalid_type)})",
+        _get_expected_error_codes(PROVISIONING_MESSAGE_INVALID_TYPE_ERROR_NAME),
     )
-
-    status, generated_soc_uid = dcsu_test_helpers.generate_soc_uid()
-    test_assert(
-        status == dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
-        f"Generate SoC UID failed with {_format_status(status)}",
-    )
-    test_assert(generated_soc_uid is not None and any(generated_soc_uid), "Generated SoC UID remained zero in OTP")
-
-    status = dcsu_test_helpers.write_soc_identity_fields(
-        otp_helpers.SOC_FAMILY_ID_DUMMY,
-        otp_helpers.IEEE_ECID_DUMMY,
-    )
-    test_assert(
-        status == dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
-        f"Write SoC identity fields failed with {_format_status(status)}",
-    )
-
-    invalid_types = _get_invalid_top_level_message_types()
-    test_assert(invalid_types, "No invalid top-level provisioning message types were found")
-
-    probe = framework.get_probe()
-    test_assert(probe is not None, "Probe backend was not configured")
-
-    axf_helpers.resolve_symbol("bl1_main", "main")
-
-    for index, invalid_type in enumerate(invalid_types):
-        if index != 0:
-            probe.trigger_reset(probe_module.ResetType.COLD)
-            status = dcsu_protocol.import_ready()
-            test_assert(status == 0, "Provisioning invalid-type retry IMPORT_READY failed")
-
-        blob = provisioning_test_helpers.get_cm_provisioning_blob(test_state.before_state_tp_mode)
-        blob = provisioning_helpers.sign_blob(
-            blob,
-            provisioning_test_helpers.get_cm_provisioning_signing_key(),
-            provisioning_test_helpers.get_cm_provisioning_encryption_key(
-                test_state.before_state_tp_mode
-            ),
-        )
-        blob.header.type.set_value(invalid_type)
-
-        status = dcsu_test_helpers.submit_blob(
-            blob,
-            "Provisioning invalid top-level message type",
-        )
-        test_assert(
-            status != dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
-            f"Invalid top-level message type {hex(invalid_type)} was accepted",
-        )
-
-        error_code_name = error_codes.get_error_code_name(status)
-        if error_code_name is not None:
-            test_assert(
-                error_code_name == "TFM_PLAT_ERR_PROVISIONING_MESSAGE_INVALID_TYPE",
-                f"Invalid top-level message type {hex(invalid_type)} failed with "
-                f"{_format_status(status)} instead of TFM_PLAT_ERR_PROVISIONING_MESSAGE_INVALID_TYPE",
-            )
-
-    return test_passed()
-
-
-def test_blob_size_less_than_header_is_rejected(test_state: TestState):
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
-    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
-
-    _validate_otp_before_state(
-        test_state.otp_state,
-        framework.LCS.LCM_LCS_CM,
-        test_state.before_state_tp_mode,
-        "Provisioning comms invalid top-level message size",
-    )
-
-    status, generated_soc_uid = dcsu_test_helpers.generate_soc_uid()
-    test_assert(
-        status == dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
-        f"Generate SoC UID failed with {_format_status(status)}",
-    )
-    test_assert(generated_soc_uid is not None and any(generated_soc_uid), "Generated SoC UID remained zero in OTP")
-
-    status = dcsu_test_helpers.write_soc_identity_fields(
-        otp_helpers.SOC_FAMILY_ID_DUMMY,
-        otp_helpers.IEEE_ECID_DUMMY,
-    )
-    test_assert(
-        status == dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
-        f"Write SoC identity fields failed with {_format_status(status)}",
-    )
-
-    axf_helpers.resolve_symbol("bl1_main", "main")
-    blob = provisioning_test_helpers.get_cm_provisioning_blob(test_state.before_state_tp_mode)
-    blob = provisioning_helpers.sign_blob(
-        blob,
-        provisioning_test_helpers.get_cm_provisioning_signing_key(),
-        provisioning_test_helpers.get_cm_provisioning_encryption_key(
-            test_state.before_state_tp_mode
-        ),
-    )
-    blob.header.data_length.set_value(4)
-
-    status = dcsu_test_helpers.submit_blob(
-        blob,
-        "Provisioning invalid top-level message size",
-    )
-    test_assert(
-        status != dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
-        "Blob with size smaller than header should be rejected",
-    )
-
-    error_code_name = error_codes.get_error_code_name(status)
-    if error_code_name is not None:
-        test_assert(
-            error_code_name == "TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_SIZE",
-            "Blob with size smaller than header failed with "
-            f"{_format_status(status)} instead of TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_SIZE",
-        )
-
-    return test_passed()
-
-
-def test_blob_signature_size_exceeds_max_is_rejected(test_state: TestState):
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
-    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
-
-    _validate_otp_before_state(
-        test_state.otp_state,
-        framework.LCS.LCM_LCS_CM,
-        test_state.before_state_tp_mode,
-        "Provisioning comms oversized signature size",
-    )
-
-    status, generated_soc_uid = dcsu_test_helpers.generate_soc_uid()
-    test_assert(
-        status == dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
-        f"Generate SoC UID failed with {_format_status(status)}",
-    )
-    test_assert(generated_soc_uid is not None and any(generated_soc_uid), "Generated SoC UID remained zero in OTP")
-
-    status = dcsu_test_helpers.write_soc_identity_fields(
-        otp_helpers.SOC_FAMILY_ID_DUMMY,
-        otp_helpers.IEEE_ECID_DUMMY,
-    )
-    test_assert(
-        status == dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
-        f"Write SoC identity fields failed with {_format_status(status)}",
-    )
-
-    axf_helpers.resolve_symbol("bl1_main", "main")
-    blob = provisioning_test_helpers.get_cm_provisioning_blob(test_state.before_state_tp_mode)
-    blob = provisioning_helpers.sign_blob(
-        blob,
-        provisioning_test_helpers.get_cm_provisioning_signing_key(),
-        provisioning_test_helpers.get_cm_provisioning_encryption_key(
-            test_state.before_state_tp_mode
-        ),
-    )
-    blob.blob.header.signature_size.set_value(blob.blob.header.signature.get_size() + 1)
-
-    status = dcsu_test_helpers.submit_blob(
-        blob,
-        "Provisioning oversized signature size",
-    )
-    test_assert(
-        status != dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
-        "Blob with signature size > max should be rejected",
-    )
-
-    error_code_name = error_codes.get_error_code_name(status)
-    if error_code_name is not None:
-        # Current firmware may surface an oversized signature size as an ECDSA
-        # signature verification failure rather than a generic auth-message
-        # size error, because the declared size no longer matches the actual
-        # signature buffer.
-        test_assert(
-            error_code_name in {
-                "TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_SIZE",
-                "CC3XX_ERR_ECDSA_SIGNATURE_INVALID",
-            },
-            "Blob with oversized signature size failed with "
-            f"{_format_status(status)} instead of an expected size/signature validation error",
-        )
-
-    return test_passed()
 
 
 def run_dm_provisioning(test_state: TestState):
@@ -721,6 +652,7 @@ def run_dm_provisioning(test_state: TestState):
         test_state.before_state_tp_mode,
         "DM provisioning",
     )
+    _complete_preloaded_dcsu_provisioning_if_needed(test_state, "DM provisioning")
 
     soc_uid = test_state.soc_uid if test_state.bind_soc_uid else None
     if test_state.bind_soc_uid:
@@ -730,6 +662,10 @@ def run_dm_provisioning(test_state: TestState):
             f"COD SoC UID mismatch: expected {test_state.soc_uid.hex()}, got {soc_uid.hex()}",
         )
 
+    lcs_state = _test_lcs_state(test_state)
+    probe_execution_helpers.run_until_lcs_state(
+        framework.LCSState(framework.LCS.LCM_LCS_SE, lcs_state.tp_mode)
+    )
     return test_passed()
 
 def _set_message_type(blob, message_type_name: str):
@@ -748,26 +684,14 @@ def _get_expected_error_code(error_name: str):
 def _get_expected_error_codes(*error_names: str):
     return [_get_expected_error_code(error_name) for error_name in error_names]
 
-def _run_rejected_cm_provisioning_message_type(
+def _run_rejected_cm_provisioning(
     test_state: TestState,
     stage_name: str,
-    message_type_name: str,
     expected_status: int | list[int],
 ):
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
-    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
-
-    _validate_otp_before_state(
-        test_state.otp_state,
-        framework.LCS.LCM_LCS_CM,
-        test_state.before_state_tp_mode,
-        stage_name,
-    )
-
-    blob = provisioning_test_helpers.get_cm_provisioning_blob(test_state.before_state_tp_mode)
-    blob = _set_message_type(blob, message_type_name)
-
-    status = dcsu_test_helpers.submit_blob(blob, stage_name)
+    _validate_provisioning_comms_before_state(test_state, stage_name)
+    status = _submit_preloaded_dcsu_provisioning_if_needed(test_state, stage_name)
+    test_assert(status is not None, f"{stage_name} requires DCSU provisioning comms")
     expected_statuses = (
         expected_status if isinstance(expected_status, list) else [expected_status]
     )
@@ -795,10 +719,9 @@ def validate_rejected_provisioning(
     return test_passed()
 
 def run_authenticated_plain_data_type_rejected(test_state: TestState):
-    return _run_rejected_cm_provisioning_message_type(
+    return _run_rejected_cm_provisioning(
         test_state,
         "Provisioning comms authenticated-plain invalid type",
-        "RSE_PROVISIONING_MESSAGE_TYPE_AUTHENTICATED_PLAIN_DATA",
         _get_expected_error_codes(
             PROVISIONING_MESSAGE_INVALID_TYPE_ERROR_NAME,
             PROVISIONING_MESSAGE_AUTH_PLAIN_REJECTED_ERROR_NAME,
@@ -806,10 +729,9 @@ def run_authenticated_plain_data_type_rejected(test_state: TestState):
     )
 
 def run_plain_data_type_rejected(test_state: TestState):
-    return _run_rejected_cm_provisioning_message_type(
+    return _run_rejected_cm_provisioning(
         test_state,
         "Provisioning comms plain-data invalid type",
-        "RSE_PROVISIONING_MESSAGE_TYPE_PLAIN_DATA",
         _get_expected_error_codes(
             PROVISIONING_MESSAGE_INVALID_TYPE_ERROR_NAME,
             PROVISIONING_MESSAGE_PLAIN_DATA_REJECTED_ERROR_NAME,
@@ -817,31 +739,103 @@ def run_plain_data_type_rejected(test_state: TestState):
     )
 
 def run_certificate_type_rejected(test_state: TestState):
-    return _run_rejected_cm_provisioning_message_type(
+    return _run_rejected_cm_provisioning(
         test_state,
         "Provisioning comms certificate invalid type",
-        "RSE_PROVISIONING_MESSAGE_TYPE_CERTIFICATE",
         _get_expected_error_codes(
             PROVISIONING_MESSAGE_INVALID_TYPE_ERROR_NAME,
             PROVISIONING_MESSAGE_CERT_REJECTED_ERROR_NAME,
         ),
     )
+def run_blob_size_less_than_header_is_rejected(test_state: TestState):
+    return _run_rejected_cm_provisioning(
+        test_state,
+        "Provisioning invalid top-level message size",
+        _get_expected_error_codes("TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_SIZE"),
+    )
 
 
-def is_cm_provisioning_state(lcs_state: framework.LCSState) -> bool:
-    return lcs_state in VALID_CM_PROVISIONING_STATES
+def run_blob_signature_size_exceeds_max_is_rejected(test_state: TestState):
+    return _run_rejected_cm_provisioning(
+        test_state,
+        "Provisioning oversized signature size",
+        _get_expected_error_codes(
+            "TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_SIZE",
+            "CC3XX_ERR_ECDSA_SIGNATURE_INVALID",
+        ),
+    )
 
 
-def is_dm_provisioning_state(lcs_state: framework.LCSState) -> bool:
-    return lcs_state.lcs == framework.LCS.LCM_LCS_DM
+def _setup_cm_provisioning_comms_test(
+    provisioning_message_transform=None,
+):
+    return lambda state: _setup_provisioning_shared_test(
+        state,
+        return_test_state=True,
+        provisioning_message_transform=provisioning_message_transform,
+    )
 
 
-def setup_provisioning_shared_test(state: framework.BeforeState):
-    return _setup_provisioning_shared_test(state)
+def _setup_fuzz_cm_provisioning_comms_test(
+    provisioning_message_transform,
+):
+    return lambda state, drbg: _setup_provisioning_shared_test(
+        state,
+        return_test_state=True,
+        provisioning_message_transform=provisioning_message_transform,
+        fuzz_drbg=drbg,
+    )
 
 
-def setup_bound_soc_uid_provisioning_test(state: framework.BeforeState):
-    return _setup_provisioning_shared_test(state, bind_soc_uid=True)
+def _setup_plain_data_type_rejected_test():
+    return _setup_cm_provisioning_comms_test(
+        lambda blob: _set_message_type(blob, "RSE_PROVISIONING_MESSAGE_TYPE_PLAIN_DATA")
+    )
+
+
+def _setup_authenticated_plain_data_type_rejected_test():
+    return _setup_cm_provisioning_comms_test(
+        lambda blob: _set_message_type(blob, "RSE_PROVISIONING_MESSAGE_TYPE_AUTHENTICATED_PLAIN_DATA")
+    )
+
+
+def _setup_certificate_type_rejected_test():
+    return _setup_cm_provisioning_comms_test(
+        lambda blob: _set_message_type(blob, "RSE_PROVISIONING_MESSAGE_TYPE_CERTIFICATE")
+    )
+
+
+def _set_fuzzed_invalid_top_level_message_type(blob, drbg):
+    invalid_type = _next_fuzzed_invalid_top_level_message_type(drbg)
+    logger.info("Submitting fuzzed invalid provisioning message type %s", hex(invalid_type))
+    blob.header.type.set_value(invalid_type)
+    return blob, invalid_type
+
+
+def _setup_invalid_top_level_message_types_fuzz_test():
+    return _setup_fuzz_cm_provisioning_comms_test(
+        _set_fuzzed_invalid_top_level_message_type,
+    )
+
+
+def _setup_blob_size_less_than_header_test():
+    return _setup_cm_provisioning_comms_test(
+        lambda blob: blob.header.data_length.set_value(4) or blob
+    )
+
+
+def _setup_blob_signature_size_exceeds_max_test():
+    def _transform(blob):
+        blob.blob.header.signature_size.set_value(blob.blob.header.signature.get_size() + 1)
+        return blob
+
+    return _setup_cm_provisioning_comms_test(_transform)
+
+def _set_first_invalid_top_level_message_type(blob):
+    invalid_types = _get_invalid_top_level_message_types()
+    test_assert(invalid_types, "No invalid top-level provisioning message types were found")
+    blob.header.type.set_value(invalid_types[0])
+    return blob
 
 
 PROVISIONING_TESTS = [
@@ -873,7 +867,8 @@ PROVISIONING_TESTS = [
         id="RSE_TEST_PROVISIONING_0005",
         name="DM provisioning",
         is_lcs_state_valid=lambda lcs_state: lcs_state.lcs == framework.LCS.LCM_LCS_DM,
-        state_setup=_setup_provisioning_shared_test,
+        state_setup=lambda state: _setup_provisioning_shared_test(state, return_test_state=True),
+        companion_function=run_dm_provisioning,
         validate_final_state=validate_dm_provisioning,
         reset_on_success=True,
         reset_on_failure=True,
@@ -883,7 +878,12 @@ PROVISIONING_TESTS = [
         id="RSE_TEST_PROVISIONING_0006",
         name="DM provisioning with SoC UID binding",
         is_lcs_state_valid=lambda lcs_state: lcs_state.lcs == framework.LCS.LCM_LCS_DM,
-        state_setup=lambda state: _setup_provisioning_shared_test(state, bind_soc_uid=True),
+        state_setup=lambda state: _setup_provisioning_shared_test(
+            state,
+            bind_soc_uid=True,
+            return_test_state=True,
+        ),
+        companion_function=run_dm_provisioning,
         validate_final_state=validate_dm_provisioning,
         reset_on_success=True,
         reset_on_failure=True,
@@ -896,7 +896,7 @@ PROVISIONING_COMMS_TESTS = [
         id="RSE_TEST_PROVISIONING_COMMS_001",
         name="Reject plain-data message type",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-        state_setup=_setup_provisioning_shared_test,
+        state_setup=_setup_plain_data_type_rejected_test(),
         companion_function=run_plain_data_type_rejected,
         validate_final_state=validate_rejected_provisioning,
         reset_on_success=True,
@@ -907,7 +907,7 @@ PROVISIONING_COMMS_TESTS = [
         id="RSE_TEST_PROVISIONING_COMMS_002",
         name="Reject authenticated-plain message type",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-        state_setup=_setup_provisioning_shared_test,
+        state_setup=_setup_authenticated_plain_data_type_rejected_test(),
         companion_function=run_authenticated_plain_data_type_rejected,
         validate_final_state=validate_rejected_provisioning,
         reset_on_success=True,
@@ -918,29 +918,29 @@ PROVISIONING_COMMS_TESTS = [
         id="RSE_TEST_PROVISIONING_COMMS_003",
         name="Reject certificate message type",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-        state_setup=_setup_provisioning_shared_test,
+        state_setup=_setup_certificate_type_rejected_test(),
         companion_function=run_certificate_type_rejected,
         validate_final_state=validate_rejected_provisioning,
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=30),
     ),
-    framework.Test(
+    framework.FuzzTest(
         id="RSE_TEST_PROVISIONING_COMMS_004",
-        name="Test all invalid types are rejected",
+        name="Fuzz invalid top-level message types are rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-        state_setup=_setup_provisioning_shared_test,
-        companion_function=test_all_invalid_top_level_message_types_are_rejected,
+        state_setup=_setup_invalid_top_level_message_types_fuzz_test(),
+        companion_function=run_fuzzed_invalid_top_level_message_type_is_rejected,
         reset_on_success=True,
         reset_on_failure=True,
-        timeout=timedelta(minutes=2),
+        timeout=timedelta(seconds=30),
     ),
     framework.Test(
         id="RSE_TEST_PROVISIONING_COMMS_005",
         name="Test blob size < header size is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-        state_setup=_setup_provisioning_shared_test,
-        companion_function=test_blob_size_less_than_header_is_rejected,
+        state_setup=_setup_blob_size_less_than_header_test(),
+        companion_function=run_blob_size_less_than_header_is_rejected,
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=30),
@@ -949,8 +949,8 @@ PROVISIONING_COMMS_TESTS = [
         id="RSE_TEST_PROVISIONING_COMMS_006",
         name="Test blob signature size > max value is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-        state_setup=_setup_provisioning_shared_test,
-        companion_function=test_blob_signature_size_exceeds_max_is_rejected,
+        state_setup=_setup_blob_signature_size_exceeds_max_test(),
+        companion_function=run_blob_signature_size_exceeds_max_is_rejected,
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=30),
@@ -960,14 +960,14 @@ PROVISIONING_COMMS_TESTS = [
 PROVISIONING_SUITES = [
     framework.TestSuite(
         name="Provisioning",
-        setup_function=setup_provisioning_dcsu_suite,
-        setup_timeout=timedelta(seconds=30),
+        suite_execution_setup=setup_provisioning_suite,
+        suite_execution_setup_timeout=timedelta(seconds=30),
         tests=PROVISIONING_TESTS,
     ),
     framework.TestSuite(
         name="Provisioning Comms",
-        setup_function=setup_provisioning_dcsu_suite,
-        setup_timeout=timedelta(seconds=30),
+        suite_execution_setup=setup_provisioning_suite,
+        suite_execution_setup_timeout=timedelta(seconds=30),
         tests=PROVISIONING_COMMS_TESTS,
     ),
 ]
