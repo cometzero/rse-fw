@@ -45,7 +45,7 @@ enum tfm_plat_err_t fip_get_entry_by_uuid(const ARM_DRIVER_FLASH *flash_dev,
     }
 
     if (toc_header.name != TOC_HEADER_NAME) {
-        FATAL_ERR(TFM_PLAT_ERR_FIP_TOC_HEADER_INVALID_NAME);
+        NONFATAL_ERR(TFM_PLAT_ERR_FIP_TOC_HEADER_INVALID_NAME);
         return TFM_PLAT_ERR_FIP_TOC_HEADER_INVALID_NAME;
     }
 
