@@ -10,6 +10,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "psa/crypto.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -38,7 +39,7 @@ extern "C" {
  *
  * \retval FIH_SUCCESS on success, non-zero on error.
  */
-int mldsa_derive_key(uint8_t *seed, uint8_t *private_key, uint8_t *public_key);
+psa_status_t mldsa_derive_key(uint8_t *seed, uint8_t *private_key, uint8_t *public_key);
 
 /**
  * \brief Generate a signature for a message using ML-DSA.
@@ -51,11 +52,11 @@ int mldsa_derive_key(uint8_t *seed, uint8_t *private_key, uint8_t *public_key);
  * \param[out] signature_len   Pointer to a variable that will receive the length
  *                             of the generated signature in bytes.
  *
- * \retval 0                  Signature generated successfully.
- * \retval Non-zero           An error occurred during signing.
+ * \retval PSA_SUCCESS                  Signature generated successfully.
+ * \retval PSA_ERROR_GENERIC_ERROR           An error occurred during signing.
  *
  */
-int mldsa_crypto_sign(const uint8_t *private_key, const uint8_t *msg, size_t msg_len,
+psa_status_t mldsa_crypto_sign(const uint8_t *private_key, const uint8_t *msg, size_t msg_len,
                       uint8_t *signature, size_t *signature_len);
 
 
@@ -66,10 +67,10 @@ int mldsa_crypto_sign(const uint8_t *private_key, const uint8_t *msg, size_t msg
  * \param[out] public_key   Buffer where the generated ML-DSA public key will be written.
  * \param[out] private_key  Buffer where the generated ML-DSA private key will be written.
  *
- * \retval 0            Key pair generated successfully.
- * \retval Non-zero     Key pair generation failed.
+ * \retval PSA_SUCCESS            Key pair generated successfully.
+ * \retval PSA_ERROR_GENERIC_ERROR     Key pair generation failed.
  */
-int mldsa_generate_keypair(uint8_t *public_key, uint8_t *private_key);
+psa_status_t mldsa_generate_keypair(uint8_t *public_key, uint8_t *private_key);
 
 /**
  * \brief Verify an ML-DSA signature with fault injection hardening.
@@ -84,11 +85,11 @@ int mldsa_generate_keypair(uint8_t *public_key, uint8_t *private_key);
  *                         - 0: The digest is computed internally from \p msg.
  *                         - 1: \p msg contains an externally computed digest.
  *
- * \retval 0                Valid signature
- * \retval Non-zero         Invalid signature or any other failure.
+ * \retval PSA_SUCCESS                Valid signature
+ * \retval PSA_ERROR_GENERIC_ERROR         Invalid signature or any other failure.
  *
  */
-int mldsa_crypto_verify(uint8_t *public_key, uint8_t *signature, size_t sig_len,
+psa_status_t mldsa_crypto_verify(uint8_t *public_key, uint8_t *signature, size_t sig_len,
                         uint8_t *msg, size_t msg_len, uint8_t external_mu);
 
 #ifdef __cplusplus

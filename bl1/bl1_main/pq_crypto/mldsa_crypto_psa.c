@@ -14,7 +14,7 @@
 #include "mldsa_crypto_psa.h"
 #include <assert.h>
 
-int mldsa_derive_key(uint8_t *seed, uint8_t *private_key, uint8_t *public_key)
+psa_status_t mldsa_derive_key(uint8_t *seed, uint8_t *private_key, uint8_t *public_key)
 {
     int rc;
     rc = mld_sign_keypair_internal(public_key, private_key, seed, NULL);
@@ -24,16 +24,26 @@ int mldsa_derive_key(uint8_t *seed, uint8_t *private_key, uint8_t *public_key)
     return PSA_SUCCESS;
 }
 
-int mldsa_generate_keypair(uint8_t *public_key, uint8_t *private_key)
+psa_status_t mldsa_generate_keypair(uint8_t *public_key, uint8_t *private_key)
 {
-    return mld_sign_keypair(public_key, private_key, NULL);
+    int rc;
+    rc = mld_sign_keypair(public_key, private_key, NULL);
+    if (rc) {
+        return PSA_ERROR_GENERIC_ERROR;
+    }
+    return PSA_SUCCESS;
 }
 
-int mldsa_crypto_sign(const uint8_t *private_key, const uint8_t *msg, size_t msg_len,
+psa_status_t mldsa_crypto_sign(const uint8_t *private_key, const uint8_t *msg, size_t msg_len,
                       uint8_t *signature, size_t *signature_len)
 {
-    return mld_sign_signature(signature, signature_len, msg, msg_len, NULL, 0,
+    int rc;
+    rc = mld_sign_signature(signature, signature_len, msg, msg_len, NULL, 0,
                               private_key, NULL);
+    if (rc) {
+        return PSA_ERROR_GENERIC_ERROR;
+    }
+    return PSA_SUCCESS;
 }
 
 int randombytes(uint8_t *buf, size_t n)
@@ -41,13 +51,13 @@ int randombytes(uint8_t *buf, size_t n)
     return psa_generate_random(buf, n);
 }
 
-int mldsa_crypto_verify(uint8_t *public_key, uint8_t *signature, size_t sig_len,
+psa_status_t mldsa_crypto_verify(uint8_t *public_key, uint8_t *signature, size_t sig_len,
                         uint8_t *msg, size_t msg_len, uint8_t external_mu)
 {
     int rc;
 
     if (sig_len != MLDSA_SIGNATURE_SIZE) {
-        return -1;
+        return PSA_ERROR_GENERIC_ERROR;
     }
 
     if (!external_mu) {
@@ -65,5 +75,11 @@ int mldsa_crypto_verify(uint8_t *public_key, uint8_t *signature, size_t sig_len,
                                    public_key, NULL);
     }
 
-    return rc;
+    if (rc) {
+        if (rc == MLD_ERR_FAIL) {
+            return PSA_ERROR_INVALID_SIGNATURE;
+        }
+        return PSA_ERROR_GENERIC_ERROR;
+    }
+    return PSA_SUCCESS;
 }
