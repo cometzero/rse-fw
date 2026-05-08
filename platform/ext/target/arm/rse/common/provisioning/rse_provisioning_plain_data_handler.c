@@ -17,6 +17,7 @@
 #include "device_definition.h"
 #include "rse_otp_dev.h"
 #include "tfm_utils.h"
+#include "fatal_error.h"
 
 #ifdef RSE_NON_ENDORSED_DM_PROVISIONING
 static enum tfm_plat_err_t
@@ -30,12 +31,14 @@ handle_non_endorsed_dm(const struct rse_provisioning_message_plain_t *plain_data
 
     /* Non-endorsed should just be plain data */
     if (rotpk_revocation_ctx->authentication != ROTPK_REVOCATION_AUTHENTICATION_NONE) {
-        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_AUTH;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_NON_ENDORSED_DM_INVALID_AUTH);
+        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_NON_ENDORSED_DM_INVALID_AUTH;
     }
 
     if (data_size != (offsetof(struct rse_rotpk_revocation_dm_provisioning_values_t, rotpk) +
                       (RSE_OTP_DM_ROTPK_AMOUNT * RSE_OTP_DM_ROTPK_SIZE))) {
-        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_ROTPK_SIZE;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_NON_ENDORSED_DM_INVALID_ROTPK_SIZE);
+        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_NON_ENDORSED_DM_INVALID_ROTPK_SIZE;
     }
 
     /* Check if CM policy allows non-endorsed DM */
@@ -46,17 +49,20 @@ handle_non_endorsed_dm(const struct rse_provisioning_message_plain_t *plain_data
     }
 
     if (!rse_otp_policy_check(policies_flags, CM_POLICIES_DM_PROVISIONING_NON_ENDORSED_FLOW)) {
-        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_CM_POLICY;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_NON_ENDORSED_DM_INVALID_CM_POLICY);
+        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_NON_ENDORSED_DM_INVALID_CM_POLICY;
     }
 
     /* Non-endorsed can only write to next ROTPK array (index must be 0) */
     if (rotpk_revocation_values->index != 0) {
-        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_ROTPK_IDX;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_NON_ENDORSED_DM_INVALID_ROTPK_IDX);
+        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_NON_ENDORSED_DM_INVALID_ROTPK_IDX;
     }
 
     /* Must provision, cannot only revoke */
     if (rotpk_revocation_values->num_rotpks != RSE_OTP_DM_ROTPK_AMOUNT) {
-        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_NUM_ROTPKS;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_NON_ENDORSED_DM_INVALID_NUM_ROTPKS);
+        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_NON_ENDORSED_DM_INVALID_NUM_ROTPKS;
     }
 
     plat_err = rse_update_dm_rotpks(false, 0, false,
@@ -91,15 +97,18 @@ handle_cm_revocation(const struct rse_provisioning_message_plain_t *plain_data, 
     }
 
     if ((lcs != LCM_LCS_DM) && (lcs != LCM_LCS_SE)) {
-        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_LCS;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_CM_REVOCATION_INVALID_LCS);
+        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_CM_REVOCATION_INVALID_LCS;
     }
 
     if (rotpk_revocation_ctx->authentication != ROTPK_REVOCATION_AUTHENTICATION_CM_ROTPK) {
-        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_AUTH;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_CM_REVOCATION_INVALID_AUTH);
+        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_CM_REVOCATION_INVALID_AUTH;
     }
 
     if (data_size < revocation_size_without_rotpks) {
-        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_REVOCATION_SIZE;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_CM_REVOCATION_INVALID_REVOCATION_SIZE);
+        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_CM_REVOCATION_INVALID_REVOCATION_SIZE;
     }
 
     if (rotpk_revocation_values->num_rotpks == 0) {
@@ -110,12 +119,14 @@ handle_cm_revocation(const struct rse_provisioning_message_plain_t *plain_data, 
         }
     } else {
         if (rotpk_revocation_values->num_rotpks != RSE_OTP_CM_ROTPK_AMOUNT) {
-            return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_NUM_ROTPKS;
+            FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_CM_REVOCATION_INVALID_NUM_ROTPKS);
+            return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_CM_REVOCATION_INVALID_NUM_ROTPKS;
         }
 
         if (data_size !=
             (revocation_size_without_rotpks + (RSE_OTP_CM_ROTPK_AMOUNT * RSE_OTP_CM_ROTPK_SIZE))) {
-            return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_ROTPK_SIZE;
+            FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_CM_REVOCATION_INVALID_ROTPK_SIZE);
+            return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_CM_REVOCATION_INVALID_ROTPK_SIZE;
         }
 
         plat_err = rse_update_cm_rotpks(rotpk_revocation_values->index != 0,
@@ -150,15 +161,18 @@ handle_dm_revocation(const struct rse_provisioning_message_plain_t *plain_data, 
     }
 
     if (lcs != LCM_LCS_SE) {
-        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_LCS;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_DM_REVOCATION_INVALID_LCS);
+        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_DM_REVOCATION_INVALID_LCS;
     }
 
     if (rotpk_revocation_ctx->authentication != ROTPK_REVOCATION_AUTHENTICATION_DM_ROTPK) {
-        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_AUTH;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_DM_REVOCATION_INVALID_AUTH);
+        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_DM_REVOCATION_INVALID_AUTH;
     }
 
     if (data_size < revocation_size_without_rotpks) {
-        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_REVOCATION_SIZE;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_DM_REVOCATION_INVALID_REVOCATION_SIZE);
+        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_DM_REVOCATION_INVALID_REVOCATION_SIZE;
     }
 
     if (rotpk_revocation_values->num_rotpks == 0) {
@@ -169,12 +183,14 @@ handle_dm_revocation(const struct rse_provisioning_message_plain_t *plain_data, 
         }
     } else {
         if (rotpk_revocation_values->num_rotpks != RSE_OTP_DM_ROTPK_AMOUNT) {
-            return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_NUM_ROTPKS;
+            FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_DM_REVOCATION_INVALID_NUM_ROTPKS);
+            return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_DM_REVOCATION_INVALID_NUM_ROTPKS;
         }
 
         if (data_size !=
             (revocation_size_without_rotpks + (RSE_OTP_DM_ROTPK_AMOUNT * RSE_OTP_DM_ROTPK_SIZE))) {
-            return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_ROTPK_SIZE;
+            FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_DM_REVOCATION_INVALID_ROTPK_SIZE);
+            return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_DM_REVOCATION_INVALID_ROTPK_SIZE;
         }
 
         plat_err = rse_update_dm_rotpks(rotpk_revocation_values->index != 0,
@@ -209,7 +225,8 @@ handle_endorsement_certificate(const struct rse_provisioning_message_plain_t *pl
     static uint32_t rak_pub[sizeof(P_RSE_OTP_CM->cod.rak_pub) / sizeof(uint32_t)];
 
     if (data_size < (96 + ENDORSEMENT_CERT_SKI_LENGTH)) {
-        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_SIZE;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_ENDORSEMENT_CERTIFICATE_INVALID_SIZE);
+        return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_ENDORSEMENT_CERTIFICATE_INVALID_SIZE;
     }
 
     endorsement_cert_vals =
@@ -297,6 +314,7 @@ default_plain_data_handler(const struct rse_provisioning_message_plain_t *plain_
     size_t data_size;
 
     if (msg_size < sizeof(*plain_data)) {
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_NO_TYPE);
         return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_NO_TYPE;
     }
 
@@ -325,6 +343,7 @@ default_plain_data_handler(const struct rse_provisioning_message_plain_t *plain_
     default:
         (void)plain_data_ctx;
         (void)data_size;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_TYPE_INVALID);
         return TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_TYPE_INVALID;
     }
 }

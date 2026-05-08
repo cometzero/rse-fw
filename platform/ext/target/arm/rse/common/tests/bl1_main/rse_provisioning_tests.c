@@ -1723,14 +1723,14 @@ void rse_bl1_provisioning_test_0600(struct test_result_t *ret)
 {
     initialise_provision_rotpk_revocation(ret, test_auth_plain, 0, RSE_OTP_CM_ROTPK_AMOUNT, 0,
                                           cm_rotpk, sizeof(cm_rotpk), &dm_key_in_blob_data,
-                                          TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_AUTH, true);
+                                          TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_CM_REVOCATION_INVALID_AUTH, true);
 }
 
 void rse_bl1_provisioning_test_0601(struct test_result_t *ret)
 {
     initialise_provision_rotpk_revocation(ret, test_auth_plain, 0, RSE_OTP_DM_ROTPK_AMOUNT, 0,
                                           dm_rotpk, sizeof(dm_rotpk), &cm_key_in_blob_data,
-                                          TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_AUTH, false);
+                                          TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_DM_REVOCATION_INVALID_AUTH, false);
 }
 
 void rse_bl1_provisioning_test_0602(struct test_result_t *ret)
@@ -1751,7 +1751,7 @@ void rse_bl1_provisioning_test_0604(struct test_result_t *ret)
 {
     initialise_provision_rotpk_revocation(ret, test_auth_plain, 0, RSE_OTP_CM_ROTPK_AMOUNT + 1, 0,
                                           cm_rotpk, sizeof(cm_rotpk), &cm_key_in_blob_data,
-                                          TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_NUM_ROTPKS,
+                                          TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_CM_REVOCATION_INVALID_NUM_ROTPKS,
                                           true);
 }
 
@@ -1759,7 +1759,7 @@ void rse_bl1_provisioning_test_0605(struct test_result_t *ret)
 {
     initialise_provision_rotpk_revocation(ret, test_auth_plain, 0, RSE_OTP_DM_ROTPK_AMOUNT + 1, 0,
                                           dm_rotpk, sizeof(dm_rotpk), &dm_key_in_blob_data,
-                                          TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_NUM_ROTPKS,
+                                          TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_DM_REVOCATION_INVALID_NUM_ROTPKS,
                                           false);
 }
 
@@ -1767,14 +1767,14 @@ void rse_bl1_provisioning_test_0606(struct test_result_t *ret)
 {
     initialise_provision_rotpk_revocation(
         ret, test_auth_plain, 0, RSE_OTP_CM_ROTPK_AMOUNT, 0, cm_rotpk, sizeof(cm_rotpk) - 10,
-        &cm_key_in_blob_data, TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_ROTPK_SIZE, true);
+        &cm_key_in_blob_data, TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_CM_REVOCATION_INVALID_ROTPK_SIZE, true);
 }
 
 void rse_bl1_provisioning_test_0607(struct test_result_t *ret)
 {
     initialise_provision_rotpk_revocation(
         ret, test_auth_plain, 0, RSE_OTP_DM_ROTPK_AMOUNT, 0, dm_rotpk, sizeof(dm_rotpk) - 10,
-        &dm_key_in_blob_data, TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_ROTPK_SIZE, false);
+        &dm_key_in_blob_data, TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_DM_REVOCATION_INVALID_ROTPK_SIZE, false);
 }
 
 void rse_bl1_provisioning_test_0610(struct test_result_t *ret)
@@ -1870,14 +1870,14 @@ static void provision_non_endorsed_plain_data(struct test_result_t *ret, uint32_
 void rse_bl1_provisioning_test_0700(struct test_result_t *ret)
 {
     provision_non_endorsed_plain_data(ret, 0, 0, 0, NULL, 0,
-                                      TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_ROTPK_SIZE);
+                                      TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_NON_ENDORSED_DM_INVALID_ROTPK_SIZE);
 }
 
 void rse_bl1_provisioning_test_0701(struct test_result_t *ret)
 {
     provision_non_endorsed_plain_data(ret, 2, RSE_OTP_DM_ROTPK_AMOUNT, 0, non_endorsed_dm_rotpk,
                                       sizeof(non_endorsed_dm_rotpk),
-                                      TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_INVALID_ROTPK_IDX);
+                                      TFM_PLAT_ERR_PROVISIONING_PLAIN_DATA_NON_ENDORSED_DM_INVALID_ROTPK_IDX);
 }
 
 void rse_bl1_provisioning_test_0702(struct test_result_t *ret)
