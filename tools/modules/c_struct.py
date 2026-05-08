@@ -797,6 +797,34 @@ def _parse_field_dec(cursor):
 
     return children[0], cursor.spelling
 
+def _resolve_typedef_decl(cursor, kinds=None):
+    candidates = []
+
+    underlying_decl = cursor.underlying_typedef_type.get_declaration()
+    if underlying_decl is not None:
+        candidates.append(underlying_decl)
+        definition = underlying_decl.get_definition()
+        if definition is not None:
+            candidates.append(definition)
+
+    for child in cursor.get_children():
+        if child.kind.is_attribute():
+            continue
+
+        candidates.append(child)
+        definition = child.get_definition()
+        if definition is not None:
+            candidates.append(definition)
+
+    if kinds is None:
+        kinds = {cl.CursorKind.STRUCT_DECL, cl.CursorKind.UNION_DECL}
+
+    for candidate in candidates:
+        if candidate.kind in kinds:
+            return candidate
+
+    return None
+
 def _parse_type_ref(cursor, name):
     return cursor.get_definition(), name
 
@@ -807,7 +835,14 @@ def _c_from_cl_cursor(cursor, name = ""):
     elif cursor.kind == cl.CursorKind.UNION_DECL:
         return C_union.from_cl_cursor(cursor, name)
 
-    elif cursor.kind in [cl.CursorKind.TYPEDEF_DECL, cl.CursorKind.ENUM_DECL]:
+    elif cursor.kind == cl.CursorKind.TYPEDEF_DECL:
+        typedef_decl = _resolve_typedef_decl(cursor)
+        if typedef_decl is not None:
+            return _c_from_cl_cursor(typedef_decl, name)
+
+        return C_variable.from_cl_cursor(cursor, name)
+
+    elif cursor.kind == cl.CursorKind.ENUM_DECL:
         return C_variable.from_cl_cursor(cursor, name)
 
     elif cursor.kind == cl.CursorKind.FIELD_DECL:
@@ -848,7 +883,16 @@ def _c_from_h_file(h_file, name, compiler, includes, defines, f, kind):
     tu = idx.parse(h_file, args=args)
 
     t = [cl.Cursor().from_location(tu, t.location) for t in tu.cursor.get_tokens() if t.spelling == name]
-    t = [x for x in t if x.kind == kind]
+    exact_matches = [x for x in t if x.kind == kind]
+    if exact_matches:
+        t = exact_matches
+    else:
+        t = [
+            x for x in t
+            if x.kind == cl.CursorKind.TYPEDEF_DECL and
+            kind in {cl.CursorKind.STRUCT_DECL, cl.CursorKind.UNION_DECL} and
+            _resolve_typedef_decl(x, {kind}) is not None
+        ]
 
     errors = ["{}: {} at {}:{}".format(d.category_name, d.spelling, d.location.file.name, d.location.line) for d in tu.diagnostics if d.severity > 2]
     warnings = ["{}: {} at {}:{}".format(d.category_name, d.spelling, d.location.file.name, d.location.line) for d in tu.diagnostics if d.severity > 3]
@@ -867,6 +911,9 @@ def _c_from_h_file(h_file, name, compiler, includes, defines, f, kind):
 
     assert(len(t) == 1)
     t = t[0]
+
+    if t.kind == cl.CursorKind.TYPEDEF_DECL:
+        return _c_from_cl_cursor(t, name)
 
     return f.from_cl_cursor(t, name)
 
