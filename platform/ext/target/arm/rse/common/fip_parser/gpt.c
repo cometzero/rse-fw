@@ -5,15 +5,13 @@
  *
  */
 
+#include <string.h>
 #include "gpt.h"
-
 #include "flash_layout.h"
 #include "Driver_Flash.h"
-
-#include <string.h>
-
 #include "tfm_log.h"
 #include "tfm_utils.h"
+#include "fatal_error.h"
 
 extern ARM_DRIVER_FLASH FLASH_DEV_NAME;
 
