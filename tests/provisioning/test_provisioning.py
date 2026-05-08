@@ -8,7 +8,6 @@
 import os
 import sys
 import types
-import copy
 
 from dataclasses import dataclass, replace
 from datetime import timedelta
@@ -196,7 +195,7 @@ def _get_preloaded_provisioning_state(
     state: framework.BeforeState,
     bind_soc_uid: bool = False,
 ) -> tuple[framework.BeforeState, bytes | None]:
-    requested_state = copy.deepcopy(state)
+    requested_state = state
     requested_state.provisioning_message = None
 
     if requested_state.persistent_data_state is not None:
@@ -313,7 +312,7 @@ def validate_dm_provisioning(
 
 def _setup_tp_mode_test(target_tp_mode: framework.TP_MODE):
     def _setup(state: framework.BeforeState):
-        requested_state = copy.deepcopy(state)
+        requested_state = state
         requested_state.provisioning_message = None
 
         return requested_state, TestState(

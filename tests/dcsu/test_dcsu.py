@@ -10,7 +10,6 @@ import os
 import sys
 import tempfile
 import types
-import copy
 
 from dataclasses import dataclass, replace
 from datetime import timedelta
@@ -490,7 +489,6 @@ def _setup_dcsu_test(
 ) -> callable:
     def _setup(state: framework.BeforeState):
         # Remove the flash image so we can trigger the DCSU.
-        state = copy.deepcopy(state)
         state.flash_state = bytes(0)
         state.bl2_image = None
         state.rse_runtime_image = None

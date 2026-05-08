@@ -10,6 +10,7 @@ import os
 import signal
 import inspect
 import re
+import copy
 
 from dataclasses import dataclass, field
 from typing import Callable
@@ -112,6 +113,10 @@ def _default_setup_test(state: BeforeState) -> BeforeState:
 
 def _default_is_enabled(_: BeforeState) -> tuple[bool, str]:
     return True, ""
+
+
+def _clone_before_state(state: BeforeState) -> BeforeState:
+    return copy.deepcopy(state)
 
 
 @dataclass
@@ -601,7 +606,10 @@ def run_test(
     current_probe,
 ) -> tuple[TestResult, execution_helpers.ExecutionContext | None, BeforeState, bool, bool]:
     timeout = test.timeout
-    requested_state, test_state = _split_setup_test_result(test, test.setup_test(base_state))
+    requested_state, test_state = _split_setup_test_result(
+        test,
+        test.setup_test(_clone_before_state(base_state)),
+    )
     crashed_after_state = None
     current_execution_state = None
     timed_out = False

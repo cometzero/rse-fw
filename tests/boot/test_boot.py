@@ -5,7 +5,6 @@
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #-------------------------------------------------------------------------------
 
-import copy
 import os
 import sys
 import time
@@ -210,14 +209,12 @@ def setup_boot_test(state: framework.BeforeState):
 
 
 def setup_boot_with_invalid_bl2_signature(state: framework.BeforeState):
-    state = copy.deepcopy(state)
     test_assert(state.bl2_image is not None, "Boot tests require a parsed BL2 image")
     bl1_image_helpers.zero_signature(state.bl2_image)
     return setup_boot_test(state)
 
 
 def setup_boot_with_invalid_runtime_signature(state: framework.BeforeState):
-    state = copy.deepcopy(state)
     test_assert(state.rse_runtime_image is not None, "Boot tests require a parsed RSE runtime image")
     mcuboot_image_helpers.zero_signature(state.rse_runtime_image)
     return setup_boot_test(state)
@@ -228,7 +225,6 @@ def _derive_bl1_binding_key(state: framework.BeforeState) -> bytes:
 
 
 def setup_boot_writes_binding_tag(state: framework.BeforeState):
-    state = copy.deepcopy(state)
     test_assert(state.bl2_image is not None, "Boot tests require a parsed BL2 image")
     _, boot_test_state = setup_boot_test(state)
     if not boot_test_state.bl1_image_binding_enabled:
@@ -241,7 +237,6 @@ def setup_boot_writes_binding_tag(state: framework.BeforeState):
 
 
 def setup_boot_validates_synthetic_binding_tag(state: framework.BeforeState):
-    state = copy.deepcopy(state)
     test_assert(state.bl2_image is not None, "Boot tests require a parsed BL2 image")
     _, boot_test_state = setup_boot_test(state)
     if not boot_test_state.bl1_image_binding_enabled:

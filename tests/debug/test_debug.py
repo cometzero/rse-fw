@@ -5,7 +5,6 @@
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #-------------------------------------------------------------------------------
 
-import copy
 import os
 import struct
 import sys
@@ -96,10 +95,9 @@ def _format_words(words: tuple[int, int, int, int]) -> str:
 
 
 def _setup_persistent_debug_request(state: framework.BeforeState) -> framework.BeforeState:
-    updated_state = copy.deepcopy(state)
-    test_assert(updated_state.persistent_data_state is not None, "Persistent data state was not configured")
+    test_assert(state.persistent_data_state is not None, "Persistent data state was not configured")
 
-    debug_request = updated_state.persistent_data_state.data.bl1_data.debug_request
+    debug_request = state.persistent_data_state.data.bl1_data.debug_request
     debug_request.certified_debug_vector.set_value_from_bytes(
         DEBUG_REQUEST_VECTOR[0].to_bytes(4, "little")
         + DEBUG_REQUEST_VECTOR[1].to_bytes(4, "little")
@@ -107,7 +105,7 @@ def _setup_persistent_debug_request(state: framework.BeforeState) -> framework.B
         + DEBUG_REQUEST_VECTOR[3].to_bytes(4, "little")
     )
     debug_request.cookie.set_value(RSE_DEBUG_REQUEST_COOKIE)
-    return updated_state
+    return state
 
 
 def setup_debug_suite():
