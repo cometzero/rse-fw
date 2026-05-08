@@ -165,12 +165,18 @@ def _check_boot_signature_negative_known_issues():
 def _halt_at_idle_thread(test_state: BootTestState, deadline_seconds: int) -> tuple[int, str, str, int | None]:
     probe = framework.get_probe()
     test_assert(probe is not None, "Probe backend was not configured")
+    was_running = probe.is_executing()
+    if was_running:
+        probe.halt_execution()
 
     breakpoint_axf, breakpoint_symbol = _get_idle_thread_breakpoint(test_state)
     breakpoint_addrs = _probe_breakpoint_addresses(breakpoint_axf, breakpoint_symbol)
     for breakpoint_addr in breakpoint_addrs:
         probe.breakpoint(breakpoint_addr)
-    execution_helpers.release_target_execution()
+
+    if was_running:
+        probe.trigger_reset(probe_module.ResetType.COLD)
+    execution_helpers.resume_execution()
 
     deadline = time.monotonic() + deadline_seconds
     while probe.is_executing() and time.monotonic() < deadline:
@@ -395,7 +401,7 @@ BOOT_TESTS = [
         name="Boot reaches the idle thread",
         is_lcs_state_valid=_is_boot_lcs,
         is_enabled=_is_boot_test_enabled,
-        setup_test=setup_boot_test,
+        state_setup=setup_boot_test,
         companion_function=test_boot_reaches_idle_thread,
         timeout=timedelta(seconds=30),
     ),
@@ -404,7 +410,7 @@ BOOT_TESTS = [
         name="Boot rejects an invalid BL2 signature",
         is_lcs_state_valid=_is_boot_lcs,
         is_enabled=_is_boot_test_enabled,
-        setup_test=setup_boot_with_invalid_bl2_signature,
+        state_setup=setup_boot_with_invalid_bl2_signature,
         companion_function=test_boot_rejects_invalid_bl2_signature,
         timeout=timedelta(seconds=30),
     ),
@@ -413,7 +419,7 @@ BOOT_TESTS = [
         name="Boot rejects an invalid runtime image signature",
         is_lcs_state_valid=_is_boot_lcs,
         is_enabled=_is_boot_test_enabled,
-        setup_test=setup_boot_with_invalid_runtime_signature,
+        state_setup=setup_boot_with_invalid_runtime_signature,
         companion_function=test_boot_rejects_invalid_runtime_signature,
         timeout=timedelta(seconds=30),
     ),
@@ -422,7 +428,7 @@ BOOT_TESTS = [
         name="Boot writes the BL2 binding tag into flash",
         is_lcs_state_valid=_is_boot_lcs,
         is_enabled=_is_boot_test_enabled,
-        setup_test=setup_boot_writes_binding_tag,
+        state_setup=setup_boot_writes_binding_tag,
         companion_function=test_boot_writes_binding_tag,
         validate_final_state=validate_boot_writes_binding_tag,
         timeout=timedelta(seconds=30),
@@ -432,7 +438,7 @@ BOOT_TESTS = [
         name="Boot validates a synthetic BL2 binding tag",
         is_lcs_state_valid=_is_boot_lcs,
         is_enabled=_is_boot_test_enabled,
-        setup_test=setup_boot_validates_synthetic_binding_tag,
+        state_setup=setup_boot_validates_synthetic_binding_tag,
         companion_function=test_boot_validates_synthetic_binding_tag,
         validate_final_state=validate_boot_validates_synthetic_binding_tag,
         timeout=timedelta(seconds=30),

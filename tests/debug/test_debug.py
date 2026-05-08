@@ -94,6 +94,22 @@ def _format_words(words: tuple[int, int, int, int]) -> str:
     return "_".join(f"{word:08X}" for word in reversed(words))
 
 
+def _assert_halted_at_symbol(axf_name: str, symbol_name: str, symbol_addr: int, current_pc: int | None):
+    if current_pc is None:
+        return
+
+    current_function = axf_helpers.resolve_function_name_for_address(axf_name, current_pc)
+    current_location = f"0x{current_pc:08X}"
+    if current_function is not None:
+        current_location = f"{current_location} ({current_function})"
+
+    test_assert(
+        current_pc in (symbol_addr, symbol_addr | 1),
+        f"Execution halted at unexpected PC {current_location}, "
+        f"expected 0x{symbol_addr:08X} ({symbol_name})",
+    )
+
+
 def _setup_persistent_debug_request(state: framework.BeforeState) -> framework.BeforeState:
     test_assert(state.persistent_data_state is not None, "Persistent data state was not configured")
 
@@ -108,10 +124,17 @@ def _setup_persistent_debug_request(state: framework.BeforeState) -> framework.B
     return state
 
 
-def setup_debug_suite():
+def setup_debug_suite(_execution_context):
     if not _has_psa_adac_secure_debug():
         return test_skipped("PLATFORM_PSA_ADAC_SECURE_DEBUG is not enabled in this build")
 
+    try:
+        main_addr, current_pc, breakpoint_hit = execution_helpers.resume_to_symbol("bl1_main", "main")
+    except ValueError:
+        return test_skipped("bl1_main main is not present in this build")
+
+    test_assert(breakpoint_hit, "Execution did not halt at bl1_main:main")
+    _assert_halted_at_symbol("bl1_main", "main", main_addr, current_pc)
     return test_passed()
 
 
@@ -127,28 +150,21 @@ def test_certified_debug_request_programs_dcu_registers(test_state: TestState):
     initial_enabled_raw = _read_words(probe, LCM_BASE_S + LCM_DCU_EN_OFFSET)
 
     try:
-        function_addr = axf_helpers.resolve_symbol("bl1_main", "handle_debug_request_from_runtime")
+        function_addr, current_pc, breakpoint_hit = execution_helpers.resume_to_symbol(
+            "bl1_main",
+            "handle_debug_request_from_runtime",
+        )
     except ValueError:
         return test_skipped("handle_debug_request_from_runtime is not present in this build")
 
-    entry_breakpoint = probe.breakpoint(function_addr)
-    try:
-        execution_helpers.release_target_execution(block_until_breakpoint=True)
-        current_pc = execution_helpers.read_program_counter(probe)
-        if current_pc is not None:
-            current_function = axf_helpers.resolve_function_name_for_address("bl1_main", current_pc)
-            current_location = f"0x{current_pc:08X}"
-            if current_function is not None:
-                current_location = f"{current_location} ({current_function})"
-            test_assert(
-                current_pc in (function_addr, function_addr | 1),
-                f"Execution halted at unexpected PC {current_location}, "
-                f"expected 0x{function_addr:08X} (handle_debug_request_from_runtime)",
-            )
-
-        execution_helpers.finish_current_function()
-    finally:
-        probe.remove_breakpoint(entry_breakpoint)
+    test_assert(breakpoint_hit, "Execution did not halt at bl1_main:handle_debug_request_from_runtime")
+    _assert_halted_at_symbol(
+        "bl1_main",
+        "handle_debug_request_from_runtime",
+        function_addr,
+        current_pc,
+    )
+    execution_helpers.finish_current_function()
 
     final_enabled_raw = _read_words(probe, LCM_BASE_S + LCM_DCU_EN_OFFSET)
     final_lock = _read_words(probe, LCM_BASE_S + LCM_DCU_LOCK_OFFSET)
@@ -179,14 +195,14 @@ def add_tests_to_suite():
     framework.add_test_suite(
         framework.TestSuite(
             name="Debug",
-            setup_function=setup_debug_suite,
-            setup_timeout=timedelta(seconds=30),
+            suite_execution_setup=setup_debug_suite,
+            suite_execution_setup_timeout=timedelta(seconds=30),
             tests=[
                 framework.Test(
                     id="RSE_TEST_DEBUG_0001",
                     name="Certified debug request populates DCU registers",
                     is_lcs_state_valid=lambda lcs_state: lcs_state.lcs == framework.LCS.LCM_LCS_SE,
-                    setup_test=setup_debug_test,
+                    state_setup=setup_debug_test,
                     companion_function=test_certified_debug_request_programs_dcu_registers,
                     timeout=timedelta(seconds=30),
                 ),

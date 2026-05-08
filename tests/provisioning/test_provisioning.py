@@ -329,7 +329,7 @@ def _make_tp_mode_test(test_id: str, name: str, target_tp_mode: framework.TP_MOD
         id=test_id,
         name=name,
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_TP_MODE_STATES,
-        setup_test=_setup_tp_mode_test(target_tp_mode),
+        state_setup=_setup_tp_mode_test(target_tp_mode),
         companion_function=run_tp_mode_provisioning,
         validate_final_state=validate_tp_mode_provisioning,
         reset_on_success=True,
@@ -430,7 +430,8 @@ def run_cm_provisioning_until_dm(test_state: TestState):
     return test_passed()
 
 
-def setup_provisioning_suite():
+def setup_provisioning_suite(_execution_context):
+    probe_execution_helpers.resume_execution()
     return test_passed()
 
 
@@ -848,7 +849,7 @@ PROVISIONING_TESTS = [
         id="RSE_TEST_PROVISIONING_0003",
         name="CM provisioning",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-        setup_test=lambda state: _setup_provisioning_shared_test(state, return_test_state=True),
+        state_setup=lambda state: _setup_provisioning_shared_test(state, return_test_state=True),
         companion_function=run_cm_provisioning_until_dm,
         validate_final_state=validate_cm_provisioning,
         reset_on_success=True,
@@ -859,7 +860,7 @@ PROVISIONING_TESTS = [
         id="RSE_TEST_PROVISIONING_0004",
         name="CM provisioning with SoC UID binding",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-        setup_test=lambda state: _setup_provisioning_shared_test(
+        state_setup=lambda state: _setup_provisioning_shared_test(
             state, bind_soc_uid=True, return_test_state=True
         ),
         companion_function=run_cm_provisioning_until_dm,
@@ -872,7 +873,7 @@ PROVISIONING_TESTS = [
         id="RSE_TEST_PROVISIONING_0005",
         name="DM provisioning",
         is_lcs_state_valid=lambda lcs_state: lcs_state.lcs == framework.LCS.LCM_LCS_DM,
-        setup_test=_setup_provisioning_shared_test,
+        state_setup=_setup_provisioning_shared_test,
         validate_final_state=validate_dm_provisioning,
         reset_on_success=True,
         reset_on_failure=True,
@@ -882,7 +883,7 @@ PROVISIONING_TESTS = [
         id="RSE_TEST_PROVISIONING_0006",
         name="DM provisioning with SoC UID binding",
         is_lcs_state_valid=lambda lcs_state: lcs_state.lcs == framework.LCS.LCM_LCS_DM,
-        setup_test=lambda state: _setup_provisioning_shared_test(state, bind_soc_uid=True),
+        state_setup=lambda state: _setup_provisioning_shared_test(state, bind_soc_uid=True),
         validate_final_state=validate_dm_provisioning,
         reset_on_success=True,
         reset_on_failure=True,
@@ -895,7 +896,7 @@ PROVISIONING_COMMS_TESTS = [
         id="RSE_TEST_PROVISIONING_COMMS_001",
         name="Reject plain-data message type",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-        setup_test=_setup_provisioning_shared_test,
+        state_setup=_setup_provisioning_shared_test,
         companion_function=run_plain_data_type_rejected,
         validate_final_state=validate_rejected_provisioning,
         reset_on_success=True,
@@ -906,7 +907,7 @@ PROVISIONING_COMMS_TESTS = [
         id="RSE_TEST_PROVISIONING_COMMS_002",
         name="Reject authenticated-plain message type",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-        setup_test=_setup_provisioning_shared_test,
+        state_setup=_setup_provisioning_shared_test,
         companion_function=run_authenticated_plain_data_type_rejected,
         validate_final_state=validate_rejected_provisioning,
         reset_on_success=True,
@@ -917,7 +918,7 @@ PROVISIONING_COMMS_TESTS = [
         id="RSE_TEST_PROVISIONING_COMMS_003",
         name="Reject certificate message type",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-        setup_test=_setup_provisioning_shared_test,
+        state_setup=_setup_provisioning_shared_test,
         companion_function=run_certificate_type_rejected,
         validate_final_state=validate_rejected_provisioning,
         reset_on_success=True,
@@ -928,7 +929,7 @@ PROVISIONING_COMMS_TESTS = [
         id="RSE_TEST_PROVISIONING_COMMS_004",
         name="Test all invalid types are rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-        setup_test=_setup_provisioning_shared_test,
+        state_setup=_setup_provisioning_shared_test,
         companion_function=test_all_invalid_top_level_message_types_are_rejected,
         reset_on_success=True,
         reset_on_failure=True,
@@ -938,7 +939,7 @@ PROVISIONING_COMMS_TESTS = [
         id="RSE_TEST_PROVISIONING_COMMS_005",
         name="Test blob size < header size is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-        setup_test=_setup_provisioning_shared_test,
+        state_setup=_setup_provisioning_shared_test,
         companion_function=test_blob_size_less_than_header_is_rejected,
         reset_on_success=True,
         reset_on_failure=True,
@@ -948,7 +949,7 @@ PROVISIONING_COMMS_TESTS = [
         id="RSE_TEST_PROVISIONING_COMMS_006",
         name="Test blob signature size > max value is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-        setup_test=_setup_provisioning_shared_test,
+        state_setup=_setup_provisioning_shared_test,
         companion_function=test_blob_signature_size_exceeds_max_is_rejected,
         reset_on_success=True,
         reset_on_failure=True,

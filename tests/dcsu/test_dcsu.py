@@ -96,14 +96,14 @@ def test_initial_import_ready():
     return test_passed()
 
 
-def setup_dcsu_suite():
+def setup_dcsu_suite(_execution_context):
     args = framework.get_args()
     if args.test_id == "RSE_TEST_DCSU_0010" and args.lcs == framework.LCS.LCM_LCS_RMA.name:
         known_issue = test_known_issue("IOTPSW-7994", "Boot in RMA fails")
         if known_issue is not None:
             return known_issue
 
-    execution_helpers.release_target_execution()
+    execution_helpers.resume_execution()
     return test_initial_import_ready()
 
 
@@ -523,7 +523,7 @@ def _make_dcsu_test(
         name=name,
         is_lcs_state_valid=is_lcs_state_valid_fn or _is_valid_dcsu_state,
         is_enabled=is_enabled_fn or _is_dcsu_test_enabled,
-        setup_test=_setup_dcsu_test(setup_fn),
+        state_setup=_setup_dcsu_test(setup_fn),
         companion_function=test_fn,
         validate_final_state=validate_final_state_fn,
         reset_on_success=reset_on_success,
@@ -580,8 +580,8 @@ DCSU_TESTS = [
 DCSU_SUITES = [
     framework.TestSuite(
         name="DCSU",
-        setup_function=setup_dcsu_suite,
-        setup_timeout=timedelta(seconds=30),
+        suite_execution_setup=setup_dcsu_suite,
+        suite_execution_setup_timeout=timedelta(seconds=30),
         tests=DCSU_TESTS,
     ),
 ]

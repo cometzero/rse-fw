@@ -139,7 +139,7 @@ def is_using_gdb_script() -> bool:
     return use_gdb_script
 
 
-def release_target_execution(block_until_breakpoint: bool = False):
+def resume_execution(block_until_breakpoint: bool = False):
     if use_gdb_script:
         return None
 

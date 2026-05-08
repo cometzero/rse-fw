@@ -98,16 +98,17 @@ class TestTimeoutError(TimeoutError):
 
 LCSStatePredicate = Callable[[LCSState], bool]
 TestEnabledPredicate = Callable[[BeforeState], tuple[bool, str]]
-TestSetupFunction = Callable[[BeforeState], BeforeState | tuple[BeforeState, object]]
+StateSetupFunction = Callable[[BeforeState], BeforeState | tuple[BeforeState, object]]
 CompanionFunction = Callable[[object], TestResult]
 ValidateFinalStateFunction = Callable[..., TestResult]
+SuiteExecutionSetupFunction = Callable[[execution_helpers.ExecutionContext], TestResult | None]
 
 
 def _default_is_lcs_state_valid(_: LCSState) -> bool:
     return True
 
 
-def _default_setup_test(state: BeforeState) -> BeforeState:
+def _default_state_setup(state: BeforeState) -> BeforeState:
     return state
 
 
@@ -126,7 +127,7 @@ class Test:
     desc: str | None = None
     is_lcs_state_valid: LCSStatePredicate = _default_is_lcs_state_valid
     is_enabled: TestEnabledPredicate = _default_is_enabled
-    setup_test: TestSetupFunction = _default_setup_test
+    state_setup: StateSetupFunction = _default_state_setup
     companion_function: CompanionFunction | None = None
     validate_final_state: ValidateFinalStateFunction | None = None
     reset_on_success: bool = False
@@ -137,9 +138,9 @@ class Test:
 class TestSuite:
     name: str
     tests: list[Test] = field(default_factory=list)
-    setup_function: Callable[[], TestResult | None] | None = None
+    suite_execution_setup: SuiteExecutionSetupFunction | None = None
     teardown_function: Callable[[], TestResult | None] | None = None
-    setup_timeout: timedelta = field(default_factory=lambda: timedelta(seconds=5))
+    suite_execution_setup_timeout: timedelta = field(default_factory=lambda: timedelta(seconds=5))
     teardown_timeout: timedelta = field(default_factory=lambda: timedelta(seconds=5))
 
 
@@ -200,13 +201,16 @@ _test_timeout_tick_interval = timedelta(seconds=2)
 def has_companion_function(test: Test) -> bool:
     return test.companion_function is not None
 
-def _arm_test_timeout(timeout: timedelta):
+def _arm_test_timeout(timeout: timedelta, track_probe_execution: bool = True):
     previous_handler = signal.getsignal(signal.SIGALRM)
     previous_timer = signal.setitimer(signal.ITIMER_REAL, 0)
     timeout_remaining = timeout
     last_timeout_tick = datetime.now()
-    probe = get_probe()
-    was_executing_on_last_timeout_tick = None if probe is None else probe.is_executing()
+    if track_probe_execution:
+        probe = get_probe()
+        was_executing_on_last_timeout_tick = None if probe is None else probe.is_executing()
+    else:
+        was_executing_on_last_timeout_tick = True
 
     def _handle_timeout(signum, frame):
         nonlocal timeout_remaining
@@ -215,8 +219,11 @@ def _arm_test_timeout(timeout: timedelta):
 
         now = datetime.now()
         elapsed = now - last_timeout_tick
-        probe = get_probe()
-        is_executing = True if probe is None else probe.is_executing()
+        if track_probe_execution:
+            probe = get_probe()
+            is_executing = True if probe is None else probe.is_executing()
+        else:
+            is_executing = True
 
         if was_executing_on_last_timeout_tick and is_executing:
             timeout_remaining -= elapsed
@@ -272,33 +279,33 @@ def _combine_test_results(companion_result: TestResult, validate_result: TestRes
 
     return validate_result if validate_result.message else companion_result
 
-def _run_test_with_timeout(test: Test, func, timeout: timedelta):
-    previous_handler, previous_timer = _arm_test_timeout(timeout)
+def _run_test_with_timeout(test: Test, func, timeout: timedelta, track_probe_execution: bool = True):
+    previous_handler, previous_timer = _arm_test_timeout(timeout, track_probe_execution=track_probe_execution)
     try:
         return func()
     finally:
         _disarm_test_timeout(previous_handler, previous_timer)
 
 
-def _split_setup_test_result(
+def _split_state_setup_result(
     test: Test,
-    setup_result: BeforeState | tuple[BeforeState, object],
+    state_setup_result: BeforeState | tuple[BeforeState, object],
 ) -> tuple[BeforeState, object | None]:
     expects_test_state = has_companion_function(test)
 
-    if isinstance(setup_result, tuple):
-        if len(setup_result) != 2:
-            raise ValueError("setup_test() must return BeforeState or (BeforeState, TestState)")
+    if isinstance(state_setup_result, tuple):
+        if len(state_setup_result) != 2:
+            raise ValueError("state_setup() must return BeforeState or (BeforeState, TestState)")
 
         if not expects_test_state:
-            raise ValueError("setup_test() must not return TestState when companion_function is not set")
+            raise ValueError("state_setup() must not return TestState when companion_function is not set")
 
-        return setup_result
+        return state_setup_result
 
     if expects_test_state:
-        raise ValueError("setup_test() must return (BeforeState, TestState) when companion_function is set")
+        raise ValueError("state_setup() must return (BeforeState, TestState) when companion_function is set")
 
-    return setup_result, None
+    return state_setup_result, None
 
 
 def _run_validate_final_state(
@@ -327,20 +334,23 @@ def _run_validate_final_state(
     return validate_final_state(after_state)
 
 
-def _run_suite_hook(test_suite: TestSuite, hook_name: str) -> TestResult:
-    hook = getattr(test_suite, f"{hook_name}_function")
+def _run_suite_execution_setup(
+    test_suite: TestSuite,
+    execution_context: execution_helpers.ExecutionContext,
+) -> TestResult:
+    hook = test_suite.suite_execution_setup
     if hook is None:
         return TestResult(Result.TEST_PASSED, "")
 
-    timeout = getattr(test_suite, f"{hook_name}_timeout")
-    print(ansi_colors.normal(f"> {hook_name.capitalize()} test suite '{test_suite.name}'"))
+    timeout = test_suite.suite_execution_setup_timeout
+    print(ansi_colors.normal(f"> Suite execution setup for '{test_suite.name}'"))
 
     try:
-        result = _run_test_with_timeout(test_suite, hook, timeout)
+        result = _run_test_with_timeout(test_suite, lambda: hook(execution_context), timeout)
     except TestAssertionError as e:
         result = e.result
     except TestTimeoutError:
-        result = TestResult(Result.TEST_FAILED, f"Test suite {hook_name} timed out after {timeout}")
+        result = TestResult(Result.TEST_FAILED, f"Suite execution setup timed out after {timeout}")
 
     if result is None:
         return TestResult(Result.TEST_PASSED, "")
@@ -348,7 +358,35 @@ def _run_suite_hook(test_suite: TestSuite, hook_name: str) -> TestResult:
     if result.result in (Result.TEST_PASSED, Result.TEST_SKIPPED, Result.TEST_KNOWN_ISSUE):
         return result
 
-    message = f"Test suite {hook_name} failed"
+    message = "Suite execution setup failed"
+    if result.message:
+        message += f": {result.message}"
+
+    return TestResult(Result.TEST_FAILED, message)
+
+
+def _run_suite_teardown(test_suite: TestSuite) -> TestResult:
+    hook = test_suite.teardown_function
+    if hook is None:
+        return TestResult(Result.TEST_PASSED, "")
+
+    timeout = test_suite.teardown_timeout
+    print(ansi_colors.normal(f"> Teardown test suite '{test_suite.name}'"))
+
+    try:
+        result = _run_test_with_timeout(test_suite, hook, timeout)
+    except TestAssertionError as e:
+        result = e.result
+    except TestTimeoutError:
+        result = TestResult(Result.TEST_FAILED, f"Test suite teardown timed out after {timeout}")
+
+    if result is None:
+        return TestResult(Result.TEST_PASSED, "")
+
+    if result.result in (Result.TEST_PASSED, Result.TEST_SKIPPED, Result.TEST_KNOWN_ISSUE):
+        return result
+
+    message = "Test suite teardown failed"
     if result.message:
         message += f": {result.message}"
 
@@ -600,16 +638,32 @@ def run_test(
     execution_context: execution_helpers.ExecutionContext | None,
     running_state: BeforeState,
     pending_reset: bool,
-    suite_setup_pending: bool,
+    suite_execution_setup_pending: bool,
     args,
     requires_probe: bool,
     current_probe,
 ) -> tuple[TestResult, execution_helpers.ExecutionContext | None, BeforeState, bool, bool]:
     timeout = test.timeout
-    requested_state, test_state = _split_setup_test_result(
-        test,
-        test.setup_test(_clone_before_state(base_state)),
-    )
+    try:
+        requested_state, test_state = _split_state_setup_result(
+            test,
+            _run_test_with_timeout(
+                test,
+                lambda: test.state_setup(_clone_before_state(base_state)),
+                timeout,
+                track_probe_execution=False,
+            ),
+        )
+    except TestAssertionError as e:
+        _halt_on_assert(args, current_probe, "state setup")
+        if execution_context is not None:
+            pending_reset = test.reset_on_failure
+        return e.result, execution_context, running_state, pending_reset, False
+    except TestTimeoutError:
+        result = _timeout_test_result(test)
+        if execution_context is not None:
+            pending_reset = test.reset_on_failure
+        return result, execution_context, running_state, pending_reset, False
     crashed_after_state = None
     current_execution_state = None
     timed_out = False
@@ -636,6 +690,7 @@ def run_test(
 
         execution_context = execution_helpers.start_execution(
             requested_state,
+            start_paused=test_suite.suite_execution_setup is not None,
             probe_args=args,
             timeout=_get_restart_timeout(timeout, current_probe),
         )
@@ -654,6 +709,7 @@ def run_test(
                 execution_helpers.terminate_execution(execution_context, AfterState)
                 execution_context = execution_helpers.start_execution(
                     requested_state,
+                    start_paused=test_suite.suite_execution_setup is not None,
                     probe_args=args,
                     timeout=_get_restart_timeout(timeout, current_probe),
                 )
@@ -663,6 +719,7 @@ def run_test(
             execution_helpers.terminate_execution(execution_context, AfterState)
             execution_context = execution_helpers.start_execution(
                 requested_state,
+                start_paused=test_suite.suite_execution_setup is not None,
                 probe_args=args,
                 timeout=_get_restart_timeout(timeout, current_probe),
             )
@@ -670,8 +727,8 @@ def run_test(
             execution_restarted = True
         pending_reset = False
 
-    if suite_setup_pending or execution_restarted:
-        setup_result = _run_suite_hook(test_suite, "setup")
+    if (suite_execution_setup_pending or execution_restarted) and test_suite.suite_execution_setup is not None:
+        setup_result = _run_suite_execution_setup(test_suite, execution_context)
         if setup_result.result != Result.TEST_PASSED:
             if execution_context is not None and current_probe is None:
                 execution_helpers.terminate_execution(execution_context, AfterState)
@@ -990,7 +1047,7 @@ def main(requires_probe : bool = False):
             running_state = base_state
             execution_context = None
             pending_reset = False
-            suite_setup_pending = True
+            suite_execution_setup_pending = test_suite.suite_execution_setup is not None
             ran_enabled_test = False
 
             try:
@@ -1013,13 +1070,16 @@ def main(requires_probe : bool = False):
                             execution_context,
                             running_state,
                             pending_reset,
-                            suite_setup_pending,
+                            suite_execution_setup_pending,
                             args,
                             requires_probe,
                             current_probe,
                         )
                         elapsed_seconds = time.monotonic() - started_at
-                        suite_setup_pending = pending_reset or execution_context is None
+                        suite_execution_setup_pending = (
+                            test_suite.suite_execution_setup is not None
+                            and (pending_reset or execution_context is None)
+                        )
 
                     _log_test_result(t, result, elapsed_seconds)
                     if result.result == Result.TEST_FAILED:
@@ -1036,7 +1096,7 @@ def main(requires_probe : bool = False):
                         suite_known_issue_tests += 1
 
                 if ran_enabled_test:
-                    teardown_result = _run_suite_hook(test_suite, "teardown")
+                    teardown_result = _run_suite_teardown(test_suite)
                     if teardown_result.result == Result.TEST_FAILED:
                         failed_tests += 1
                         suite_failed_tests += 1
