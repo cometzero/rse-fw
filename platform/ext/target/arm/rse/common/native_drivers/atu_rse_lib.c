@@ -80,6 +80,15 @@ static enum atu_log_type_t get_las_type(const struct atu_lib_t *atu, uint32_t ou
     uint8_t target_domain;
 
     /*
+     * The 2-bit ROBA fields encode overrides as:
+     *   0b10 (ATU_ROBA_SET_0) = force to 0
+     *   0b11 (ATU_ROBA_SET_1) = force to 1
+     * Extract the actual output value from bit 0.
+     */
+    nse &= 1U;
+    prot1 &= 1U;
+
+    /*
      * AMBA AXI Protocol - Table A5.7: Security attribute
      * --------------------------------------------------
      * AxNSE AxPROT[1] Security attribute
@@ -90,7 +99,7 @@ static enum atu_log_type_t get_las_type(const struct atu_lib_t *atu, uint32_t ou
      */
     target_domain = (uint8_t)((nse << 1) | prot1);
 
-    if (atu->secure_domains & target_domain) {
+    if (atu->secure_domains & (1U << target_domain)) {
         return ATU_LOG_ADDR_TYPE_SECURE;
     } else {
         return ATU_LOG_ADDR_TYPE_NON_SECURE;

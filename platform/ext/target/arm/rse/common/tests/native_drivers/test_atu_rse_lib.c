@@ -649,10 +649,10 @@ static void test_natdrv_atu_domain_test(struct test_result_t *ret)
 
     for (uint8_t nse_bit = 0; nse_bit < 2; nse_bit++) {
         for (uint8_t prot1_bit = 0; prot1_bit < 2; prot1_bit++) {
-            uint8_t out_bus_attr = (nse_bit << ATU_ATUROBA_AXNSE_OFF) |
-                                   (prot1_bit << ATU_ATUROBA_AXPROT1_OFF);
+            uint32_t out_bus_attr = ((ATU_ROBA_SET_0 + nse_bit) << ATU_ATUROBA_AXNSE_OFF) |
+                                    ((ATU_ROBA_SET_0 + prot1_bit) << ATU_ATUROBA_AXPROT1_OFF);
 
-            bool is_secure = ((nse_bit << 1) | prot1_bit) & secure_domains;
+            bool is_secure = (1U << ((nse_bit << 1) | prot1_bit)) & secure_domains;
 
             const struct atu_log_aperture_t *aperture = (is_secure ?
                                                          &ATU_DEV_S.cfg->dyn_sec :
