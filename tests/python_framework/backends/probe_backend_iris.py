@@ -194,11 +194,14 @@ class Backend:
 
         return self.rse_target, address
 
+    def _memory_space_for_target(self, memory_target: iris.debug.Target) -> str | None:
+        return self._secure_memory_space if memory_target is self.rse_target else None
+
     def _read_memory_unlocked(self, address: int, size: int) -> bytes:
         value = b""
         for _, a, s, c in self._aligned_iterator(bytes(size), address):
             memory_target, target_address = self._memory_target_and_address(a)
-            memory_space = self._secure_memory_space if memory_target is self.rse_target else None
+            memory_space = self._memory_space_for_target(memory_target)
             value += memory_target.read_memory(target_address, memory_space=memory_space, size=s, count=c);
         logger.debug("Read {} bytes from {} : {}".format(size, address, value.hex()))
         return value
@@ -208,19 +211,24 @@ class Backend:
         with self._iris_lock:
             return self._read_memory_unlocked(address, size)
 
+    def _write_memory_unlocked(self, address: int, value: bytes, verify_readback: bool = True):
+        logger.debug("Writing {} bytes to {} : {}".format(len(value), address, value.hex()))
+        for b, a, s, c in self._aligned_iterator(value, address):
+            memory_target, target_address = self._memory_target_and_address(a)
+            memory_space = self._memory_space_for_target(memory_target)
+            was_running = self._is_executing_unlocked()
+            self._halt_execution_unlocked()
+            memory_target.write_memory(target_address, bytearray(b), memory_space=memory_space, size=s, count=c);
+            if verify_readback:
+                new_b = memory_target.read_memory(target_address, memory_space=memory_space, size=s, count=c)
+                if new_b != b:
+                    logger.warning("Value of {} is {}, not {} as expected (write ignored?)".format(a, new_b.hex(), b.hex()))
+            self.rse_target.set_execution_state(was_running)
+            self._cached_is_running = was_running
+
     def write_memory(self, address: int, value: bytes):
         with self._iris_lock:
-            logger.debug("Writing {} bytes to {} : {}".format(len(value), address, value.hex()))
-            for b, a, s, c in self._aligned_iterator(value, address):
-                memory_target, target_address = self._memory_target_and_address(a)
-                was_running = self._is_executing_unlocked()
-                self._halt_execution_unlocked()
-                memory_target.write_memory(target_address, bytearray(b), size=s, count=c);
-                new_b = memory_target.read_memory(target_address, size=s, count=c)
-                if new_b != b:
-                    logger.warn("Value of {} is {}, not {} as expected (write ignored?)".format(a, new_b.hex(), b.hex()))
-                self.rse_target.set_execution_state(was_running)
-                self._cached_is_running = was_running
+            self._write_memory_unlocked(address, value)
 
     def trigger_interrupt(self, interrupt: IntEnum):
         with self._iris_lock:
@@ -246,11 +254,10 @@ class Backend:
                     SYSCTRL_SWRESET_SWRESETREQ_MASK
                     | PERSISTENT_DATA_INITIALIZED_RESET_SYNDROME_MASK
                 )
-                self.rse_target.write_memory(
+                self._write_memory_unlocked(
                     RSE_SYSCTRL_BASE_S + SYSCTRL_SWRESET_OFFSET,
-                    bytearray(swreset_value.to_bytes(4, "little")),
-                    size=4,
-                    count=1,
+                    swreset_value.to_bytes(4, "little"),
+                    verify_readback=False,
                 )
                 if was_running:
                     self.model.run(False)
