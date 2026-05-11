@@ -449,22 +449,12 @@ static int validate_image_signature(bl1_main_image_t *img,
     p_rotpk = sig->rotpk;
     rotpk_size = sig->rotpk_len;
 
-#if defined(TFM_BL1_MAIN_ENABLE_ECDSA) && defined(TFM_BL1_MAIN_ENABLE_LMS) && defined(TFM_BL1_MAIN_ENABLE_MLDSA)
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_GET_KEY_TYPE);
     rc = bl1_otp_get_key_type(key_id, &key_type);
     if (rc != 0) {
         ERROR("Key type lookup failure\n");
         return rc;
     }
-#elif defined(TFM_BL1_MAIN_ENABLE_ECDSA)
-    key_type = TFM_BL1_KEY_TYPE_ECDSA;
-#elif defined(TFM_BL1_MAIN_ENABLE_LMS)
-    key_type = TFM_BL1_KEY_TYPE_LMS;
-#elif defined(TFM_BL1_MAIN_ENABLE_MLDSA)
-    key_type = TFM_BL1_KEY_TYPE_MLDSA;
-#else
-    #error No TFM_BL1_MAIN authenication methods enabled
-#endif
 
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_VERIFY_SIGNATURE);
     switch(key_type) {
