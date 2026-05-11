@@ -10,7 +10,7 @@
 #define SIZE_DEF_BL2_IMAGE          (0x20000) /* 128 KB */
 
 /* Secure Firmware */
-#define SIZE_DEF_S_IMAGE            (0x40000) /* 256 KB */
+#define SIZE_DEF_S_IMAGE            (0x35000) /* 212 KB */
 
 /* Non-Secure Firmware */
 #define SIZE_DEF_NS_IMAGE           (0x0)     /* 0 KB */
