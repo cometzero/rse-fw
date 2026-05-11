@@ -782,7 +782,8 @@ static enum tfm_plat_err_t derive_using_krtl_or_zero_key(const uint8_t *label,
     }
 
     if (sp_enabled != LCM_TRUE) {
-        return TFM_PLAT_ERR_SYSTEM_ERR;
+        FATAL_ERR(TFM_PLAT_ERR_KEY_DERIVATION_SP_NOT_ENABLED);
+        return TFM_PLAT_ERR_KEY_DERIVATION_SP_NOT_ENABLED;
     }
 
     if ((tp_mode != LCM_TP_MODE_TCI) && (tp_mode != LCM_TP_MODE_PCI)) {

@@ -71,7 +71,8 @@ enum tfm_plat_err_t rse_enter_insecure_state(void)
     }
 
     if (sp_enabled == LCM_TRUE) {
-        return TFM_PLAT_ERR_SYSTEM_ERR;
+        FATAL_ERR(TFM_PLAT_ERR_ENTER_INSECURE_STATE_SP_ENABLED);
+        return TFM_PLAT_ERR_ENTER_INSECURE_STATE_SP_ENABLED;
     }
 
     kmu_err = kmu_invalidate_hardware_keys(&KMU_DEV_S);
