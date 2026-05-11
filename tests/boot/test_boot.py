@@ -82,6 +82,23 @@ def _is_boot_test_enabled(state: framework.BeforeState) -> tuple[bool, str]:
     return True, ""
 
 
+def _is_boot_soc_uid_test_enabled(state: framework.BeforeState) -> tuple[bool, str]:
+    enabled, reason = _is_boot_test_enabled(state)
+    if not enabled:
+        return enabled, reason
+
+    if (
+        hasattr(state.config, "RSE_OTP_HAS_SOC_AREA")
+        or hasattr(state.config, "RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER")
+    ):
+        return True, ""
+
+    return False, (
+        "BL2 SoC UID tests require RSE_OTP_HAS_SOC_AREA "
+        "or RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER"
+    )
+
+
 def _read_program_counter(probe) -> int | None:
     for register_name in ("PC", "pc", "R15", "r15"):
         try:
@@ -134,8 +151,23 @@ def _idle_thread_pc_ranges(axf_name: str, symbol_name: str) -> list[tuple[int, i
     return ranges
 
 
-def _probe_breakpoint_addresses(axf_name: str, symbol_name: str) -> list[int]:
-    return [function_start for function_start, _ in _idle_thread_pc_ranges(axf_name, symbol_name)]
+def _boot_error_handler_ranges() -> list[tuple[str, str, int, int]]:
+    ranges = []
+    ranges.extend(execution_helpers.resolve_function_ranges("bl1_loader", ("bl1_loader_panic",)))
+    ranges.extend(execution_helpers.resolve_function_ranges("bl1_main", ("rse_bl1_main_error_state", "boot_platform_error_state", "bl1_panic")))
+    ranges.extend(execution_helpers.resolve_function_ranges("bl2", ("boot_platform_error_state",)))
+    return ranges
+
+
+def _bl1_boot_error_handler_ranges() -> list[tuple[str, str, int, int]]:
+    ranges = []
+    ranges.extend(execution_helpers.resolve_function_ranges("bl1_loader", ("bl1_loader_panic",)))
+    ranges.extend(execution_helpers.resolve_function_ranges("bl1_main", ("rse_bl1_main_error_state", "boot_platform_error_state", "bl1_panic")))
+    return ranges
+
+
+def _pc_in_range_set(pc: int | None, ranges: list[tuple[int, int]]) -> bool:
+    return execution_helpers.pc_in_range_set(pc, ranges)
 
 
 def _check_common_boot_known_issues(test_state: BootTestState):
@@ -160,47 +192,6 @@ def _check_boot_signature_negative_known_issues():
         "IOTPSW-7836",
         "Boot signature negative tests fail",
     )
-
-
-def _halt_at_idle_thread(test_state: BootTestState, deadline_seconds: int) -> tuple[int, str, str, int | None]:
-    probe = framework.get_probe()
-    test_assert(probe is not None, "Probe backend was not configured")
-    was_running = probe.is_executing()
-    if was_running:
-        probe.halt_execution()
-
-    breakpoint_axf, breakpoint_symbol = _get_idle_thread_breakpoint(test_state)
-    breakpoint_addrs = _probe_breakpoint_addresses(breakpoint_axf, breakpoint_symbol)
-    for breakpoint_addr in breakpoint_addrs:
-        probe.breakpoint(breakpoint_addr)
-
-    if was_running:
-        probe.trigger_reset(probe_module.ResetType.COLD)
-    execution_helpers.resume_execution()
-
-    deadline = time.monotonic() + deadline_seconds
-    while probe.is_executing() and time.monotonic() < deadline:
-        time.sleep(0.1)
-
-    if probe.is_executing():
-        probe.halt_execution()
-        current_pc = execution_helpers.read_program_counter(probe)
-        pc_message = "" if current_pc is None else f" Last {_format_pc_description(current_pc)}."
-        test_assert(
-            False,
-            f"Execution did not halt at {breakpoint_axf}:{breakpoint_symbol}.{pc_message}",
-        )
-
-    current_pc = execution_helpers.read_program_counter(probe)
-    if current_pc is not None:
-        test_assert(
-            current_pc in (breakpoint_addr, breakpoint_addr | 1),
-            "Execution halted at unexpected "
-            f"{_format_pc_description(current_pc)}, expected {breakpoint_axf}:{breakpoint_symbol} "
-            f"at 0x{breakpoint_addr:08X}",
-        )
-
-    return breakpoint_addrs[0], breakpoint_axf, breakpoint_symbol, _read_program_counter(probe)
 
 
 def setup_boot_test(state: framework.BeforeState):
@@ -259,6 +250,51 @@ def setup_boot_validates_synthetic_binding_tag(state: framework.BeforeState):
     )
 
 
+def _set_bl2_soc_uid(image, soc_uid: bytes):
+    layout = image._tfm_bl1_layout
+    soc_uid_offset, soc_uid_size = bl1_image_helpers._field_offset_and_size_in_struct(
+        layout.image_struct,
+        "soc_unique_id",
+    )
+    relative_offset = soc_uid_offset - layout.protected_values_offset
+    test_assert(relative_offset >= 0, "BL2 image SoC UID field was not inside protected values")
+    test_assert(len(soc_uid) == soc_uid_size, "BL2 image SoC UID size did not match the image layout")
+
+    soc_uid_end = relative_offset + soc_uid_size
+    image.payload[relative_offset:soc_uid_end] = soc_uid
+    return bytes(image.payload[relative_offset:soc_uid_end])
+
+
+def setup_boot_with_matching_bl2_soc_uid(state: framework.BeforeState):
+    test_assert(state.bl2_image is not None, "Boot tests require a parsed BL2 image")
+    _, boot_test_state = setup_boot_test(state)
+    default_soc_uid = state.otp_state.soc.soc_id_area.unique_id.to_bytes()
+
+    configured_soc_uid = _set_bl2_soc_uid(state.bl2_image, default_soc_uid)
+    bl1_image_helpers.resign(state.bl2_image)
+    test_assert(
+        configured_soc_uid == default_soc_uid,
+        "BL2 image SoC UID did not match the synthetic-state SoC UID after setup",
+    )
+    return state, boot_test_state
+
+
+def setup_boot_with_mismatching_bl2_soc_uid(state: framework.BeforeState):
+    test_assert(state.bl2_image is not None, "Boot tests require a parsed BL2 image")
+    _, boot_test_state = setup_boot_test(state)
+    default_soc_uid = state.otp_state.soc.soc_id_area.unique_id.to_bytes()
+    test_assert(len(default_soc_uid) > 0, "Expected a non-empty SoC UID")
+
+    mismatching_soc_uid = bytes([default_soc_uid[0] ^ 0xFF]) + default_soc_uid[1:]
+    configured_soc_uid = _set_bl2_soc_uid(state.bl2_image, mismatching_soc_uid)
+    bl1_image_helpers.resign(state.bl2_image)
+    test_assert(
+        configured_soc_uid == mismatching_soc_uid,
+        "BL2 image SoC UID did not match the mismatching test value after setup",
+    )
+    return state, boot_test_state
+
+
 def _derive_bl1_binding_key_and_tag(state: framework.BeforeState) -> bytes:
     binding_key = _derive_bl1_binding_key(state)
     return bl1_image_helpers.compute_binding_tag(state.bl2_image, binding_key)
@@ -269,12 +305,15 @@ def test_boot_reaches_idle_thread(test_state: BootTestState):
     if known_issue is not None:
         return known_issue
 
-    breakpoint_addr, breakpoint_axf, breakpoint_symbol, current_pc = _halt_at_idle_thread(test_state, 30)
+    breakpoint_axf, breakpoint_symbol = _get_idle_thread_breakpoint(test_state)
+    breakpoint_ranges = _idle_thread_pc_ranges(breakpoint_axf, breakpoint_symbol)
+    _, _, current_pc = execution_helpers.halt_at_function_ranges(
+        execution_helpers.resolve_function_ranges(breakpoint_axf, (breakpoint_symbol,)) + _boot_error_handler_ranges(),
+        f"{breakpoint_axf}:{breakpoint_symbol} or a boot error handler",
+    )
     pc_message = f" {_format_pc_description(current_pc)}."
-    pc_ranges = _idle_thread_pc_ranges(breakpoint_axf, breakpoint_symbol)
     test_assert(
-        current_pc is not None
-        and any(start <= current_pc <= end for start, end in pc_ranges),
+        _pc_in_range_set(current_pc, breakpoint_ranges),
         f"Execution did not halt at {breakpoint_axf}:{breakpoint_symbol}.{pc_message}",
     )
     return test_passed()
@@ -288,13 +327,14 @@ def test_boot_rejects_invalid_bl2_signature(test_state: BootTestState):
     if known_issue is not None:
         return known_issue
 
-    breakpoint_addr, breakpoint_axf, breakpoint_symbol, current_pc = _halt_at_idle_thread(test_state, 10)
-    test_assert(
-        current_pc not in (breakpoint_addr, breakpoint_addr | 1),
-        f"Execution unexpectedly reached {breakpoint_axf}:{breakpoint_symbol}. "
-        f"{_format_pc_description(current_pc)}.",
+    breakpoint_axf, breakpoint_symbol, current_pc = execution_helpers.wait_for_error_state(
+        _bl1_boot_error_handler_ranges(),
+        "a BL1 boot error handler",
     )
-    return _validate_boot_failure_error("invalid BL2 signature")
+    return _validate_boot_failure_error(
+        "invalid BL2 signature",
+        f"Caught BL1 boot error at {breakpoint_axf}:{breakpoint_symbol}. {_format_pc_description(current_pc)}.",
+    )
 
 
 def test_boot_rejects_invalid_runtime_signature(test_state: BootTestState):
@@ -308,7 +348,13 @@ def test_boot_rejects_invalid_runtime_signature(test_state: BootTestState):
     if test_state.rse_xip_mode != "OFF":
         return test_skipped("Runtime image signature negative test requires RSE_XIP=OFF")
 
-    breakpoint_addr, breakpoint_axf, breakpoint_symbol, current_pc = _halt_at_idle_thread(test_state, 10)
+    breakpoint_axf, breakpoint_symbol = _get_idle_thread_breakpoint(test_state)
+    breakpoint_ranges = _idle_thread_pc_ranges(breakpoint_axf, breakpoint_symbol)
+    _, _, current_pc = execution_helpers.halt_at_function_ranges(
+        execution_helpers.resolve_function_ranges(breakpoint_axf, (breakpoint_symbol,)) + _boot_error_handler_ranges(),
+        f"{breakpoint_axf}:{breakpoint_symbol} or a boot error handler",
+    )
+    breakpoint_addr = breakpoint_ranges[0][0]
     test_assert(
         current_pc not in (breakpoint_addr, breakpoint_addr | 1),
         f"Execution unexpectedly reached {breakpoint_axf}:{breakpoint_symbol}. "
@@ -355,13 +401,32 @@ def test_boot_validates_synthetic_binding_tag(test_state: BootTestState):
     return test_passed()
 
 
-def _validate_boot_failure_error(failure_kind: str):
+def test_boot_rejects_mismatching_bl2_soc_uid(test_state: BootTestState):
+    known_issue = _check_common_boot_known_issues(test_state)
+    if known_issue is not None:
+        return known_issue
+
+    halt_axf, halt_symbol, current_pc = execution_helpers.wait_for_error_state(
+        _bl1_boot_error_handler_ranges(),
+        "a BL1 boot error handler",
+    )
+    return _validate_boot_failure_error(
+        "mismatching BL2 SoC UID",
+        f"Caught BL1 boot error at {halt_axf}:{halt_symbol}. {_format_pc_description(current_pc)}.",
+    )
+
+
+def _validate_boot_failure_error(failure_kind: str, success_prefix: str | None = None):
     error_string = error_code_helpers.get_dcsu_error_string()
     if error_string is not None:
-        return test_passed(f"DCSU reported boot failure error code {error_string}")
+        prefix = "" if success_prefix is None else f"{success_prefix} "
+        return test_passed(f"{prefix}DCSU reported boot failure error code {error_string}")
 
     boot_stage = error_code_helpers.get_boot_stage()
     stage_suffix = "" if boot_stage is None else f" Boot stage was 0x{boot_stage:08X}."
+    if success_prefix is not None:
+        return test_passed(f"{success_prefix} DCSU did not report a boot failure error code for {failure_kind}.{stage_suffix}")
+
     return framework.TestResult(
         framework.Result.TEST_KNOWN_ISSUE,
         f"DCSU did not report a boot failure error code for {failure_kind}.{stage_suffix}",
@@ -441,6 +506,24 @@ BOOT_TESTS = [
         state_setup=setup_boot_validates_synthetic_binding_tag,
         companion_function=test_boot_validates_synthetic_binding_tag,
         validate_final_state=validate_boot_validates_synthetic_binding_tag,
+        timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_BOOT_0006",
+        name="Boot accepts a BL2 image with a matching SoC UID",
+        is_lcs_state_valid=_is_boot_lcs,
+        is_enabled=_is_boot_soc_uid_test_enabled,
+        state_setup=setup_boot_with_matching_bl2_soc_uid,
+        companion_function=test_boot_reaches_idle_thread,
+        timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_BOOT_0007",
+        name="Boot rejects a BL2 image with a non-matching SoC UID",
+        is_lcs_state_valid=_is_boot_lcs,
+        is_enabled=_is_boot_soc_uid_test_enabled,
+        state_setup=setup_boot_with_mismatching_bl2_soc_uid,
+        companion_function=test_boot_rejects_mismatching_bl2_soc_uid,
         timeout=timedelta(seconds=30),
     ),
 ]
