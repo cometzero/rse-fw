@@ -50,9 +50,13 @@ static inline ARM_FLASH_CAPABILITIES ARM_Driver_GetCapabilities(void)
 static int32_t ARM_Flash_Initialize(
                                             ARM_Flash_SignalEvent_t cb_event)
 {
+    enum dwc_ssi_error_t err;
+
     /* Attempt to initialize in quad mode first for performance */
-    if (dwc_ssi_cmd_initialize(DWC_XIP_QUAD_MODE) == false) {
-        if (dwc_ssi_cmd_initialize(DWC_XIP_SINGLE_MODE) == false) {
+    err = dwc_ssi_cmd_initialize(DWC_XIP_QUAD_MODE);
+    if (err != DWC_SSI_FLASH_ERROR_NONE) {
+        err = dwc_ssi_cmd_initialize(DWC_XIP_SINGLE_MODE);
+        if (err != DWC_SSI_FLASH_ERROR_NONE) {
             return ARM_DRIVER_ERROR;
         }
     }
@@ -64,7 +68,13 @@ static int32_t STUB_FLASH_0_ReadData(uint32_t addr,
                                             void *data,
                                             uint32_t cnt)
 {
-    dwc_ssi_cmd_read(addr, data, cnt);
+    enum dwc_ssi_error_t err;
+
+    err = dwc_ssi_cmd_read(addr, data, cnt);
+    if (err != DWC_SSI_FLASH_ERROR_NONE) {
+        return ARM_DRIVER_ERROR;
+    }
+
     return cnt / data_width_byte[StubDriverCapabilities.data_width];
 }
 

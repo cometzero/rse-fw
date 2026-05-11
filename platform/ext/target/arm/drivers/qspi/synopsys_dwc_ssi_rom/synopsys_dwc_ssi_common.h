@@ -9,6 +9,7 @@
 #define SYNOPSYS_DWC_SSI_COMMON_H
 #include <stdint.h>
 #include <stdbool.h>
+#include <limits.h>
 #include "rse_expansion_base_address.h"
 #include "rse_subplatform_expansion_regs.h"
 
@@ -24,17 +25,37 @@ extern "C" {
 
 enum dwc_ssi_error_t {
     DWC_SSI_FLASH_ERROR_NONE = 0x0,
-    DWC_SSI_FLASH_HEADER_CHECK_CMD_TIMEOUT = DWC_SSI_ROM_ERROR_BASE,
-    DWC_SSI_FLASH_HEADER_CHECK_DATA_READ_TIMEOUT,
-    DWC_SSI_FLASH_SET_ENHV_CONFREG_TIMEOUT,
+    DWC_SSI_FLASH_CALIBRATE_RX_SAMPLE_DELAY_FAILED = DWC_SSI_ROM_ERROR_BASE,
     DWC_SSI_FLASH_GET_ENHV_CONFREG_BUSY_WAIT_TIMEOUT,
     DWC_SSI_FLASH_GET_ENHV_CONFREG_RXFLR_TIMEOUT,
+    DWC_SSI_FLASH_HEADER_CHECK_CMD_TIMEOUT,
+    DWC_SSI_FLASH_HEADER_CHECK_DATA_READ_TIMEOUT,
+    DWC_SSI_FLASH_HEADER_CHECK_FAILED,
+    DWC_SSI_FLASH_INITALIZE_FLASH_HEADER_CHECK_FAILED,
+    DWC_SSI_FLASH_INITALIZE_INVALID_MODE_REQUESTED,
+    DWC_SSI_FLASH_INITALIZE_QUAD_MODE_NOT_SUPPORTED,
     DWC_SSI_FLASH_JEDEC_ID_BUSY_WAIT_TIMEOUT,
     DWC_SSI_FLASH_JEDEC_ID_RXFLR_TIMEOUT,
-    DWC_SSI_FLASH_SINGLE_SPI_CMD_BUSY_WAIT_TIMEOUT,
+    DWC_SSI_FLASH_QUAD_READ_CMD_TIMEOUT,
+    DWC_SSI_FLASH_QUAD_READ_DATA_TIMEOUT,
     DWC_SSI_FLASH_READ_STATUS_BUSY_WAIT_TIMEOUT,
     DWC_SSI_FLASH_READ_STATUS_RXFLR_TIMEOUT,
-    DWC_SSI_FLASH_INITALIZE_SETUP_RX_SAMPLE_DELAY_AND_BAUDR_FAILED,
+    DWC_SSI_FLASH_RESET_SEQ_4W_CLK_UNSUPPORTED,
+    DWC_SSI_FLASH_RESET_SEQ_UNSUPPORTED,
+    DWC_SSI_FLASH_SFDP_PROBE_SIGNATURE_MISMATCH,
+    DWC_SSI_FLASH_SFDP_READ_BYTES_RX_FIFO_TIMEOUT,
+    DWC_SSI_FLASH_SFDP_READ_BYTES_TIMEOUT,
+    DWC_SSI_FLASH_SFDP_READ_WITH_RXD_BUSY_WAIT_TIMEOUT,
+    DWC_SSI_FLASH_SFDP_READ_WITH_RXD_RXFLR_TIMEOUT,
+    DWC_SSI_FLASH_SFDP_READ_WITH_RXD_SIGNATURE_MISMATCH,
+    DWC_SSI_FLASH_SFDP_SIGNATURE_MISMATCH,
+    DWC_SSI_FLASH_SEND_WE_TIMEOUT,
+    DWC_SSI_FLASH_SET_ENHV_CONFREG_TIMEOUT,
+    DWC_SSI_FLASH_SINGLE_READ_CMD_TIMEOUT,
+    DWC_SSI_FLASH_SINGLE_READ_DATA_TIMEOUT,
+    DWC_SSI_FLASH_SINGLE_SPI_CMD_BUSY_WAIT_TIMEOUT,
+    DWC_SSI_FLASH_STATUS_READ_TIMEOUT,
+    DWC_SSI_FLASH_ERROR_FORCE_UINT_SIZE = UINT_MAX
 };
 
 typedef struct dwc_ssi_registers {
@@ -250,10 +271,11 @@ void disable_dwc_ssi(void);
 void configure_ssi_for_transfer(uint32_t ctrlr0, uint32_t ctrlr1, uint32_t spi_ctrlr0, uint8_t txfthr);
 
 // Function Prototypes for RX Sample Delay Caliberation
-bool read_sfdp_with_rxd(uint32_t rx_sample_delay_in, uint32_t baudr_in);
-bool calibrate_rx_sample_delay(uint32_t *rx_sample_delay_out,uint32_t* baudr_out);
-bool setup_rx_sample_delay_and_baudr(uint32_t *rx_sample_delay_out, uint32_t *baudr_out);
-bool calibrate_rx_sample_delay(uint32_t *rx_sample_delay_out,uint32_t* baudr_out);
-bool dwc_ssi_reset_flash_from_sfdp(uint8_t reset_seq, bool legacy_status_poll_supported);
+enum dwc_ssi_error_t read_sfdp_with_rxd(uint32_t rx_sample_delay_in, uint32_t baudr_in);
+enum dwc_ssi_error_t calibrate_rx_sample_delay(uint32_t *rx_sample_delay_out, uint32_t *baudr_out);
+enum dwc_ssi_error_t setup_rx_sample_delay_and_baudr(uint32_t *rx_sample_delay_out,
+                                                     uint32_t *baudr_out);
+enum dwc_ssi_error_t dwc_ssi_reset_flash_from_sfdp(uint8_t reset_seq,
+                                                   bool legacy_status_poll_supported);
 
 #endif //SYNOPSYS_DWC_SSI_COMMON_H

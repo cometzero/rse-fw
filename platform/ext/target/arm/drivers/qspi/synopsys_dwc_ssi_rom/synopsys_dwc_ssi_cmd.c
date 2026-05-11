@@ -28,10 +28,10 @@ static struct quad_flash_params {
     uint8_t legacy_sts_poll;
 } sfdp_quad_flash_params = {0};
 
-static bool read_sfdp_bytes(uint32_t addr, uint8_t *buf, uint32_t len)
+static enum dwc_ssi_error_t read_sfdp_bytes(uint32_t addr, uint8_t *buf, uint32_t len)
 {
     if (len == 0) {
-        return true;
+        return DWC_SSI_FLASH_ERROR_NONE;
     }
 
     configure_ssi_for_transfer(SFDP_CONFIG_PARAM_CTRL0, len - 1,
@@ -40,43 +40,44 @@ static bool read_sfdp_bytes(uint32_t addr, uint8_t *buf, uint32_t len)
     g_dwc_ssi->dr[0] = addr;
 
     if (!wait_for_tfe_and_busy(__func__)) {
-        FATAL_ERR(TFM_PLAT_ERR_FLASH_SFDP_READ_BYTES_TIMEOUT);
-        return false;
+        FATAL_ERR(DWC_SSI_FLASH_SFDP_READ_BYTES_TIMEOUT);
+        return DWC_SSI_FLASH_SFDP_READ_BYTES_TIMEOUT;
     }
 
     for (uint32_t i = 0; i < len; i++) {
         if (!wait_for_rxflr(__func__)) {
-            FATAL_ERR(TFM_PLAT_ERR_FLASH_SFDP_READ_BYTES_RX_FIFO_TIMEOUT);
-            return false;
+            FATAL_ERR(DWC_SSI_FLASH_SFDP_READ_BYTES_RX_FIFO_TIMEOUT);
+            return DWC_SSI_FLASH_SFDP_READ_BYTES_RX_FIFO_TIMEOUT;
         }
         buf[i] = g_dwc_ssi->dr[0];
     }
 
     disable_dwc_ssi();
-    return true;
+    return DWC_SSI_FLASH_ERROR_NONE;
 }
 
-static bool read_sfdp_signature(void)
+static enum dwc_ssi_error_t read_sfdp_signature(void)
 {
     uint8_t sfdp_header[SFDP_SIGNATURE_LEN] = {0};
+    enum dwc_ssi_error_t err;
 
-    if (!read_sfdp_bytes(SFDP_ADDR, sfdp_header, SFDP_SIGNATURE_LEN)) {
-        FATAL_ERR(TFM_PLAT_ERR_FLASH_SFDP_READ_SIGNATURE_FAILED);
-        return false;
+    err = read_sfdp_bytes(SFDP_ADDR, sfdp_header, SFDP_SIGNATURE_LEN);
+    if (err != DWC_SSI_FLASH_ERROR_NONE) {
+        return err;
     }
 
     if (memcmp(sfdp_header, SFDP_SIGNATURE, SFDP_SIGNATURE_LEN) != 0) {
         ERROR("Flash is not SFDP compliant\r\n");
-        FATAL_ERR(TFM_PLAT_ERR_FLASH_SFDP_SIGNATURE_MISMATCH);
-        return false;
+        FATAL_ERR(DWC_SSI_FLASH_SFDP_SIGNATURE_MISMATCH);
+        return DWC_SSI_FLASH_SFDP_SIGNATURE_MISMATCH;
     }
 
     is_flash_sfdp_compliant = true;
 
-    return true;
+    return DWC_SSI_FLASH_ERROR_NONE;
 }
 
-static bool sfdp_probe(void)
+static enum dwc_ssi_error_t sfdp_probe(void)
 {
     uint8_t sfdp_header[SFDP_HEADER_LEN] = {0};
     uint8_t sfdp_bfpt[SFDP_BFPT_PAR_LEN] = {0};
@@ -84,17 +85,18 @@ static bool sfdp_probe(void)
     uint8_t sfdp_bfpt_reset_dword[SFDP_DWORD_SIZE] = {0};
     uint8_t cmd = 0, wait = 0, mode = 0;
     uint32_t addr = 0;
+    enum dwc_ssi_error_t err;
 
-    if (!read_sfdp_bytes(SFDP_ADDR, sfdp_header, SFDP_HEADER_LEN)) {
-        FATAL_ERR(TFM_PLAT_ERR_FLASH_SFDP_READ_HEADER_FAILED);
-        return false;
+    err = read_sfdp_bytes(SFDP_ADDR, sfdp_header, SFDP_HEADER_LEN);
+    if (err != DWC_SSI_FLASH_ERROR_NONE) {
+        return err;
     }
 
     if (memcmp(sfdp_header, SFDP_SIGNATURE, SFDP_SIGNATURE_LEN) != 0) {
         ERROR("Flash is not SFDP compliant\r\n");
         is_flash_sfdp_compliant = false;
-        FATAL_ERR(TFM_PLAT_ERR_FLASH_SFDP_PROBE_SIGNATURE_MISMATCH);
-        return false;
+        FATAL_ERR(DWC_SSI_FLASH_SFDP_PROBE_SIGNATURE_MISMATCH);
+        return DWC_SSI_FLASH_SFDP_PROBE_SIGNATURE_MISMATCH;
     }
 
     is_flash_sfdp_compliant = true;
@@ -102,9 +104,9 @@ static bool sfdp_probe(void)
     /* Address of the Basic Flash Parameter Table (BFPT) */
     addr = (sfdp_header[14] << 16) | (sfdp_header[13] << 8) | sfdp_header[12];
 
-    if (!read_sfdp_bytes(addr, sfdp_bfpt, sizeof(sfdp_bfpt))) {
-        FATAL_ERR(TFM_PLAT_ERR_FLASH_SFDP_PROBE_BFPT_READ_FAILED);
-        return false;
+    err = read_sfdp_bytes(addr, sfdp_bfpt, sizeof(sfdp_bfpt));
+    if (err != DWC_SSI_FLASH_ERROR_NONE) {
+        return err;
     }
 
     if (sfdp_bfpt[SFDP_BFPT_QOFR_POS] & SFDP_BFPT_QOFR_MASK) {
@@ -119,17 +121,17 @@ static bool sfdp_probe(void)
     }
 
     /* Read BFPT status DWORD */
-    if (!read_sfdp_bytes(addr + SFDP_BFPT_DWORD_OFFSET(SFDP_BFPT_STATUS_DWORD),
-                         sfdp_bfpt_status_dword, sizeof(sfdp_bfpt_status_dword))) {
-        FATAL_ERR(TFM_PLAT_ERR_FLASH_SFDP_PROBE_BFPT_STATUS_READ_FAILED);
-        return false;
+    err = read_sfdp_bytes(addr + SFDP_BFPT_DWORD_OFFSET(SFDP_BFPT_STATUS_DWORD),
+                          sfdp_bfpt_status_dword, sizeof(sfdp_bfpt_status_dword));
+    if (err != DWC_SSI_FLASH_ERROR_NONE) {
+        return err;
     }
 
     /* Read BFPT reset DWORD */
-    if (!read_sfdp_bytes(addr + SFDP_BFPT_DWORD_OFFSET(SFDP_BFPT_RESET_DWORD),
-                         sfdp_bfpt_reset_dword, sizeof(sfdp_bfpt_reset_dword))) {
-        FATAL_ERR(TFM_PLAT_ERR_FLASH_SFDP_PROBE_BFPT_RESET_READ_FAILED);
-        return false;
+    err = read_sfdp_bytes(addr + SFDP_BFPT_DWORD_OFFSET(SFDP_BFPT_RESET_DWORD),
+                          sfdp_bfpt_reset_dword, sizeof(sfdp_bfpt_reset_dword));
+    if (err != DWC_SSI_FLASH_ERROR_NONE) {
+        return err;
     }
 
     sfdp_quad_flash_params.legacy_sts_poll =
@@ -140,7 +142,7 @@ static bool sfdp_probe(void)
     sfdp_quad_flash_params.dummy_cycles = wait + mode;
     sfdp_quad_flash_params.fast_mode_cmd = cmd;
 
-    return true;
+    return DWC_SSI_FLASH_ERROR_NONE;
 }
 
 static bool flash_header_check_gpt_version(uint32_t flash_header_gpt_version)
@@ -152,7 +154,7 @@ static bool flash_header_check_gpt_version(uint32_t flash_header_gpt_version)
  * Function to check if the read in quad 1-1-4 mode is returning the correct GPT
  * header.
  */
-static bool flash_header_check_success(void)
+static enum dwc_ssi_error_t flash_header_check_success(void)
 {
     uint32_t flash_header[FLASH_HEADER_CHECK_SIZE];
     bool is_flash_header_gpt;
@@ -169,13 +171,13 @@ static bool flash_header_check_success(void)
 
     if (!wait_for_tfe_and_busy(__func__)) {
         FATAL_ERR(DWC_SSI_FLASH_HEADER_CHECK_CMD_TIMEOUT);
-        return false;
+        return DWC_SSI_FLASH_HEADER_CHECK_CMD_TIMEOUT;
     }
 
     for (uint8_t i = 0; i < FLASH_HEADER_CHECK_SIZE; i++) {
         if (!wait_for_rxflr(__func__)) {
             FATAL_ERR(DWC_SSI_FLASH_HEADER_CHECK_DATA_READ_TIMEOUT);
-            return false;
+            return DWC_SSI_FLASH_HEADER_CHECK_DATA_READ_TIMEOUT;
         }
         flash_header[i] = __builtin_bswap32(g_dwc_ssi->dr[0]);
     }
@@ -189,10 +191,10 @@ static bool flash_header_check_success(void)
 
     is_flash_header_check_success = is_flash_header_gpt;
     VERBOSE("Flash header check %s\r\n", is_flash_header_gpt ? "success" : "failed");
-    return is_flash_header_gpt;
+    return is_flash_header_gpt ? DWC_SSI_FLASH_ERROR_NONE : DWC_SSI_FLASH_HEADER_CHECK_FAILED;
 }
 
-void dwc_ssi_quad_read(uint32_t offs, uint8_t *data, uint32_t cnt)
+enum dwc_ssi_error_t dwc_ssi_quad_read(uint32_t offs, uint8_t *data, uint32_t cnt)
 {
     uint32_t current_addr = offs, data_off = 0;
     uint32_t remaining_words = (cnt + sizeof(uint32_t) - 1U) /
@@ -212,14 +214,14 @@ void dwc_ssi_quad_read(uint32_t offs, uint8_t *data, uint32_t cnt)
         g_dwc_ssi->dr[0] = current_addr;
 
         if (!wait_for_tfe_and_busy(__func__)) {
-            NONFATAL_ERR(TFM_PLAT_ERR_FLASH_QUAD_READ_CMD_TIMEOUT);
-            return;
+            NONFATAL_ERR(DWC_SSI_FLASH_QUAD_READ_CMD_TIMEOUT);
+            return DWC_SSI_FLASH_QUAD_READ_CMD_TIMEOUT;
         }
 
         for (uint32_t i = 0; i < read_size; i++) {
             if (!wait_for_rxflr(__func__)) {
-                NONFATAL_ERR(TFM_PLAT_ERR_FLASH_QUAD_READ_DATA_TIMEOUT);
-                return;
+                NONFATAL_ERR(DWC_SSI_FLASH_QUAD_READ_DATA_TIMEOUT);
+                return DWC_SSI_FLASH_QUAD_READ_DATA_TIMEOUT;
             }
             uint32_t word = g_dwc_ssi->dr[0];
             data[data_off + 0] = (word >> 24) & 0xFF;
@@ -234,9 +236,10 @@ void dwc_ssi_quad_read(uint32_t offs, uint8_t *data, uint32_t cnt)
     }
 
     disable_dwc_ssi();
+    return DWC_SSI_FLASH_ERROR_NONE;
 }
 
-void dwc_ssi_single_read(uint32_t offs, uint8_t *data, uint32_t cnt)
+enum dwc_ssi_error_t dwc_ssi_single_read(uint32_t offs, uint8_t *data, uint32_t cnt)
 {
     uint32_t current_addr = offs, data_off = 0;
     long remaining_bytes = cnt;
@@ -255,14 +258,14 @@ void dwc_ssi_single_read(uint32_t offs, uint8_t *data, uint32_t cnt)
         g_dwc_ssi->dr[0] = current_addr;
 
         if (!wait_for_tfe_and_busy(__func__)) {
-            NONFATAL_ERR(TFM_PLAT_ERR_FLASH_SINGLE_READ_CMD_TIMEOUT);
-            return;
+            NONFATAL_ERR(DWC_SSI_FLASH_SINGLE_READ_CMD_TIMEOUT);
+            return DWC_SSI_FLASH_SINGLE_READ_CMD_TIMEOUT;
         }
 
         for (uint32_t i = 0; i < read_size; i++) {
             if (!wait_for_rxflr(__func__)) {
-                NONFATAL_ERR(TFM_PLAT_ERR_FLASH_SINGLE_READ_DATA_TIMEOUT);
-                return;
+                NONFATAL_ERR(DWC_SSI_FLASH_SINGLE_READ_DATA_TIMEOUT);
+                return DWC_SSI_FLASH_SINGLE_READ_DATA_TIMEOUT;
             }
             data[data_off++] = g_dwc_ssi->dr[0];
         }
@@ -272,52 +275,54 @@ void dwc_ssi_single_read(uint32_t offs, uint8_t *data, uint32_t cnt)
     }
 
     disable_dwc_ssi();
+    return DWC_SSI_FLASH_ERROR_NONE;
 }
 
-void dwc_ssi_cmd_read(uint32_t offs, uint8_t *data, uint32_t cnt)
+enum dwc_ssi_error_t dwc_ssi_cmd_read(uint32_t offs, uint8_t *data, uint32_t cnt)
 {
     VERBOSE("SFDP Quad dummy_cycles   : %d\r\n", sfdp_quad_flash_params.dummy_cycles);
     VERBOSE("SFDP Quad fast_mode_cmd  : %x\r\n", sfdp_quad_flash_params.fast_mode_cmd);
 
     if (is_flash_sfdp_compliant && is_flash_header_check_success) {
-        dwc_ssi_quad_read(offs, data, cnt);
+        return dwc_ssi_quad_read(offs, data, cnt);
     } else {
-        dwc_ssi_single_read(offs, data, cnt);
+        return dwc_ssi_single_read(offs, data, cnt);
     }
 }
 
 __attribute__((unused))
-static bool set_enhv_confreg(uint8_t arg0)
+static enum dwc_ssi_error_t set_enhv_confreg(uint8_t arg0)
 {
     configure_ssi_for_transfer(DWC_SINGLE_TX_CONFIG_CTRL0_PARAMS, 0, DWC_SINGLE_TX_CONFIG_SPI_CTRL0_PARAMS, 1);
     g_dwc_ssi->dr[0] = 0x61;
     g_dwc_ssi->dr[0] = arg0;
     if (!wait_for_tfe_and_busy(__func__)) {
         FATAL_ERR(DWC_SSI_FLASH_SET_ENHV_CONFREG_TIMEOUT);
-        return false;
+        return DWC_SSI_FLASH_SET_ENHV_CONFREG_TIMEOUT;
     }
 
     g_dwc_ssi->ssienr = REGISTER_DISABLE;
-    return true;
+    return DWC_SSI_FLASH_ERROR_NONE;
 }
 
 __attribute__((unused))
-static bool send_we(void)
+static enum dwc_ssi_error_t send_we(void)
 {
     configure_ssi_for_transfer(DWC_SINGLE_TX_CONFIG_CTRL0_PARAMS, 0, DWC_SINGLE_TX_CONFIG_SPI_CTRL0_PARAMS, 0);
     g_dwc_ssi->dr[0] = 0x6;
     if (!wait_for_tfe_and_busy(__func__)) {
-        FATAL_ERR(TFM_PLAT_ERR_FLASH_SEND_WE_TIMEOUT);
-        return false;
+        FATAL_ERR(DWC_SSI_FLASH_SEND_WE_TIMEOUT);
+        return DWC_SSI_FLASH_SEND_WE_TIMEOUT;
     }
 
     g_dwc_ssi->ssienr = REGISTER_DISABLE;
-    return true;
+    return DWC_SSI_FLASH_ERROR_NONE;
 }
 
 uint32_t get_enhv_confreg(void)
 {
     uint32_t rdata = 0;
+
     configure_ssi_for_transfer(DWC_SINGLE_RX_CONFIG_CTRL0_PARAMS, 0, DWC_SINGLE_TX_CONFIG_SPI_CTRL0_PARAMS, 0);
     g_dwc_ssi->ssienr = REGISTER_ENABLE;
 
@@ -377,22 +382,23 @@ uint32_t read_jedecid(void)
     return jedec_id;
 }
 
-bool dwc_ssi_single_spi_cmd(uint8_t cmd)
+enum dwc_ssi_error_t dwc_ssi_single_spi_cmd(uint8_t cmd)
 {
+
     configure_ssi_for_transfer(DWC_SINGLE_TX_CONFIG_CTRL0_PARAMS, 0,
                                DWC_SINGLE_TX_CONFIG_SPI_CTRL0_PARAMS, 0);
     g_dwc_ssi->dr[0] = cmd;
 
     if (!wait_for_tfe_and_busy(__func__)) {
         FATAL_ERR(DWC_SSI_FLASH_SINGLE_SPI_CMD_BUSY_WAIT_TIMEOUT);
-        return false;
+        return DWC_SSI_FLASH_SINGLE_SPI_CMD_BUSY_WAIT_TIMEOUT;
     }
 
     disable_dwc_ssi();
-    return true;
+    return DWC_SSI_FLASH_ERROR_NONE;
 }
 
-bool dwc_ssi_read_flash_status(uint8_t *status)
+enum dwc_ssi_error_t dwc_ssi_read_flash_status(uint8_t *status)
 {
     configure_ssi_for_transfer(DWC_SINGLE_RX_CONFIG_CTRL0_PARAMS, 0,
                                DWC_SINGLE_TX_CONFIG_SPI_CTRL0_PARAMS, 0);
@@ -400,27 +406,27 @@ bool dwc_ssi_read_flash_status(uint8_t *status)
 
     if (!wait_for_tfe_and_busy(__func__)) {
         FATAL_ERR(DWC_SSI_FLASH_READ_STATUS_BUSY_WAIT_TIMEOUT);
-        return false;
+        return DWC_SSI_FLASH_READ_STATUS_BUSY_WAIT_TIMEOUT;
     }
 
     if (!wait_for_rxflr(__func__)) {
         FATAL_ERR(DWC_SSI_FLASH_READ_STATUS_RXFLR_TIMEOUT);
-        return false;
+        return DWC_SSI_FLASH_READ_STATUS_RXFLR_TIMEOUT;
     }
 
     *status = g_dwc_ssi->dr[0];
     disable_dwc_ssi();
-    return true;
+    return DWC_SSI_FLASH_ERROR_NONE;
 }
 
-bool dwc_ssi_cmd_initialize(enum xip_modes single_or_quad_mode)
+enum dwc_ssi_error_t dwc_ssi_cmd_initialize(enum xip_modes single_or_quad_mode)
 {
-    bool ret = false;
+    enum dwc_ssi_error_t err;
     uint32_t rx_sample_delay_out, baudr_out;
 
-    if (!setup_rx_sample_delay_and_baudr(&rx_sample_delay_out, &baudr_out)) {
-        FATAL_ERR(DWC_SSI_FLASH_INITALIZE_SETUP_RX_SAMPLE_DELAY_AND_BAUDR_FAILED);
-        return false;
+    err = setup_rx_sample_delay_and_baudr(&rx_sample_delay_out, &baudr_out);
+    if (err != DWC_SSI_FLASH_ERROR_NONE) {
+        return err;
     }
 
     g_dwc_ssi->ssienr = REGISTER_DISABLE;
@@ -428,49 +434,49 @@ bool dwc_ssi_cmd_initialize(enum xip_modes single_or_quad_mode)
     g_dwc_ssi->baudr = baudr_out;
     g_dwc_ssi->ser = CS0_ENABLE;  /* Enable slave select cs */
 
-    const bool sfdp_ok = sfdp_probe();
-    INFO("Flash SFDP compliance: %s\r\n", sfdp_ok ? "True" : "False");
+    err = sfdp_probe();
+    INFO("Flash SFDP compliance: %s\r\n",
+         err == DWC_SSI_FLASH_ERROR_NONE ? "True" : "False");
 
-    if (sfdp_ok) {
-        const bool reset_ok = dwc_ssi_reset_flash_from_sfdp(
+    if (err == DWC_SSI_FLASH_ERROR_NONE) {
+        err = dwc_ssi_reset_flash_from_sfdp(
             sfdp_quad_flash_params.reset_cmd,
             sfdp_quad_flash_params.legacy_sts_poll);
 
-        if (!reset_ok) {
+        if (err != DWC_SSI_FLASH_ERROR_NONE) {
             ERROR("Flash reset from SFDP failed\r\n");
-            FATAL_ERR(TFM_PLAT_ERR_FLASH_INITALIZE_RESET_FROM_SFDP_FAILED);
-            return false;
+            return err;
         }
 
-        const bool sig_ok = read_sfdp_signature();
-        if (!sig_ok) {
+        err = read_sfdp_signature();
+        if (err != DWC_SSI_FLASH_ERROR_NONE) {
             ERROR("SFDP signature not ok\r\n");
-            FATAL_ERR(TFM_PLAT_ERR_FLASH_INITALIZE_READ_SFDP_SIGNATURE_FAILED);
-            return false;
+            return err;
         }
 
         if (single_or_quad_mode == DWC_XIP_SINGLE_MODE) {
-            ret = true;
+            return DWC_SSI_FLASH_ERROR_NONE;
         } else if (single_or_quad_mode == DWC_XIP_QUAD_MODE) {
             const bool quad_supported = (sfdp_quad_flash_params.fast_mode_cmd != 0);
 
             if (!quad_supported) {
                 ERROR("Flash doesn't support QUAD mode\r\n");
-                NONFATAL_ERR(TFM_PLAT_ERR_FLASH_INITALIZE_QUAD_MODE_NOT_SUPPORTED);
+                NONFATAL_ERR(DWC_SSI_FLASH_INITALIZE_QUAD_MODE_NOT_SUPPORTED);
             } else {
-                const bool header_ok = flash_header_check_success();
-                if (!header_ok) {
-                    NONFATAL_ERR(TFM_PLAT_ERR_FLASH_INITALIZE_FLASH_HEADER_CHECK_FAILED);
+                err = flash_header_check_success();
+                if (err != DWC_SSI_FLASH_ERROR_NONE) {
+                    NONFATAL_ERR(DWC_SSI_FLASH_INITALIZE_FLASH_HEADER_CHECK_FAILED);
                     WARN("Header Check failed. Single mode will be used\r\n");
                 }
 
-                ret = true;
+                return DWC_SSI_FLASH_ERROR_NONE;
             }
         } else {
             ERROR("Invalid mode requested\r\n");
-            FATAL_ERR(TFM_PLAT_ERR_FLASH_INITALIZE_INVALID_MODE_REQUESTED);
+            FATAL_ERR(DWC_SSI_FLASH_INITALIZE_INVALID_MODE_REQUESTED);
+            return DWC_SSI_FLASH_INITALIZE_INVALID_MODE_REQUESTED;
         }
     }
 
-    return ret;
+    return err;
 }
