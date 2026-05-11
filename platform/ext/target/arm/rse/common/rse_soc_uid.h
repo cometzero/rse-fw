@@ -24,8 +24,11 @@ extern "C" {
  *
  * \param[out] generated  Set to true when a UID already exists in OTP.
  *
- * \retval TFM_PLAT_ERR_SUCCESS          The check completed successfully.
- * \retval TFM_PLAT_ERR_SOC_UID_NOT_SUPPORTED  UID storage is not supported on this SoC.
+ * \retval TFM_PLAT_ERR_SUCCESS                         The check completed
+ *                                                     successfully.
+ * \retval TFM_PLAT_ERR_SOC_UID_IS_GENERATED_NOT_SUPPORTED
+ *                                                     UID storage is not
+ *                                                     supported on this SoC.
  * \retval Other platform-specific errors.
  */
 enum tfm_plat_err_t rse_soc_uid_is_generated(bool *generated);
@@ -36,7 +39,14 @@ enum tfm_plat_err_t rse_soc_uid_is_generated(bool *generated);
  * This function generates and writes a unique identifier for
  * for the SoC to the OTP. It should only be called once.
  *
- * \return TFM_PLAT_ERR_SUCCESS on success, non-zero on error.
+ * \retval TFM_PLAT_ERR_SUCCESS                       The UID was generated.
+ * \retval TFM_PLAT_ERR_SOC_UID_GENERATE_ALREADY_GENERATED
+ *                                                    A UID is already
+ *                                                    present.
+ * \retval TFM_PLAT_ERR_SOC_UID_GENERATE_NOT_SUPPORTED
+ *                                                    UID generation is not
+ *                                                    supported.
+ * \retval Other values                               An error occurred.
  */
 enum tfm_plat_err_t rse_generate_soc_uid(void);
 
@@ -49,10 +59,12 @@ enum tfm_plat_err_t rse_generate_soc_uid(void);
  * retained request flag is set and the platform is reset with secure
  * provisioning enabled.
  *
- * \retval TFM_PLAT_ERR_SUCCESS Not expected to be returned because a reset is
- *                              triggered after staging the request.
- * \retval TFM_PLAT_ERR_SOC_UID_ALREADY_GENERATED The UID is already present.
- * \retval TFM_PLAT_ERR_SOC_UID_NOT_SUPPORTED     UID generation is not
+ * \retval TFM_PLAT_ERR_SUCCESS                   Not expected to be returned because a reset is
+ *                                                triggered after staging the request.
+ * \retval TFM_PLAT_ERR_SOC_UID_REQUEST_AFTER_RESET_ALREADY_GENERATED
+ *                                                The UID is already present.
+ * \retval TFM_PLAT_ERR_SOC_UID_REQUEST_AFTER_RESET_NOT_SUPPORTED
+ *                                                UID generation is not
  *                                                supported.
  * \retval Other values                           An error occurred while
  *                                                preparing the reset.

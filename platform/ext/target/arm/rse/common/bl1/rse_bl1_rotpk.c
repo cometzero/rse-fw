@@ -99,7 +99,8 @@ int bl1_otp_get_key_type(enum tfm_bl1_key_id_t key_id,
 
     if (!bl1_key_id_to_rotpk(key_id, &is_cm, &rotpk_idx) ||
         rotpk_idx == (uint32_t)CM_ROTPK_INVALID) {
-        return (int)TFM_PLAT_ERR_ROTPK_GET_TYPE_INVALID_ID;
+        FATAL_ERR(TFM_PLAT_ERR_BL1_ROTPK_GET_TYPE_INVALID_ID);
+        return (int)TFM_PLAT_ERR_BL1_ROTPK_GET_TYPE_INVALID_ID;
     }
 
     err = rse_rotpk_get_type(is_cm, rotpk_idx, &rse_type);
@@ -134,7 +135,8 @@ int bl1_otp_get_key_policy(enum tfm_bl1_key_id_t key_id,
 
     if (!bl1_key_id_to_rotpk(key_id, &is_cm, &rotpk_idx) ||
         rotpk_idx == (uint32_t)CM_ROTPK_INVALID) {
-        return (int)TFM_PLAT_ERR_ROTPK_GET_POLICY_INVALID_ID;
+        FATAL_ERR(TFM_PLAT_ERR_BL1_ROTPK_GET_POLICY_INVALID_ID);
+        return (int)TFM_PLAT_ERR_BL1_ROTPK_GET_POLICY_INVALID_ID;
     }
 
     err = rse_rotpk_get_policy(is_cm, rotpk_idx, &rse_policy);
@@ -169,7 +171,8 @@ int bl1_otp_get_key_hash_alg(enum tfm_bl1_key_id_t key_id,
 
     if (!bl1_key_id_to_rotpk(key_id, &is_cm, &rotpk_idx) ||
         rotpk_idx == (uint32_t)CM_ROTPK_INVALID) {
-        return (int)TFM_PLAT_ERR_ROTPK_GET_HASH_ALG_INVALID_ID;
+        FATAL_ERR(TFM_PLAT_ERR_BL1_ROTPK_GET_HASH_ALG_INVALID_ID);
+        return (int)TFM_PLAT_ERR_BL1_ROTPK_GET_HASH_ALG_INVALID_ID;
     }
 
     err = rse_rotpk_get_hash_alg(is_cm, rotpk_idx, &rse_hash_alg);

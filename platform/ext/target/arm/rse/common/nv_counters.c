@@ -105,6 +105,7 @@ static enum tfm_plat_err_t read_otp_counter(enum tfm_otp_element_id_t id,
         } else if (counter_value[idx] == 0) {
             break;
         } else {
+            FATAL_ERR(TFM_PLAT_ERR_READ_OTP_COUNTER_SYSTEM_ERR);
             return TFM_PLAT_ERR_READ_OTP_COUNTER_SYSTEM_ERR;
         }
     }
@@ -168,6 +169,7 @@ static enum tfm_plat_err_t get_otp_id(enum tfm_nv_counter_t counter_id,
     }
 
     if (*otp_id == PLAT_OTP_ID_INVALID) {
+        FATAL_ERR(TFM_PLAT_ERR_READ_NV_COUNTER_UNSUPPORTED);
         return TFM_PLAT_ERR_READ_NV_COUNTER_UNSUPPORTED;
     }
 
@@ -181,6 +183,7 @@ enum tfm_plat_err_t tfm_plat_read_nv_counter(enum tfm_nv_counter_t counter_id,
     enum tfm_plat_err_t err;
 
     if (size != NV_COUNTER_SIZE) {
+        FATAL_ERR(TFM_PLAT_ERR_READ_NV_COUNTER_INVALID_COUNTER_SIZE);
         return TFM_PLAT_ERR_READ_NV_COUNTER_INVALID_COUNTER_SIZE;
     }
 
@@ -212,7 +215,8 @@ static enum tfm_plat_err_t set_otp_counter(enum tfm_otp_element_id_t id,
 
     if (val > counter_size * 8) {
         rse_permanently_disable_device(RSE_PERMANENT_ERROR_SECURITY_COUNTER_EXCEEDED);
-        return TFM_PLAT_ERR_SET_OTP_COUNTER_MAX_VALUE;
+        FATAL_ERR(TFM_PLAT_ERR_SET_OTP_COUNTER_BIT_COUNT_MAX_VALUE);
+        return TFM_PLAT_ERR_SET_OTP_COUNTER_BIT_COUNT_MAX_VALUE;
     }
 
     for (idx = 0; idx < val / 32; idx++) {
@@ -247,7 +251,8 @@ static enum tfm_plat_err_t set_otp_counter(enum tfm_otp_element_id_t id,
 
     if (val > (counter_size / sizeof(uint32_t))) {
         rse_permanently_disable_device(RSE_PERMANENT_ERROR_SECURITY_COUNTER_EXCEEDED);
-        return TFM_PLAT_ERR_SET_OTP_COUNTER_MAX_VALUE;
+        FATAL_ERR(TFM_PLAT_ERR_SET_OTP_COUNTER_WORD_COUNT_MAX_VALUE);
+        return TFM_PLAT_ERR_SET_OTP_COUNTER_WORD_COUNT_MAX_VALUE;
     }
 
     for (idx = 0; idx < val; idx++) {

@@ -98,7 +98,8 @@ static enum tfm_plat_err_t check_otp_soc_id_fields(void)
         return err;
     }
     if (!soc_uid_is_generated) {
-        return TFM_PLAT_ERR_SOC_UID_NOT_GENERATED;
+        FATAL_ERR(TFM_PLAT_ERR_COD_SOC_UID_NOT_GENERATED);
+        return TFM_PLAT_ERR_COD_SOC_UID_NOT_GENERATED;
     }
 
     if (!ieee_ecid_is_generated()) {
@@ -120,6 +121,7 @@ static enum tfm_plat_err_t get_soc_family_id_from_otp(uint32_t *soc_family_id)
 
     if (*soc_family_id == 0) {
         ERROR("SoC Family ID is not valid\n");
+        FATAL_ERR(TFM_PLAT_ERR_SOC_FAMILY_ID_NOT_GENERATED);
         return TFM_PLAT_ERR_SOC_FAMILY_ID_NOT_GENERATED;
     }
 

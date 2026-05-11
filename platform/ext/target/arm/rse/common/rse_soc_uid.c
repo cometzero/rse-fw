@@ -45,9 +45,11 @@ static inline enum dcsu_rx_msg_response_t soc_uid_generation_err_to_dcsu_resp(ui
     switch (err) {
     case TFM_PLAT_ERR_SUCCESS:
         return DCSU_RX_MSG_RESP_SUCCESS;
-    case TFM_PLAT_ERR_SOC_UID_NOT_GENERATED:
+    case TFM_PLAT_ERR_SOC_UID_LOCK_UID_NOT_GENERATED:
+    case TFM_PLAT_ERR_COD_SOC_UID_NOT_GENERATED:
         return DCSU_RX_MSG_RESP_GENERATE_SOC_UNIQUE_ID_NI;
-    case TFM_PLAT_ERR_SOC_UID_ALREADY_GENERATED:
+    case TFM_PLAT_ERR_SOC_UID_GENERATE_ALREADY_GENERATED:
+    case TFM_PLAT_ERR_SOC_UID_REQUEST_AFTER_RESET_ALREADY_GENERATED:
     case LCM_ERROR_OTP_WRITE_INVALID_WRITE:
         return DCSU_RX_MSG_RESP_OTP_ALREADY_WRITTEN;
     case LCM_ERROR_OTP_WRITE_HW_KEY_VERIFY_FAIL:
@@ -55,7 +57,9 @@ static inline enum dcsu_rx_msg_response_t soc_uid_generation_err_to_dcsu_resp(ui
         return DCSU_RX_MSG_RESP_OTP_WRITE_FAILED;
     case LCM_ERROR_OTP_WRITE_INVALID_ALIGNMENT:
         return DCSU_RX_MSG_RESP_TOO_LARGE_OFFSET_PARAM;
-    case TFM_PLAT_ERR_SOC_UID_NOT_SUPPORTED:
+    case TFM_PLAT_ERR_SOC_UID_IS_GENERATED_NOT_SUPPORTED:
+    case TFM_PLAT_ERR_SOC_UID_GENERATE_NOT_SUPPORTED:
+    case TFM_PLAT_ERR_SOC_UID_REQUEST_AFTER_RESET_NOT_SUPPORTED:
         return DCSU_RX_MSG_RESP_INVALID_COMMAND;
     default:
         return DCSU_RX_MSG_RESP_GENERIC_ERROR;
@@ -104,7 +108,7 @@ enum tfm_plat_err_t rse_handle_soc_uid_generation_after_reset(void)
     }
 #endif /* RSE_ENABLE_DCSU_PROVISIONING_COMMS */
 
-    return err == TFM_PLAT_ERR_SOC_UID_ALREADY_GENERATED ? TFM_PLAT_ERR_SUCCESS : err;
+    return err == TFM_PLAT_ERR_SOC_UID_GENERATE_ALREADY_GENERATED ? TFM_PLAT_ERR_SUCCESS : err;
 }
 
 static enum tfm_plat_err_t rse_lock_soc_uid(void)
@@ -126,8 +130,8 @@ static enum tfm_plat_err_t rse_lock_soc_uid(void)
     }
 
     if (!soc_uid_generated) {
-        FATAL_ERR(TFM_PLAT_ERR_SOC_UID_NOT_GENERATED);
-        return TFM_PLAT_ERR_SOC_UID_NOT_GENERATED;
+        FATAL_ERR(TFM_PLAT_ERR_SOC_UID_LOCK_UID_NOT_GENERATED);
+        return TFM_PLAT_ERR_SOC_UID_LOCK_UID_NOT_GENERATED;
     }
 
     if (P_RSE_OTP_SOC_ID->zero_count_unique_id == 0) {
@@ -174,7 +178,8 @@ enum tfm_plat_err_t rse_generate_soc_uid(void)
     }
 
     if (soc_uid_generated) {
-        return TFM_PLAT_ERR_SOC_UID_ALREADY_GENERATED;
+        NONFATAL_ERR(TFM_PLAT_ERR_SOC_UID_GENERATE_ALREADY_GENERATED);
+        return TFM_PLAT_ERR_SOC_UID_GENERATE_ALREADY_GENERATED;
     }
 
     status = psa_generate_random(soc_uid, sizeof(soc_uid));
@@ -205,7 +210,8 @@ enum tfm_plat_err_t rse_request_soc_uid_generation_after_reset(void)
     }
 
     if (soc_uid_generated) {
-        return TFM_PLAT_ERR_SOC_UID_ALREADY_GENERATED;
+        NONFATAL_ERR(TFM_PLAT_ERR_SOC_UID_REQUEST_AFTER_RESET_ALREADY_GENERATED);
+        return TFM_PLAT_ERR_SOC_UID_REQUEST_AFTER_RESET_ALREADY_GENERATED;
     }
 
     lcm_err = lcm_get_sp_enabled(&LCM_DEV_S, &sp_enabled);
@@ -237,17 +243,20 @@ enum tfm_plat_err_t rse_request_soc_uid_generation_after_reset(void)
 enum tfm_plat_err_t rse_soc_uid_is_generated(bool *generated)
 {
     *generated = false;
-    return TFM_PLAT_ERR_SOC_UID_NOT_SUPPORTED;
+    NONFATAL_ERR(TFM_PLAT_ERR_SOC_UID_IS_GENERATED_NOT_SUPPORTED);
+    return TFM_PLAT_ERR_SOC_UID_IS_GENERATED_NOT_SUPPORTED;
 }
 
 enum tfm_plat_err_t rse_generate_soc_uid(void)
 {
-    return TFM_PLAT_ERR_SOC_UID_NOT_SUPPORTED;
+    NONFATAL_ERR(TFM_PLAT_ERR_SOC_UID_GENERATE_NOT_SUPPORTED);
+    return TFM_PLAT_ERR_SOC_UID_GENERATE_NOT_SUPPORTED;
 }
 
 enum tfm_plat_err_t rse_request_soc_uid_generation_after_reset(void)
 {
-    return TFM_PLAT_ERR_SOC_UID_NOT_SUPPORTED;
+    NONFATAL_ERR(TFM_PLAT_ERR_SOC_UID_REQUEST_AFTER_RESET_NOT_SUPPORTED);
+    return TFM_PLAT_ERR_SOC_UID_REQUEST_AFTER_RESET_NOT_SUPPORTED;
 }
 
 enum tfm_plat_err_t rse_handle_soc_uid_generation_after_reset(void)

@@ -143,7 +143,9 @@ static void test_common_nv_counter_max_value(struct test_result_t *ret)
 
     err = tfm_plat_set_nv_counter(write_test_data[0].id, value + 1);
 
-    TEST_ASSERT(err == TFM_PLAT_ERR_SET_OTP_COUNTER_MAX_VALUE, "Failed max counter check");
+    TEST_ASSERT((err == TFM_PLAT_ERR_SET_OTP_COUNTER_BIT_COUNT_MAX_VALUE) ||
+                (err == TFM_PLAT_ERR_SET_OTP_COUNTER_WORD_COUNT_MAX_VALUE),
+                "Failed max counter check");
 
     ret->val = TEST_PASSED;
 }

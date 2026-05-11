@@ -31,9 +31,11 @@ static inline enum dcsu_rx_msg_response_t rse_dcsu_hal_resp_mapping(uint32_t err
     switch (err) {
     case TFM_PLAT_ERR_SUCCESS:
         return DCSU_RX_MSG_RESP_SUCCESS;
-    case TFM_PLAT_ERR_SOC_UID_NOT_GENERATED:
+    case TFM_PLAT_ERR_SOC_UID_LOCK_UID_NOT_GENERATED:
+    case TFM_PLAT_ERR_COD_SOC_UID_NOT_GENERATED:
         return DCSU_RX_MSG_RESP_GENERATE_SOC_UNIQUE_ID_NI;
-    case TFM_PLAT_ERR_SOC_UID_ALREADY_GENERATED:
+    case TFM_PLAT_ERR_SOC_UID_GENERATE_ALREADY_GENERATED:
+    case TFM_PLAT_ERR_SOC_UID_REQUEST_AFTER_RESET_ALREADY_GENERATED:
     case LCM_ERROR_OTP_WRITE_INVALID_WRITE:
         return DCSU_RX_MSG_RESP_OTP_ALREADY_WRITTEN;
     case LCM_ERROR_OTP_WRITE_HW_KEY_VERIFY_FAIL:
@@ -41,7 +43,9 @@ static inline enum dcsu_rx_msg_response_t rse_dcsu_hal_resp_mapping(uint32_t err
         return DCSU_RX_MSG_RESP_OTP_WRITE_FAILED;
     case LCM_ERROR_OTP_WRITE_INVALID_ALIGNMENT:
         return DCSU_RX_MSG_RESP_TOO_LARGE_OFFSET_PARAM;
-    case TFM_PLAT_ERR_SOC_UID_NOT_SUPPORTED:
+    case TFM_PLAT_ERR_SOC_UID_IS_GENERATED_NOT_SUPPORTED:
+    case TFM_PLAT_ERR_SOC_UID_GENERATE_NOT_SUPPORTED:
+    case TFM_PLAT_ERR_SOC_UID_REQUEST_AFTER_RESET_NOT_SUPPORTED:
         return DCSU_RX_MSG_RESP_INVALID_COMMAND;
     default:
         return DCSU_RX_MSG_RESP_GENERIC_ERROR;
@@ -192,7 +196,7 @@ enum dcsu_error_t dcsu_hal_generate_soc_unique_id(enum dcsu_rx_msg_response_t *r
         *response = rse_dcsu_hal_resp_mapping(err);
     }
 
-    if (err == TFM_PLAT_ERR_SOC_UID_NOT_SUPPORTED) {
+    if (err == TFM_PLAT_ERR_SOC_UID_REQUEST_AFTER_RESET_NOT_SUPPORTED) {
         return DCSU_ERROR_RX_MSG_INVALID_OTP_FIELD;
     } else {
         return DCSU_ERROR_NONE;
