@@ -13,7 +13,10 @@ import os
 
 from dataclasses import dataclass
 
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec, utils
 from cryptography.hazmat.primitives.ciphers.aead import AESCCM
+from cryptography.hazmat.primitives.serialization import load_pem_private_key
 from tfm_tools import c_struct
 
 from . import keys as key_helpers
@@ -187,6 +190,37 @@ def _set_header_bytes(image: Bl1Image, header_bytes: bytes):
     image.header.set_value_from_bytes(header_bytes)
 
 
+def _import_sign_data_module():
+    from tfm_tools import sign_data as sign_data_module
+
+    return sign_data_module
+
+
+def _default_signer_settings(image) -> tuple[list[str], list[str], type[hashes.HashAlgorithm] | None]:
+    from .. import framework
+
+    args = framework.get_args()
+    if args is None:
+        raise RuntimeError("Framework arguments were not configured")
+
+    cmake_cache = getattr(args, "provisioning_cmake_cache", None)
+    if cmake_cache is None:
+        raise RuntimeError("CMake cache was not configured for the test")
+
+    build_keys = key_helpers.get_build_keys(cmake_cache)
+    signer_paths = [build_keys.bl1_main_cm_signing_key_path]
+    signer_algs = [cmake_cache["TFM_BL1_MAIN_CM_SIGNING_ALG"]]
+
+    if image._tfm_bl1_layout.signer_count > 1:
+        signer_paths.append(build_keys.bl1_main_dm_signing_key_path)
+        signer_algs.append(cmake_cache["TFM_BL1_MAIN_DM_SIGNING_ALG"])
+
+    measurement_hash_alg_name = cmake_cache.get("TFM_BL1_MAIN_MEASUREMENT_HASH_ALG")
+    measurement_hash_alg = None if measurement_hash_alg_name is None else getattr(hashes, measurement_hash_alg_name)
+
+    return signer_paths, signer_algs, measurement_hash_alg
+
+
 def extract_bl1_image(flash_state: bytes, flash_offset: int, image_size: int, layout: Bl1ImageLayout):
     flash_end = flash_offset + image_size
     if flash_end > len(flash_state):
@@ -264,7 +298,8 @@ def set_binding_tag(image, tag: bytes):
 
 
 def get_protected_values(image) -> bytes:
-    return bytes(image.payload)
+    protected_values_size = image._tfm_bl1_layout.protected_values_size
+    return bytes(image.payload[:protected_values_size])
 
 
 def set_protected_values(image, protected_values: bytes):
@@ -272,7 +307,130 @@ def set_protected_values(image, protected_values: bytes):
     if len(protected_values) != layout.protected_values_size:
         raise ValueError("Protected-values size did not match the image layout")
 
-    image.payload[:] = protected_values
+    image.payload[:layout.protected_values_size] = protected_values
+
+
+def _default_ecdsa_hash_alg(curve: ec.EllipticCurve) -> type[hashes.HashAlgorithm]:
+    hash_alg_defaults = {
+        ec.SECP256R1: hashes.SHA256,
+        ec.SECP384R1: hashes.SHA384,
+    }
+    return hash_alg_defaults[type(curve)]
+
+
+def _ecdsa_raw_sig_to_asn1(signature: bytes, curve: ec.EllipticCurve) -> bytes:
+    point_size = curve.key_size // 8
+    if len(signature) != point_size * 2:
+        raise ValueError("ECDSA signature size did not match the curve")
+
+    r = int.from_bytes(signature[:point_size], "big")
+    s = int.from_bytes(signature[point_size:], "big")
+    return utils.encode_dss_signature(r, s)
+
+
+def _signature_verifies(protected_values: bytes, signature: bytes, signing_key_path: str, signing_alg: str,
+                        measurement_hash_alg: type[hashes.HashAlgorithm] | None) -> bool:
+    if not signature:
+        return False
+
+    if signing_alg == "LMS":
+        import pyhsslms
+
+        public_key = pyhsslms.HssLmsPublicKey(signing_key_path[:-4])
+        return bool(public_key.verify(protected_values, b"\x00\x00\x00\x00" + signature))
+
+    if signing_alg == "ECDSA":
+        with open(signing_key_path, "rb") as signing_key_file:
+            private_key = load_pem_private_key(signing_key_file.read(), password=None)
+
+        public_key = private_key.public_key()
+        hash_alg = _default_ecdsa_hash_alg(public_key.curve) if measurement_hash_alg is None else measurement_hash_alg
+        digest = hashes.Hash(hash_alg())
+        digest.update(protected_values)
+        protected_values_hash = digest.finalize()
+        try:
+            public_key.verify(
+                _ecdsa_raw_sig_to_asn1(signature, public_key.curve),
+                protected_values_hash,
+                ec.ECDSA(utils.Prehashed(hash_alg())),
+            )
+            return True
+        except Exception:
+            return False
+
+    if signing_alg == "MLDSA":
+        from dilithium_py.ml_dsa import ML_DSA_87
+
+        with open(signing_key_path, "rb") as signing_key_file:
+            public_key = signing_key_file.read()
+
+        return bool(ML_DSA_87.verify(public_key, protected_values, signature, b""))
+
+    raise ValueError(f"Unsupported BL1 signing algorithm '{signing_alg}'")
+
+
+def resign(
+    image,
+    *,
+    signing_key_paths: list[str] | None = None,
+    signing_algs: list[str] | None = None,
+    measurement_hash_alg: type[hashes.HashAlgorithm] | None = None,
+):
+    layout = image._tfm_bl1_layout
+    if signing_key_paths is None or signing_algs is None or measurement_hash_alg is None:
+        default_signing_key_paths, default_signing_algs, default_measurement_hash_alg = _default_signer_settings(image)
+        if signing_key_paths is None:
+            signing_key_paths = default_signing_key_paths
+        if signing_algs is None:
+            signing_algs = default_signing_algs
+        if measurement_hash_alg is None:
+            measurement_hash_alg = default_measurement_hash_alg
+
+    if len(signing_key_paths) != layout.signer_count or len(signing_algs) != layout.signer_count:
+        raise ValueError("Signing inputs did not match the BL1 image signer count")
+
+    sign_data_module = _import_sign_data_module()
+    signature_size = layout.signature_struct.get_size()
+    header_bytes = bytearray(image.header.to_bytes())
+    protected_values = get_protected_values(image)
+
+    all_signatures_valid = True
+    for signer_index, (signing_key_path, signing_alg) in enumerate(zip(signing_key_paths, signing_algs)):
+        signer_offset = layout.signature_offset + signer_index * signature_size
+        signer_end = signer_offset + signature_size
+        signer = copy.deepcopy(layout.signature_struct)
+        signer.set_value_from_bytes(header_bytes[signer_offset:signer_end])
+        signature = signer.sig.to_bytes()[:signer.sig_len.get_value()]
+        if not _signature_verifies(protected_values, signature, signing_key_path, signing_alg, measurement_hash_alg):
+            all_signatures_valid = False
+            break
+
+    if all_signatures_valid:
+        return
+
+    for signer_index, (signing_key_path, signing_alg) in enumerate(zip(signing_key_paths, signing_algs)):
+        signer_offset = layout.signature_offset + signer_index * signature_size
+        signer_end = signer_offset + signature_size
+        signer = copy.deepcopy(layout.signature_struct)
+        signer.set_value_from_bytes(header_bytes[signer_offset:signer_end])
+
+        sign_kwargs = {
+            "sign_key": signing_key_path,
+            "sign_alg": signing_alg,
+        }
+        if measurement_hash_alg is not None:
+            sign_kwargs["sign_hash_alg"] = measurement_hash_alg
+
+        signature = sign_data_module.sign_data(protected_values, **sign_kwargs)
+        signer.sig.set_value_from_bytes(signature)
+        signer.sig_len.set_value(len(signature))
+
+        pub_key = sign_data_module.get_pubkey(sign_key=signing_key_path, sign_alg=signing_alg)
+        signer.rotpk.set_value_from_bytes(pub_key)
+        signer.rotpk_len.set_value(len(pub_key))
+        header_bytes[signer_offset:signer_end] = signer.to_bytes()
+
+    _set_header_bytes(image, bytes(header_bytes))
 
 
 def compute_binding_tag(image, binding_key: bytes) -> bytes:

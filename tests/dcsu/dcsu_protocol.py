@@ -545,10 +545,7 @@ def _add_byte_order_arg(parser):
 
 
 def _add_data_arg(parser, *, required=False):
-    tools_modules_dir = os.path.realpath(os.path.join(os.path.dirname(__file__), "..", "..", "tools", "modules"))
-    if tools_modules_dir not in sys.path:
-        sys.path.append(tools_modules_dir)
-    arg_utils = importlib.import_module("arg_utils")
+    arg_utils = importlib.import_module("tfm_tools.arg_utils")
     parser.add_argument("--data", help="binary file path or hex data payload",
                         type=arg_utils.arg_type_bytes, required=required)
 
