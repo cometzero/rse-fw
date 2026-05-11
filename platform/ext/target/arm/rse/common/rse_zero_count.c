@@ -42,8 +42,14 @@ TEST_STATIC
 enum tfm_plat_err_t software_zero_count_compute(uint8_t *buf, size_t buf_len,
                                                 uint32_t *zero_count)
 {
-    if ((zero_count == NULL) || ((buf_len > 0) && (buf == NULL))) {
-        return TFM_PLAT_ERR_ZERO_COUNT_INVALID_ARGUMENT;
+    if (zero_count == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_ZERO_COUNT_NULL);
+        return TFM_PLAT_ERR_ZERO_COUNT_NULL;
+    }
+
+    if ((buf_len > 0) && (buf == NULL)) {
+        FATAL_ERR(TFM_PLAT_ERR_ZERO_COUNT_BUFFER_NULL_NONZERO_LEN);
+        return TFM_PLAT_ERR_ZERO_COUNT_BUFFER_NULL_NONZERO_LEN;
     }
 
     *zero_count = 0;
