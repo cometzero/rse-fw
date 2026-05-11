@@ -316,6 +316,31 @@ def validate_cm_provisioning(
     _validate_cod_from_persistent_data(after_state, test_state, "CM provisioning")
     return test_passed()
 
+def validate_cm_provisioning_without_cod(
+    test_state: TestState,
+    after_state: framework.AfterState,
+):
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    errors = otp_helpers.get_otp_state_validation_errors(
+        after_state.otp_state,
+        framework.LCS.LCM_LCS_DM,
+        test_state.before_state_tp_mode,
+    )
+    non_cod_errors = [
+        error for error in errors
+        if not (
+            error.startswith("cm.cod.rak_pub:")
+            or error.startswith("cm.cod.cod_cmac:")
+        )
+    ]
+    test_assert(
+        not non_cod_errors,
+        "CM provisioning comms OTP state did not match DM/"
+        f"{test_state.before_state_tp_mode.name} except for COD fields:\n"
+        + "\n".join(non_cod_errors),
+    )
+    return test_passed()
+
 
 def validate_sp_mode_disabled_only(
     test_state: TestState,
@@ -1082,6 +1107,42 @@ def test_blob_sp_mode_when_tp_mode_does_not_allow_it(test_state: TestState):
     return test_passed()
 
 
+def test_blob_with_valid_signature_is_accepted(test_state: TestState):
+    test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+    test_assert(
+        test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
+        f"Provisioning comms valid signature requires CM start state, got {test_state.before_state_lcs.name}",
+    )
+    test_assert(
+        test_state.before_state_tp_mode in {
+            framework.TP_MODE.LCM_TP_MODE_TCI,
+            framework.TP_MODE.LCM_TP_MODE_PCI,
+        },
+        "Provisioning comms valid signature requires TCI or PCI TP mode, got "
+        f"{test_state.before_state_tp_mode.name}",
+    )
+    test_assert(
+        test_state.soc_uid is not None and any(test_state.soc_uid),
+        "Provisioning comms valid signature setup did not provide a SoC UID",
+    )
+
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    blob = provisioning_test_helpers.get_cm_provisioning_blob(test_state.before_state_tp_mode)
+
+    status = dcsu_test_helpers.submit_blob(blob)
+    test_assert(
+        status == dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        f"Provisioning comms valid signature blob submit failed with {status}",
+    )
+
+    status = dcsu_protocol.import_ready()
+    test_assert(status == 0, "Provisioning comms valid signature post-completion IMPORT_READY failed")
+
+    return test_passed()
+
+
 def run_dm_provisioning(test_state: TestState):
     _complete_preloaded_dcsu_provisioning_if_needed(test_state, "DM provisioning")
 
@@ -1578,6 +1639,17 @@ PROVISIONING_COMMS_TESTS = [
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_038",
+        name="Test blob with valid signature is accepted",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        state_setup=_setup_provisioning_with_soc_uid_test,
+        companion_function=test_blob_with_valid_signature_is_accepted,
+        validate_final_state=validate_cm_provisioning_without_cod,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=90),
     ),
 ]
 
