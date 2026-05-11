@@ -102,15 +102,25 @@ def get_error_code_value(error_code_name: str) -> int | None:
     _load_error_code_names()
     return _error_code_values.get(error_code_name)
 
-def get_dcsu_error_string() -> str | None:
+
+def _read_optional_dcsu_register(register_name: str) -> int | None:
     probe = probe_module.get_probe()
     if probe is None:
         return None
 
     try:
-        error_code = probe.read_register("dcsu", _DCSU_SW_DEFINED_1_REGISTER)
+        return probe.read_register("dcsu", register_name)
+    except ValueError as exc:
+        logger.debug("DCSU component is unavailable while reading %s: %s", register_name, exc)
+        return None
     except Exception:
-        logger.debug("Failed to read DCSU register %s", _DCSU_SW_DEFINED_1_REGISTER, exc_info=True)
+        logger.debug("Failed to read DCSU register %s", register_name, exc_info=True)
+        return None
+
+
+def get_dcsu_error_string() -> str | None:
+    error_code = _read_optional_dcsu_register(_DCSU_SW_DEFINED_1_REGISTER)
+    if error_code is None:
         return None
 
     if error_code == 0:
@@ -120,12 +130,4 @@ def get_dcsu_error_string() -> str | None:
 
 
 def get_boot_stage() -> int | None:
-    probe = probe_module.get_probe()
-    if probe is None:
-        return None
-
-    try:
-        return probe.read_register("dcsu", _DCSU_BOOT_STAGE_REGISTER)
-    except Exception:
-        logger.debug("Failed to read DCSU register %s", _DCSU_BOOT_STAGE_REGISTER, exc_info=True)
-        return None
+    return _read_optional_dcsu_register(_DCSU_BOOT_STAGE_REGISTER)
