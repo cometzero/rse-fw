@@ -18,6 +18,8 @@ set(PLATFORM_DEFAULT_BL2_ENC_KEY_SELECT OFF      CACHE BOOL    "Use default BL2 
 set(MCUBOOT_ENC_IMAGES                  ON       CACHE BOOL    "Enable image encryption")
 set(MCUBOOT_ENCRYPT_KW                  ON       CACHE BOOL    "Enable Key Wrapping encryption")
 set(MCUBOOT_ENCRYPT_AES                 ON       CACHE BOOL    "Enable AES encryption")
+set(MCUBOOT_SIGNATURE_TYPE              "EC-P256" CACHE STRING "Algorithm to use for signature validation [RSA-2048, RSA-3072, EC-P256, EC-P384]")
+set(MCUBOOT_ROTPK_HASH_ALG              SHA256   CACHE STRING  "Algorithm to use to hash mcuboot ROTPKs")
 set(MULTI_RSE_TOPOLOGY_FILE             ${CMAKE_CURRENT_LIST_DIR}/sfcp/sfcp_topology.tgf CACHE STRING "Topology file for RSE to RSE BL1 communication")
 set(PLATFORM_DEFAULT_MEASUREMENT_SLOTS  OFF      CACHE BOOL    "Use default Measured Boot slots")
 set(PLATFORM_HAS_BOOT_DMA               OFF      CACHE BOOL    "Enable dma support for memory transactions for bootloader")
