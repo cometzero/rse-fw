@@ -40,7 +40,6 @@
  */
 
 #define RSE_OTP_HAS_CCA_ITEMS
-#define RSE_OTP_HAS_CC_TRNG_CONFIG
 #define RSE_OTP_HAS_CM_IMAGE_ENCRYPTION_KEYS
 
 /* DCU Debug for DM and debug reset policies */

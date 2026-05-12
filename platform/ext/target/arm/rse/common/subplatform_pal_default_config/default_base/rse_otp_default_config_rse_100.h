@@ -37,7 +37,6 @@
  * altering the ROM.
  */
 #define RSE_OTP_HAS_CCA_ITEMS
-#define RSE_OTP_HAS_CC_TRNG_CONFIG
 #define RSE_OTP_HAS_CM_IMAGE_ENCRYPTION_KEYS
 
 /* The COD area stores the RAK_PUB as it can be only an Elliptic Curve key
