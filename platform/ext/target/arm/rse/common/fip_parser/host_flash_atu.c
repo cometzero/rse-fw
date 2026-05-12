@@ -670,7 +670,8 @@ static enum tfm_plat_err_t host_flash_atu_get_image_offsets_by_type_uuid(uuid_t 
     (void)image_offset;
     (void)image_size;
 
-    return TFM_PLAT_ERR_UNSUPPORTED;
+    FATAL_ERR(TFM_PLAT_ERR_HOST_FLASH_GET_IMAGE_OFFSETS_BY_TYPE_UUID_UNSUPPORTED);
+    return TFM_PLAT_ERR_HOST_FLASH_GET_IMAGE_OFFSETS_BY_TYPE_UUID_UNSUPPORTED;
 #endif /* RSE_GPT_SUPPORT */
 }
 

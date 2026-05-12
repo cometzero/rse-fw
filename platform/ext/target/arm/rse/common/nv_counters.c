@@ -307,7 +307,8 @@ enum tfm_plat_err_t tfm_plat_nv_counter_permissions_check(int32_t client_id,
         if (client_id == TFM_SP_ITS) {
             return TFM_PLAT_ERR_SUCCESS;
         } else {
-            return TFM_PLAT_ERR_UNSUPPORTED;
+            NONFATAL_ERR(TFM_PLAT_ERR_NV_COUNTER_PERMISSIONS_ITS_ALIASING_UNSUPPORTED);
+            return TFM_PLAT_ERR_NV_COUNTER_PERMISSIONS_ITS_ALIASING_UNSUPPORTED;
         }
     }
 #elif defined(TFM_PARTITION_PROTECTED_STORAGE)
@@ -315,7 +316,8 @@ enum tfm_plat_err_t tfm_plat_nv_counter_permissions_check(int32_t client_id,
         if (client_id == TFM_SP_PS) {
             return TFM_PLAT_ERR_SUCCESS;
         } else {
-            return TFM_PLAT_ERR_UNSUPPORTED;
+            NONFATAL_ERR(TFM_PLAT_ERR_NV_COUNTER_PERMISSIONS_NON_ITS_ALIASING_UNSUPPORTED);
+            return TFM_PLAT_ERR_NV_COUNTER_PERMISSIONS_NON_ITS_ALIASING_UNSUPPORTED;
         }
     }
 #endif
@@ -325,11 +327,13 @@ enum tfm_plat_err_t tfm_plat_nv_counter_permissions_check(int32_t client_id,
         if (client_id < 0) {
             return TFM_PLAT_ERR_SUCCESS;
         } else {
-            return TFM_PLAT_ERR_UNSUPPORTED;
+            NONFATAL_ERR(TFM_PLAT_ERR_NV_COUNTER_PERMISSIONS_PLAT_HOST_UNSUPPORTED);
+            return TFM_PLAT_ERR_NV_COUNTER_PERMISSIONS_PLAT_HOST_UNSUPPORTED;
         }
     }
 
-    return TFM_PLAT_ERR_UNSUPPORTED;
+    NONFATAL_ERR(TFM_PLAT_ERR_NV_COUNTER_PERMISSIONS_CHECK_UNSUPPORTED);
+    return TFM_PLAT_ERR_NV_COUNTER_PERMISSIONS_CHECK_UNSUPPORTED;
 }
 
 enum tfm_plat_err_t tfm_plat_ns_counter_idx_to_nv_counter(uint32_t ns_counter_idx,

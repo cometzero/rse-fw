@@ -280,7 +280,8 @@ static enum tfm_plat_err_t get_zero_count_region(enum zero_count_regions_t regio
         break;
 #endif /* RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER */
     default:
-        return TFM_PLAT_ERR_UNSUPPORTED;
+        FATAL_ERR(TFM_PLAT_ERR_ZERO_COUNT_REGIONS_REGION_ID_UNSUPPORTED);
+        return TFM_PLAT_ERR_ZERO_COUNT_REGIONS_REGION_ID_UNSUPPORTED;
     }
     return TFM_PLAT_ERR_SUCCESS;
 }

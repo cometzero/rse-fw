@@ -961,7 +961,8 @@ enum tfm_plat_err_t tfm_plat_otp_write(enum tfm_otp_element_id_t id,
 
     switch (id) {
     case PLAT_OTP_ID_LCS:
-        return TFM_PLAT_ERR_UNSUPPORTED;
+        FATAL_ERR(TFM_PLAT_ERR_PLAT_OTP_WRITE_OTP_ID_LCS_UNSUPPORTED);
+        return TFM_PLAT_ERR_PLAT_OTP_WRITE_OTP_ID_LCS_UNSUPPORTED;
 
     default:
         if (!otp_mapping_is_valid(id)) {
