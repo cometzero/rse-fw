@@ -141,6 +141,17 @@ enum psa_attest_err_t attest_get_iak_instance_id(struct q_useful_buf_c *id_buf)
     return PSA_ATTEST_ERR_SUCCESS;
 }
 
+enum psa_attest_err_t attest_get_iak_public_key(uint8_t *attest_pub_key,
+                                                size_t attest_pub_key_size,
+                                                size_t *attest_pub_key_len)
+{
+    (void)attest_pub_key;
+    (void)attest_pub_key_size;
+    (void)attest_pub_key_len;
+
+    return PSA_ATTEST_ERR_CLAIM_UNAVAILABLE;
+}
+
 #if ATTEST_INCLUDE_COSE_KEY_ID
 enum psa_attest_err_t attest_get_initial_attestation_key_id(struct q_useful_buf_c *attest_key_id)
 {

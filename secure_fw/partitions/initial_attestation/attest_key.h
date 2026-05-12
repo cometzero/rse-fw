@@ -30,6 +30,21 @@ extern "C" {
  */
 enum psa_attest_err_t attest_get_iak_instance_id(struct q_useful_buf_c *id_buf);
 
+/**
+ * \brief Export the IAK public key.
+ *
+ * \param[out] attest_pub_key      Buffer for the exported IAK public key.
+ * \param[in]  attest_pub_key_size Size of the export buffer.
+ * \param[out] attest_pub_key_len  Actual size of the exported IAK public key.
+ *
+ * \retval  PSA_ATTEST_ERR_SUCCESS            Public key exported successfully.
+ * \retval  PSA_ATTEST_ERR_INVALID_INPUT      Input parameters are invalid.
+ * \retval  PSA_ATTEST_ERR_CLAIM_UNAVAILABLE  Public key export failed.
+ */
+enum psa_attest_err_t attest_get_iak_public_key(uint8_t *attest_pub_key,
+                                                size_t attest_pub_key_size,
+                                                size_t *attest_pub_key_len);
+
 #if ATTEST_INCLUDE_COSE_KEY_ID
 /**
  * \brief Get the attestation key ID.

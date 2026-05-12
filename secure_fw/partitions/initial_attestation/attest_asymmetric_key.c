@@ -91,6 +91,25 @@ enum psa_attest_err_t attest_get_iak_instance_id(struct q_useful_buf_c *id_buf)
     return PSA_ATTEST_ERR_SUCCESS;
 }
 
+enum psa_attest_err_t attest_get_iak_public_key(uint8_t *attest_pub_key,
+                                                size_t attest_pub_key_size,
+                                                size_t *attest_pub_key_len)
+{
+    psa_status_t psa_res;
+
+    if ((attest_pub_key == NULL) || (attest_pub_key_len == NULL)) {
+        return PSA_ATTEST_ERR_INVALID_INPUT;
+    }
+
+    psa_res = psa_export_public_key(TFM_BUILTIN_KEY_ID_IAK, attest_pub_key, attest_pub_key_size,
+                                    attest_pub_key_len);
+    if (psa_res != PSA_SUCCESS) {
+        return PSA_ATTEST_ERR_CLAIM_UNAVAILABLE;
+    }
+
+    return PSA_ATTEST_ERR_SUCCESS;
+}
+
 #if ATTEST_INCLUDE_COSE_KEY_ID
 
 /* The key-id is:

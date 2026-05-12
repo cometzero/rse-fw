@@ -8,6 +8,7 @@
 #ifndef __TFM_ATTEST_HAL_H__
 #define __TFM_ATTEST_HAL_H__
 
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -150,6 +151,8 @@ enum tfm_plat_err_t tfm_attest_hal_get_platform_hash_algo(uint32_t *size, const 
 /**
  * \brief Retrieve generated X.509 IAK endorsement certificate
  *
+ * \param[in]  rak_pub  Pointer to the exported IAK public key.
+ * \param[in]  rak_pub_size Size of the exported IAK public key.
  * \param[out] size     At return its value is updated with the
  *                      exact size of the endorsement certificate.
  * \param[out] buf      Double pointer to the buffer to sore the X.509 IAK
@@ -157,7 +160,10 @@ enum tfm_plat_err_t tfm_attest_hal_get_platform_hash_algo(uint32_t *size, const 
  *
  * \return  Returns error code specified in \ref tfm_plat_err_t
  */
-enum tfm_plat_err_t tfm_attest_hal_get_endorsement_certificate(uint32_t *size, const uint8_t **buf);
+enum tfm_plat_err_t tfm_attest_hal_get_endorsement_certificate(const uint8_t *rak_pub,
+                                                               size_t rak_pub_size,
+                                                               uint32_t *size,
+                                                               const uint8_t **buf);
 
 #ifdef __cplusplus
 }
