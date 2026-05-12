@@ -943,7 +943,7 @@ static enum tfm_plat_err_t setup_authentication_key(
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-enum tfm_plat_err_t rse_setup_rotpk_authentication_key_from_seed(
+enum tfm_plat_err_t rse_setup_otp_area_authentication_key_from_seed(
     enum rse_kmu_slot_id_t output_slot,
     const uint8_t *key_label,
     size_t key_label_len,
@@ -996,23 +996,23 @@ enum tfm_plat_err_t rse_setup_dm_authentication_key(void)
                                     key_label, sizeof(key_label), true);
 }
 
-enum tfm_plat_err_t rse_setup_cm_rotpk_authentication_key(void)
+enum tfm_plat_err_t rse_setup_cm_otp_area_authentication_key(void)
 {
-    const uint8_t key_label[] = "CM_ROTPK_AUTHENTICATION_KEY_DERIVATION";
+    const uint8_t key_label[] = "CM_OTP_AREA_AUTHENTICATION_KEY_DERIVATION";
 
     /* Keep the seed valid for the later CM authentication-key derivation. */
     return setup_authentication_key(RSE_KMU_SLOT_CM_AUTHENTICATION_KEY_SEED,
-                                    RSE_KMU_SLOT_CM_ROTPK_AUTHENTICATION_KEY,
+                                    RSE_KMU_SLOT_CM_OTP_AREA_AUTHENTICATION_KEY,
                                     key_label, sizeof(key_label), false);
 }
 
-enum tfm_plat_err_t rse_setup_dm_rotpk_authentication_key(void)
+enum tfm_plat_err_t rse_setup_dm_otp_area_authentication_key(void)
 {
-    const uint8_t key_label[] = "DM_ROTPK_AUTHENTICATION_KEY_DERIVATION";
+    const uint8_t key_label[] = "DM_OTP_AREA_AUTHENTICATION_KEY_DERIVATION";
 
     /* Keep the seed valid for the later DM authentication-key derivation. */
     return setup_authentication_key(RSE_KMU_SLOT_DM_AUTHENTICATION_KEY_SEED,
-                                    RSE_KMU_SLOT_DM_ROTPK_AUTHENTICATION_KEY,
+                                    RSE_KMU_SLOT_DM_OTP_AREA_AUTHENTICATION_KEY,
                                     key_label, sizeof(key_label), false);
 }
 

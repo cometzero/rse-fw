@@ -111,16 +111,16 @@ enum tfm_plat_err_t do_cm_provision(void) {
         return err;
     }
 
-#ifdef RSE_ROTPK_AUTHENTICATION
-    const uint8_t key_label[] = "CM_ROTPK_AUTHENTICATION_KEY_DERIVATION";
+#ifdef RSE_OTP_AREA_AUTHENTICATION
+    const uint8_t key_label[] = "CM_OTP_AREA_AUTHENTICATION_KEY_DERIVATION";
 
-    err = rse_setup_rotpk_authentication_key_from_seed(
-        RSE_KMU_SLOT_CM_ROTPK_AUTHENTICATION_KEY, key_label, sizeof(key_label),
+    err = rse_setup_otp_area_authentication_key_from_seed(
+        RSE_KMU_SLOT_CM_OTP_AREA_AUTHENTICATION_KEY, key_label, sizeof(key_label),
         generated_key_buf, sizeof(generated_key_buf));
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
-#endif /* RSE_ROTPK_AUTHENTICATION */
+#endif /* RSE_OTP_AREA_AUTHENTICATION */
 
     INFO("Provisioning DMA ICS\n");
     err = (enum tfm_plat_err_t)lcm_otp_write(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_HEADER->dma_ics),

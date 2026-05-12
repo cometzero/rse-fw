@@ -10,9 +10,9 @@
 #include "kmu_drv.h"
 #include "rse_kmu_keys.h"
 #include "rse_postcodes.h"
-#ifdef RSE_ROTPK_AUTHENTICATION
-#include "rse_rotpk_auth.h"
-#endif /* RSE_ROTPK_AUTHENTICATION */
+#ifdef RSE_OTP_AREA_AUTHENTICATION
+#include "rse_otp_area_auth.h"
+#endif /* RSE_OTP_AREA_AUTHENTICATION */
 #include "rse_security_state.h"
 
 static inline bool use_zero_key_image(const bl1_main_image_t *image)
@@ -79,36 +79,36 @@ int bl1_setup_initial_keys(void)
     bool secure_state;
     bool invalidate_keys;
     enum kmu_error_t kmu_err;
-#ifdef RSE_ROTPK_AUTHENTICATION
+#ifdef RSE_OTP_AREA_AUTHENTICATION
     bool use_test_rotpks;
-#endif /* RSE_ROTPK_AUTHENTICATION */
+#endif /* RSE_OTP_AREA_AUTHENTICATION */
 
     plat_err = rse_is_in_secure_state(&secure_state);
     invalidate_keys = (plat_err != TFM_PLAT_ERR_SUCCESS) || !secure_state;
 
-#ifdef RSE_ROTPK_AUTHENTICATION
+#ifdef RSE_OTP_AREA_AUTHENTICATION
     plat_err = rse_should_use_test_rotpks(&use_test_rotpks);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
 
     if (!use_test_rotpks) {
-        plat_err = rse_setup_cm_rotpk_authentication_key();
+        plat_err = rse_setup_cm_otp_area_authentication_key();
         if (plat_err != TFM_PLAT_ERR_SUCCESS) {
             return plat_err;
         }
 
-        plat_err = rse_setup_dm_rotpk_authentication_key();
+        plat_err = rse_setup_dm_otp_area_authentication_key();
         if (plat_err != TFM_PLAT_ERR_SUCCESS) {
             return plat_err;
         }
 
-        plat_err = rse_rotpk_auth_verify_current_otp_areas();
+        plat_err = rse_otp_area_auth_verify_current_areas();
         if (plat_err != TFM_PLAT_ERR_SUCCESS) {
             return plat_err;
         }
     }
-#endif /* RSE_ROTPK_AUTHENTICATION */
+#endif /* RSE_OTP_AREA_AUTHENTICATION */
 
     if (invalidate_keys) {
         kmu_err = kmu_invalidate_hardware_keys(&KMU_DEV_S);

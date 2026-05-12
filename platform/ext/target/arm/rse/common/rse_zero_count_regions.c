@@ -10,23 +10,23 @@
 #include "fatal_error.h"
 #include "lcm_drv.h"
 #include "rse_otp_dev.h"
-#ifdef RSE_ROTPK_AUTHENTICATION
-#include "rse_rotpk_auth.h"
-#endif /* RSE_ROTPK_AUTHENTICATION */
+#ifdef RSE_OTP_AREA_AUTHENTICATION
+#include "rse_otp_area_auth.h"
+#endif /* RSE_OTP_AREA_AUTHENTICATION */
 #include "rse_zero_count.h"
 #include "rse_zero_count_regions.h"
 #include "tfm_plat_otp.h"
-#ifdef RSE_ROTPK_AUTHENTICATION
+#ifdef RSE_OTP_AREA_AUTHENTICATION
 #include "crypto_opaque_key_ids.h"
 #include "psa/crypto.h"
-#endif /* RSE_ROTPK_AUTHENTICATION */
+#endif /* RSE_OTP_AREA_AUTHENTICATION */
 
 struct zero_count_region_details_t {
     uint32_t region_start_offset; /**< Offset of the region start in OTP */
     uint32_t region_size;         /**< Size of the region in bytes */
     uint32_t zero_count_offset;   /**< Offset of the zero-count field */
 
-#ifdef RSE_ROTPK_AUTHENTICATION
+#ifdef RSE_OTP_AREA_AUTHENTICATION
     psa_key_id_t key_id;          /**< Key used for authentication */
 
     /**
@@ -37,7 +37,7 @@ struct zero_count_region_details_t {
      *       the CMAC tag can be computed safely.
      */
     uint8_t *cached_region_start;
-#endif /* RSE_ROTPK_AUTHENTICATION */
+#endif /* RSE_OTP_AREA_AUTHENTICATION */
 };
 
 static enum tfm_plat_err_t reload_region_area_info(enum zero_count_regions_t region_id)
@@ -109,11 +109,11 @@ static enum tfm_plat_err_t get_zero_count_region(enum zero_count_regions_t regio
         region_details->region_start_offset = rotpk_base_offset + sizeof(uint32_t);
         region_details->region_size = sizeof(struct rse_otp_cm_rotpk_area_t) - sizeof(uint32_t);
         region_details->zero_count_offset = rotpk_base_offset;
-#ifdef RSE_ROTPK_AUTHENTICATION
-        region_details->key_id = PSA_OPAQUE_KEY_ID_CM_ROTPK_AUTHENTICATION_KEY;
+#ifdef RSE_OTP_AREA_AUTHENTICATION
+        region_details->key_id = PSA_OPAQUE_KEY_ID_CM_OTP_AREA_AUTHENTICATION_KEY;
         region_details->cached_region_start =
             (uint8_t *)&RSE_PERSISTENT_DATA->rotpk_data.cm_rotpk_area;
-#endif /* RSE_ROTPK_AUTHENTICATION */
+#endif /* RSE_OTP_AREA_AUTHENTICATION */
         return TFM_PLAT_ERR_SUCCESS;
     }
 
@@ -126,11 +126,11 @@ static enum tfm_plat_err_t get_zero_count_region(enum zero_count_regions_t regio
         region_details->region_start_offset = rotpk_base_offset + sizeof(uint32_t);
         region_details->region_size = sizeof(struct rse_otp_dm_rotpk_area_t) - sizeof(uint32_t);
         region_details->zero_count_offset = rotpk_base_offset;
-#ifdef RSE_ROTPK_AUTHENTICATION
-        region_details->key_id = PSA_OPAQUE_KEY_ID_DM_ROTPK_AUTHENTICATION_KEY;
+#ifdef RSE_OTP_AREA_AUTHENTICATION
+        region_details->key_id = PSA_OPAQUE_KEY_ID_DM_OTP_AREA_AUTHENTICATION_KEY;
         region_details->cached_region_start =
             (uint8_t *)&RSE_PERSISTENT_DATA->rotpk_data.dm_rotpk_area;
-#endif /* RSE_ROTPK_AUTHENTICATION */
+#endif /* RSE_OTP_AREA_AUTHENTICATION */
         return TFM_PLAT_ERR_SUCCESS;
     }
 
@@ -176,11 +176,11 @@ static enum tfm_plat_err_t get_zero_count_region(enum zero_count_regions_t regio
         region_details->region_start_offset = cm_rotpk_area_info.offset + offsetof(struct rse_otp_cm_rotpk_area_t, zero_count) + sizeof(uint32_t);
         region_details->region_size = cm_rotpk_area_info.size - sizeof(uint32_t);
         region_details->zero_count_offset = cm_rotpk_area_info.offset + offsetof(struct rse_otp_cm_rotpk_area_t, zero_count);
-#ifdef RSE_ROTPK_AUTHENTICATION
-        region_details->key_id = PSA_OPAQUE_KEY_ID_CM_ROTPK_AUTHENTICATION_KEY;
+#ifdef RSE_OTP_AREA_AUTHENTICATION
+        region_details->key_id = PSA_OPAQUE_KEY_ID_CM_OTP_AREA_AUTHENTICATION_KEY;
         region_details->cached_region_start =
             (uint8_t *)&RSE_PERSISTENT_DATA->rotpk_data.cm_rotpk_area;
-#endif /* RSE_ROTPK_AUTHENTICATION */
+#endif /* RSE_OTP_AREA_AUTHENTICATION */
         break;
 
     case ZC_OTP_BL1_PATCH_AREA:
@@ -199,11 +199,11 @@ static enum tfm_plat_err_t get_zero_count_region(enum zero_count_regions_t regio
         region_details->region_start_offset = dm_rotpk_area_info.offset + offsetof(struct rse_otp_dm_rotpk_area_t, zero_count) + sizeof(uint32_t);
         region_details->region_size = dm_rotpk_area_info.size - sizeof(uint32_t);
         region_details->zero_count_offset = dm_rotpk_area_info.offset + offsetof(struct rse_otp_dm_rotpk_area_t, zero_count);
-#ifdef RSE_ROTPK_AUTHENTICATION
-        region_details->key_id = PSA_OPAQUE_KEY_ID_DM_ROTPK_AUTHENTICATION_KEY;
+#ifdef RSE_OTP_AREA_AUTHENTICATION
+        region_details->key_id = PSA_OPAQUE_KEY_ID_DM_OTP_AREA_AUTHENTICATION_KEY;
         region_details->cached_region_start =
             (uint8_t *)&RSE_PERSISTENT_DATA->rotpk_data.dm_rotpk_area;
-#endif /* RSE_ROTPK_AUTHENTICATION */
+#endif /* RSE_OTP_AREA_AUTHENTICATION */
         break;
 
 #ifdef RSE_OTP_HAS_SOC_AREA
@@ -276,9 +276,9 @@ enum tfm_plat_err_t rse_zc_region_write_zero_count(enum zero_count_regions_t reg
 
     stored_zero_count = zero_count;
 
-#ifdef RSE_ROTPK_AUTHENTICATION
+#ifdef RSE_OTP_AREA_AUTHENTICATION
     if (region_details.key_id != PSA_KEY_ID_NULL) {
-        const uint8_t *rotpk_input =
+        const uint8_t *area_data =
             (uint8_t *)((uintptr_t)OTP_BASE_S + region_details.region_start_offset);
 
         /* CMAC computation may perform unaligned accesses to the OTP.
@@ -287,21 +287,21 @@ enum tfm_plat_err_t rse_zc_region_write_zero_count(enum zero_count_regions_t reg
          */
         if (region_details.cached_region_start != NULL) {
             memcpy(region_details.cached_region_start,
-                   rotpk_input,
+                   area_data,
                    region_details.region_size);
 
-            rotpk_input = region_details.cached_region_start;
+            area_data = region_details.cached_region_start;
         }
 
-        res = rse_rotpk_auth_pack_zero_count(region_details.key_id,
-                                             rotpk_input,
-                                             region_details.region_size, zero_count,
-                                             &stored_zero_count);
+        res = rse_otp_area_auth_pack_zero_count(region_details.key_id,
+                                                area_data,
+                                                region_details.region_size,
+                                                zero_count, &stored_zero_count);
         if (res != TFM_PLAT_ERR_SUCCESS) {
             return res;
         }
     }
-#endif /* RSE_ROTPK_AUTHENTICATION */
+#endif /* RSE_OTP_AREA_AUTHENTICATION */
 
     lcm_err = lcm_otp_write(&LCM_DEV_S, region_details.zero_count_offset,
                             sizeof(stored_zero_count), (uint8_t *)&stored_zero_count);
@@ -331,11 +331,11 @@ enum tfm_plat_err_t rse_zc_region_check_zero_count(enum zero_count_regions_t reg
 
     zero_count = *p_zero_count;
 
-#ifdef RSE_ROTPK_AUTHENTICATION
+#ifdef RSE_OTP_AREA_AUTHENTICATION
     if (region_details.key_id != PSA_KEY_ID_NULL) {
-        zero_count = RSE_ROTPK_PACKED_ZERO_COUNT(*p_zero_count);
+        zero_count = RSE_OTP_AREA_PACKED_ZERO_COUNT(*p_zero_count);
     }
-#endif /* RSE_ROTPK_AUTHENTICATION */
+#endif /* RSE_OTP_AREA_AUTHENTICATION */
 
     return rse_check_zero_bit_count((uint8_t *)((uintptr_t)OTP_BASE_S + region_details.region_start_offset),
                                    region_details.region_size,

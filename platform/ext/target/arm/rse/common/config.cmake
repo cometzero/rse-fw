@@ -82,7 +82,7 @@ set(RSE_HIGH_VALUE_DCU_MASK
     "0x00000000;0x00000000;0x00000000;0x00005545"
     CACHE STRING
     "Raw OTP words for DCU ports that require high-value debug authentication")
-set(RSE_ROTPK_AUTHENTICATION            OFF        CACHE BOOL       "Whether CM/DM ROTPK zero-count words include CMAC authentication tags")
+set(RSE_OTP_AREA_AUTHENTICATION            OFF        CACHE BOOL       "Whether selected OTP area zero-count words include CMAC authentication tags")
 
 ################# Partitions ###################################################
 

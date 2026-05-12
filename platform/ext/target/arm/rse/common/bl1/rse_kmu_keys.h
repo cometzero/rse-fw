@@ -215,7 +215,7 @@ enum tfm_plat_err_t rse_setup_cm_authentication_key(void);
 enum tfm_plat_err_t rse_setup_dm_authentication_key(void);
 
 /**
- * \brief                     Setup a ROTPK authentication key from the supplied
+ * \brief                     Setup an OTP area authentication key from the supplied
  *                            authentication key seed, and lock it in a KMU slot.
  *
  * \param[in] output_slot     KMU slot where the derived key is stored.
@@ -226,7 +226,7 @@ enum tfm_plat_err_t rse_setup_dm_authentication_key(void);
  *
  * \return                    TFM_PLAT_ERR_SUCCESS on success, non-zero on error.
  */
-enum tfm_plat_err_t rse_setup_rotpk_authentication_key_from_seed(
+enum tfm_plat_err_t rse_setup_otp_area_authentication_key_from_seed(
     enum rse_kmu_slot_id_t output_slot,
     const uint8_t *key_label,
     size_t key_label_len,
@@ -234,20 +234,20 @@ enum tfm_plat_err_t rse_setup_rotpk_authentication_key_from_seed(
     size_t seed_buf_len);
 
 /**
- * \brief                     Setup the CM ROTPK authentication key, and
+ * \brief                     Setup the CM OTP area authentication key, and
  *                            lock in a KMU slot.
  *
  * \return                    TFM_PLAT_ERR_SUCCESS on success, non-zero on error.
  */
-enum tfm_plat_err_t rse_setup_cm_rotpk_authentication_key(void);
+enum tfm_plat_err_t rse_setup_cm_otp_area_authentication_key(void);
 
 /**
- * \brief                     Setup the DM ROTPK authentication key, and
+ * \brief                     Setup the DM OTP area authentication key, and
  *                            lock in a KMU slot.
  *
  * \return                    TFM_PLAT_ERR_SUCCESS on success, non-zero on error.
  */
-enum tfm_plat_err_t rse_setup_dm_rotpk_authentication_key(void);
+enum tfm_plat_err_t rse_setup_dm_otp_area_authentication_key(void);
 
 /**
  * \brief                     Setup the CM image decryption keys, and
