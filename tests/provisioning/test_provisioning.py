@@ -8,6 +8,7 @@
 import sys
 import copy
 import logging
+import time
 
 from dataclasses import dataclass, replace
 from datetime import timedelta
@@ -767,6 +768,196 @@ def run_fuzzed_invalid_top_level_message_type_is_rejected(test_state: TestState)
         f"{stage_name} ({hex(invalid_type)})",
         _get_expected_error_codes("TFM_PLAT_ERR_PROVISIONING_MESSAGE_INVALID_TYPE"),
     )
+
+
+def _xor_first_and_last_byte(data: bytes) -> bytes:
+    mutated = bytearray(data)
+    mutated[0] ^= 0x01
+    if len(mutated) > 1:
+        mutated[-1] ^= 0x01
+    return bytes(mutated)
+
+
+def _get_authenticated_data_tamper_cases(blob) -> list[tuple[str, object]]:
+    cases = []
+
+    for field_name in [
+        "metadata",
+        "purpose",
+        "version",
+        "iv",
+        "soc_uid",
+        "batch_id",
+        "dm_number",
+        "public_key",
+    ]:
+        mutated_blob = copy.deepcopy(blob)
+        field = getattr(mutated_blob.blob.header, field_name)
+        field.set_value_from_bytes(_xor_first_and_last_byte(field.to_bytes()))
+        cases.append((f"blob.blob.header.{field_name}", mutated_blob))
+
+    blob_header = blob.blob.header
+    code_size = blob_header.code_size.get_value()
+    data_size = blob_header.data_size.get_value()
+    secret_values_size = blob_header.secret_values_size.get_value()
+    payload_regions = [
+        ("payload.code", 0, code_size),
+        ("payload.data", code_size, data_size),
+        ("payload.secret_values", code_size + data_size, secret_values_size),
+    ]
+
+    for region_name, offset, size in payload_regions:
+        if size == 0:
+            continue
+
+        mutated_blob = copy.deepcopy(blob)
+        payload = bytearray(mutated_blob.payload)
+        payload[offset:offset + size] = _xor_first_and_last_byte(
+            bytes(payload[offset:offset + size])
+        )
+        mutated_blob.payload = bytes(payload)
+        cases.append((region_name, mutated_blob))
+
+    return cases
+
+
+def _reset_and_reenter_provisioning_after_rejected_blob(case_name: str, timeout_seconds: int = 10):
+    recovery_settle_seconds = 0.2
+    probe = framework.get_probe()
+    test_assert(probe is not None, "Probe backend was not configured")
+    logger.info("%s: triggering cold reset after rejected blob", case_name)
+    time.sleep(recovery_settle_seconds)
+    probe.trigger_reset(probe_module.ResetType.COLD)
+
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        raw_diag_tx_command = dcsu_protocol._read_register(probe, "DIAG_TX_COMMAND")
+        received_command = raw_diag_tx_command & 0xFF
+        logger.info(
+            "%s: recovery observed DIAG_TX_COMMAND=%s",
+            case_name,
+            hex(raw_diag_tx_command),
+        )
+        if received_command == 0:
+            time.sleep(0.1)
+            continue
+
+        command = dcsu_protocol.dcsu_rx_command(received_command)
+        if command == dcsu_protocol.dcsu_rx_command.DCSU_RX_COMMAND_REPORT_STATUS:
+            logger.info("%s: consuming REPORT_STATUS during recovery", case_name)
+            report_status = dcsu_protocol.report_status()
+            test_assert(
+                report_status != 0,
+                f"{case_name}: REPORT_STATUS unexpectedly indicated success "
+                "while recovering between tamper cases",
+            )
+            logger.info(
+                "%s: waiting %.1fs for REPORT_STATUS cleanup",
+                case_name,
+                recovery_settle_seconds,
+            )
+            time.sleep(recovery_settle_seconds)
+            continue
+
+        if command == dcsu_protocol.dcsu_rx_command.DCSU_RX_COMMAND_IMPORT_READY:
+            logger.info("%s: consuming IMPORT_READY during recovery", case_name)
+            dcsu_protocol.rx_command_receive(command)
+            logger.info(
+                "%s: IMPORT_READY acknowledged; waiting %.1fs before next provisioning interaction",
+                case_name,
+                recovery_settle_seconds,
+            )
+            time.sleep(recovery_settle_seconds)
+            return True
+
+        test_assert(
+            False,
+            f"{case_name}: after reset observed unexpected DCSU command "
+            f"{command.name} while attempting to re-enter provisioning",
+        )
+
+    test_assert(
+        False,
+        f"{case_name}: timed out waiting to re-enter provisioning after rejected blob; "
+        "platform remained in failure/report state instead of returning to IMPORT_READY",
+    )
+
+
+def test_blob_with_altered_authenticated_data_is_rejected(test_state: TestState):
+    test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
+    test_assert(
+        test_state.before_state_tp_mode is not None,
+        "Before-state TP mode was not configured",
+    )
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+    test_assert(
+        test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
+        "Provisioning comms altered authenticated data requires CM start state, got "
+        f"{test_state.before_state_lcs.name}",
+    )
+    test_assert(
+        test_state.before_state_tp_mode in {
+            framework.TP_MODE.LCM_TP_MODE_TCI,
+            framework.TP_MODE.LCM_TP_MODE_PCI,
+        },
+        "Provisioning comms altered authenticated data requires TCI or PCI TP mode, got "
+        f"{test_state.before_state_tp_mode.name}",
+    )
+    test_assert(
+        test_state.soc_uid is not None and any(test_state.soc_uid),
+        "Provisioning comms altered authenticated data setup did not provide a SoC UID",
+    )
+    test_assert(
+        (
+            test_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value()
+            & LCM_CM_CONFIG_2_SP_ENABLED_MASK
+        )
+        == 0,
+        "Provisioning comms altered authenticated data test requires SP mode to start disabled",
+    )
+
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    blob = provisioning_test_helpers.get_cm_provisioning_blob(test_state.before_state_tp_mode)
+    tamper_cases = _get_authenticated_data_tamper_cases(blob)
+    test_assert(tamper_cases, "No authenticated data tamper cases were generated")
+
+    recovery_consumed_import_ready = False
+
+    for index, (field_name, tampered_blob) in enumerate(tamper_cases):
+        logger.info(
+            "Provisioning comms altered authenticated data: submitting %s "
+            "(recovery_consumed_import_ready=%s)",
+            field_name,
+            recovery_consumed_import_ready,
+        )
+        status = dcsu_test_helpers.submit_blob(
+            tampered_blob,
+            wait_for_import_ready=not recovery_consumed_import_ready,
+        )
+        recovery_consumed_import_ready = False
+        test_assert(
+            status
+            != dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+            f"Blob with altered authenticated field {field_name} should be rejected",
+        )
+
+        error_code_name = error_codes.get_error_code_name(status)
+        if error_code_name is not None:
+            test_assert(
+                error_code_name in {
+                    "CC3XX_ERR_ECDSA_SIGNATURE_INVALID",
+                    "TFM_PLAT_ERR_SYSTEM_ERR",
+                },
+                f"Blob with altered authenticated field {field_name} failed with "
+                f"{_format_status(status)} instead of an expected signature/authentication error",
+            )
+
+        if index != len(tamper_cases) - 1:
+            recovery_consumed_import_ready = _reset_and_reenter_provisioning_after_rejected_blob(
+                f"Provisioning comms altered authenticated data ({field_name})"
+            )
+
+    return test_passed()
 
 
 def test_blob_transitions_tp_mode_automatically(test_state: TestState):
@@ -1924,6 +2115,20 @@ PROVISIONING_COMMS_TESTS = [
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_040",
+        name=(
+            "Test with altered authenticated data is rejected "
+            "(all fields xor first and last byte)"
+        ),
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        state_setup=_setup_provisioning_with_soc_uid_test,
+        companion_function=test_blob_with_altered_authenticated_data_is_rejected,
+        validate_final_state=validate_sp_mode_disabled_only,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(minutes=2),
     ),
     framework.Test(
         id="RSE_TEST_PROVISIONING_COMMS_042",

@@ -5,11 +5,16 @@
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 # -------------------------------------------------------------------------------
 
+import logging
+
 import test_framework.execution as execution
 import test_framework.helpers.execution as execution_helpers
 import test_framework.probe as probe_module
 from tests.dcsu import dcsu_protocol
 from test_framework.helpers import provisioning as provisioning_helpers
+
+
+logger = logging.getLogger(__name__)
 
 
 def _soc_id_area(otp_state):
@@ -54,11 +59,23 @@ def write_soc_identity_fields(family_id: bytes, ieee_ecid: bytes):
     return dcsu_protocol.compute_zc_soc_id()
 
 
-def submit_blob(blob):
+def submit_blob(blob, wait_for_import_ready: bool = True):
+    logger.info(
+        "submit_blob: begin blob_present=%s wait_for_import_ready=%s",
+        blob is not None,
+        wait_for_import_ready,
+    )
+
     if blob is not None:
-        status = dcsu_protocol.import_ready()
-        if status != 0:
-            return status
+        if wait_for_import_ready:
+            logger.info("submit_blob: waiting for IMPORT_READY before IMPORT_DATA")
+            status = dcsu_protocol.import_ready()
+            if status != 0:
+                return status
+        else:
+            logger.info(
+                "submit_blob: skipping IMPORT_READY wait because caller already consumed it"
+            )
 
         status = dcsu_protocol.import_data(
             provisioning_helpers.provisioning_blob_to_bytes(blob),
