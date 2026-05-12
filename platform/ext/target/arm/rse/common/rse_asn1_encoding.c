@@ -841,6 +841,33 @@ enum tfm_plat_err_t rse_asn1_iak_endorsement_cert_get(const uint8_t **cert, size
     return TFM_PLAT_ERR_SUCCESS;
 }
 
+enum tfm_plat_err_t rse_asn1_iak_endorsement_cert_get_public_key(
+    const uint8_t *cert_ptr, size_t cert_size, const uint8_t **public_key,
+    size_t *public_key_size)
+{
+
+    const struct x509_v3_cert_s *cert = (const struct x509_v3_cert_s *)cert_ptr;
+
+    if (cert == NULL || cert_size == 0 || cert_size > sizeof(struct x509_v3_cert_s) ||
+        public_key == NULL || public_key_size == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
+    /* The fixed struct reserves the maximum ECDSA signature size, including
+     * the optional leading 0x00 byte for both r and s. The smallest valid DER
+     * signature omits both bytes, so the encoded certificate can be 2 bytes
+     * smaller than sizeof(struct x509_v3_cert_s).
+     */
+    if (cert_size < sizeof(struct x509_v3_cert_s) - 2) {
+        return TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_SIGNATURE_INVALID_SIZE;
+    }
+
+    *public_key = cert->tbs_certificate.key_info.key;
+    *public_key_size = sizeof(cert->tbs_certificate.key_info.key);
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
 static void copy_key_to_buf(uint8_t *buf, struct rse_asn1_pk_s *public_key)
 {
     memcpy(buf, public_key->public_key_x, public_key->public_key_x_size);

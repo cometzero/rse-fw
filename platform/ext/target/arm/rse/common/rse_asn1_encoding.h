@@ -136,6 +136,20 @@ enum tfm_plat_err_t rse_asn1_iak_endorsement_cert_verify(const struct rse_asn1_p
 enum tfm_plat_err_t rse_asn1_iak_endorsement_cert_get(const uint8_t **cert, size_t *cert_size);
 
 /**
+ * \brief Extracts the IAK public key from a given endorsement certificate.
+ *
+ * \param[in]  cert_ptr        Pointer to the generated endorsement certificate.
+ * \param[in]  cert_size       Size of the endorsement certificate in bytes.
+ * \param[out] public_key      Pointer to the extracted IAK public key.
+ * \param[out] public_key_size Size of the extracted IAK public key in bytes.
+ *
+ * \return  Returns a tfm_plat_err_t indicating success or failure.
+ */
+enum tfm_plat_err_t rse_asn1_iak_endorsement_cert_get_public_key(
+    const uint8_t *cert_ptr, size_t cert_size, const uint8_t **public_key,
+    size_t *public_key_size);
+
+/**
  * \enum rse_asn1_ecdsa_public_key_curve
  * \brief Curve the public key corresponds to
  */
