@@ -960,6 +960,193 @@ def test_blob_with_altered_authenticated_data_is_rejected(test_state: TestState)
     return test_passed()
 
 
+def _xor_bytes_at_offsets(data: bytes, offsets: list[int], mask: int) -> bytes:
+    mutated = bytearray(data)
+    for offset in offsets:
+        if 0 <= offset < len(mutated):
+            mutated[offset] ^= mask
+    return bytes(mutated)
+
+
+def _get_authenticated_data_fuzz_cases(blob) -> list[tuple[str, object]]:
+    blob_header = blob.blob.header
+    code_size = blob_header.code_size.get_value()
+    data_size = blob_header.data_size.get_value()
+    secret_values_size = blob_header.secret_values_size.get_value()
+
+    def region_offsets(size: int) -> list[int]:
+        if size <= 0:
+            return []
+        offsets = {
+            0,
+            size - 1,
+            size // 2,
+            size // 3,
+            (2 * size) // 3,
+        }
+        return sorted(offset for offset in offsets if 0 <= offset < size)
+
+    cases = []
+    field_mutations = [
+        ("blob.blob.header.metadata/fuzz_a5", "metadata", 0xA5),
+        ("blob.blob.header.purpose/fuzz_5a", "purpose", 0x5A),
+        ("blob.blob.header.version/fuzz_3c", "version", 0x3C),
+        ("blob.blob.header.iv/fuzz_c3", "iv", 0xC3),
+        ("blob.blob.header.soc_uid/fuzz_96", "soc_uid", 0x96),
+        ("blob.blob.header.public_key/fuzz_69", "public_key", 0x69),
+    ]
+
+    for case_name, field_name, mask in field_mutations:
+        mutated_blob = copy.deepcopy(blob)
+        field = getattr(mutated_blob.blob.header, field_name)
+        field_bytes = field.to_bytes()
+        field.set_value_from_bytes(
+            _xor_bytes_at_offsets(field_bytes, region_offsets(len(field_bytes)), mask)
+        )
+        cases.append((case_name, mutated_blob))
+
+    payload_regions = [
+        ("payload.code/fuzz_1f", 0, code_size, 0x1F),
+        ("payload.data/fuzz_e1", code_size, data_size, 0xE1),
+        ("payload.secret_values/fuzz_77", code_size + data_size, secret_values_size, 0x77),
+    ]
+
+    for case_name, offset, size, mask in payload_regions:
+        if size == 0:
+            continue
+
+        mutated_blob = copy.deepcopy(blob)
+        payload = bytearray(mutated_blob.payload)
+        offsets = region_offsets(size)
+        for relative_offset in offsets:
+            payload[offset + relative_offset] ^= mask
+        mutated_blob.payload = bytes(payload)
+        cases.append((case_name, mutated_blob))
+
+    return cases
+
+
+def _get_fuzz_case_failure_context(
+    test_state: TestState,
+    case_name: str,
+    blob,
+    tampered_blob,
+    error_code_name: str | None = None,
+) -> str:
+    context = (
+        f"start_tp_mode={test_state.before_state_tp_mode.name}, "
+        f"fuzz_case={case_name}"
+    )
+
+    if "blob.blob.header.purpose/" in case_name:
+        context += (
+            ", purpose_before="
+            f"{hex(blob.blob.header.purpose.get_value())}, "
+            "purpose_after="
+            f"{hex(tampered_blob.blob.header.purpose.get_value())}"
+        )
+
+    if error_code_name is not None:
+        context += f", mapped_error={error_code_name}"
+
+    return context
+
+
+def test_blob_with_fuzzed_authenticated_data_is_rejected(test_state: TestState):
+    test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
+    test_assert(
+        test_state.before_state_tp_mode is not None,
+        "Before-state TP mode was not configured",
+    )
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+    test_assert(
+        test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
+        "Provisioning comms fuzzed authenticated data requires CM start state, got "
+        f"{test_state.before_state_lcs.name}",
+    )
+    test_assert(
+        test_state.before_state_tp_mode in {
+            framework.TP_MODE.LCM_TP_MODE_TCI,
+            framework.TP_MODE.LCM_TP_MODE_PCI,
+        },
+        "Provisioning comms fuzzed authenticated data requires TCI or PCI TP mode, got "
+        f"{test_state.before_state_tp_mode.name}",
+    )
+    test_assert(
+        test_state.soc_uid is not None and any(test_state.soc_uid),
+        "Provisioning comms fuzzed authenticated data setup did not provide a SoC UID",
+    )
+    test_assert(
+        (
+            test_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value()
+            & LCM_CM_CONFIG_2_SP_ENABLED_MASK
+        )
+        == 0,
+        "Provisioning comms fuzzed authenticated data test requires SP mode to start disabled",
+    )
+
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    blob = provisioning_test_helpers.get_cm_provisioning_blob(test_state.before_state_tp_mode)
+    fuzz_cases = _get_authenticated_data_fuzz_cases(blob)
+    test_assert(fuzz_cases, "No authenticated-data fuzz cases were generated")
+
+    recovery_consumed_import_ready = False
+
+    for index, (case_name, tampered_blob) in enumerate(fuzz_cases):
+        failure_context = _get_fuzz_case_failure_context(
+            test_state,
+            case_name,
+            blob,
+            tampered_blob,
+        )
+        logger.info(
+            "Provisioning comms fuzzed authenticated data: submitting %s "
+            "(recovery_consumed_import_ready=%s)",
+            case_name,
+            recovery_consumed_import_ready,
+        )
+        status = dcsu_test_helpers.submit_blob(
+            tampered_blob,
+            wait_for_import_ready=not recovery_consumed_import_ready,
+        )
+        recovery_consumed_import_ready = False
+        test_assert(
+            status
+            != dcsu_test_helpers.dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+            "Blob with fuzzed authenticated-data case "
+            f"{case_name} should be rejected ({failure_context})",
+        )
+
+        error_code_name = error_codes.get_error_code_name(status)
+        if error_code_name is not None:
+            failure_context = _get_fuzz_case_failure_context(
+                test_state,
+                case_name,
+                blob,
+                tampered_blob,
+                error_code_name=error_code_name,
+            )
+            test_assert(
+                error_code_name in {
+                    "CC3XX_ERR_ECDSA_SIGNATURE_INVALID",
+                    "TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_TP_MODE",
+                    "TFM_PLAT_ERR_PROVISIONING_INVALID_TP_MODE",
+                    "TFM_PLAT_ERR_PROVISIONING_SIGNATURE_TYPE_NOT_SUPPORTED",
+                    "TFM_PLAT_ERR_SYSTEM_ERR",
+                },
+                f"Blob with fuzzed authenticated-data case {case_name} failed with "
+                f"{_format_status(status)} instead of an expected "
+                f"signature/authentication error ({failure_context})",
+            )
+
+        if index != len(fuzz_cases) - 1:
+            recovery_consumed_import_ready = _reset_and_reenter_provisioning_after_rejected_blob(
+                f"Provisioning comms fuzzed authenticated data ({case_name})"
+            )
+
+    return test_passed()
+
+
 def test_blob_transitions_tp_mode_automatically(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
     test_assert(test_state.before_state_tp_mode is not None,
@@ -2125,6 +2312,17 @@ PROVISIONING_COMMS_TESTS = [
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=_setup_provisioning_with_soc_uid_test,
         companion_function=test_blob_with_altered_authenticated_data_is_rejected,
+        validate_final_state=validate_sp_mode_disabled_only,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(minutes=2),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_041",
+        name="Test with altered authenticated data is rejected (fuzz)",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        state_setup=_setup_provisioning_with_soc_uid_test,
+        companion_function=test_blob_with_fuzzed_authenticated_data_is_rejected,
         validate_final_state=validate_sp_mode_disabled_only,
         reset_on_success=True,
         reset_on_failure=True,
