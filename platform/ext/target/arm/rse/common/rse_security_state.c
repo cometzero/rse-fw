@@ -97,7 +97,8 @@ enum tfm_plat_err_t rse_is_in_secure_state(bool *secure_state)
     bool rse_debug_enabled = false;
 
     if (secure_state == NULL) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+        FATAL_ERR(TFM_PLAT_ERR_IS_IN_SECURE_STATE_NULL);
+        return TFM_PLAT_ERR_IS_IN_SECURE_STATE_NULL;
     }
 
     lcm_err = lcm_get_sp_enabled(&LCM_DEV_S, &sp_enabled);
