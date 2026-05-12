@@ -136,7 +136,8 @@ static int32_t fill_secure_flash_map_with_data(void)
     return 0;
 }
 
-static void clear_safety_island_memory(const struct scr_dev_t *scr_dev)
+static void clear_safety_island_memory(const struct scr_dev_t *scr_dev,
+                                       uint32_t ssram_base, uint32_t ssram_size)
 {
     volatile scr_t *scr = (volatile scr_t *)scr_dev->scr_base;
     const uint32_t memprot_mask = (1U << MEMPROTCTLR_LM0_MEMPROTEN_BIT) |
@@ -155,7 +156,7 @@ static void clear_safety_island_memory(const struct scr_dev_t *scr_dev)
      * Initialize SH1 contents by writing zeroes to the whole space where the
      * RSE<->SI shared SRAM payloads will be exchanged.
      */
-    memset((void *)HOST_RSE_SI_SSRAM_ATU_BASE_S, 0, HOST_RSE_SI_SSRAM_ATU_SIZE);
+    memset((void *)ssram_base, 0, ssram_size);
 
     /* Turn on Memory protection control */
     scr->memprotctlr |= memprot_mask;
@@ -458,42 +459,57 @@ static int boot_platform_post_load_secure(void)
 static enum atu_error_t initialize_ap_atu(void)
 {
     enum atu_error_t atu_err;
+    uint32_t ap_atu_log_addr;
+    uint32_t ap_atu_avail_size;
+    uint32_t smdexp_log_addr;
+    uint32_t smdexp_avail_size;
 
-    /* Configure RSE ATU to access the AP ATU */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        RSE_ATU_AP_ATU_ID,
-                                        HOST_AP_ATU_BASE_S,
-                                        HOST_AP_ATU_PHYS_BASE,
-                                        HOST_AP_ATU_GPV_SIZE);
+    /* Dynamically map RSE ATU window to access the AP ATU registers */
+    atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S,
+                                             HOST_AP_ATU_PHYS_BASE,
+                                             HOST_AP_ATU_GPV_SIZE,
+                                             ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+                                             &ap_atu_log_addr,
+                                             &ap_atu_avail_size);
     if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU init failed (%d) for AP ATU", (int)atu_err);
         return atu_err;
     }
 
+    const struct atu_dev_cfg_t ap_atu_cfg = { .base = ap_atu_log_addr };
+    struct atu_dev_t ap_atu_dev = { .cfg = &ap_atu_cfg };
+
     /* Initialize the translation regions of the AP ATU */
-    atu_err = initialise_atu_regions(&HOST_AP_ATU_DEV, AP_ATU_REGION_COUNT,
+    atu_err = initialise_atu_regions(&ap_atu_dev, AP_ATU_REGION_COUNT,
                                      ap_atu_regions, "AP");
     if (atu_err != ATU_ERR_NONE) {
         return atu_err;
     }
 
     /* Close RSE ATU region configured to access the AP ATU */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, RSE_ATU_AP_ATU_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, ap_atu_log_addr);
     if (atu_err != ATU_ERR_NONE) {
         return atu_err;
     }
 
-    /* Configure RSE ATU to access the SMD Expansion->SMD ATU */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        HOST_SMDEXP2SMD_ATU_ID,
-                                        HOST_SMDEXP2SMD_ATU_BASE_S,
-                                        HOST_SMDEXP2SMD_ATU_PHYS_BASE,
-                                        HOST_SMDEXP2SMD_ATU_GPV_SIZE);
+    /* Dynamically map RSE ATU window to access the SMD Expansion->SMD ATU */
+    atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S,
+                                             HOST_SMDEXP2SMD_ATU_PHYS_BASE,
+                                             HOST_SMDEXP2SMD_ATU_GPV_SIZE,
+                                             ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+                                             &smdexp_log_addr,
+                                             &smdexp_avail_size);
     if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SMD Expansion->SMD ATU",
+                     (int)atu_err);
         return atu_err;
     }
+
+    const struct atu_dev_cfg_t smdexp_atu_cfg = { .base = smdexp_log_addr };
+    struct atu_dev_t smdexp_atu_dev = { .cfg = &smdexp_atu_cfg };
 
     /* Initialize the translation regions of the SMD Expansion->SMD ATU */
-    atu_err = initialise_atu_regions(&HOST_SMDEXP2SMD_ATU_DEV,
+    atu_err = initialise_atu_regions(&smdexp_atu_dev,
                                      SMDEXP2SMD_ATU_REGION_COUNT,
                                      smdexp2smd_atu_regions,
                                      "SMDEXP2SMD");
@@ -502,7 +518,7 @@ static enum atu_error_t initialize_ap_atu(void)
     }
 
     /* Close RSE ATU region configured to access the SMD Expansion->SMD ATU */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_SMDEXP2SMD_ATU_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, smdexp_log_addr);
     if (atu_err != ATU_ERR_NONE) {
         return atu_err;
     }
@@ -554,31 +570,32 @@ static int boot_platform_pre_load_ap_bl2(void)
     }
 
     /* Configure RSE ATU to access AP Secure Flash for AP BL2 */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        HOST_AP_FLASH_ATU_ID,
-                                        HOST_AP_FLASH_BASE,
-                                        HOST_AP_FLASH_PHY_BASE,
-                                        HOST_AP_FLASH_SIZE);
+    atu_err = atu_rse_map_addr_to_log_addr(&ATU_LIB_S,
+                                          HOST_AP_FLASH_PHY_BASE,
+                                          HOST_AP_FLASH_BASE,
+                                          HOST_AP_FLASH_MAPPED_SIZE,
+                                          ATU_ENCODE_ATTRIBUTES_SECURE_PAS);
     if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU init failed (%d) for AP flash", (int)atu_err);
         return 1;
     }
 
     /* Configure RSE ATU to access RSE header region for AP BL2 */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        RSE_ATU_IMG_HDR_LOAD_ID,
-                                        HOST_AP_BL2_HDR_ATU_WINDOW_BASE_S,
-                                        HOST_AP_BL2_HDR_PHYS_BASE,
-                                        RSE_IMG_HDR_ATU_WINDOW_SIZE);
+    atu_err = atu_rse_map_addr_to_log_addr(&ATU_LIB_S,
+                                          HOST_AP_BL2_HDR_PHYS_BASE,
+                                          HOST_AP_BL2_HDR_ATU_WINDOW_BASE_S,
+                                          RSE_IMG_HDR_ATU_WINDOW_SIZE,
+                                          ATU_ENCODE_ATTRIBUTES_SECURE_PAS);
     if (atu_err != ATU_ERR_NONE) {
         return 1;
     }
 
     /* Configure RSE ATU to access AP BL2 Shared SRAM region */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        RSE_ATU_IMG_CODE_LOAD_ID,
-                                        HOST_AP_BL2_IMG_CODE_BASE_S,
-                                        HOST_AP_BL2_PHYS_BASE,
-                                        HOST_AP_BL2_ATU_SIZE);
+    atu_err = atu_rse_map_addr_to_log_addr(&ATU_LIB_S,
+                                          HOST_AP_BL2_PHYS_BASE,
+                                          HOST_AP_BL2_IMG_CODE_BASE_S,
+                                          HOST_AP_BL2_ATU_SIZE,
+                                          ATU_ENCODE_ATTRIBUTES_SECURE_PAS);
     if (atu_err != ATU_ERR_NONE) {
         return 1;
     }
@@ -610,19 +627,19 @@ static int boot_platform_post_load_ap_bl2(void)
     __DSB();
 
     /* Close RSE ATU to access AP Secure Flash for AP BL2 */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_AP_FLASH_ATU_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, HOST_AP_FLASH_BASE);
     if (atu_err != ATU_ERR_NONE) {
         return 1;
     }
 
     /* Close RSE ATU region configured to access RSE header region for AP BL2 */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, RSE_ATU_IMG_HDR_LOAD_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, HOST_AP_BL2_HDR_ATU_WINDOW_BASE_S);
     if (atu_err != ATU_ERR_NONE) {
         return 1;
     }
 
     /* Close RSE ATU region configured to access AP BL2 Shared SRAM region */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, RSE_ATU_IMG_CODE_LOAD_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, HOST_AP_BL2_IMG_CODE_BASE_S);
     if (atu_err != ATU_ERR_NONE) {
         return 1;
     }
@@ -656,12 +673,12 @@ __attribute__((naked)) static void active_delay(uint32_t delay)
     );
 }
 
-static int trigger_lbist_si(void)
+static int trigger_lbist_si(const struct ppu_dev_t *systop_ppu_dev)
 {
     enum ppu_error_t ppu_err;
 
     /* Configure SYSTOP dommain PPU of SI to FULL-RET to isolate TD-SYS */
-    ppu_err = ppu_drv_cfg_power_policy(&HOST_SI_SYSTOP_PPU_DEV,
+    ppu_err = ppu_drv_cfg_power_policy(systop_ppu_dev,
                                        PPU_PWR_POLICY_FULL_RET);
     if (ppu_err != PPU_ERR_NONE) {
         BOOT_LOG_ERR("BL2: SI TD_SYS domain Isolation failed: %d",
@@ -674,7 +691,7 @@ static int trigger_lbist_si(void)
     /* Mimic the LBIST execution with a delay. */
     active_delay(LBIST_WAIT_DELAY);
 
-    ppu_err = ppu_drv_cfg_power_policy(&HOST_SI_SYSTOP_PPU_DEV,
+    ppu_err = ppu_drv_cfg_power_policy(systop_ppu_dev,
                                        PPU_PWR_POLICY_OFF);
     if (ppu_err != PPU_ERR_NONE) {
         BOOT_LOG_ERR("BL2: Turning off SI SYSTOP PPU failed: %d", (int)ppu_err);
@@ -699,35 +716,43 @@ static int boot_platform_si_pre_load(void)
     enum atu_error_t atu_err;
     enum ppu_error_t ppu_err;
     int error;
+    uint32_t si_pik_log_addr;
+    uint32_t si_pik_avail_size;
 
-    /* Configure RSE ATU to access SI PIK */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        HOST_SI_PIK_ATU_ID,
-                                        HOST_SI_PIK_ATU_WINDOW_BASE_S,
-                                        HOST_SI_PIK_PHYS_BASE,
-                                        HOST_SI_PIK_SIZE);
+    /* Dynamically map RSE ATU window to access SI PIK */
+    atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S,
+                                             HOST_SI_PIK_PHYS_BASE,
+                                             HOST_SI_PIK_SIZE,
+                                             ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+                                             &si_pik_log_addr,
+                                             &si_pik_avail_size);
     if (atu_err != ATU_ERR_NONE) {
         BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI PIK window", (int)atu_err);
         return 1;
     }
 
+    const struct ppu_dev_t si_systop_ppu_dev = {
+        .ppu_base = si_pik_log_addr,
+        .cluster_safety_base = (uintptr_t)NULL,
+    };
+
     /* Trigger LBIST for Safety Island */
-    error = trigger_lbist_si();
+    error = trigger_lbist_si(&si_systop_ppu_dev);
     if (error != 0) {
         BOOT_LOG_ERR("BL2: SI LBIST failed");
         return 1;
     }
 
     /* Power up SI power domain */
-    ppu_err = ppu_drv_cfg_power_policy(&HOST_SI_SYSTOP_PPU_DEV,
-                                          PPU_PWR_POLICY_ON);
+    ppu_err = ppu_drv_cfg_power_policy(&si_systop_ppu_dev,
+                                       PPU_PWR_POLICY_ON);
     if (ppu_err != PPU_ERR_NONE) {
         BOOT_LOG_ERR("BL2: SI SYSTOP release failed: %d", (int)ppu_err);
         return 1;
     }
 
     /* Close RSE ATU region configured to access SI PIK */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_SI_PIK_ATU_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, si_pik_log_addr);
     if (atu_err != ATU_ERR_NONE) {
         BOOT_LOG_ERR("BL2: ATU uninit failed (%d) for SI PIK window", (int)atu_err);
         return 1;
@@ -740,24 +765,30 @@ static int boot_platform_si_pre_load(void)
  * =========================== SI CL0 LOAD FUNCTIONS ===========================
  */
 
- static bool check_si_cl1_is_present(void)
+static bool check_si_cl1_is_present(void)
 {
     enum atu_error_t atu_err;
     bool present = false;
+    uint32_t scr_log_addr;
+    uint32_t scr_avail_size;
 
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        HOST_SI_SCR_ATU_ID,
-                                        HOST_SI_SCR_ATU_WINDOW_BASE_S,
-                                        HOST_SI_SCR_PHYS_BASE,
-                                        HOST_SI_SCR_SIZE);
+    /* Dynamically map RSE ATU window to access SI SCR */
+    atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S,
+                                            HOST_SI_SCR_PHYS_BASE,
+                                            HOST_SI_SCR_SIZE,
+                                            ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+                                            &scr_log_addr,
+                                            &scr_avail_size);
     if (atu_err != ATU_ERR_NONE) {
-        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI SID window", (int)atu_err);
+        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI SCR window", (int)atu_err);
         return false;
     }
 
-    present = scr_sid_is_cl1_present(&HOST_SI_SCR_DEV);
+    const struct scr_dev_t si_scr_dev = { .scr_base = scr_log_addr };
 
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_SI_SCR_ATU_ID);
+    present = scr_sid_is_cl1_present(&si_scr_dev);
+
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, scr_log_addr);
     if (atu_err != ATU_ERR_NONE) {
         BOOT_LOG_ERR("BL2: ATU uninit failed (%d) for SI SCR window", (int)atu_err);
         return false;
@@ -769,26 +800,34 @@ static int boot_platform_si_pre_load(void)
 static enum atu_error_t initialize_si_atu(void)
 {
     enum atu_error_t atu_err;
+    uint32_t si_atu_log_addr;
+    uint32_t si_atu_avail_size;
 
-    /* Configure RSE ATU to access the SI ATU */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        HOST_SI_ATU_ID,
-                                        HOST_SI_ATU_BASE_S,
-                                        HOST_SI_ATU_PHYS_BASE,
-                                        HOST_SI_ATU_GPV_SIZE);
+    /* Dynamically map RSE ATU window to access the SI ATU registers */
+    atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S,
+                                            HOST_SI_ATU_PHYS_BASE,
+                                            HOST_SI_ATU_GPV_SIZE,
+                                            ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+                                            &si_atu_log_addr,
+                                            &si_atu_avail_size);
     if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI ATU", (int)atu_err);
         return atu_err;
     }
 
+    const struct atu_dev_cfg_t si_atu_cfg = { .base = si_atu_log_addr };
+    struct atu_dev_t si_atu_dev = { .cfg = &si_atu_cfg };
+
     /* Initialize the translation regions of the SI ATU */
-    atu_err = initialise_atu_regions(&HOST_SI_ATU_DEV, SI_ATU_REGION_COUNT,
+    atu_err = initialise_atu_regions(&si_atu_dev, SI_ATU_REGION_COUNT,
                                      si_atu_regions, "SI");
     if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI ATU regions", (int)atu_err);
         return atu_err;
     }
 
     /* Close RSE ATU region configured to access the SI ATU */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_SI_ATU_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, si_atu_log_addr);
     if (atu_err != ATU_ERR_NONE) {
         return atu_err;
     }
@@ -802,46 +841,62 @@ static int boot_platform_pre_load_si_cl0(void)
     enum atu_error_t atu_err;
     enum ppu_error_t ppu_err;
     int error;
-    volatile scr_t *scr = (volatile scr_t *)HOST_SI_SCR_DEV.scr_base;
-    volatile systop_pik_t *systop_pik =
-        (volatile systop_pik_t *)HOST_SYSTOP_PIK_DEV.pik_base;
+    uint32_t systop_pik_log_addr;
+    uint32_t systop_pik_avail_size;
+    uint32_t cl0_cub_log_addr;
+    uint32_t cl0_cub_avail_size;
+    uint32_t scr_log_addr;
+    uint32_t scr_avail_size;
+    uint32_t ssram_log_addr;
+    uint32_t ssram_avail_size;
+    volatile systop_pik_t *systop_pik;
+    volatile scr_t *scr;
 
     BOOT_LOG_INF("BL2: SI CL0 pre load start");
 
-    /* Configure RSE ATU to access SI CL0 Cluster Utility Bus */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        HOST_SI_CL0_CUB_ATU_ID,
-                                        HOST_SI_CL0_CUB_ATU_WINDOW_BASE_S,
-                                        HOST_SI_CL0_CUB_BASE,
-                                        HOST_SI_CL0_CUB_SIZE);
+    /* Dynamically map RSE ATU window to access SI CL0 Cluster Utility Bus */
+    atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S,
+                                            HOST_SI_CL0_CUB_BASE,
+                                            HOST_SI_CL0_CUB_SIZE,
+                                            ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+                                            &cl0_cub_log_addr,
+                                            &cl0_cub_avail_size);
     if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI CL0 CUB window", (int)atu_err);
         return 1;
     }
+
+    const struct ppu_dev_t si_cl0_clus_ppu_dev = {
+        .ppu_base = cl0_cub_log_addr + HOST_SI_CUB_CLUS_PPU_OFFSET,
+        .cluster_safety_base = cl0_cub_log_addr + HOST_SI_CUB_CLUSTER_SAFETY_OFFSET,
+    };
 
     /*
      * Halt the cpus and turn on the cpu power
      */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        HOST_SI_SCR_ATU_ID,
-                                        HOST_SI_SCR_ATU_WINDOW_BASE_S,
-                                        HOST_SI_SCR_PHYS_BASE,
-                                        HOST_SI_SCR_SIZE);
+    atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S,
+                                             HOST_SI_SCR_PHYS_BASE,
+                                             HOST_SI_SCR_SIZE,
+                                             ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+                                             &scr_log_addr,
+                                             &scr_avail_size);
     if (atu_err != ATU_ERR_NONE) {
-        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI SID window", (int)atu_err);
-        return false;
+        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI SCR window",
+                     (int)atu_err);
+        return 1;
     }
 
-    scr_cfg_cpuhalt(&HOST_SI_SCR_DEV, true);
+    const struct scr_dev_t si_scr_halt_dev = { .scr_base = scr_log_addr };
+    scr_cfg_cpuhalt(&si_scr_halt_dev, true);
 
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_SI_SCR_ATU_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, scr_log_addr);
     if (atu_err != ATU_ERR_NONE) {
-        BOOT_LOG_ERR("BL2: ATU uninit failed (%d) for SI SCR window", (int)atu_err);
-        return false;
+        return 1;
     }
 
     /* Power up SI CL0 */
-    ppu_err = ppu_drv_cfg_power_policy(&HOST_SI_CL0_CLUS_PPU_DEV,
-                                          PPU_PWR_POLICY_ON);
+    ppu_err = ppu_drv_cfg_power_policy(&si_cl0_clus_ppu_dev,
+                                       PPU_PWR_POLICY_ON);
     if (ppu_err != PPU_ERR_NONE) {
         BOOT_LOG_ERR("BL2: SI CL0 CLUS release failed: %d", (int)ppu_err);
         return 1;
@@ -855,42 +910,68 @@ static int boot_platform_pre_load_si_cl0(void)
     }
 
     /* Close RSE ATU region configured to access SI CL0 Cluster Utility Bus */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_SI_CL0_CUB_ATU_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, cl0_cub_log_addr);
     if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU uninit failed (%d) for SI CL0 CUB window",
+                     (int)atu_err);
         return 1;
     }
 
-    /* Configure RSE ATU to access SI System Control Registers */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        HOST_SI_SCR_ATU_ID,
-                                        HOST_SI_SCR_ATU_WINDOW_BASE_S,
-                                        HOST_SI_SCR_PHYS_BASE,
-                                        HOST_SI_SCR_SIZE);
+    /* Dynamically map RSE ATU window to access SI System Control Registers */
+    atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S,
+                                             HOST_SI_SCR_PHYS_BASE,
+                                             HOST_SI_SCR_SIZE,
+                                             ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+                                             &scr_log_addr,
+                                             &scr_avail_size);
     if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI SCR window",
+                     (int)atu_err);
         return 1;
     }
 
-    /* Configure RSE ATU to access SI Shared SRAM */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        HOST_RSE_SI_SSRAM_ATU_ID,
-                                        HOST_RSE_SI_SSRAM_ATU_BASE_S,
-                                        HOST_RSE_SI_SSRAM_ATU_PHYS_BASE,
-                                        HOST_RSE_SI_SSRAM_ATU_SIZE);
+    /* Dynamically map RSE ATU window to access SI Shared SRAM */
+    atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S,
+                                            HOST_RSE_SI_SSRAM_ATU_PHYS_BASE,
+                                            HOST_RSE_SI_SSRAM_ATU_SIZE,
+                                            ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+                                            &ssram_log_addr,
+                                            &ssram_avail_size);
     if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI Shared SRAM window",
+                     (int)atu_err);
+        return 1;
+    }
+
+    /* Configure RSE ATU to access RSE header region for SI CL0 */
+    atu_err = atu_rse_map_addr_to_log_addr(&ATU_LIB_S,
+                                          HOST_SI_CL0_HDR_PHYS_BASE,
+                                          HOST_SI_CL0_HDR_ATU_WINDOW_BASE_S,
+                                          RSE_IMG_HDR_ATU_WINDOW_SIZE,
+                                          ATU_ENCODE_ATTRIBUTES_SECURE_PAS);
+    if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI CL0 HDR window",
+                     (int)atu_err);
         return 1;
     }
 
     /* Configure RSE ATU to access SI CL0 Shared SRAM region */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        RSE_ATU_IMG_CODE_LOAD_ID,
-                                        HOST_SI_CL0_IMG_CODE_BASE_S,
-                                        HOST_SI_CL0_PHYS_BASE,
-                                        HOST_SI_CL0_ATU_SIZE);
+    atu_err = atu_rse_map_addr_to_log_addr(&ATU_LIB_S,
+                                           HOST_SI_CL0_PHYS_BASE,
+                                           HOST_SI_CL0_IMG_CODE_BASE_S,
+                                           HOST_SI_CL0_ATU_SIZE,
+                                           ATU_ENCODE_ATTRIBUTES_SECURE_PAS);
     if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI CL0 Shared SRAM window",
+                     (int)atu_err);
         return 1;
     }
 
-    clear_safety_island_memory(&HOST_SI_SCR_DEV);
+    const struct scr_dev_t si_scr_dev = { .scr_base = scr_log_addr };
+    scr = (volatile scr_t *)scr_log_addr;
+
+    clear_safety_island_memory(&si_scr_dev, ssram_log_addr,
+                               HOST_RSE_SI_SSRAM_ATU_SIZE);
 
     /* In the Safety Island, the UARTs are not protected by any safety mechanism,
      * as they are not safety relevant. To ensure there is no interference from the UARTs
@@ -901,33 +982,28 @@ static int boot_platform_pre_load_si_cl0(void)
     scr->safectlr |= (1U << SI_SAFECTRL_DBG_ALLOWED_SHIFT);
 
     /* Close RSE ATU region configured to access SI System Control Registers */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_SI_SCR_ATU_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, scr_log_addr);
     if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU uninit failed (%d) for SI SCR window",
+                     (int)atu_err);
         return 1;
     }
 
     /* Close RSE ATU region configured to access SI Shared SRAM */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_RSE_SI_SSRAM_ATU_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, ssram_log_addr);
     if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU uninit failed (%d) for SI Shared SRAM window",
+                     (int)atu_err);
         return 1;
     }
 
-    /* Configure RSE ATU to access RSE header region for SI CL0 */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        RSE_ATU_IMG_HDR_LOAD_ID,
-                                        HOST_SI_CL0_HDR_ATU_WINDOW_BASE_S,
-                                        HOST_SI_CL0_HDR_PHYS_BASE,
-                                        RSE_IMG_HDR_ATU_WINDOW_SIZE);
-    if (atu_err != ATU_ERR_NONE) {
-        return 1;
-    }
-
-    /* Configure RSE ATU to access Systop PIK */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        HOST_SYSTOP_PIK_ATU_ID,
-                                        HOST_SYSTOP_PIK_ATU_WINDOW_BASE_S,
-                                        HOST_SYSTOP_PIK_PHYS_BASE,
-                                        HOST_SYSTOP_PIK_SIZE);
+    /* Dynamically map RSE ATU window to access Systop PIK */
+    atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S,
+                                            HOST_SYSTOP_PIK_PHYS_BASE,
+                                            HOST_SYSTOP_PIK_SIZE,
+                                            ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+                                            &systop_pik_log_addr,
+                                            &systop_pik_avail_size);
     if (atu_err != ATU_ERR_NONE) {
         BOOT_LOG_ERR("BL2: ATU init failed (%d) for Systop PIK window", (int)atu_err);
         return 1;
@@ -948,11 +1024,11 @@ static int boot_platform_pre_load_si_cl0(void)
      * This change sets the Safety Island clock force-set bit in the systop PIK
      * to keep the clock ungated.
      */
-    /* Configure RSE ATU to access Systop PIK */
+    systop_pik = (volatile systop_pik_t *)systop_pik_log_addr;
     systop_pik->clkforce_set |= (1U << SISYSCLK_FORCE_SET_SHIFT);
 
     /* Close RSE ATU region configured to access Systop PIK */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_SYSTOP_PIK_ATU_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, systop_pik_log_addr);
     if (atu_err != ATU_ERR_NONE) {
         BOOT_LOG_ERR("BL2: ATU uninit failed (%d) for Systop PIK window", (int)atu_err);
         return 1;
@@ -968,6 +1044,10 @@ static int boot_platform_post_load_si_cl0(void)
 {
     enum atu_error_t atu_err;
     enum ppu_error_t si_cl0_err;
+    uint32_t scr_log_addr;
+    uint32_t scr_avail_size;
+    uint32_t cl0_cub_log_addr;
+    uint32_t cl0_cub_avail_size;
 
     BOOT_LOG_INF("BL2: SI CL0 post load start");
 
@@ -986,36 +1066,46 @@ static int boot_platform_post_load_si_cl0(void)
         return 1;
     }
 
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        HOST_SI_SCR_ATU_ID,
-                                        HOST_SI_SCR_ATU_WINDOW_BASE_S,
-                                        HOST_SI_SCR_PHYS_BASE,
-                                        HOST_SI_SCR_SIZE);
+    /* Dynamically map RSE ATU window to access SI SCR for CPU unhalt */
+    atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S,
+                                             HOST_SI_SCR_PHYS_BASE,
+                                             HOST_SI_SCR_SIZE,
+                                             ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+                                             &scr_log_addr,
+                                             &scr_avail_size);
     if (atu_err != ATU_ERR_NONE) {
-        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI SID window", (int)atu_err);
-        return false;
-    }
-
-    /* Unhalt/ release the cpus */
-    scr_cfg_cpuhalt(&HOST_SI_SCR_DEV, false);
-
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_SI_SCR_ATU_ID);
-    if (atu_err != ATU_ERR_NONE) {
-        BOOT_LOG_ERR("BL2: ATU uninit failed (%d) for SI SCR window", (int)atu_err);
-        return false;
-    }
-
-    /* Configure RSE ATU to access SI CL0 Cluster Utility Bus */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        HOST_SI_CL0_CUB_ATU_ID,
-                                        HOST_SI_CL0_CUB_ATU_WINDOW_BASE_S,
-                                        HOST_SI_CL0_CUB_BASE,
-                                        HOST_SI_CL0_CUB_SIZE);
-    if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI SCR window", (int)atu_err);
         return 1;
     }
 
-    si_cl0_err = ppu_drv_cfg_power_policy(&HOST_SI_CL0_CORE0_PPU_DEV,
+    /* Unhalt/ release the cpus */
+    const struct scr_dev_t si_scr_dev = { .scr_base = scr_log_addr };
+    scr_cfg_cpuhalt(&si_scr_dev, false);
+
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, scr_log_addr);
+    if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU uninit failed (%d) for SI SCR window", (int)atu_err);
+        return 1;
+    }
+
+    /* Dynamically map RSE ATU window to access SI CL0 Cluster Utility Bus */
+    atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S,
+                                             HOST_SI_CL0_CUB_BASE,
+                                             HOST_SI_CL0_CUB_SIZE,
+                                             ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+                                             &cl0_cub_log_addr,
+                                             &cl0_cub_avail_size);
+    if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI CL0 CUB window", (int)atu_err);
+        return 1;
+    }
+
+    const struct ppu_dev_t si_cl0_core0_ppu_dev = {
+        .ppu_base = cl0_cub_log_addr + HOST_SI_CUB_CORE0_PPU_OFFSET,
+        .cluster_safety_base = cl0_cub_log_addr + HOST_SI_CUB_CLUSTER_SAFETY_OFFSET,
+    };
+
+    si_cl0_err = ppu_drv_cfg_power_policy(&si_cl0_core0_ppu_dev,
                                              PPU_PWR_POLICY_ON);
     if (si_cl0_err != PPU_ERR_NONE) {
         BOOT_LOG_ERR("BL2: SI CL0 CORE0 release failed: %d", (int)si_cl0_err);
@@ -1024,19 +1114,19 @@ static int boot_platform_post_load_si_cl0(void)
     BOOT_LOG_INF("BL2: SI CL0 is released out of reset");
 
     /* Close RSE ATU region configured to access SI CL0 Cluster Utility Bus */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_SI_CL0_CUB_ATU_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, cl0_cub_log_addr);
     if (atu_err != ATU_ERR_NONE) {
         return 1;
     }
 
     /* Close RSE ATU region configured to access RSE header region for SI CL0 */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, RSE_ATU_IMG_HDR_LOAD_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, HOST_SI_CL0_HDR_ATU_WINDOW_BASE_S);
     if (atu_err != ATU_ERR_NONE) {
         return 1;
     }
 
     /* Close RSE ATU region configured to access SI CL0 Shared SRAM region */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, RSE_ATU_IMG_CODE_LOAD_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, HOST_SI_CL0_IMG_CODE_BASE_S);
     if (atu_err != ATU_ERR_NONE) {
         return 1;
     }
@@ -1058,51 +1148,62 @@ static int boot_platform_pre_load_si_cl1(void)
 {
     enum atu_error_t atu_err;
     enum ppu_error_t ppu_err;
+    uint32_t cl1_cub_log_addr;
+    uint32_t cl1_cub_avail_size;
 
     BOOT_LOG_INF("BL2: SI CL1 pre load start");
 
-    /* Configure RSE ATU to access SI CL1 Cluster Utility Bus */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        HOST_SI_CL1_CUB_ATU_ID,
-                                        HOST_SI_CL1_CUB_ATU_WINDOW_BASE_S,
-                                        HOST_SI_CL1_CUB_BASE,
-                                        HOST_SI_CL1_CUB_SIZE);
+    /* Dynamically map RSE ATU window to access SI CL1 Cluster Utility Bus */
+    atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S,
+                                             HOST_SI_CL1_CUB_BASE,
+                                             HOST_SI_CL1_CUB_SIZE,
+                                             ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+                                             &cl1_cub_log_addr,
+                                             &cl1_cub_avail_size);
     if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI CL1 CUB window", (int)atu_err);
         return 1;
     }
 
+    const struct ppu_dev_t si_cl1_clus_ppu_dev = {
+        .ppu_base = cl1_cub_log_addr + HOST_SI_CUB_CLUS_PPU_OFFSET,
+        .cluster_safety_base = cl1_cub_log_addr + HOST_SI_CUB_CLUSTER_SAFETY_OFFSET,
+    };
+
     /* Power up SI CL1 */
-    ppu_err = ppu_drv_cfg_power_policy(&HOST_SI_CL1_CLUS_PPU_DEV,
+    ppu_err = ppu_drv_cfg_power_policy(&si_cl1_clus_ppu_dev,
                                           PPU_PWR_POLICY_ON);
     if (ppu_err != PPU_ERR_NONE) {
-        BOOT_LOG_ERR("BL2: SI CL0 CLUS release failed: %d", (int)ppu_err);
+        BOOT_LOG_ERR("BL2: SI CL1 CLUS release failed: %d", (int)ppu_err);
         return 1;
     }
 
     /* Close RSE ATU region configured to access SI CL1 Cluster Utility Bus */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_SI_CL1_CUB_ATU_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, cl1_cub_log_addr);
     if (atu_err != ATU_ERR_NONE) {
         return 1;
     }
 
     /* Configure RSE ATU to access RSE header region for SI CL1 */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        RSE_ATU_IMG_HDR_LOAD_ID,
-                                        HOST_SI_CL1_HDR_ATU_WINDOW_BASE_S,
-                                        HOST_SI_CL1_HDR_PHYS_BASE,
-                                        RSE_IMG_HDR_ATU_WINDOW_SIZE);
+    atu_err = atu_rse_map_addr_to_log_addr(&ATU_LIB_S,
+                                          HOST_SI_CL1_HDR_PHYS_BASE,
+                                          HOST_SI_CL1_HDR_ATU_WINDOW_BASE_S,
+                                          RSE_IMG_HDR_ATU_WINDOW_SIZE,
+                                          ATU_ENCODE_ATTRIBUTES_SECURE_PAS);
     if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI CL1 HDR window", (int)atu_err);
         return 1;
     }
 
     /* Configure RSE ATU to access SI CL1 Shared SRAM region */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        RSE_ATU_IMG_CODE_LOAD_ID,
-                                        HOST_SI_CL1_IMG_CODE_BASE_S,
-                                        HOST_SI_CL1_PHYS_BASE,
-                                        HOST_SI_CL1_ATU_SIZE);
+    atu_err = atu_rse_map_addr_to_log_addr(&ATU_LIB_S,
+                                          HOST_SI_CL1_PHYS_BASE,
+                                          HOST_SI_CL1_IMG_CODE_BASE_S,
+                                          HOST_SI_CL1_ATU_SIZE,
+                                          ATU_ENCODE_ATTRIBUTES_SECURE_PAS);
     if (atu_err != ATU_ERR_NONE) {
-                return 1;
+        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI CL1 Shared SRAM window", (int)atu_err);
+        return 1;
     }
 
     BOOT_LOG_INF("BL2: SI CL1 pre load complete");
@@ -1124,13 +1225,13 @@ static int boot_platform_post_load_si_cl1(void)
     memset((void *)HOST_SI_CL1_IMG_HDR_BASE_S, 0, BL2_HEADER_SIZE);
 
     /* Close RSE ATU region configured to access RSE header region for SI CL1 */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, RSE_ATU_IMG_HDR_LOAD_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, HOST_SI_CL1_HDR_ATU_WINDOW_BASE_S);
     if (atu_err != ATU_ERR_NONE) {
         return 1;
     }
 
     /* Close RSE ATU region configured to access SI CL1 Shared SRAM region */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, RSE_ATU_IMG_CODE_LOAD_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, HOST_SI_CL1_IMG_CODE_BASE_S);
     if (atu_err != ATU_ERR_NONE) {
         return 1;
     }

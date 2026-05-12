@@ -57,19 +57,21 @@ psa_status_t fwu_flash_erase(ARM_DRIVER_FLASH *flash, uint32_t partition_offset,
                              uint32_t size);
 
 /* Configure RSE ATU to access AP Secure Flash for FWU metadata */
-#define INIT_ATU_REGION_FOR_AP_FLASH()                                      \
-        do {                                                                \
-            if (atu_rse_initialize_region(&ATU_DEV_S, HOST_AP_FLASH_ATU_ID, \
-                    HOST_AP_FLASH_BASE, HOST_AP_FLASH_PHY_BASE,             \
-                    HOST_AP_FLASH_SIZE) != ATU_ERR_NONE) {                  \
-                return PSA_ERROR_GENERIC_ERROR;                             \
-            }                                                               \
+#define INIT_ATU_REGION_FOR_AP_FLASH()                                          \
+        do {                                                                    \
+            if (atu_rse_map_addr_to_log_addr(&ATU_LIB_S,                        \
+                    HOST_AP_FLASH_PHY_BASE,                                     \
+                    HOST_AP_FLASH_BASE,                                         \
+                    HOST_AP_FLASH_MAPPED_SIZE,                                  \
+                    ATU_ENCODE_ATTRIBUTES_SECURE_PAS) != ATU_ERR_NONE) {        \
+                return PSA_ERROR_GENERIC_ERROR;                                 \
+            }                                                                   \
         } while (0)
 
 /* Close the RSE ATU to access AP Secure Flash */
 #define DEINIT_ATU_REGION_FOR_AP_FLASH()                                        \
         do {                                                                    \
-            if (atu_rse_uninitialize_region(&ATU_DEV_S, HOST_AP_FLASH_ATU_ID)   \
+            if (atu_rse_free_addr(&ATU_LIB_S, HOST_AP_FLASH_BASE)               \
                     != ATU_ERR_NONE) {                                          \
                 return PSA_ERROR_GENERIC_ERROR;                                 \
             }                                                                   \

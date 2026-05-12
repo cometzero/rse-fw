@@ -65,7 +65,7 @@ static void memclear_inbounds(void *base, size_t size_in_bytes)
     }
 }
 
-static int wipe_ap_shared_sram_inline(void)
+static int wipe_ap_shared_sram(void)
 {
     enum atu_error_t atu_err;
 
@@ -74,21 +74,23 @@ static int wipe_ap_shared_sram_inline(void)
     uint64_t phys_size  = phys_limit - phys_base + 1U;
 
     uint64_t wipe_size = ALIGN_UP(phys_size, RSE_ATU_PAGE_SIZE);
-    uintptr_t temp_logical_addr = RSE_IMAGE_LOADING_END;
+    uint32_t log_addr;
+    uint32_t avail_size;
 
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        RSE_ATU_IMG_CODE_LOAD_ID,
-                                        temp_logical_addr,
-                                        phys_base,
-                                        wipe_size);
+    atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S,
+                                            phys_base,
+                                            wipe_size,
+                                            ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+                                            &log_addr,
+                                            &avail_size);
     if (atu_err != ATU_ERR_NONE) {
         BOOT_LOG_ERR("SRAM wipe: ATU init failed: %d", atu_err);
         return 1;
     }
 
-    memclear_inbounds((void *)temp_logical_addr, wipe_size);
+    memclear_inbounds((void *)(uintptr_t)log_addr, wipe_size);
 
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, RSE_ATU_IMG_CODE_LOAD_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, log_addr);
     if (atu_err != ATU_ERR_NONE) {
         BOOT_LOG_ERR("SRAM wipe: ATU uninit failed: %d", atu_err);
         return 1;
@@ -218,33 +220,33 @@ static int rse_image_pre_load_ap_bl2(void)
     BOOT_LOG_INF("BL2: AP BL2 pre load start");
 
     /* Configure RSE ATU to access AP Secure Flash for AP BL2 */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        HOST_AP_FLASH_ATU_ID,
-                                        HOST_AP_FLASH_BASE,
-                                        HOST_AP_FLASH_PHY_BASE,
-                                        HOST_AP_FLASH_SIZE);
+    atu_err = atu_rse_map_addr_to_log_addr(&ATU_LIB_S,
+                                          HOST_AP_FLASH_PHY_BASE,
+                                          HOST_AP_FLASH_BASE,
+                                          HOST_AP_FLASH_MAPPED_SIZE,
+                                          ATU_ENCODE_ATTRIBUTES_SECURE_PAS);
     if (atu_err != ATU_ERR_NONE) {
         BOOT_LOG_ERR("BL2: ATU init failed for AP secure flash");
         return 1;
     }
 
     /* Configure RSE ATU to access RSE header region for AP BL2 */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        RSE_ATU_IMG_HDR_LOAD_ID,
-                                        HOST_AP_BL2_HDR_ATU_WINDOW_BASE_S,
-                                        HOST_AP_BL2_HDR_PHYS_BASE,
-                                        RSE_IMG_HDR_ATU_WINDOW_SIZE);
+    atu_err = atu_rse_map_addr_to_log_addr(&ATU_LIB_S,
+                                          HOST_AP_BL2_HDR_PHYS_BASE,
+                                          HOST_AP_BL2_HDR_ATU_WINDOW_BASE_S,
+                                          RSE_IMG_HDR_ATU_WINDOW_SIZE,
+                                          ATU_ENCODE_ATTRIBUTES_SECURE_PAS);
     if (atu_err != ATU_ERR_NONE) {
         BOOT_LOG_ERR("BL2: ATU init failed for AP BL2 header");
         return 1;
     }
 
     /* Configure RSE ATU to access AP BL2 Shared SRAM region */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        RSE_ATU_IMG_CODE_LOAD_ID,
-                                        HOST_AP_BL2_IMG_CODE_BASE_S,
-                                        HOST_AP_BL2_PHYS_BASE,
-                                        HOST_AP_BL2_ATU_SIZE);
+    atu_err = atu_rse_map_addr_to_log_addr(&ATU_LIB_S,
+                                          HOST_AP_BL2_PHYS_BASE,
+                                          HOST_AP_BL2_IMG_CODE_BASE_S,
+                                          HOST_AP_BL2_ATU_SIZE,
+                                          ATU_ENCODE_ATTRIBUTES_SECURE_PAS);
     if (atu_err != ATU_ERR_NONE) {
         BOOT_LOG_ERR("BL2: ATU init failed for AP BL2 image");
         return 1;
@@ -263,26 +265,33 @@ static int rse_image_pre_load_ap_bl2(void)
 static enum atu_error_t rse_initialize_ap_atu(void)
 {
     enum atu_error_t atu_err;
+    uint32_t ap_atu_log_addr;
+    uint32_t ap_atu_avail_size;
 
-    /* Configure RSE ATU to access the AP ATU */
-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
-                                        RSE_ATU_AP_ATU_ID,
-                                        HOST_AP_ATU_BASE_S,
-                                        HOST_AP_ATU_PHYS_BASE,
-                                        HOST_AP_ATU_GPV_SIZE);
+    /* Dynamically map RSE ATU window to access the AP ATU registers */
+    atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S,
+                                            HOST_AP_ATU_PHYS_BASE,
+                                            HOST_AP_ATU_GPV_SIZE,
+                                            ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+                                            &ap_atu_log_addr,
+                                            &ap_atu_avail_size);
     if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU init failed (%d) for AP ATU", (int)atu_err);
         return atu_err;
     }
 
+    const struct atu_dev_cfg_t ap_atu_cfg = { .base = ap_atu_log_addr };
+    struct atu_dev_t ap_atu_dev = { .cfg = &ap_atu_cfg };
+
     /* Initialize the translation regions of the AP ATU */
-    atu_err = rse_initialise_atu_regions(&HOST_AP_ATU_DEV, AP_ATU_REGION_COUNT,
+    atu_err = rse_initialise_atu_regions(&ap_atu_dev, AP_ATU_REGION_COUNT,
                                      ap_atu_regions, "AP");
     if (atu_err != ATU_ERR_NONE) {
         return atu_err;
     }
 
     /* Close RSE ATU region configured to access the AP ATU */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, RSE_ATU_AP_ATU_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, ap_atu_log_addr);
     if (atu_err != ATU_ERR_NONE) {
         return atu_err;
     }
@@ -304,19 +313,19 @@ static int rse_image_post_load_ap_bl2(void)
     __DSB();
 
     /* Close RSE ATU to access AP Secure Flash for AP BL2 */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_AP_FLASH_ATU_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, HOST_AP_FLASH_BASE);
     if (atu_err != ATU_ERR_NONE) {
         return 1;
     }
 
     /* Close RSE ATU region configured to access RSE header region for AP BL2 */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, RSE_ATU_IMG_HDR_LOAD_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, HOST_AP_BL2_HDR_ATU_WINDOW_BASE_S);
     if (atu_err != ATU_ERR_NONE) {
         return 1;
     }
 
     /* Close RSE ATU region configured to access AP BL2 Shared SRAM region */
-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, RSE_ATU_IMG_CODE_LOAD_ID);
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, HOST_AP_BL2_IMG_CODE_BASE_S);
     if (atu_err != ATU_ERR_NONE) {
         return 1;
     }
@@ -424,14 +433,6 @@ void rse_load_ap_bl2_image(void)
     mbedtls_memory_buffer_alloc_init(mbedtls_mem_buf,
                                      BL2_MBEDTLS_MEM_BUF_LEN);
 
-    /* Wipe AP SRAM region before reloading AP BL2 image*/
-    err = wipe_ap_shared_sram_inline();
-    if (err != 0) {
-        BOOT_LOG_ERR("AP SRAM wipe failed");
-        boot_platform_error_state(err);
-    }
-    BOOT_LOG_INF("AP SRAM wipe completed");
-
     err = boot_platform_init();
     if (err != 0) {
         BOOT_LOG_ERR("Platform init failed");
@@ -443,6 +444,14 @@ void rse_load_ap_bl2_image(void)
         BOOT_LOG_ERR("rse_image_load_post_init failed: %d", err);
         boot_platform_error_state(err);
     }
+
+    /* Wipe AP SRAM region before reloading AP BL2 image*/
+    err = wipe_ap_shared_sram();
+    if (err != 0) {
+        BOOT_LOG_ERR("AP SRAM wipe failed");
+        boot_platform_error_state(err);
+    }
+    BOOT_LOG_INF("AP SRAM wipe completed");
 
     BOOT_LOG_INF("AP BL2: image_loading start");
 

@@ -11,47 +11,10 @@
 #ifndef __HOST_ATU_BASE_ADDRESS_H__
 #define __HOST_ATU_BASE_ADDRESS_H__
 
-#include "atu_config.h"
-#include "atu_rse_lib.h"
+#include "flash_layout.h"
 #include "image_size_defs.h"
 #include "platform_base_address.h"
 #include "tfm_utils.h"
-
-/* Use the slots of the dynamic ATU as this platform makes direct calls to the ATU driver instead */
-#define RSE_ATU_BASE_ID (10)
-
-enum rse_atu_ids {
-    /*
-     * ATU regions for loading firmware in BL2. Reused per firmware. Not used
-     * outside BL2.
-     */
-
-    /* ID to use for region loading the header of an image */
-    RSE_ATU_IMG_HDR_LOAD_ID = RSE_ATU_BASE_ID,
-    /* ID to use for region loading the rest of an image */
-    RSE_ATU_IMG_CODE_LOAD_ID,
-    /* ID to use for region initializing firmware */
-    RSE_ATU_FW_INIT_ID,
-    /* ID to use for SCR region */
-    RSE_ATU_SCR_ID,
-
-    /* ATU region ID for AP secure flash */
-    RSE_ATU_AP_FLASH_ID,
-    /* ATU region ID for MHU shared DRAM between AP and RSE */
-    RSE_ATU_AP_RSE_MAILBOX_ATU_ID,
-    /* ATU region ID for programming SI ATU */
-    RSE_ATU_SI_ATU_ID,
-    /* ATU region ID for programming AP ATU */
-    RSE_ATU_AP_ATU_ID,
-    /* ATU region ID for accessing SMD Expansion to SMD ATU */
-    RSE_ATU_SMDEXP2SMD_ATU_ID,
-    /* ATU region ID for accessing shared memory SRAM bank group 0 in SI */
-    RSE_ATU_SI_SSRAM_ID,
-    /*
-     * This must remain the last generic entry in the enum.
-     */
-    RSE_ATU_COUNT,
-};
 
 /*
  * ATU controller enforces a minimum size and all regions are restricted to
@@ -214,25 +177,33 @@ enum rse_atu_ids {
 #define RSE_IMAGE_LOADING_END             (HOST_SI_CL1_IMG_CODE_BASE_S +       \
                                            HOST_SI_CL1_ATU_SIZE)
 
-/* SI CL0 Cluster Utility Bus logical address start */
-#define HOST_SI_CL0_CUB_ATU_WINDOW_BASE_S RSE_IMAGE_LOADING_END
 /* SI CL0 Cluster Utility Bus physical address start */
 #define HOST_SI_CL0_CUB_BASE              HOST_SI_CL0_CL_UTIL_BASE
 /* SI CL0 Cluster Utility Bus ATU size */
 #define HOST_SI_CL0_CUB_SIZE              ALIGN_UP(0x120000U,                  \
                                                    RSE_ATU_PAGE_SIZE)
-/* SI CL0 Cluster Utility Bus ATU region id */
-#define HOST_SI_CL0_CUB_ATU_ID            RSE_ATU_FW_INIT_ID
 
-/* ATU region mapping to access AP secure flash */
-#define HOST_AP_FLASH_BASE      (HOST_SI_CL0_CUB_ATU_WINDOW_BASE_S +           \
-                                 HOST_SI_CL0_CUB_SIZE)
-#define HOST_AP_FLASH_SIZE      ALIGN_UP(AP_BOOT_FLASH_SIZE, RSE_ATU_PAGE_SIZE)
-#define HOST_AP_FLASH_PHY_BASE  (HOST_AP_MEM_EXP_PHYS_BASE + HOST_AP_MEM_EXP_FLASH_OFFSET)
-#define HOST_AP_FLASH_ATU_ID    RSE_ATU_AP_FLASH_ID
+/*
+ * ATU region mapping to access AP secure flash.
+ *
+ * HOST_AP_FLASH_PHY_BASE maps from the start of flash (offset 0) and
+ * HOST_AP_FLASH_MAPPED_SIZE covers up to the end of the secondary FIP
+ * partition: ALIGN_UP(0x7000 + 2 * FIP_SIZE, PAGE_SIZE) = 0x488000.
+ * This means the ATU window covers [0x0, 0x488000), which includes
+ * both FWU metadata (at 0x5000) and the full FIP primary+secondary
+ * range (0x7000 to 0x487000).
+ */
+#define HOST_AP_FLASH_BASE         RSE_IMAGE_LOADING_END
+#define HOST_AP_FLASH_SIZE         ALIGN_UP(AP_BOOT_FLASH_SIZE, RSE_ATU_PAGE_SIZE)
+#define HOST_AP_FLASH_MAPPED_SIZE  ALIGN_UP(AP_FLASH_FIP_OFFSET +             \
+                                            (2 * FLASH_AP_FIP_PARTITION_SIZE), \
+                                            RSE_ATU_PAGE_SIZE)
+#define HOST_AP_FLASH_PHY_BASE     (HOST_AP_MEM_EXP_PHYS_BASE +               \
+                                    HOST_AP_MEM_EXP_FLASH_OFFSET)
+
 
 /* ATU region mapping to access MHUs from RSE in SI memory */
-#define HOST_RSE_SI_MHU_ATU_BASE_S     (HOST_AP_FLASH_BASE + HOST_AP_FLASH_SIZE)
+#define HOST_RSE_SI_MHU_ATU_BASE_S     (HOST_AP_FLASH_BASE + HOST_AP_FLASH_MAPPED_SIZE)
 #define HOST_RSE_SI_MHU_ATU_PHYS_BASE  0x400003c000000ULL
 #define HOST_RSE_SI_MHU_ATU_SIZE       ALIGN_UP(0x1000000, RSE_ATU_PAGE_SIZE)
 
@@ -241,20 +212,16 @@ enum rse_atu_ids {
                                           HOST_RSE_SI_MHU_ATU_SIZE)
 #define HOST_RSE_SI_SSRAM_ATU_PHYS_BASE  0x4000040000000ULL
 #define HOST_RSE_SI_SSRAM_ATU_SIZE       ALIGN_UP(0x40000, RSE_ATU_PAGE_SIZE)
-#define HOST_RSE_SI_SSRAM_ATU_ID         RSE_ATU_SI_SSRAM_ID
 
-/* ATU region mapping to access SI's ATU from RSE */
-#define HOST_SI_ATU_BASE_S         (HOST_RSE_SI_SSRAM_ATU_BASE_S +             \
-                                    HOST_RSE_SI_SSRAM_ATU_SIZE)
+/* SI ATU physical address and size (dynamically mapped in BL2) */
 #define HOST_SI_ATU_PHYS_BASE      0x4000031000000ULL
 #define HOST_SI_ATU_GPV_SIZE       ALIGN_UP(0x10000, RSE_ATU_PAGE_SIZE)
-#define HOST_SI_ATU_ID             RSE_ATU_SI_ATU_ID
 
 /* ATU region mapping to access AP's ATU from RSE */
-#define HOST_AP_ATU_BASE_S         (HOST_SI_ATU_BASE_S + HOST_SI_ATU_GPV_SIZE)
+#define HOST_AP_ATU_BASE_S         (HOST_RSE_SI_SSRAM_ATU_BASE_S +             \
+                                    HOST_RSE_SI_SSRAM_ATU_SIZE)
 #define HOST_AP_ATU_PHYS_BASE      0x20000D0080000ULL
 #define HOST_AP_ATU_GPV_SIZE       ALIGN_UP(0x10000, RSE_ATU_PAGE_SIZE)
-#define HOST_AP_ATU_ID             RSE_ATU_AP_ATU_ID
 
 /*
  * ATU region for AP<->RSE MHU outband message buffer
@@ -270,52 +237,31 @@ enum rse_atu_ids {
 #define HOST_AP_RSE_MAILBOX_PHYS_BASE  UINT64_C(0xFFFFC000)
 #define HOST_AP_RSE_MAILBOX_ATU_SIZE   ALIGN_UP(0x4000, RSE_ATU_PAGE_SIZE)
 
-/* SI PIK logical address start */
-#define HOST_SI_PIK_ATU_WINDOW_BASE_S (HOST_AP_RSE_MAILBOX_BASE_S +      \
-                                       HOST_AP_RSE_MAILBOX_ATU_SIZE)
 /* SI PIK base address */
 #define HOST_SI_PIK_PHYS_BASE         0x400002A600000ULL
 /* SI PIK ATU size */
 #define HOST_SI_PIK_SIZE              ALIGN_UP(0x10000U, RSE_ATU_PAGE_SIZE)
-/* SI PIK ATU region id */
-#define HOST_SI_PIK_ATU_ID            RSE_ATU_FW_INIT_ID
 
-#define HOST_SI_CL1_CUB_ATU_WINDOW_BASE_S (HOST_SI_PIK_ATU_WINDOW_BASE_S + \
-                                          HOST_SI_PIK_SIZE)
 /* SI CL1 Cluster Utility Bus physical address start */
 #define HOST_SI_CL1_CUB_BASE              HOST_SI_CL1_CL_UTIL_BASE
 /* SI CL1 Cluster Utility Bus ATU size */
 #define HOST_SI_CL1_CUB_SIZE              ALIGN_UP(0x120000U,         \
                                                    RSE_ATU_PAGE_SIZE)
-/* SI CL1 Cluster Utility Bus ATU region id */
-#define HOST_SI_CL1_CUB_ATU_ID            RSE_ATU_FW_INIT_ID
 
-#define HOST_SI_SCR_ATU_WINDOW_BASE_S (HOST_SI_CL1_CUB_ATU_WINDOW_BASE_S + \
-                                       HOST_SI_CL1_CUB_SIZE)
 /* SI CL SCR Base Address */
 #define HOST_SI_SCR_PHYS_BASE         0x400002A6B0000ULL
 /* SI CL SCR ATU size */
 #define HOST_SI_SCR_SIZE              ALIGN_UP(0x10000U,         \
                                                RSE_ATU_PAGE_SIZE)
-/* SI CL SCR ATU region id */
-#define HOST_SI_SCR_ATU_ID            RSE_ATU_SCR_ID
 
-/* ATU region mapping to access SMD Expansion's ATU from RSE */
-#define HOST_SMDEXP2SMD_ATU_BASE_S     (HOST_SI_SCR_ATU_WINDOW_BASE_S + \
-                                        HOST_SI_SCR_SIZE)
+/* SMD Expansion to SMD ATU physical address and size */
 #define HOST_SMDEXP2SMD_ATU_PHYS_BASE  0x20000D0070000ULL
 #define HOST_SMDEXP2SMD_ATU_GPV_SIZE   ALIGN_UP(0x10000U, RSE_ATU_PAGE_SIZE)
-#define HOST_SMDEXP2SMD_ATU_ID         RSE_ATU_SMDEXP2SMD_ATU_ID
 
-/* Systop PIK logical address start */
-#define HOST_SYSTOP_PIK_ATU_WINDOW_BASE_S (HOST_SMDEXP2SMD_ATU_BASE_S + \
-                                           HOST_SMDEXP2SMD_ATU_GPV_SIZE)
 /* Systop PIK base address */
 #define HOST_SYSTOP_PIK_PHYS_BASE         0x20000D0200000ULL
 /* Systop PIK ATU size */
 #define HOST_SYSTOP_PIK_SIZE              ALIGN_UP(0x10000U, RSE_ATU_PAGE_SIZE)
-/* Systop PIK ATU region id */
-#define HOST_SYSTOP_PIK_ATU_ID            RSE_ATU_FW_INIT_ID
 
 /* ATU region mapping to access Protected Storage */
 #define HOST_FLASH0_PS_BASE        (0x8000060000000ULL + RSE_FLASH_IMG_SIZE)

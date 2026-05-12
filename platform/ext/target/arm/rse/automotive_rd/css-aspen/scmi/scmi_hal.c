@@ -39,12 +39,11 @@ scmi_comms_err_t scmi_hal_shared_memory_init(void)
      */
     enum atu_error_t err;
 
-    err = atu_rse_initialize_region(
-        &ATU_DEV_S,
-        RSE_ATU_SI_SSRAM_ID,
-        HOST_RSE_SI_SSRAM_ATU_BASE_S,
-        HOST_RSE_SI_SSRAM_ATU_PHYS_BASE,
-        HOST_RSE_SI_SSRAM_ATU_SIZE);
+    err = atu_rse_map_addr_to_log_addr(&ATU_LIB_S,
+                                       HOST_RSE_SI_SSRAM_ATU_PHYS_BASE,
+                                       HOST_RSE_SI_SSRAM_ATU_BASE_S,
+                                       HOST_RSE_SI_SSRAM_ATU_SIZE,
+                                       ATU_ENCODE_ATTRIBUTES_SECURE_PAS);
     if (err != ATU_ERR_NONE) {
         return SCMI_COMMS_HARDWARE_ERROR;
     }

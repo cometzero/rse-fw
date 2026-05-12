@@ -57,4 +57,9 @@
 #define RSE_MHU_FRAME_SIZE 0x20000UL
 #define RSE_MHU_FRAME_OFFSET(n) (n * RSE_MHU_FRAME_SIZE)
 
+/* Offsets within SI Cluster Utility Bus address space */
+#define HOST_SI_CUB_CLUS_PPU_OFFSET          0x10000U
+#define HOST_SI_CUB_CORE0_PPU_OFFSET         0x40000U
+#define HOST_SI_CUB_CLUSTER_SAFETY_OFFSET    0x80000U
+
 #endif /* __HOST_SI_MEMORY_MAP_H__ */

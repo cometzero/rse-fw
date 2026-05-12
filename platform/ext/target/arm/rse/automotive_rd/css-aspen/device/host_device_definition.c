@@ -33,55 +33,7 @@ struct uart_pl011_dev_t UART0_PL011_DEV_NS = {
 };
 #endif /* RSE_USE_HOST_UART */
 
-#ifdef PLATFORM_HOST_HAS_SI_CL
-const struct ppu_dev_t HOST_SI_SYSTOP_PPU_DEV = {
-    .ppu_base = HOST_SI_PIK_ATU_WINDOW_BASE_S,
-    .cluster_safety_base = (uintptr_t)NULL,
-};
-
-const struct ppu_dev_t HOST_SI_CL0_CLUS_PPU_DEV = {
-    .ppu_base = HOST_SI_CL0_CUB_ATU_WINDOW_BASE_S + 0x10000,
-    .cluster_safety_base = HOST_SI_CL0_CUB_ATU_WINDOW_BASE_S + 0x80000,
-};
-const struct ppu_dev_t HOST_SI_CL0_CORE0_PPU_DEV = {
-    .ppu_base = HOST_SI_CL0_CUB_ATU_WINDOW_BASE_S + 0x40000,
-    .cluster_safety_base = HOST_SI_CL0_CUB_ATU_WINDOW_BASE_S + 0x80000,
-};
-
-const struct ppu_dev_t HOST_SI_CL1_CLUS_PPU_DEV = {
-    .ppu_base = HOST_SI_CL1_CUB_ATU_WINDOW_BASE_S + 0x10000,
-    .cluster_safety_base = HOST_SI_CL1_CUB_ATU_WINDOW_BASE_S + 0x80000,
-};
-
-const struct scr_dev_t HOST_SI_SCR_DEV = {
-    .scr_base = HOST_SI_SCR_ATU_WINDOW_BASE_S,
-};
-
-const struct systop_pik_dev_t HOST_SYSTOP_PIK_DEV = {
-    .pik_base = HOST_SYSTOP_PIK_ATU_WINDOW_BASE_S,
-};
-#endif /* PLATFORM_HOST_HAS_SI_CL */
-
 #ifdef PLATFORM_RSE_HAS_ATU_OWNERSHIP
-static const struct atu_dev_cfg_t HOST_SI_ATU_DEV_CFG = {
-    .base = HOST_SI_ATU_BASE_S,
-    .dyn_non_sec = {
-        .start = HOST_ACCESS_BASE_NS,
-        .size  = 0x8000000,
-    },
-    .dyn_sec = {
-        .start = HOST_ACCESS_BASE_S,
-        .size  = 0x8000000,
-    },
-    .static_slot_start = 0,
-    .number_static_slots = 10,
-    .dynamic_slot_start = 10,
-    .number_dynamic_slots = 22,
-};
-struct atu_dev_t HOST_SI_ATU_DEV = {
-    .cfg = &HOST_SI_ATU_DEV_CFG,
-};
-
 struct atu_map si_atu_regions[SI_ATU_REGION_COUNT] = {
     [SI_ATU_REGION_IDX_CMN] = {
         .log_addr = 0x80000000UL,
@@ -191,17 +143,6 @@ struct atu_map si_atu_regions[SI_ATU_REGION_COUNT] = {
      */
 };
 
-static const struct atu_dev_cfg_t HOST_SMDEXP2SMD_ATU_DEV_CFG = {
-    .base = HOST_SMDEXP2SMD_ATU_BASE_S,
-    .static_slot_start = 0,
-    .number_static_slots = 10,
-    .dynamic_slot_start = 10,
-    .number_dynamic_slots = 22,
-};
-struct atu_dev_t HOST_SMDEXP2SMD_ATU_DEV = {
-    .cfg = &HOST_SMDEXP2SMD_ATU_DEV_CFG,
-};
-
 const struct atu_map smdexp2smd_atu_regions[SMDEXP2SMD_ATU_REGION_COUNT] = {
     [SMDEXP2SMD_ATU_REGION_IDX_SMCF_SRAM] = {
         .log_addr = 0xE0340000UL,
@@ -209,25 +150,6 @@ const struct atu_map smdexp2smd_atu_regions[SMDEXP2SMD_ATU_REGION_COUNT] = {
         .size = 0x2000UL,
         .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
     },
-};
-
-static const struct atu_dev_cfg_t HOST_AP_ATU_DEV_CFG = {
-    .base = HOST_AP_ATU_BASE_S,
-    .dyn_non_sec = {
-        .start = HOST_ACCESS_BASE_NS,
-        .size  = 0x4000000,
-    },
-    .dyn_sec = {
-        .start = HOST_ACCESS_BASE_S,
-        .size  = 0x4000000,
-    },
-    .static_slot_start = 0,
-    .number_static_slots = 10,
-    .dynamic_slot_start = 10,
-    .number_dynamic_slots = 22,
-};
-struct atu_dev_t HOST_AP_ATU_DEV = {
-    .cfg = &HOST_AP_ATU_DEV_CFG,
 };
 
 const struct atu_map ap_atu_regions[AP_ATU_REGION_COUNT] = {
