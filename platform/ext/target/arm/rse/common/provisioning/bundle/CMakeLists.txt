@@ -300,9 +300,9 @@ create_provisioning_code_target(tp_mode
 if (RSE_NON_ENDORSED_DM_PROVISIONING OR RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING)
     set(PLAIN_DATA_HANDLER_SOURCES
             ./plain_data_handler_provisioning_code.c
+            ./../rse_provisioning_message_handler.c
             ./../rse_provisioning_plain_data_handler.c
-            ./../../rse_rotpk_revocation.c
-            ./../../rse_asn1_encoding.c
+            ./../../rse_soc_info_reg_stub.c
             ${CMAKE_SOURCE_DIR}/secure_fw/shared/crt_memset.c
             ${CMAKE_SOURCE_DIR}/secure_fw/shared/crt_memcpy.c
         )
