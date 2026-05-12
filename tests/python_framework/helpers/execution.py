@@ -11,7 +11,9 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 import logging
 import time
+import os
 from ..lcs import LCSState
+from .. import framework
 
 import test_framework.axf as axf_helpers
 import test_framework.execution as execution
@@ -22,6 +24,11 @@ logger = logging.getLogger(__name__)
 
 FunctionRange = tuple[str, str, int, int]
 
+@dataclass(frozen=True)
+class FunctionDefinition:
+    axf : str
+    function_name : str
+
 def _state_matches(probe, lcs_state: LCSState) -> bool:
     lcs = probe.read_register("lcm", "LCS_VALUE")
     tp_mode = probe.read_register("lcm", "TP_MODE")
@@ -29,6 +36,23 @@ def _state_matches(probe, lcs_state: LCSState) -> bool:
 
 def resume_execution(block_until_breakpoint: bool = False):
     return execution.resume_execution(block_until_breakpoint)
+
+def add_breakpoint_from_func_name(f : FunctionDefinition):
+    probe = probe_module.get_probe()
+    try:
+        bp = add_breakpoint(axf_helpers.resolve_symbol(f.axf, f.function_name))
+    except (ValueError, FileNotFoundError) as e:
+        logger.info(e)
+        bp = None
+    return bp
+
+def add_breakpoint(breakpoint_addr : int):
+    probe = probe_module.get_probe()
+    return probe.breakpoint(breakpoint_addr)
+
+def trigger_reset(reset_type : probe_module.reset_type):
+    probe = probe_module.get_probe()
+    return probe.trigger_reset(reset_type)
 
 def run_until_lcs_state(lcs_state: LCSState, timeout: timedelta = timedelta(seconds=30)):
     probe = probe_module.get_probe()
@@ -45,7 +69,6 @@ def run_until_lcs_state(lcs_state: LCSState, timeout: timedelta = timedelta(seco
 
     raise TimeoutError(f"Timed out waiting for {lcs_state.lcs.name}/{lcs_state.tp_mode.name}")
 
-
 def finish_current_function():
     probe = probe_module.get_probe()
     if probe is None:
@@ -54,7 +77,9 @@ def finish_current_function():
     return probe.finish_current_function()
 
 
-def read_program_counter(probe) -> int | None:
+def read_program_counter() -> int | None:
+    probe = probe_module.get_probe()
+
     for register_name in ("PC", "pc", "R15", "r15"):
         try:
             return probe.read_register("cpu", register_name)
@@ -63,137 +88,108 @@ def read_program_counter(probe) -> int | None:
 
     return None
 
+def get_function_range(f : FunctionDefinition):
+    return range(axf_helpers.resolve_symbol(f.axf, f.function_name),
+                 axf_helpers.resolve_function_final_instruction(f.axf, f.function_name) + 1)
 
-def resolve_function_ranges(axf_name: str, symbol_names: tuple[str, ...]) -> list[FunctionRange]:
-    ranges = []
-    for symbol_name in symbol_names:
+def pc_is_within_function(f : FunctionDefinition):
+    pc = read_program_counter()
+    return f if pc in get_function_range(f) else False
+
+def pc_is_within_functions(fs : list[FunctionDefinition]):
+    for f in fs:
         try:
-            function_start = axf_helpers.resolve_symbol(axf_name, symbol_name)
-            function_end = axf_helpers.resolve_function_final_instruction(axf_name, symbol_name)
-        except ValueError:
-            continue
-        ranges.append((axf_name, symbol_name, function_start, function_end))
-    return ranges
+            if pc_is_within_function(f):
+                return f
+        except (ValueError, FileNotFoundError) as e:
+            logger.info(e)
+    return False
 
+error_functions = [
+    FunctionDefinition("bl1_loader", "bl1_loader_panic"),
 
-def pc_in_range_set(pc: int | None, ranges: list[tuple[int, int]]) -> bool:
-    return pc is not None and any(start <= pc <= end for start, end in ranges)
+    FunctionDefinition("bl1_main", "rse_bl1_main_error_state"),
+    FunctionDefinition("bl1_main", "boot_platform_error_state"),
+    FunctionDefinition("bl1_main", "bl1_panic"),
 
+    FunctionDefinition("bl2", "boot_platform_error_state"),
+]
 
-def pc_in_named_range_set(
-    pc: int | None,
-    ranges: list[FunctionRange],
-) -> tuple[str, str] | None:
-    if pc is None:
-        return None
+def run_until_idle_state():
+    idle_functions = [
+        FunctionDefinition("bl1_main", "get_provisioning_message"),
 
-    for axf_name, symbol_name, function_start, function_end in ranges:
-        if function_start <= pc <= function_end:
-            return axf_name, symbol_name
+        FunctionDefinition("tfm_s", "tfm_idle_thread"),
 
-    return None
+        FunctionDefinition("tfm_ns.axf", "osRtxIdleThread"),
+    ]
 
+    idle_subfunctions = [
+        FunctionDefinition("bl1_main", "provisioning_comms_receive_command_non_blocking"),
+        FunctionDefinition("bl1_main", "dcsu_poll_for_tx_response"),
+        FunctionDefinition("bl1_main", "dcsu_poll_for_any_rx_command"),
+    ]
 
-def halt_at_function_ranges(
-    breakpoint_ranges: list[FunctionRange],
-    timeout_description: str,
-    permitted_ranges: list[FunctionRange] | None = None,
-) -> tuple[str, str, int | None]:
+    run_until_functions(idle_functions, idle_subfunctions)
+
+def print_bp_list(bps: List[probe_module.Breakpoint]) -> str:
+    return ", ".join(["{} ({})".format(bp.address,
+                                       axf_helpers.resolve_function_name_for_address_any_axf(bp.address)) for bp in bps if bp])
+
+def run_until_error_state():
+    run_until_functions(error_functions, [], [])
+
+def run_until_breakpoint(bp : probe_module.Breakpoint):
+    return run_until_breakpoints([bp])
+
+def run_until_breakpoints(bps : list[probe_module.Breakpoint]):
     probe = probe_module.get_probe()
-    test_assert(probe is not None, "Probe backend was not configured")
-    test_assert(bool(breakpoint_ranges), f"No function ranges were resolved for {timeout_description}")
+
+    hit_breakpoints = []
+    try:
+        hit_breakpoints : list[probe_module.Breakpoint] = resume_execution(block_until_breakpoint=True)
+    finally:
+        for bp in bps:
+            probe.remove_breakpoint(bp)
+
+    test_assert(hit_breakpoints and set(hit_breakpoints) & set(bps), "Execution did not halt at any Breakpoint of {}".format(print_bp_list(bps)))
+
+def run_until_functions(fs: list[FunctionDefinition], subfunctions : list[FunctionDefinition] = [],
+                       error_functions : list[FunctionDefinition] = error_functions):
+    probe = probe_module.get_probe()
     was_running = probe.is_executing()
     if was_running:
         probe.halt_execution()
 
-    seen_breakpoints = set()
-    breakpoint_handles = []
+    bps = [add_breakpoint_from_func_name(f) for f in fs]
+    error_bps = [add_breakpoint_from_func_name(ef) for ef in error_functions]
+
+    if pc_is_within_functions(fs + subfunctions):
+        for bp in error_bps + bps:
+            probe.remove_breakpoint(bp)
+        return
+
+    test_assert(not pc_is_within_functions(error_functions),
+                "PC {} is within error function(s) {}".format(read_program_counter(),
+                                                              axf_helpers.resolve_function_name_for_address_any_axf(read_program_counter())))
+
     try:
-        for _, _, breakpoint_addr, _ in breakpoint_ranges:
-            if breakpoint_addr in seen_breakpoints:
-                continue
-            seen_breakpoints.add(breakpoint_addr)
-            breakpoint_handles.append(probe.breakpoint(breakpoint_addr))
+        run_until_breakpoints(bps)
+    except framework.TestAssertionError as e:
+        if pc_is_within_functions(fs + subfunctions):
+            return
 
-        if was_running:
-            probe.trigger_reset(probe_module.ResetType.COLD)
-        permitted = breakpoint_ranges if permitted_ranges is None else permitted_ranges
-        deadline = datetime.now() + timedelta(seconds=30)
-        resume_execution()
+        pc = read_program_counter()
+        test_assert(not pc_is_within_functions(error_functions),
+                    "PC {} is within error function(s) {}".format(hex(pc), axf_helpers.resolve_function_name_for_address_any_axf(pc)))
 
-        while probe.is_executing() and datetime.now() < deadline:
-            time.sleep(0.05)
-
-        if probe.is_executing():
-            probe.halt_execution()
-            current_pc = read_program_counter(probe)
-            pc_message = "" if current_pc is None else f" Last PC was 0x{current_pc:08X}."
-            test_assert(
-                False,
-                f"Execution did not halt at {timeout_description}.{pc_message}",
-            )
-
-        current_pc = read_program_counter(probe)
-        matched_handler = pc_in_named_range_set(current_pc, permitted)
-        if matched_handler is not None:
-            return matched_handler[0], matched_handler[1], current_pc
-
-        pc_message = "PC was unavailable" if current_pc is None else f"PC was 0x{current_pc:08X}"
-        test_assert(
-            False,
-            f"Execution halted at unexpected {pc_message}, expected {timeout_description}",
-        )
+        logger.error("PC {} is within function(s) {}".format(hex(pc),
+                                                             axf_helpers.resolve_function_name_for_address_any_axf(pc)))
+        raise e
     finally:
-        for breakpoint_handle in breakpoint_handles:
-            try:
-                probe.remove_breakpoint(breakpoint_handle)
-            except Exception:
-                logger.debug("Failed to remove breakpoint after halting at %s", timeout_description, exc_info=True)
+        for ebp in error_bps:
+            probe.remove_breakpoint(ebp)
 
-
-def wait_for_error_state(
-    error_ranges: list[FunctionRange],
-    error_description: str,
-) -> tuple[str, str, int | None]:
-    return halt_at_function_ranges(
-        error_ranges,
-        error_description,
-        permitted_ranges=error_ranges,
-    )
-
-
-def breakpoint_was_hit(hit_breakpoints, expected_breakpoint) -> bool:
-    if hit_breakpoints is None:
-        return False
-    if not isinstance(hit_breakpoints, (list, tuple, set)):
-        hit_breakpoints = [hit_breakpoints]
-
-    expected_number = getattr(expected_breakpoint, "number", None)
-    for hit_breakpoint in hit_breakpoints:
-        if hit_breakpoint == expected_breakpoint:
-            return True
-        if expected_number is not None and hit_breakpoint == expected_number:
-            return True
-        if expected_number is not None and getattr(hit_breakpoint, "number", None) == expected_number:
-            return True
-
-    return False
-
-
-def resume_to_symbol(axf_name: str, symbol_name: str) -> tuple[int, int | None, bool]:
-    probe = probe_module.get_probe()
-    if probe is None:
-        raise RuntimeError("Probe backend was not configured")
-
-    breakpoint_addr = axf_helpers.resolve_symbol(axf_name, symbol_name)
-    breakpoint_handle = probe.breakpoint(breakpoint_addr)
-    try:
-        hit_breakpoints = resume_execution(block_until_breakpoint=True)
-    finally:
-        probe.remove_breakpoint(breakpoint_handle)
-
-    return (
-        breakpoint_addr,
-        read_program_counter(probe),
-        breakpoint_was_hit(hit_breakpoints, breakpoint_handle),
-    )
+def run_until_function(f: FunctionDefinition, subfunctions : list[FunctionDefinition] = [],
+                       error_functions : list[FunctionDefinition] = error_functions):
+    return run_until_functions([f], subfunctions, error_functions)

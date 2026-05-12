@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+from functools import lru_cache
 
 _NS_ADDRESS_ALIAS_OFFSET = 0x10000000
 _axf_paths: dict[str, str] = {}
@@ -39,17 +40,45 @@ def get_axf_path(axf_name: str) -> str:
         raise ValueError(f"AXF path for '{axf_name}' has not been configured") from exc
 
 
+@lru_cache(maxsize=None)
+def _load_symbols(axf_path: str) -> tuple[dict[str, int], list[tuple[int, int, str]]]:
+    from elftools.elf.elffile import ELFFile
+
+    with open(axf_path, "rb") as axf_file:
+        elf = ELFFile(axf_file)
+        symbol_section = elf.get_section_by_name(".symtab")
+        if symbol_section is None:
+            raise ValueError(f"Symbol table was not found in {axf_path}")
+
+        symbols_by_name = {}
+        function_ranges = []
+        for symbol in symbol_section.iter_symbols():
+            if not symbol.name:
+                continue
+
+            symbol_value = int(symbol["st_value"])
+            if symbol["st_info"]["type"] == "STT_FUNC":
+                symbol_value &= ~1
+            symbols_by_name.setdefault(symbol.name, symbol_value)
+
+            if symbol["st_info"]["type"] != "STT_FUNC" or int(symbol["st_size"]) <= 0:
+                continue
+
+            function_ranges.append(
+                (symbol_value, symbol_value + int(symbol["st_size"]), symbol.name)
+            )
+
+    function_ranges.sort()
+    return symbols_by_name, function_ranges
+
+
 def resolve_symbol(axf_name: str, symbol_name: str) -> int:
     axf_path = get_axf_path(axf_name)
-    output = subprocess.check_output(
-        ["arm-none-eabi-nm", axf_path],
-        text=True,
-    )
-    for line in output.splitlines():
-        parts = line.split()
-        if len(parts) == 3 and parts[2] == symbol_name:
-            return int(parts[0], 16)
-    raise ValueError(f"Symbol {symbol_name} was not found in {axf_path}")
+    symbols_by_name, _ = _load_symbols(axf_path)
+    try:
+        return symbols_by_name[symbol_name]
+    except KeyError as exc:
+        raise ValueError(f"Symbol {symbol_name} was not found in {axf_path}") from exc
 
 
 def resolve_function_final_instruction(axf_name: str, function_name: str) -> int:
@@ -88,25 +117,29 @@ def resolve_function_final_instruction(axf_name: str, function_name: str) -> int
 
     return last_instruction_addr
 
+def resolve_function_name_for_address_any_axf(address: int) -> str | None:
+    resolved = []
+    for axf in _axf_paths.keys():
+        function_name = resolve_function_name_for_address(axf, address)
+        if function_name:
+            resolved.append(axf + ":" + function_name)
+    return " or ".join(resolved) or None
 
 def resolve_function_name_for_address(axf_name: str, address: int) -> str | None:
     axf_path = get_axf_path(axf_name)
     if not os.path.exists(axf_path):
         return None
 
+    _, function_ranges = _load_symbols(axf_path)
     normalized_addresses = [address & ~1]
 
     if _normalize_axf_name(axf_name) == "tfm_ns" and normalized_addresses[0] >= _NS_ADDRESS_ALIAS_OFFSET:
         normalized_addresses.append(normalized_addresses[0] - _NS_ADDRESS_ALIAS_OFFSET)
 
     for normalized_address in normalized_addresses:
-        output = subprocess.check_output(
-            ["arm-none-eabi-addr2line", "-f", "-C", "-e", axf_path, f"0x{normalized_address:08X}"],
-            text=True,
-        )
-        function_name = output.splitlines()[0].strip()
-        if function_name and function_name != "??":
-            return function_name
+        for function_start, function_end, function_name in function_ranges:
+            if function_start <= normalized_address < function_end:
+                return function_name
 
     return None
 

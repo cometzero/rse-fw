@@ -39,7 +39,6 @@ def _get_unused_port() -> int:
         sock.bind(("127.0.0.1", 0))
         return sock.getsockname()[1]
 
-
 class Backend:
     name = "iris"
     setup_time = timedelta(minutes=1)
@@ -90,7 +89,7 @@ class Backend:
         # AsyncModel.run(False) waits for _run_event, which is set from the
         # simulation-time callback after iterating self.get_cpus(). Populate the
         # CPU cache now to avoid re-entering IRIS from the receive thread.
-        self.model.get_cpus()
+        #self.model.get_cpus()
 
         self.rse_target = self.model.get_target(self.rse_target_name + ".cpu")
         self._program_memory_space = self._get_program_memory_space(self.rse_target)
@@ -143,11 +142,11 @@ class Backend:
         return value
 
     def _halt_execution_unlocked(self):
-        self.rse_target.set_execution_state(False)
+        self.model.stop()
         self._cached_is_running = False
 
     def _is_executing_unlocked(self) -> bool:
-        self._cached_is_running = self.rse_target.is_running
+        self._cached_is_running = self.model.is_running
         return self._cached_is_running
 
     def read_register(self, component: str, register: str) -> int:
@@ -164,8 +163,9 @@ class Backend:
             new_value = self._read_register_unlocked(component, register)
             if (new_value != value) and (component, register) not in IGNORED_REGISTER_WRITEBACK_WARNINGS:
                 logger.warning("Value of {} is {}, not {} as expected (write ignored?)".format(register, hex(new_value), hex(value)))
-            self.rse_target.set_execution_state(was_running)
-            self._cached_is_running = was_running
+            if was_running:
+                self.model.run(False)
+                self._cached_is_running = True
 
     def _aligned_iterator(self, b: bytes, addr: int, allowed_alignments=(4, 2, 1)):
         i = 0
@@ -213,18 +213,19 @@ class Backend:
 
     def _write_memory_unlocked(self, address: int, value: bytes, verify_readback: bool = True):
         logger.debug("Writing {} bytes to {} : {}".format(len(value), address, value.hex()))
+        was_running = self._is_executing_unlocked()
+        self._halt_execution_unlocked()
         for b, a, s, c in self._aligned_iterator(value, address):
             memory_target, target_address = self._memory_target_and_address(a)
             memory_space = self._memory_space_for_target(memory_target)
-            was_running = self._is_executing_unlocked()
-            self._halt_execution_unlocked()
             memory_target.write_memory(target_address, bytearray(b), memory_space=memory_space, size=s, count=c);
             if verify_readback:
                 new_b = memory_target.read_memory(target_address, memory_space=memory_space, size=s, count=c)
                 if new_b != b:
                     logger.warning("Value of {} is {}, not {} as expected (write ignored?)".format(a, new_b.hex(), b.hex()))
-            self.rse_target.set_execution_state(was_running)
-            self._cached_is_running = was_running
+        if was_running:
+            self.model.run(False)
+            self._cached_is_running = True
 
     def write_memory(self, address: int, value: bytes):
         with self._iris_lock:
@@ -242,9 +243,8 @@ class Backend:
 
     def trigger_reset(self, reset_type: Enum) -> None:
         with self._iris_lock:
-            was_running = self.rse_target.get_execution_state()
-            self.model.stop()
-            self._cached_is_running = False
+            was_running = self._is_executing_unlocked()
+            self._halt_execution_unlocked()
 
             if reset_type.value == "cold":
                 # Mirror tfm_hal_system_reset(): write SWRESETREQ and optional
@@ -320,8 +320,9 @@ class Backend:
 
     def continue_execution(self, block_until_breakpoint : bool):
         with self._iris_lock:
-            self.model.run(False)
-            self._cached_is_running = True
+            if not self._is_executing_unlocked():
+                self.model.run(False)
+                self._cached_is_running = True
 
         if not block_until_breakpoint:
             return None

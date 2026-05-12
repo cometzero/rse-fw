@@ -15,19 +15,10 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 from enum import Enum
 
-TESTS_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), ".."))
-PYTHON_FRAMEWORK_DIR = os.path.join(TESTS_DIR, "python_framework")
-for path in [TESTS_DIR]:
-    if path not in sys.path:
-        sys.path.append(path)
-
-if "test_framework" not in sys.modules:
-    test_framework_package = types.ModuleType("test_framework")
-    test_framework_package.__path__ = [PYTHON_FRAMEWORK_DIR]
-    sys.modules["test_framework"] = test_framework_package
-
 import test_framework.framework as framework
-import test_framework.execution as execution_helpers
+import test_framework.execution as execution
+import test_framework.helpers.execution as execution_helpers
+import test_framework.probe as probe_module
 import dcsu_protocol
 import dcsu_test_helpers
 from rse.otp_config import OTP_config
@@ -128,6 +119,11 @@ def test_generate_soc_uid(test_state: TestState):
         dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_OTP_ALREADY_WRITTEN,
         "Second generate SoC UID",
     )
+
+    # The invalid command above crashes the system, so we need a reset
+    execution_helpers.trigger_reset(probe_module.ResetType.COLD)
+    test_initial_import_ready()
+
     return test_passed()
 
 

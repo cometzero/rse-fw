@@ -5,10 +5,9 @@
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #-------------------------------------------------------------------------------
 
-import time
-
 import dcsu_protocol
-import test_framework.execution as execution_helpers
+import test_framework.execution as execution
+import test_framework.helpers.execution as execution_helpers
 import test_framework.probe as probe_module
 from test_framework.helpers import provisioning as provisioning_helpers
 
@@ -26,24 +25,20 @@ def get_soc_uid_from_otp_state(otp_state) -> bytes:
 
 
 def generate_soc_uid() -> tuple[object, bytes | None]:
+    probe = probe_module.get_probe()
+
     status = dcsu_protocol.generate_soc_unique_id()
     if status != dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS:
+        if probe is not None:
+            probe.remove_breakpoint(breakpoint_handle)
         return status, None
 
-    probe = probe_module.get_probe()
-    if probe is not None:
-        # The deferred SoC UID generation response arrives after a reset. Issue
-        # a further cold reset so BL1 re-enters provisioning cleanly before the
-        # remaining SoC-ID commands are sent.
-        probe.trigger_reset(probe_module.ResetType.COLD)
-        dcsu_protocol.import_ready()
+    execution_helpers.run_until_idle_state()
 
-    # FIXME: On the FVP/IRIS path the OTP output image can lag behind a
-    # successful DCSU generate_soc_unique_id response for several seconds.
-    # Delay the state readback until the OTP write has propagated to the
-    # execution-state file the framework consumes.
-    time.sleep(5)
-    current_state = execution_helpers.get_current_state(execution_helpers.execution_ctx)
+    current_state = execution.get_current_state(execution.execution_ctx)
+
+    execution_helpers.resume_execution()
+
     return status, get_soc_uid_from_otp_state(current_state.otp_state)
 
 
@@ -59,7 +54,7 @@ def write_soc_identity_fields(family_id: bytes, ieee_ecid: bytes):
     return dcsu_protocol.compute_zc_soc_id()
 
 
-def submit_blob(blob, stage_name: str):
+def submit_blob(blob):
     if blob is not None:
         status = dcsu_protocol.import_data(
             provisioning_helpers.provisioning_blob_to_bytes(blob),

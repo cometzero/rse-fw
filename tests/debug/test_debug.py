@@ -8,24 +8,11 @@
 import os
 import struct
 import sys
-import time
 import types
 
 from dataclasses import dataclass
 from datetime import timedelta
 
-TESTS_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), ".."))
-PYTHON_FRAMEWORK_DIR = os.path.join(TESTS_DIR, "python_framework")
-for path in [TESTS_DIR]:
-    if path not in sys.path:
-        sys.path.append(path)
-
-if "test_framework" not in sys.modules:
-    test_framework_package = types.ModuleType("test_framework")
-    test_framework_package.__path__ = [PYTHON_FRAMEWORK_DIR]
-    sys.modules["test_framework"] = test_framework_package
-
-import test_framework.axf as axf_helpers
 import test_framework.framework as framework
 import test_framework.helpers.execution as execution_helpers
 from test_framework.helpers.output_helpers import test_assert, test_passed, test_skipped
@@ -50,23 +37,11 @@ EXPECTED_DCU_LOCK = (
 class TestState:
     request_vector: tuple[int, int, int, int]
 
+def _is_debug_test_enabled(state: framework.BeforeState) -> tuple[bool, str]:
+    if not hasattr(state.config, "PLATFORM_PSA_ADAC_SECURE_DEBUG"):
+        return False, "PLATFORM_PSA_ADAC_SECURE_DEBUG is not enabled in this build"
 
-def _is_enabled_define(define: str, name: str) -> bool:
-    if define == name:
-        return True
-
-    prefix = f"{name}="
-    if not define.startswith(prefix):
-        return False
-
-    value = define[len(prefix):].strip().strip('"').upper()
-    return value not in {"0", "FALSE", "OFF", "NO", "N"}
-
-
-def _has_psa_adac_secure_debug() -> bool:
-    defines = getattr(framework.get_args(), "compile_defines", [])
-    return any(_is_enabled_define(define, "PLATFORM_PSA_ADAC_SECURE_DEBUG") for define in defines)
-
+    return True, ""
 
 def _read_words(probe, address: int) -> tuple[int, int, int, int]:
     return struct.unpack("<4I", probe.read_memory(address, 4 * LCM_DCU_WORD_COUNT))
@@ -94,22 +69,6 @@ def _format_words(words: tuple[int, int, int, int]) -> str:
     return "_".join(f"{word:08X}" for word in reversed(words))
 
 
-def _assert_halted_at_symbol(axf_name: str, symbol_name: str, symbol_addr: int, current_pc: int | None):
-    if current_pc is None:
-        return
-
-    current_function = axf_helpers.resolve_function_name_for_address(axf_name, current_pc)
-    current_location = f"0x{current_pc:08X}"
-    if current_function is not None:
-        current_location = f"{current_location} ({current_function})"
-
-    test_assert(
-        current_pc in (symbol_addr, symbol_addr | 1),
-        f"Execution halted at unexpected PC {current_location}, "
-        f"expected 0x{symbol_addr:08X} ({symbol_name})",
-    )
-
-
 def _setup_persistent_debug_request(state: framework.BeforeState) -> framework.BeforeState:
     test_assert(state.persistent_data_state is not None, "Persistent data state was not configured")
 
@@ -129,12 +88,12 @@ def setup_debug_suite(_execution_context):
         return test_skipped("PLATFORM_PSA_ADAC_SECURE_DEBUG is not enabled in this build")
 
     try:
-        main_addr, current_pc, breakpoint_hit = execution_helpers.resume_to_symbol("bl1_main", "main")
+        execution_helpers.run_until_function(
+            execution_helpers.FunctionDefinition("bl1_main", "main"),
+        )
     except ValueError:
         return test_skipped("bl1_main main is not present in this build")
 
-    test_assert(breakpoint_hit, "Execution did not halt at bl1_main:main")
-    _assert_halted_at_symbol("bl1_main", "main", main_addr, current_pc)
     return test_passed()
 
 
@@ -144,27 +103,9 @@ def setup_debug_test(state: framework.BeforeState):
 
 
 def test_certified_debug_request_programs_dcu_registers(test_state: TestState):
-    probe = framework.get_probe()
-    test_assert(probe is not None, "Probe backend was not configured")
-
     initial_enabled_raw = _read_words(probe, LCM_BASE_S + LCM_DCU_EN_OFFSET)
 
-    try:
-        function_addr, current_pc, breakpoint_hit = execution_helpers.resume_to_symbol(
-            "bl1_main",
-            "handle_debug_request_from_runtime",
-        )
-    except ValueError:
-        return test_skipped("handle_debug_request_from_runtime is not present in this build")
-
-    test_assert(breakpoint_hit, "Execution did not halt at bl1_main:handle_debug_request_from_runtime")
-    _assert_halted_at_symbol(
-        "bl1_main",
-        "handle_debug_request_from_runtime",
-        function_addr,
-        current_pc,
-    )
-    execution_helpers.finish_current_function()
+    execution_helpers.run_until_idle()
 
     final_enabled_raw = _read_words(probe, LCM_BASE_S + LCM_DCU_EN_OFFSET)
     final_lock = _read_words(probe, LCM_BASE_S + LCM_DCU_LOCK_OFFSET)
@@ -201,6 +142,7 @@ def add_tests_to_suite():
                 framework.Test(
                     id="RSE_TEST_DEBUG_0001",
                     name="Certified debug request populates DCU registers",
+                    is_enabled=_is_debug_test_enabled,
                     is_lcs_state_valid=lambda lcs_state: lcs_state.lcs == framework.LCS.LCM_LCS_SE,
                     state_setup=setup_debug_test,
                     companion_function=test_certified_debug_request_programs_dcu_registers,
