@@ -1194,6 +1194,55 @@ def test_blob_with_invalid_signature_is_rejected(test_state: TestState):
     return test_passed()
 
 
+def test_blob_with_zero_code_size_is_rejected(test_state: TestState):
+    test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+    test_assert(
+        test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
+        f"Provisioning comms zero code_size requires CM start state, got {test_state.before_state_lcs.name}",
+    )
+    test_assert(
+        test_state.before_state_tp_mode in {
+            framework.TP_MODE.LCM_TP_MODE_TCI,
+            framework.TP_MODE.LCM_TP_MODE_PCI,
+        },
+        "Provisioning comms zero code_size requires TCI or PCI TP mode, got "
+        f"{test_state.before_state_tp_mode.name}",
+    )
+    test_assert(
+        test_state.soc_uid is not None and any(test_state.soc_uid),
+        "Provisioning comms zero code_size setup did not provide a SoC UID",
+    )
+    test_assert(
+        (test_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value() & LCM_CM_CONFIG_2_SP_ENABLED_MASK) == 0,
+        "Provisioning comms zero code_size test requires SP mode to start disabled",
+    )
+
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    blob = provisioning_test_helpers.get_cm_provisioning_blob(test_state.before_state_tp_mode)
+    blob.blob.header.code_size.set_value(0)
+
+    status = dcsu_test_helpers.submit_blob(blob)
+    test_assert(
+        status != dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        "Blob with code_size == 0 should be rejected",
+    )
+
+    error_code_name = error_codes.get_error_code_name(status)
+    if error_code_name is not None:
+        test_assert(
+            error_code_name in {
+                "TFM_PLAT_ERR_PROVISIONING_BLOB_ZERO_CODE_SIZE",
+                "TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_SIZE",
+                "CC3XX_ERR_ECDSA_SIGNATURE_INVALID",
+                "TFM_PLAT_ERR_SYSTEM_ERR",
+            },
+            "Blob with code_size == 0 failed with "
+            f"{_format_status(status)} instead of an expected size/signature validation error",
+        )
+
+    return test_passed()
 def run_dm_provisioning(test_state: TestState):
     _complete_preloaded_dcsu_provisioning_if_needed(test_state, "DM provisioning")
 
@@ -1708,6 +1757,17 @@ PROVISIONING_COMMS_TESTS = [
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=_setup_provisioning_with_soc_uid_test,
         companion_function=test_blob_with_invalid_signature_is_rejected,
+        validate_final_state=validate_sp_mode_disabled_only,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_042",
+        name="Test blob with code size == 0 is rejected",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        state_setup=_setup_provisioning_with_soc_uid_test,
+        companion_function=test_blob_with_zero_code_size_is_rejected,
         validate_final_state=validate_sp_mode_disabled_only,
         reset_on_success=True,
         reset_on_failure=True,
