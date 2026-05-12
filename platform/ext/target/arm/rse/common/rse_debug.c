@@ -15,6 +15,7 @@
 #include "tfm_log.h"
 #include "tfm_hal_platform.h"
 #include "fatal_error.h"
+#include "platform_error_codes.h"
 #ifdef RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION
 #include "rse_kmu_slot_ids.h"
 #include "cc3xx_opaque_keys.h"
@@ -554,4 +555,25 @@ enum tfm_plat_err_t make_debug_request_and_reset(uint32_t *request)
     INFO("Debug requested %08X_%08X_%08X_%08X\n", request[3], request[2], request[1], request[0]);
 
     tfm_hal_system_reset(0);
+}
+
+enum tfm_plat_err_t handle_debug_request_no_reset(uint32_t *request)
+{
+    enum tfm_plat_err_t err = LCM_ERROR_NONE;
+    uint32_t debug_vector[LCM_DCU_WIDTH_IN_WORDS] = {0};
+    bool skip_handling;
+
+    err = should_skip_debug_request_handling(&skip_handling);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+    if (skip_handling) {
+        return TFM_PLAT_ERR_SUCCESS;
+    }
+    err = get_default_debug_vector(debug_vector);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+    combine_debug_vectors(request, debug_vector);
+    return set_debug_vector(debug_vector);
 }

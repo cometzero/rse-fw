@@ -104,6 +104,20 @@ bool rse_debug_request_requires_reset(const uint32_t *request);
  */
 enum tfm_plat_err_t make_debug_request_and_reset(uint32_t *request);
 
+/**
+ * @brief Apply debug request in case reset is not needed
+ *
+ * Validate the request against the secure provisioning disable mask
+ * and apply the debug signal.
+ *
+ * @param[in] request Pointer to the requested DCU enable vector. The vector is
+ *                    expected to contain LCM_DCU_WIDTH_IN_BYTES bytes
+ *                    (LCM_DCU_WIDTH_IN_BYTES / sizeof(uint32_t) = 4 words).
+ *
+ * @retval TFM_PLAT_ERR_SUCCESS on success, tfm_plat err_t otherwise.
+ */
+enum tfm_plat_err_t handle_debug_request_no_reset(uint32_t *request);
+
 #ifdef __cplusplus
 }
 #endif
