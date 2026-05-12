@@ -102,9 +102,14 @@ enum tfm_plat_err_t gpt_get_list_entry_by_name(uint32_t list_base, uint32_t list
     }
 
     /* Check for overflow */
-    if (list_base + list_num_entries * list_entry_size < list_base ||
-        list_num_entries * list_entry_size > atu_slot_size) {
-        return TFM_PLAT_ERR_GPT_ENTRY_OVERFLOW;
+    if (list_base + list_num_entries * list_entry_size < list_base) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_ENTRY_BY_NAME_LIST_END_OVERFLOW);
+        return TFM_PLAT_ERR_GPT_ENTRY_BY_NAME_LIST_END_OVERFLOW;
+    }
+
+    if (list_num_entries * list_entry_size > atu_slot_size) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_ENTRY_BY_NAME_LIST_EXCEEDS_ATU_SLOT);
+        return TFM_PLAT_ERR_GPT_ENTRY_BY_NAME_LIST_EXCEEDS_ATU_SLOT;
     }
 
     for (idx = list_base;
@@ -158,9 +163,14 @@ enum tfm_plat_err_t gpt_get_list_entry_by_image_uuid(uint32_t list_base,
     }
 
     /* Check for overflow */
-    if (list_base + list_num_entries * list_entry_size < list_base ||
-        list_num_entries * list_entry_size > atu_slot_size) {
-        return TFM_PLAT_ERR_GPT_ENTRY_OVERFLOW;
+    if (list_base + list_num_entries * list_entry_size < list_base) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_ENTRY_BY_IMAGE_UUID_LIST_END_OVERFLOW);
+        return TFM_PLAT_ERR_GPT_ENTRY_BY_IMAGE_UUID_LIST_END_OVERFLOW;
+    }
+
+    if (list_num_entries * list_entry_size > atu_slot_size) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_ENTRY_BY_IMAGE_UUID_LIST_EXCEEDS_ATU_SLOT);
+        return TFM_PLAT_ERR_GPT_ENTRY_BY_IMAGE_UUID_LIST_EXCEEDS_ATU_SLOT;
     }
 
     for (idx = list_base;
@@ -212,9 +222,14 @@ enum tfm_plat_err_t gpt_get_list_entry_by_type_uuid(uint32_t list_base,
     }
 
     /* Check for overflow */
-    if (list_base + list_num_entries * list_entry_size < list_base ||
-        list_num_entries * list_entry_size > atu_slot_size) {
-        return TFM_PLAT_ERR_GPT_ENTRY_OVERFLOW;
+    if (list_base + list_num_entries * list_entry_size < list_base) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_ENTRY_BY_TYPE_UUID_LIST_END_OVERFLOW);
+        return TFM_PLAT_ERR_GPT_ENTRY_BY_TYPE_UUID_LIST_END_OVERFLOW;
+    }
+
+    if (list_num_entries * list_entry_size > atu_slot_size) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_ENTRY_BY_TYPE_UUID_LIST_EXCEEDS_ATU_SLOT);
+        return TFM_PLAT_ERR_GPT_ENTRY_BY_TYPE_UUID_LIST_EXCEEDS_ATU_SLOT;
     }
 
     for (idx = list_base;
@@ -303,26 +318,34 @@ enum tfm_plat_err_t gpt_populate_table(uint32_t table_base,
     }
 
     if (header.list_num > (UINT32_MAX / sizeof(gpt_entry_t))) {
-        return TFM_PLAT_ERR_GPT_ENTRY_OVERFLOW;
+        FATAL_ERR(TFM_PLAT_ERR_GPT_POPULATE_TABLE_HEADER_LIST_NUM_TOO_BIG);
+        return TFM_PLAT_ERR_GPT_POPULATE_TABLE_HEADER_LIST_NUM_TOO_BIG;
     }
 
     list_bytes = header.list_num * sizeof(gpt_entry_t);
     if (list_bytes / header.list_entry_size != header.list_num) {
-        return TFM_PLAT_ERR_GPT_ENTRY_OVERFLOW;
+        FATAL_ERR(TFM_PLAT_ERR_GPT_POPULATE_TABLE_LIST_BYTES_COUNT_MISMATCH);
+        return TFM_PLAT_ERR_GPT_POPULATE_TABLE_LIST_BYTES_COUNT_MISMATCH;
     }
 
     list_base = (uint64_t)table_base +
                 (uint64_t)header.list_lba * FLASH_LBA_SIZE;
     list_end = list_base + list_bytes;
-    if (list_end < list_base ||
-        list_end > (uint64_t)table_base + region_size) {
-        return TFM_PLAT_ERR_GPT_ENTRY_OVERFLOW;
+    if (list_end < list_base) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_POPULATE_TABLE_LIST_END_OVERFLOW);
+        return TFM_PLAT_ERR_GPT_POPULATE_TABLE_LIST_END_OVERFLOW;
+    }
+
+    if (list_end > (uint64_t)table_base + region_size) {
+        FATAL_ERR(TFM_PLAT_ERR_GPT_POPULATE_TABLE_LIST_END_EXCEEDS_REGION);
+        return TFM_PLAT_ERR_GPT_POPULATE_TABLE_LIST_END_EXCEEDS_REGION;
     }
 
     if (sizeof(gpt_table_t) + list_bytes > table_buffer_size) {
         ERROR("GPT buffer: 0x%x is smaller than needed: 0x%x",
                         sizeof(gpt_table_t) + list_bytes, table_buffer_size);
-        return TFM_PLAT_ERR_GPT_ENTRY_OVERFLOW;
+        FATAL_ERR(TFM_PLAT_ERR_GPT_POPULATE_TABLE_BUFFER_TOO_SMALL_FOR_ENTRIES);
+        return TFM_PLAT_ERR_GPT_POPULATE_TABLE_BUFFER_TOO_SMALL_FOR_ENTRIES;
     }
 
     tbl = (gpt_table_t *)table_buffer;
