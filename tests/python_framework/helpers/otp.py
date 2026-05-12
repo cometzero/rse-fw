@@ -42,6 +42,10 @@ IEEE_ECID_DUMMY = bytes.fromhex("feedc0defeedc0defeedc0defeedc0de")
 
 _reference_start_states: dict[LCSState, BeforeState] = {}
 
+OTP_AREA_AUTH_TAG_BITS = 21
+OTP_AREA_ZERO_COUNT_MASK = (1 << (32 - OTP_AREA_AUTH_TAG_BITS)) - 1
+OTP_AREA_ZERO_COUNT_SHIFT = OTP_AREA_AUTH_TAG_BITS
+
 
 def lcm_tp_mode_register_value(tp_mode: TP_MODE) -> int:
     return TP_MODE_CONFIG_FROM_LCM_SPEC[tp_mode]
@@ -53,6 +57,37 @@ def _count_zero_bits(data: bytes) -> int:
 
 def _set_zero_count(field, data: bytes):
     field.set_value(_count_zero_bits(data))
+
+
+def _otp_area_authentication_enabled(otp_state: OTP_config) -> bool:
+    return hasattr(otp_state.defines, "RSE_OTP_AREA_AUTHENTICATION")
+
+
+def _pack_otp_area_zero_count(zero_count: int) -> int:
+    return (zero_count & OTP_AREA_ZERO_COUNT_MASK) << OTP_AREA_ZERO_COUNT_SHIFT
+
+
+def _unpack_otp_area_zero_count(zero_count: int) -> int:
+    return (zero_count >> OTP_AREA_ZERO_COUNT_SHIFT) & OTP_AREA_ZERO_COUNT_MASK
+
+
+def _expected_otp_area_zero_count_value(
+    otp_state: OTP_config,
+    data: bytes,
+    skip_write_if_empty: bool = False,
+) -> int:
+    if skip_write_if_empty and not any(data):
+        return 0
+
+    zero_count = _count_zero_bits(data)
+    if _otp_area_authentication_enabled(otp_state):
+        return _pack_otp_area_zero_count(zero_count)
+
+    return zero_count
+
+
+def _set_authenticated_zero_count(otp_state: OTP_config, field, data: bytes):
+    field.set_value(_expected_otp_area_zero_count_value(otp_state, data))
 
 
 def _pack_zero_bit_counts(*values: int) -> int:
@@ -166,11 +201,31 @@ def _zero_bytes_field(field):
     field.set_value_from_bytes(bytes(len(field.to_bytes())))
 
 
+def _top_level_field_offset(struct_obj, field_name: str) -> int:
+    offset = 0
+
+    for field in struct_obj._fields:
+        if field.name == field_name:
+            return offset
+
+        offset += field.get_size()
+
+    struct_name = getattr(struct_obj, "name", type(struct_obj).__name__)
+    raise KeyError(f"Field {field_name} was not found in {struct_name}")
+
+
 def _cm_zero_count_data(otp_state: OTP_config) -> bytes:
     cm_bytes = otp_state.cm.to_bytes()
-    rotpk_bytes_len = otp_state.cm.rotpk_areas.get_size() if hasattr(otp_state.cm, "rotpk_areas") else 0
-    end = len(cm_bytes) - rotpk_bytes_len if rotpk_bytes_len else len(cm_bytes)
+    if hasattr(otp_state.cm, "security_characterization"):
+        end = _top_level_field_offset(otp_state.cm, "security_characterization")
+    else:
+        rotpk_bytes_len = otp_state.cm.rotpk_areas.get_size() if hasattr(otp_state.cm, "rotpk_areas") else 0
+        end = len(cm_bytes) - rotpk_bytes_len if rotpk_bytes_len else len(cm_bytes)
     return cm_bytes[4:end]
+
+
+def _cm_security_characterization_zero_count_data(otp_state: OTP_config) -> bytes:
+    return otp_state.cm.security_characterization.to_bytes()[4:]
 
 
 def _dm_zero_count_data(otp_state: OTP_config) -> bytes:
@@ -281,6 +336,14 @@ def _is_nv_counter_field_path(path: str) -> bool:
             "dm_rotpk_revocation",
         }
         or field_name.startswith("security_version_counters_bank_")
+    )
+
+
+def _is_otp_area_authenticated_zero_count_path(path: str) -> bool:
+    return (
+        path == "cm.security_characterization.cm_char_zc"
+        or (path.startswith("cm.rotpk_areas") and path.endswith(".zero_count"))
+        or (path.startswith("dm.rotpk_areas") and path.endswith(".zero_count"))
     )
 
 
@@ -460,6 +523,23 @@ def _validate_device_specific_fields_for_lcs(otp_state: OTP_config, lcs: LCS) ->
                 f"got 0x{otp_state.cm.zero_count.get_value():08x}"
             )
 
+        if hasattr(otp_state.cm, "security_characterization"):
+            cm_security_characterization_data = _cm_security_characterization_zero_count_data(otp_state)
+            actual_cm_char_zc = otp_state.cm.security_characterization.cm_char_zc.get_value()
+            expected_cm_char_zc = _expected_otp_area_zero_count_value(
+                otp_state,
+                cm_security_characterization_data,
+                skip_write_if_empty=True,
+            )
+            if _otp_area_authentication_enabled(otp_state):
+                actual_cm_char_zc = _unpack_otp_area_zero_count(actual_cm_char_zc)
+                expected_cm_char_zc = _unpack_otp_area_zero_count(expected_cm_char_zc)
+            if actual_cm_char_zc != expected_cm_char_zc:
+                errors.append(
+                    "cm.security_characterization.cm_char_zc: expected "
+                    f"0x{expected_cm_char_zc:08x}, got 0x{actual_cm_char_zc:08x}"
+                )
+
         if hasattr(otp_state.cm, "cod"):
             cmake_cache = framework.get_args().provisioning_cmake_cache
             rak_algorithm = key_helpers.get_rak_algorithm(cmake_cache)
@@ -574,6 +654,16 @@ def _otp_state_validation_errors_against_reference(
                 )
             continue
 
+        if _is_otp_area_authenticated_zero_count_path(path) and _otp_area_authentication_enabled(otp_state):
+            actual_zero_count = _unpack_otp_area_zero_count(actual_field.get_value())
+            expected_zero_count = _unpack_otp_area_zero_count(expected_field.get_value())
+            if actual_zero_count != expected_zero_count:
+                errors.append(
+                    f"{path}: expected zero-count 0x{expected_zero_count:08x}, "
+                    f"got 0x{actual_zero_count:08x}"
+                )
+            continue
+
         if actual_field.to_bytes() != expected_field.to_bytes():
             errors.append(
                 f"{path}: expected {_format_field_value(expected_field)}, "
@@ -602,7 +692,20 @@ def set_tp_mode(otp_state: OTP_config, tp_mode: TP_MODE) -> OTP_config:
 def _update_cm_transition_zero_counts(otp_state: OTP_config):
     _set_zero_count(otp_state.header.cm_area_info_zero_count, otp_state.header.cm_area_info.to_bytes())
     _set_zero_count(otp_state.cm.zero_count, _cm_zero_count_data(otp_state))
-    _set_zero_count(otp_state.cm.rotpk_areas[0].zero_count, otp_state.cm.rotpk_areas[0].to_bytes()[4:])
+    if hasattr(otp_state.cm, "security_characterization"):
+        cm_security_characterization_data = _cm_security_characterization_zero_count_data(otp_state)
+        otp_state.cm.security_characterization.cm_char_zc.set_value(
+            _expected_otp_area_zero_count_value(
+                otp_state,
+                cm_security_characterization_data,
+                skip_write_if_empty=True,
+            )
+        )
+    _set_authenticated_zero_count(
+        otp_state,
+        otp_state.cm.rotpk_areas[0].zero_count,
+        otp_state.cm.rotpk_areas[0].to_bytes()[4:],
+    )
     _set_zero_count(otp_state.header.bl1_patch_area_info_zero_count, otp_state.header.bl1_patch_area_info.to_bytes())
     _set_zero_count(otp_state.bl1_patch.zero_count, otp_state.bl1_patch.to_bytes()[4:])
 
@@ -631,7 +734,11 @@ def _update_dm_transition_zero_counts(otp_state: OTP_config):
         _set_zero_count(otp_state.header.dynamic_area_info_zero_count, otp_state.header.dynamic_area_info.to_bytes())
 
     _set_zero_count(otp_state.dm.zero_count, _dm_zero_count_data(otp_state))
-    _set_zero_count(otp_state.dm.rotpk_areas[0].zero_count, otp_state.dm.rotpk_areas[0].to_bytes()[4:])
+    _set_authenticated_zero_count(
+        otp_state,
+        otp_state.dm.rotpk_areas[0].zero_count,
+        otp_state.dm.rotpk_areas[0].to_bytes()[4:],
+    )
     otp_state.header.lcm_hardware_area.dm_config.set_value(
         _pack_zero_bit_counts(
             _count_zero_bits(otp_state.header.lcm_hardware_area.kp_dm.to_bytes()),
