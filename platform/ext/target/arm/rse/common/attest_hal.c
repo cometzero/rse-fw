@@ -10,6 +10,7 @@
 #include <string.h>
 #include <endian.h>
 #include "config_tfm.h"
+#include "attest_key.h"
 #include "tfm_attest_hal.h"
 #include "tfm_plat_boot_seed.h"
 #include "tfm_plat_device_id.h"
@@ -259,22 +260,22 @@ enum tfm_plat_err_t tfm_attest_hal_get_platform_hash_algo(uint32_t *size, const 
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-enum tfm_plat_err_t tfm_attest_hal_get_endorsement_certificate(const uint8_t *rak_pub,
-                                                               size_t rak_pub_size,
-                                                               uint32_t *size,
+enum tfm_plat_err_t tfm_attest_hal_get_endorsement_certificate(uint32_t *size,
                                                                const uint8_t **buf)
 {
-    if ((rak_pub == NULL) || (size == NULL) || (buf == NULL)) {
+    if ((size == NULL) || (buf == NULL)) {
         return TFM_PLAT_ERR_INVALID_INPUT;
     }
 #ifdef RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING
+    enum psa_attest_err_t attest_status;
     enum tfm_plat_err_t status;
     enum lcm_error_t lcm_err;
-    size_t cert_size;
+    size_t cert_size, rak_pub_len;
     struct rse_asn1_iak_endorsement_cert_provisioned_params_s provisioned_params;
     struct rse_asn1_iak_endorsement_cert_dynamic_params_s dynamic_params;
     uint8_t endorsement_cert_signature[RSE_OTP_ENDORSEMENT_CERTIFICATE_SIGNATURE_SIZE];
     uint8_t endorsement_cert_ski[ENDORSEMENT_CERT_SKI_LENGTH];
+    uint8_t rak_pub[PSA_EXPORT_PUBLIC_KEY_MAX_SIZE];
     uint32_t soc_uid[sizeof(P_RSE_OTP_SOC_ID->unique_id) / sizeof(uint32_t)];
 
     status = rse_get_soc_info_reg(&dynamic_params.soc_info_reg_val);
@@ -286,6 +287,11 @@ enum tfm_plat_err_t tfm_attest_hal_get_endorsement_certificate(const uint8_t *ra
                            (uint8_t *)soc_uid);
     if (lcm_err != LCM_ERROR_NONE) {
         return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    attest_status = attest_get_iak_public_key(rak_pub, sizeof(rak_pub), &rak_pub_len);
+    if (attest_status != PSA_ATTEST_ERR_SUCCESS) {
+        return TFM_PLAT_ERR_SYSTEM_ERR;
     }
 
     lcm_err = lcm_otp_read(&LCM_DEV_S,
@@ -304,7 +310,7 @@ enum tfm_plat_err_t tfm_attest_hal_get_endorsement_certificate(const uint8_t *ra
     dynamic_params.soc_uid = (uint8_t *)soc_uid;
     dynamic_params.soc_uid_size = sizeof(P_RSE_OTP_SOC_ID->unique_id);
     dynamic_params.rak_pub = (uint8_t *)rak_pub;
-    dynamic_params.rak_pub_size = rak_pub_size;
+    dynamic_params.rak_pub_size = rak_pub_len;
 
     provisioned_params.endorsement_cert_ski = endorsement_cert_ski;
     provisioned_params.endorsement_cert_ski_size = sizeof(endorsement_cert_ski);

@@ -51,6 +51,7 @@ target_include_directories(tfm_partitions
 
 target_link_libraries(tfm_psa_rot_partition_attestation
     PRIVATE
+        attestation_hal
         platform_s
         tfm_config
         tfm_t_cose_s

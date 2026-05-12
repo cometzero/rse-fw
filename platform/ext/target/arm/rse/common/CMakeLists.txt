@@ -366,9 +366,6 @@ target_sources(platform_s
         $<$<BOOL:${RSE_SUBPLATFORM_PAL_DEFAULT_NV_COUNTERS}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_nv_counter_mapping.c>
         $<$<BOOL:${RSE_ROTPK_AUTHENTICATION}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_rotpk_auth.c>
         ./rse_rotpk_revocation.c
-        $<$<BOOL:${TFM_PARTITION_INITIAL_ATTESTATION}>:${CMAKE_CURRENT_SOURCE_DIR}/attest_hal.c>
-        $<$<BOOL:${TFM_PARTITION_INITIAL_ATTESTATION}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_asn1_encoding.c>
-        $<$<BOOL:${TFM_PARTITION_INITIAL_ATTESTATION}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_soc_info_reg_stub.c>
         tfm_hal_platform_reset.c
         $<$<BOOL:${PLATFORM_SVC_HANDLERS}>:${CMAKE_CURRENT_SOURCE_DIR}/platform_svc_handler.c>
         $<$<BOOL:${PLATFORM_SVC_HANDLERS}>:${PLATFORM_DIR}/ext/target/arm/drivers/dma/dma350/dma350_checker_layer.c>
@@ -443,6 +440,17 @@ if(TEST_S_SCMI_COMMS)
 endif()
 
 #====================== SCMI hardware abstraction layer =======================#
+
+if (TFM_PARTITION_INITIAL_ATTESTATION)
+    add_library(attestation_hal INTERFACE)
+
+    target_sources(attestation_hal
+        INTERFACE
+            ${CMAKE_CURRENT_SOURCE_DIR}/attest_hal.c
+            ${CMAKE_CURRENT_SOURCE_DIR}/rse_asn1_encoding.c
+            ${CMAKE_CURRENT_SOURCE_DIR}/rse_soc_info_reg_stub.c
+    )
+endif()
 
 if (TFM_PARTITION_SCMI_COMMS)
     # generate RSE platform group like neoverse_rd, tc, etc.
