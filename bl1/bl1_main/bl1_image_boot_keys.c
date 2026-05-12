@@ -11,7 +11,11 @@
 #include "rse_kmu_keys.h"
 #include "rse_postcodes.h"
 #ifdef RSE_OTP_AREA_AUTHENTICATION
+#include "rse_otp_layout.h"
 #include "rse_otp_area_auth.h"
+#ifdef RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION
+#include "rse_otp_dev.h"
+#endif /* RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION */
 #endif /* RSE_OTP_AREA_AUTHENTICATION */
 #include "rse_security_state.h"
 
@@ -81,6 +85,7 @@ int bl1_setup_initial_keys(void)
     enum kmu_error_t kmu_err;
 #ifdef RSE_OTP_AREA_AUTHENTICATION
     bool use_test_rotpks;
+    bool setup_cm_otp_area_auth_key;
 #endif /* RSE_OTP_AREA_AUTHENTICATION */
 
     plat_err = rse_is_in_secure_state(&secure_state);
@@ -92,21 +97,28 @@ int bl1_setup_initial_keys(void)
         return plat_err;
     }
 
-    if (!use_test_rotpks) {
+    setup_cm_otp_area_auth_key = !use_test_rotpks;
+#ifdef RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION
+    setup_cm_otp_area_auth_key |= IS_RSE_OTP_AREA_VALID(CM);
+#endif /* RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION */
+
+    if (setup_cm_otp_area_auth_key) {
         plat_err = rse_setup_cm_otp_area_authentication_key();
         if (plat_err != TFM_PLAT_ERR_SUCCESS) {
             return plat_err;
         }
+    }
 
+    if (!use_test_rotpks) {
         plat_err = rse_setup_dm_otp_area_authentication_key();
         if (plat_err != TFM_PLAT_ERR_SUCCESS) {
             return plat_err;
         }
+    }
 
-        plat_err = rse_otp_area_auth_verify_current_areas();
-        if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-            return plat_err;
-        }
+    plat_err = rse_otp_area_auth_verify_current_areas();
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
     }
 #endif /* RSE_OTP_AREA_AUTHENTICATION */
 

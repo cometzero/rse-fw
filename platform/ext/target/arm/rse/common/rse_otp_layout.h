@@ -135,6 +135,35 @@ __PACKED_STRUCT rse_otp_entropy_config_t {
     uint32_t repetition_count;
 };
 
+#if defined(RSE_OTP_HAS_CC_TRNG_CONFIG) || \
+    defined(RSE_OTP_HAS_SP800_90B_ENTROPY_PARAMS) || \
+    defined(RSE_OTP_HAS_SENSOR_TRIMS)
+/**
+ * \brief Enable the CM Security Characterization Parameters OTP area.
+ */
+#define RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION
+#endif
+
+/**
+ * \brief CM Security Characterization Parameters area.
+ */
+__PACKED_STRUCT rse_otp_cm_security_characterization_area_t {
+    uint32_t cm_char_zc;
+
+#ifdef RSE_OTP_HAS_CC_TRNG_CONFIG
+    uint32_t trng_rosc_sc[4];
+    uint32_t trng_in_use;
+#endif
+
+#ifdef RSE_OTP_HAS_SP800_90B_ENTROPY_PARAMS
+    struct rse_otp_entropy_config_t trng_nist_param;
+#endif
+
+#ifdef RSE_OTP_HAS_SENSOR_TRIMS
+    struct rse_otp_subplatform_sensor_trims_t sensor_trim;
+#endif
+};
+
 __PACKED_STRUCT rse_otp_cm_secret_keys_area_t {
 #ifdef RSE_OTP_HAS_CM_IMAGE_ENCRYPTION_KEYS
     uint8_t image_encryption_key[RSE_OTP_CM_IMAGE_ENCRYPTION_KEY_SIZE];
@@ -172,21 +201,14 @@ __PACKED_STRUCT rse_otp_cm_area_t {
     struct rse_single_node_routing_tables_t routing_tables;
 #endif
 
-#ifdef RSE_OTP_HAS_CC_TRNG_CONFIG
-    struct rse_otp_cc_trng_config_t cc_trng_config;
-#endif
-
-#ifdef RSE_OTP_HAS_SP800_90B_ENTROPY_PARAMS
-    struct rse_otp_entropy_config_t entropy_config;
-#endif
-
     struct rse_otp_cod_cm_area_t cod;
 
-#ifdef RSE_OTP_HAS_SENSOR_TRIMS
-    struct rse_otp_subplatform_sensor_trims_t sensor_trims;
+#ifdef RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION
+    struct rse_otp_cm_security_characterization_area_t security_characterization;
 #endif
 
     uint8_t reserved[RSE_OTP_CM_RESERVED_SIZE];
+
     struct rse_otp_cm_rotpk_area_t rotpk_areas[RSE_OTP_CM_ROTPK_MAX_REVOCATIONS + 1];
 };
 

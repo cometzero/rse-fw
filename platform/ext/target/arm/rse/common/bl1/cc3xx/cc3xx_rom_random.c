@@ -59,19 +59,20 @@ int32_t rse_bl1_random_generate_noise(uint8_t *output, size_t output_size)
 void rse_bl1_random_set_noise_source_config(void)
 {
     cc3xx_err_t cc_err = CC3XX_ERR_RNG_INVALID_TRNG_CONFIG;
-    enum lcm_error_t lcm_err;
+    enum lcm_error_t lcm_err = LCM_ERROR_NONE;
     struct rse_otp_cc_trng_config_t cc_trng_config = {
       .trng_rosc_sc = {CC3XX_CONFIG_RNG_SUBSAMPLING_RATE},
       .trng_in_use = CC3XX_CONFIG_RNG_RING_OSCILLATOR_ID
     };
 
-    /* Return if OTP CM area don't exist */
-    if (!IS_RSE_OTP_AREA_VALID(CM)) {
-        return;
+#ifdef RSE_OTP_HAS_CC_TRNG_CONFIG
+    if (IS_RSE_OTP_AREA_VALID(CM) &&
+        (P_RSE_OTP_CM->security_characterization.cm_char_zc != 0)) {
+        lcm_err = lcm_otp_read(&LCM_DEV_S,
+                               OTP_OFFSET(P_RSE_OTP_CM->security_characterization.trng_rosc_sc),
+                               sizeof(cc_trng_config), (uint8_t *)&cc_trng_config);
     }
-
-    lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_CM->cc_trng_config),
-                           sizeof(cc_trng_config), (uint8_t *)&cc_trng_config);
+#endif /* RSE_OTP_HAS_CC_TRNG_CONFIG */
 
     if ((lcm_err == LCM_ERROR_NONE) &&
         (cc_trng_config.trng_in_use < ARRAY_LEN(cc_trng_config.trng_rosc_sc))) {
@@ -109,22 +110,20 @@ void rse_bl1_random_set_sp800_90b_continuous_health_tests_thresholds(void)
     return;
 #else
     cc3xx_err_t cc_err = CC3XX_ERR_RNG_SP800_90B_INVALID_THRESHOLD;
-    enum lcm_error_t lcm_err;
+    enum lcm_error_t lcm_err = LCM_ERROR_NONE;
     struct rse_otp_entropy_config_t entropy_config = {
         .high_threshold = CC3XX_CONFIG_ENTROPY_HIGH_THRESHOLD,
         .repetition_count = CC3XX_CONFIG_ENTROPY_REPETITION_COUNT
     };
 
-    /* Return if OTP CM area don't exist */
-    if (!IS_RSE_OTP_AREA_VALID(CM)) {
-        return;
+    if (IS_RSE_OTP_AREA_VALID(CM) &&
+        (P_RSE_OTP_CM->security_characterization.cm_char_zc != 0)) {
+        lcm_err = lcm_otp_read(&LCM_DEV_S,
+                               OTP_OFFSET(P_RSE_OTP_CM->security_characterization.trng_nist_param),
+                               sizeof(entropy_config), (uint8_t *)&entropy_config);
     }
 
-    lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_CM->entropy_config),
-                           sizeof(entropy_config), (uint8_t *)&entropy_config);
-
     if (lcm_err == LCM_ERROR_NONE) {
-
         cc_err = cc3xx_lowlevel_entropy_sp800_90b_set_config(
             entropy_config.high_threshold, entropy_config.repetition_count);
 

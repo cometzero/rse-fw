@@ -627,6 +627,15 @@ static enum tfm_plat_err_t check_areas_for_tampering(enum lcm_lcs_t lcs)
         return TFM_PLAT_ERR_OTP_INIT_CM_ZERO_COUNT_ERR;
     }
 
+#ifdef RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION
+    err = rse_zc_region_check_zero_count(ZC_OTP_CM_SECURITY_CHARACTERIZATION, true);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
+        FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_CM_SECURITY_CHARACTERIZATION_ZERO_COUNT_ERR);
+        return TFM_PLAT_ERR_OTP_INIT_CM_SECURITY_CHARACTERIZATION_ZERO_COUNT_ERR;
+    }
+#endif /* RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION */
+
     err = rse_zc_region_check_zero_count(ZC_OTP_BL1_PATCH_AREA, false);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);

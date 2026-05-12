@@ -175,6 +175,13 @@ static enum tfm_plat_err_t write_cm_to_dm_zero_counts(void)
         return err;
     }
 
+#ifdef RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION
+    err = write_zero_count(ZC_OTP_CM_SECURITY_CHARACTERIZATION);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+#endif /* RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION */
+
     err = write_zero_count(ZC_OTP_CM_ROTPK_AREA);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;

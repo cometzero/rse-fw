@@ -25,6 +25,7 @@ struct zero_count_region_details_t {
     uint32_t region_start_offset; /**< Offset of the region start in OTP */
     uint32_t region_size;         /**< Size of the region in bytes */
     uint32_t zero_count_offset;   /**< Offset of the zero-count field */
+    bool skip_write_if_empty;     /**< Skip writing zero count if area is empty */
 
 #ifdef RSE_OTP_AREA_AUTHENTICATION
     psa_key_id_t key_id;          /**< Key used for authentication */
@@ -40,6 +41,12 @@ struct zero_count_region_details_t {
 #endif /* RSE_OTP_AREA_AUTHENTICATION */
 };
 
+#if defined(RSE_OTP_AREA_AUTHENTICATION) && defined(RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION)
+static uint8_t cm_security_characterization_cache[
+    sizeof(P_RSE_OTP_CM->security_characterization) -
+    sizeof(P_RSE_OTP_CM->security_characterization.cm_char_zc)];
+#endif /* RSE_OTP_AREA_AUTHENTICATION && RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION */
+
 static enum tfm_plat_err_t reload_region_area_info(enum zero_count_regions_t region_id)
 {
     if ((region_id >= ZC_OTP_CM_ROTPK_AREA_R0) && (region_id <= ZC_OTP_CM_ROTPK_AREA_RMAX)) {
@@ -50,6 +57,7 @@ static enum tfm_plat_err_t reload_region_area_info(enum zero_count_regions_t reg
 
     switch (region_id) {
     case ZC_OTP_CM_AREA:
+    case ZC_OTP_CM_SECURITY_CHARACTERIZATION:
     case ZC_OTP_CM_ROTPK_AREA:
         cm_area_info.raw_data = P_RSE_OTP_HEADER->cm_area_info.raw_data;
         if (!P_RSE_OTP_CM_IS_VALID) {
@@ -167,10 +175,37 @@ static enum tfm_plat_err_t get_zero_count_region(enum zero_count_regions_t regio
         break;
 
     case ZC_OTP_CM_AREA:
-        region_details->region_start_offset = cm_area_info.offset + offsetof(struct rse_otp_cm_area_t, zero_count) + sizeof(uint32_t);
-        region_details->region_size = cm_area_info.size - sizeof(uint32_t) - sizeof(P_RSE_OTP_CM->rotpk_areas);
-        region_details->zero_count_offset = cm_area_info.offset + offsetof(struct rse_otp_cm_area_t, zero_count);
+        region_details->region_start_offset = cm_area_info.offset +
+            offsetof(struct rse_otp_cm_area_t, zero_count) + sizeof(uint32_t);
+#ifdef RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION
+        region_details->region_size =
+            offsetof(struct rse_otp_cm_area_t, security_characterization) - sizeof(uint32_t);
+#else
+        region_details->region_size = cm_area_info.size - sizeof(uint32_t) -
+            sizeof(P_RSE_OTP_CM->rotpk_areas);
+#endif
+        region_details->zero_count_offset = cm_area_info.offset +
+            offsetof(struct rse_otp_cm_area_t, zero_count);
         break;
+
+#ifdef RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION
+    case ZC_OTP_CM_SECURITY_CHARACTERIZATION:
+        region_details->region_start_offset = cm_area_info.offset +
+            offsetof(struct rse_otp_cm_area_t,
+                     security_characterization.cm_char_zc) + sizeof(uint32_t);
+        region_details->region_size =
+            sizeof(P_RSE_OTP_CM->security_characterization) -
+            sizeof(P_RSE_OTP_CM->security_characterization.cm_char_zc);
+        region_details->zero_count_offset = cm_area_info.offset +
+            offsetof(struct rse_otp_cm_area_t,
+                     security_characterization.cm_char_zc);
+        region_details->skip_write_if_empty = true;
+#ifdef RSE_OTP_AREA_AUTHENTICATION
+        region_details->key_id = PSA_OPAQUE_KEY_ID_CM_OTP_AREA_AUTHENTICATION_KEY;
+        region_details->cached_region_start = cm_security_characterization_cache;
+#endif /* RSE_OTP_AREA_AUTHENTICATION */
+        break;
+#endif /* RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION */
 
     case ZC_OTP_CM_ROTPK_AREA:
         region_details->region_start_offset = cm_rotpk_area_info.offset + offsetof(struct rse_otp_cm_rotpk_area_t, zero_count) + sizeof(uint32_t);
@@ -272,6 +307,11 @@ enum tfm_plat_err_t rse_zc_region_write_zero_count(enum zero_count_regions_t reg
                               region_details.region_size, &zero_count);
     if (res != TFM_PLAT_ERR_SUCCESS) {
         return res;
+    }
+
+    if (region_details.skip_write_if_empty &&
+        (zero_count == (region_details.region_size * 8U))) {
+        return TFM_PLAT_ERR_SUCCESS;
     }
 
     stored_zero_count = zero_count;

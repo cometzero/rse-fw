@@ -523,10 +523,10 @@ foreach(RSE_ID RANGE ${RSE_AMOUNT_LOOP_RANGE})
         $<$<BOOL:${RSE_PROVISION_RSE_ID}>:--non_secret_cm:cm.rse_id=${RSE_ID}>
         $<$<BOOL:${RSE_PROVISION_ROUTING_TABLES}>:--routing_tables=${CMAKE_CURRENT_BINARY_DIR}/../../config/routing_tables.pickle>
         $<$<BOOL:${RSE_PROVISION_ROUTING_TABLES}>:--routing_tables_idx=${RSE_ID}>
-        $<$<BOOL:${RSE_PROVISION_TRNG_CONFIG}>:--non_secret_cm:cm.cc_trng_config.trng_in_use=${RSE_TRNG_ROSC_IN_USE}>
-        $<$<BOOL:${RSE_PROVISION_TRNG_CONFIG}>:--non_secret_cm:cm.cc_trng_config.trng_rosc_sc="${RSE_TRNG_SUBSAMPLE_COUNT}">
-        $<$<BOOL:${RSE_PROVISION_SP800_90B_ENTROPY_PARAMS}>:--non_secret_cm:cm.entropy_config.high_threshold=${RSE_ENTROPY_SP800_90B_HIGH_THRESHOLD}>
-        $<$<BOOL:${RSE_PROVISION_SP800_90B_ENTROPY_PARAMS}>:--non_secret_cm:cm.entropy_config.repetition_count=${RSE_ENTROPY_SP800_90B_REPETITION_COUNT}>
+        $<$<BOOL:${RSE_PROVISION_TRNG_CONFIG}>:--non_secret_cm:cm.security_characterization.trng_in_use=${RSE_TRNG_ROSC_IN_USE}>
+        $<$<BOOL:${RSE_PROVISION_TRNG_CONFIG}>:--non_secret_cm:cm.security_characterization.trng_rosc_sc=${RSE_TRNG_SUBSAMPLE_COUNT}>
+        $<$<BOOL:${RSE_PROVISION_SP800_90B_ENTROPY_PARAMS}>:--non_secret_cm:cm.security_characterization.trng_nist_param.high_threshold=${RSE_ENTROPY_SP800_90B_HIGH_THRESHOLD}>
+        $<$<BOOL:${RSE_PROVISION_SP800_90B_ENTROPY_PARAMS}>:--non_secret_cm:cm.security_characterization.trng_nist_param.repetition_count=${RSE_ENTROPY_SP800_90B_REPETITION_COUNT}>
         $<$<BOOL:${RSE_SUBPLATFORM_OVERRIDE_DEBUG_STATE_HOOKS}>:--non_secret_cm:platform_debug_state_override=${RSE_PLATFORM_DEBUG_STATE_OVERRIDE_BYTES}>
         $<$<BOOL:${RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION}>:--non_secret_cm:high_value_dcu_mask=${RSE_HIGH_VALUE_DCU_MASK_BYTES}>
     )

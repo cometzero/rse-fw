@@ -315,6 +315,17 @@ enum tfm_plat_err_t do_cm_provision(void) {
         return err;
     }
 
+#ifdef RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION
+    err = rse_blob_check_area_is_empty((uint8_t *)&values->cm.security_characterization,
+                                       sizeof(values->cm.security_characterization));
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        err = rse_zc_region_write_zero_count(ZC_OTP_CM_SECURITY_CHARACTERIZATION);
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            return err;
+        }
+    }
+#endif /* RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION */
+
     for (uint32_t idx = 0; idx < RSE_OTP_CM_ROTPK_MAX_REVOCATIONS + 1; idx++) {
         err = rse_blob_check_area_is_empty((uint8_t *)&values->cm.rotpk_areas[idx],
                                            sizeof(values->cm.rotpk_areas[idx]));

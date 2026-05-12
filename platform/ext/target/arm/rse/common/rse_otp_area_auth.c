@@ -6,7 +6,8 @@
  */
 
 #include <stdbool.h>
-
+#include <stddef.h>
+#include <string.h>
 #include "rse_otp_area_auth.h"
 #include "fatal_error.h"
 #include "rse_otp_dev.h"
@@ -16,6 +17,17 @@
 #include "psa/crypto.h"
 
 #define CMAC_SIZE (16U)
+
+#ifdef RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION
+static uint8_t cm_security_characterization_auth_buf[
+    sizeof(P_RSE_OTP_CM->security_characterization) -
+    sizeof(P_RSE_OTP_CM->security_characterization.cm_char_zc)];
+
+_Static_assert(((sizeof(P_RSE_OTP_CM->security_characterization) -
+                 sizeof(P_RSE_OTP_CM->security_characterization.cm_char_zc)) * 8U) <=
+               RSE_OTP_AREA_ZERO_COUNT_MASK,
+               "Security Characterization Parameters zero-count does not fit in packed field");
+#endif /* RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION */
 
 _Static_assert(((sizeof(P_RSE_OTP_CM_ROTPK->cm_rotpk_policies) +
                  sizeof(P_RSE_OTP_CM_ROTPK->rotpk)) * 8U) <=
@@ -112,31 +124,50 @@ enum tfm_plat_err_t rse_otp_area_auth_verify_current_areas(void)
         return err;
     }
 
-    if (use_test_rotpks) {
-        return TFM_PLAT_ERR_SUCCESS;
-    }
-
-    err = rse_otp_area_auth_verify(PSA_OPAQUE_KEY_ID_CM_OTP_AREA_AUTHENTICATION_KEY,
-                                   (const uint8_t *)&P_RSE_OTP_CM_ROTPK->cm_rotpk_policies,
-                                   sizeof(*P_RSE_OTP_CM_ROTPK) -
-                                       sizeof(P_RSE_OTP_CM_ROTPK->zero_count),
-                                   P_RSE_OTP_CM_ROTPK->zero_count);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_CM_ROTPK_AUTH_TAG_ERR);
-        return TFM_PLAT_ERR_OTP_INIT_CM_ROTPK_AUTH_TAG_ERR;
-    }
-
-    if (IS_RSE_OTP_AREA_VALID(DM_ROTPK) && (P_RSE_OTP_DM_ROTPK->zero_count != 0)) {
-        err = rse_otp_area_auth_verify(PSA_OPAQUE_KEY_ID_DM_OTP_AREA_AUTHENTICATION_KEY,
-                                       (const uint8_t *)&P_RSE_OTP_DM_ROTPK->dm_rotpk_policies,
-                                       sizeof(*P_RSE_OTP_DM_ROTPK) -
-                                           sizeof(P_RSE_OTP_DM_ROTPK->zero_count),
-                                       P_RSE_OTP_DM_ROTPK->zero_count);
+    if (!use_test_rotpks) {
+        err = rse_otp_area_auth_verify(PSA_OPAQUE_KEY_ID_CM_OTP_AREA_AUTHENTICATION_KEY,
+                                       (const uint8_t *)&P_RSE_OTP_CM_ROTPK->cm_rotpk_policies,
+                                       sizeof(*P_RSE_OTP_CM_ROTPK) -
+                                           sizeof(P_RSE_OTP_CM_ROTPK->zero_count),
+                                       P_RSE_OTP_CM_ROTPK->zero_count);
         if (err != TFM_PLAT_ERR_SUCCESS) {
-            FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_DM_ROTPK_AUTH_TAG_ERR);
-            return TFM_PLAT_ERR_OTP_INIT_DM_ROTPK_AUTH_TAG_ERR;
+            FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_CM_ROTPK_AUTH_TAG_ERR);
+            return TFM_PLAT_ERR_OTP_INIT_CM_ROTPK_AUTH_TAG_ERR;
+        }
+
+
+        if (IS_RSE_OTP_AREA_VALID(DM_ROTPK) && (P_RSE_OTP_DM_ROTPK->zero_count != 0)) {
+            err = rse_otp_area_auth_verify(PSA_OPAQUE_KEY_ID_DM_OTP_AREA_AUTHENTICATION_KEY,
+                                           (const uint8_t *)&P_RSE_OTP_DM_ROTPK->dm_rotpk_policies,
+                                           sizeof(*P_RSE_OTP_DM_ROTPK) -
+                                               sizeof(P_RSE_OTP_DM_ROTPK->zero_count),
+                                           P_RSE_OTP_DM_ROTPK->zero_count);
+            if (err != TFM_PLAT_ERR_SUCCESS) {
+                FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_DM_ROTPK_AUTH_TAG_ERR);
+                return TFM_PLAT_ERR_OTP_INIT_DM_ROTPK_AUTH_TAG_ERR;
+            }
         }
     }
+
+#ifdef RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION
+    if (IS_RSE_OTP_AREA_VALID(CM) &&
+        (P_RSE_OTP_CM->security_characterization.cm_char_zc != 0)) {
+        memcpy(cm_security_characterization_auth_buf,
+               (const void *)(OTP_BASE_S + cm_area_info.offset +
+                   offsetof(struct rse_otp_cm_area_t,
+                            security_characterization.cm_char_zc) + sizeof(uint32_t)),
+               sizeof(cm_security_characterization_auth_buf));
+
+        err = rse_otp_area_auth_verify(PSA_OPAQUE_KEY_ID_CM_OTP_AREA_AUTHENTICATION_KEY,
+                                       cm_security_characterization_auth_buf,
+                                       sizeof(cm_security_characterization_auth_buf),
+                                       P_RSE_OTP_CM->security_characterization.cm_char_zc);
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_CM_SECURITY_CHARACTERIZATION_AUTH_TAG_ERR);
+            return TFM_PLAT_ERR_OTP_INIT_CM_SECURITY_CHARACTERIZATION_AUTH_TAG_ERR;
+        }
+    }
+#endif /* RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION */
 
     return TFM_PLAT_ERR_SUCCESS;
 }

@@ -86,16 +86,20 @@ enum tfm_plat_err_t rse_otp_area_auth_pack_zero_count(psa_key_id_t key_id,
 
 /**
  * \brief Verify the authentication tags in the current OTP CM and DM ROTPK
- *        areas.
+ *        areas, and the Security Characterization Parameters area when
+ *        provisioned.
  *
- * If the platform is using test ROTPKs, no OTP area authentication is
- * performed because the CM and DM OTP authentication keys are not provisioned.
+ * If the platform is using test ROTPKs, CM and DM ROTPK authentication is
+ * skipped. Security Characterization Parameters authentication is still
+ * performed when provisioned.
  *
  * \return TFM_PLAT_ERR_SUCCESS on success.
  * \return TFM_PLAT_ERR_OTP_INIT_CM_ROTPK_AUTH_TAG_ERR if the CM ROTPK tag
  *         verification fails.
  * \return TFM_PLAT_ERR_OTP_INIT_DM_ROTPK_AUTH_TAG_ERR if the DM ROTPK tag
  *         verification fails.
+ * \return TFM_PLAT_ERR_OTP_INIT_CM_SECURITY_CHARACTERIZATION_AUTH_TAG_ERR if
+ *         the Security Characterization Parameters tag verification fails.
  * \return Any error returned while determining whether test ROTPKs are used.
  */
 enum tfm_plat_err_t rse_otp_area_auth_verify_current_areas(void);
