@@ -11,24 +11,26 @@ project("Bootloader" VERSION 0.1.0 LANGUAGES C ASM)
 
 ############################### BL2_CRYPTO_CONFIG ##############################
 
-if(NOT ${MCUBOOT_SIGNATURE_TYPE} STREQUAL "")
-    string(REGEX MATCH "[0-9]*$" SIG_LEN ${MCUBOOT_SIGNATURE_TYPE})
-    string(REGEX MATCH "^[A-Z]*" SIG_TYPE ${MCUBOOT_SIGNATURE_TYPE})
+if(NOT MCUBOOT_USE_PSA_CRYPTO)
+    message(FATAL_ERROR
+        "BL2 requires MCUBOOT_USE_PSA_CRYPTO to be enabled.")
 endif()
 
-set(is_ec_signature  "$<STREQUAL:${SIG_TYPE},EC>")
-set(is_rsa_signature "$<STREQUAL:${SIG_TYPE},RSA>")
+if(MCUBOOT_SIGNATURE_TYPE MATCHES "^EC-P(256|384)$")
+    string(REGEX REPLACE "^EC-P" "" SIG_LEN "${MCUBOOT_SIGNATURE_TYPE}")
+else()
+    message(FATAL_ERROR
+        "BL2 only supports EC signature validation. "
+        "Unsupported MCUBOOT_SIGNATURE_TYPE='${MCUBOOT_SIGNATURE_TYPE}'.")
+endif()
 
 add_library(bl2_crypto_config INTERFACE)
 
 target_compile_definitions(bl2_crypto_config
     INTERFACE
         TF_PSA_CRYPTO_CONFIG_FILE="${MCUBOOT_PSA_CRYPTO_CONFIG_FILEPATH}"
-        # The config files have conditional includes based on these four definitions
-        $<${is_rsa_signature}:MCUBOOT_SIGN_RSA>
-        $<${is_rsa_signature}:MCUBOOT_SIGN_RSA_LEN=${SIG_LEN}>
-        $<${is_ec_signature}:MCUBOOT_SIGN_EC${SIG_LEN}>
-        $<$<BOOL:${MCUBOOT_USE_PSA_CRYPTO}>:MCUBOOT_USE_PSA_CRYPTO>
+        MCUBOOT_SIGN_EC${SIG_LEN}
+        MCUBOOT_USE_PSA_CRYPTO
         $<$<BOOL:${MCUBOOT_IMAGE_BINDING}>:MCUBOOT_IMAGE_BINDING>
         $<$<BOOL:${MCUBOOT_ENC_IMAGES}>:MCUBOOT_ENC_IMAGES>
 )
@@ -44,11 +46,11 @@ target_include_directories(bl2_crypto_config
 ############################### BL2_CRYPTO #####################################
 
 set(is_384_bit_curve "$<STREQUAL:${SIG_LEN},384>")
-set(build_sha_384    "$<AND:${is_ec_signature},${is_384_bit_curve}>")
+set(build_sha_384    "$<BOOL:${is_384_bit_curve}>")
 set(build_sha_256    "$<NOT:${build_sha_384}>")
 
 list(APPEND BL2_CRYPTO_SRC
-    $<$<OR:$<BOOL:${MCUBOOT_USE_PSA_CRYPTO}>,$<BOOL:${MCUBOOT_USE_MBED_TLS}>>:${CMAKE_SOURCE_DIR}/lib/ext/thin-psa-crypto-core/thin_psa_crypto_core.c>
+    ${CMAKE_SOURCE_DIR}/lib/ext/thin-psa-crypto-core/thin_psa_crypto_core.c
     ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/aes.c
     ${TF_PSA_CRYPTO_PATH}/platform/platform.c
     ${TF_PSA_CRYPTO_PATH}/platform/platform_util.c
@@ -56,24 +58,14 @@ list(APPEND BL2_CRYPTO_SRC
     ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_crypto_hash.c
     $<${build_sha_256}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/sha256.c>
     $<${build_sha_384}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/sha512.c>
-    $<${is_ec_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_crypto_ecp.c>
-    $<${is_ec_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_util.c>
-    $<${is_ec_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/ecp.c>
-    $<${is_ec_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/ecp_curves.c>
-    $<${is_ec_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/ecdsa.c>
-    $<${is_ec_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/bignum.c>
-    $<${is_ec_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/bignum_core.c>
-    $<${is_ec_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/constant_time.c>
-    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_crypto_rsa.c>
-    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_util.c>
-    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/rsa.c>
-    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/rsa_alt_helpers.c>
-    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/bignum.c>
-    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/bignum_core.c>
-    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/constant_time.c>
-    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/asn1parse.c>
-    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/asn1write.c>
-    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/md.c>
+    ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_crypto_ecp.c
+    ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_util.c
+    ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/ecp.c
+    ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/ecp_curves.c
+    ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/ecdsa.c
+    ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/bignum.c
+    ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/bignum_core.c
+    ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/constant_time.c
     $<$<BOOL:${MCUBOOT_ENCRYPT_KW}>:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/nist_kw.c>
     $<$<BOOL:${MCUBOOT_ENCRYPT_KW}>:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/constant_time.c>
 )

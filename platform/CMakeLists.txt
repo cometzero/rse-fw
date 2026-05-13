@@ -390,9 +390,19 @@ endif()
 
 #========================= Platform region defs ===============================#
 
-if(NOT ${MCUBOOT_SIGNATURE_TYPE} STREQUAL "")
-    string(REGEX MATCH "[0-9]*$" SIG_LEN ${MCUBOOT_SIGNATURE_TYPE})
-    string(REGEX MATCH "^[A-Z]*" SIG_TYPE ${MCUBOOT_SIGNATURE_TYPE})
+if(BL2 AND NOT MCUBOOT_USE_PSA_CRYPTO)
+    message(FATAL_ERROR
+        "BL2 requires MCUBOOT_USE_PSA_CRYPTO to be enabled.")
+endif()
+
+if(MCUBOOT_SIGNATURE_TYPE MATCHES "^EC-P(256|384)$")
+    string(REGEX REPLACE "^EC-P" "" SIG_LEN "${MCUBOOT_SIGNATURE_TYPE}")
+elseif(NOT ${MCUBOOT_SIGNATURE_TYPE} STREQUAL "")
+    if(BL2)
+        message(FATAL_ERROR
+            "Platform region defs only support EC signature validation. "
+            "Unsupported MCUBOOT_SIGNATURE_TYPE='${MCUBOOT_SIGNATURE_TYPE}'.")
+    endif()
 endif()
 
 #TODO maybe just link the other platforms to this
@@ -407,10 +417,9 @@ target_compile_definitions(platform_region_defs
         DAUTH_${DEBUG_AUTHENTICATION}
         $<$<BOOL:${MCUBOOT_IMAGE_NUMBER}>:MCUBOOT_IMAGE_NUMBER=${MCUBOOT_IMAGE_NUMBER}>
         $<$<BOOL:${MCUBOOT_BUILTIN_KEY}>:MCUBOOT_BUILTIN_KEY>
+        $<$<BOOL:${MCUBOOT_USE_PSA_CRYPTO}>:MCUBOOT_USE_PSA_CRYPTO>
         $<$<BOOL:${MCUBOOT_ENC_IMAGES}>:MCUBOOT_ENC_IMAGES>
-        $<$<STREQUAL:${SIG_TYPE},RSA>:MCUBOOT_SIGN_RSA>
-        $<$<STREQUAL:${SIG_TYPE},RSA>:MCUBOOT_SIGN_RSA_LEN=${SIG_LEN}>
-        $<$<STREQUAL:${SIG_TYPE},EC>:MCUBOOT_SIGN_EC${SIG_LEN}>
+        $<$<BOOL:${MCUBOOT_SIGNATURE_TYPE}>:MCUBOOT_SIGN_EC${SIG_LEN}>
         $<$<STREQUAL:${MCUBOOT_EXECUTION_SLOT},2>:LINK_TO_SECONDARY_PARTITION>
         $<$<BOOL:${TEST_PSA_API}>:PSA_API_TEST_${TEST_PSA_API}>
         $<$<BOOL:${TFM_CODE_SHARING}>:CODE_SHARING>
