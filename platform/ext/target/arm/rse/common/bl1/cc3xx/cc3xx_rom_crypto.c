@@ -148,13 +148,13 @@ enum tfm_plat_err_t bl1_mldsa_derive_key(
     enum tfm_bl1_key_id_t key_id,
     const uint8_t *label, size_t label_length,
     const uint8_t *context, size_t context_length,
-    uint8_t *output_public_key, size_t output_public_size,
-    uint8_t *output_private_key, size_t output_private_size)
+    uint8_t *output_public_key, size_t output_public_size)
 {
     enum kmu_hardware_keyslot_t kmu_key_slot;
     uint32_t key_buf[32 / sizeof(uint32_t)];
     uint8_t *input_key = (uint8_t *)key_buf;
     static uint8_t mldsa_key_seed[MLDSA_SEED_SIZE];
+    static uint8_t private_key[MLDSA_PRIVATE_KEY_SIZE];
     psa_key_id_t derivation_key_id;
     psa_status_t status;
 
@@ -176,9 +176,10 @@ enum tfm_plat_err_t bl1_mldsa_derive_key(
         return (int)status;
     }
 
-    status = mldsa_derive_key(mldsa_key_seed, output_private_key, output_public_key);
+    status = mldsa_derive_key(mldsa_key_seed, private_key, output_public_key);
 
     (void)rse_bl1_random_generate_fast(mldsa_key_seed, sizeof(mldsa_key_seed));
+    (void)rse_bl1_random_generate_fast(private_key, sizeof(private_key));
 
     return status;
 }

@@ -192,21 +192,14 @@ psa_status_t bl1_derive_key(psa_key_id_t key, const uint8_t *label,
  *                                 must be large enough to hold the ML-DSA
  *                                 public key for the selected parameter set
  *                                 (for example, \c MLDSA_PUBLIC_KEY_SIZE).
- * @param[out] output_private_key  Buffer that receives the derived ML-DSA
- *                                 private key.
- * @param[in]  output_private_size Size in bytes of \p output_private_key. This
- *                                 must be large enough to hold the ML-DSA
- *                                 private key for the selected parameter set
- *                                 (for example, \c MLDSA_PRIVATE_KEY_SIZE).
  *
- * @return FIH_SUCCESS on success, non-zero on error.
+ * @return TFM_PLAT_ERR_SUCCESS on success, non-zero on error.
  */
 enum tfm_plat_err_t bl1_mldsa_derive_key(
     enum tfm_bl1_key_id_t key_id,
     const uint8_t *label, size_t label_length,
     const uint8_t *context, size_t context_length,
-    uint8_t *output_public_key, size_t output_public_size,
-    uint8_t *output_private_key, size_t output_private_size);
+    uint8_t *output_public_key, size_t output_public_size);
 
 /**
  * @brief Derives an ECC (private) key for the specified curve. The key derivation

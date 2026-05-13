@@ -162,8 +162,8 @@ enum tfm_plat_err_t rse_blob_generate_cod(struct rse_non_secret_cm_provisioning_
         uint32_t align;
     } cod_fields = {0};
     enum tfm_plat_err_t err;
-    static uint8_t rak[RSE_COD_RAK_PRIV_SIZE];
 #ifndef RAK_IS_MLDSA_KEY
+    static uint8_t rak[RSE_COD_RAK_PRIV_SIZE];
     cc3xx_err_t cc_err;
 #endif
 
@@ -189,8 +189,7 @@ enum tfm_plat_err_t rse_blob_generate_cod(struct rse_non_secret_cm_provisioning_
 #if defined(RAK_IS_MLDSA_KEY)
     err = bl1_mldsa_derive_key(TFM_BL1_KEY_IAK_SEED,
                                 (const uint8_t *)"RAPK_PRIV", sizeof("RAPK_PRIV"),
-                                NULL, 0, &cod_fields.fields.rak_pub[0], MLDSA_PUBLIC_KEY_SIZE,
-                                rak, MLDSA_PRIVATE_KEY_SIZE);
+                                NULL, 0, &cod_fields.fields.rak_pub[0], MLDSA_PUBLIC_KEY_SIZE);
     if (err) {
         err = TFM_PLAT_ERR_SYSTEM_ERR;
         goto out;
@@ -233,8 +232,9 @@ enum tfm_plat_err_t rse_blob_generate_cod(struct rse_non_secret_cm_provisioning_
                                             sizeof(values->cm.cod.cod_cmac));
 
 out:
+#ifndef RAK_IS_MLDSA_KEY
     (void)rse_blob_erase_buffer_with_lfsr_random(rak, sizeof(rak));
-
+#endif
     return err;
 }
 

@@ -142,11 +142,9 @@ enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
     const size_t bl1_main_hash_offset = bl1_patch_area_info.offset +
                                         offsetof(struct rse_otp_bl1_patch_area_t, bl1_main_hash);
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
-#if !defined(RSE_OTP_HAS_COD_RAK_PUB) || defined(RAK_IS_MLDSA_KEY)
+#if !defined(RSE_OTP_HAS_COD_RAK_PUB) && !defined(RAK_IS_MLDSA_KEY)
     static uint8_t rak[RSE_COD_RAK_PRIV_SIZE];
-#ifndef RAK_IS_MLDSA_KEY
     cc3xx_err_t cc_err;
-#endif
 #endif
 
 #if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
@@ -219,15 +217,14 @@ enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
 #else
     err = rse_setup_iak_seed(NULL, 0);
     if (err != TFM_PLAT_ERR_SUCCESS) {
-        goto out;
+        return err;
     }
 #if defined(RAK_IS_MLDSA_KEY)
     err = bl1_mldsa_derive_key(TFM_BL1_KEY_IAK_SEED,
                                (const uint8_t *)"RAPK_PRIV", sizeof("RAPK_PRIV"),
-                               NULL, 0, (uint8_t *)cod_fields->rak_pub, MLDSA_PUBLIC_KEY_SIZE,
-                               rak, MLDSA_PRIVATE_KEY_SIZE);
+                               NULL, 0, (uint8_t *)cod_fields->rak_pub, MLDSA_PUBLIC_KEY_SIZE);
     if (err != TFM_PLAT_ERR_SUCCESS) {
-        goto out;
+        return err;
     }
 #else
     err = bl1_ecc_derive_key(TFM_BL1_CURVE_P384, TFM_BL1_KEY_IAK_SEED,
@@ -245,7 +242,7 @@ enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
         goto out;
     }
 #endif /* RAK_IS_MLDSA_KEY */
-#endif /* RSE_OTP_HASH_COD_RAK_PUB */
+#endif /* RSE_OTP_HASH_COD_RAK_PUB && !RAK_IS_MLDSA_KEY*/
 
     lcm_err = lcm_otp_read(&LCM_DEV_S, OTP_OFFSET(P_RSE_OTP_CM->
                                                     provisioning_blob_version),
@@ -255,7 +252,7 @@ enum tfm_plat_err_t rse_fetch_cod_data_fields_from_otp(
         err = (enum tfm_plat_err_t)lcm_err;
     }
 
-#if !defined(RSE_OTP_HAS_COD_RAK_PUB) || defined(RAK_IS_MLDSA_KEY)
+#if !defined(RSE_OTP_HAS_COD_RAK_PUB) && !defined(RAK_IS_MLDSA_KEY)
 out:
     (void)rse_bl1_random_generate_fast(rak, sizeof(rak));
 #endif
