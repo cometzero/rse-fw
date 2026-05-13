@@ -49,6 +49,13 @@ fi
 setup_python_venv ${BUILD_DIR}/venv
 python3 -m uv pip install --force-reinstall ${SOURCE_DIR} || true
 
+get_rse_rom_layout_value() {
+    local macro_name="$1"
+    "${SOURCE_DIR}/scripts/build/get_rse_rom_layout_value.py" \
+        "${BUILD_DIR}/build-spe/compile_commands.json" \
+        "${macro_name}"
+}
+
 # Make sure if any build argument uses ${SOURCE_DIR} or variants it gets
 # expanded at this point. Required when trying to build_in_docker.sh
 expanded_args=()
@@ -100,10 +107,24 @@ then
     source "${SOURCE_DIR}/platform/ext/target/${TFM_PLATFORM}/configure_build.sh"
 fi
 
+BL1_MAIN_ROM_OFFSET=$(get_rse_rom_layout_value ROM_BL1_LOADER_CODE_SIZE)
+ROM_SIZE=$(get_rse_rom_layout_value ROM_SIZE)
+ROM_DMA_ICS_SIZE=$(get_rse_rom_layout_value ROM_DMA_ICS_SIZE)
+ROM_DMA_ICS_OFFSET=$((ROM_SIZE - ROM_DMA_ICS_SIZE))
+ROM_LIMIT=$((ROM_SIZE))
+
+printf 'ROM layout: ROM_BL1_LOADER_CODE_SIZE=0x%x, BL1_MAIN_ROM_OFFSET=0x%x, ROM_SIZE=0x%x, ROM_DMA_ICS_SIZE=0x%x, ROM_DMA_ICS_OFFSET=0x%x, ROM_LIMIT=0x%x\n' \
+       "${BL1_MAIN_ROM_OFFSET}" \
+       "${BL1_MAIN_ROM_OFFSET}" \
+       "${ROM_SIZE}" \
+       "${ROM_DMA_ICS_SIZE}" \
+       "${ROM_DMA_ICS_OFFSET}" \
+       "${ROM_LIMIT}"
+
 srec_cat \
             ${BUILD_DIR}/bin/bl1_loader.bin -Binary -offset 0x0 \
-            ${BUILD_DIR}/bin/bl1_main.bin -Binary -offset 0x6000 \
-            ${BUILD_DIR}/bin/rom_dma_ics.bin -Binary -offset 0x1F000 -fill 0x00 0x1F000 0x20000 \
+            ${BUILD_DIR}/bin/bl1_main.bin -Binary -offset ${BL1_MAIN_ROM_OFFSET} \
+            ${BUILD_DIR}/bin/rom_dma_ics.bin -Binary -offset ${ROM_DMA_ICS_OFFSET} -fill 0x00 ${ROM_DMA_ICS_OFFSET} ${ROM_LIMIT} \
             -o ${BUILD_DIR}/bin/rom.bin -Binary
 
 sector_size=512
