@@ -58,14 +58,7 @@ list(APPEND BL2_CRYPTO_SRC
     ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_crypto_hash.c
     $<${build_sha_256}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/sha256.c>
     $<${build_sha_384}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/sha512.c>
-    ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_crypto_ecp.c
     ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_util.c
-    ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/ecp.c
-    ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/ecp_curves.c
-    ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/ecdsa.c
-    ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/bignum.c
-    ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/bignum_core.c
-    ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/constant_time.c
     $<$<BOOL:${MCUBOOT_ENCRYPT_KW}>:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/nist_kw.c>
     $<$<BOOL:${MCUBOOT_ENCRYPT_KW}>:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/constant_time.c>
 )
