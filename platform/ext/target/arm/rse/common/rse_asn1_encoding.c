@@ -848,9 +848,29 @@ enum tfm_plat_err_t rse_asn1_iak_endorsement_cert_get_public_key(
 
     const struct x509_v3_cert_s *cert = (const struct x509_v3_cert_s *)cert_ptr;
 
-    if (cert == NULL || cert_size == 0 || cert_size > sizeof(struct x509_v3_cert_s) ||
-        public_key == NULL || public_key_size == NULL) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+    if (cert == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_GET_PUBLIC_KEY_CERT_NULL);
+        return TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_GET_PUBLIC_KEY_CERT_NULL;
+    }
+
+    if (cert_size == 0) {
+        FATAL_ERR(TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_GET_PUBLIC_KEY_CERT_SIZE_ZERO);
+        return TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_GET_PUBLIC_KEY_CERT_SIZE_ZERO;
+    }
+
+    if (cert_size > sizeof(struct x509_v3_cert_s)) {
+        FATAL_ERR(TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_GET_PUBLIC_KEY_CERT_SIZE_EXCEEDS_STRUCT);
+        return TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_GET_PUBLIC_KEY_CERT_SIZE_EXCEEDS_STRUCT;
+    }
+
+    if (public_key == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_GET_PUBLIC_KEY_OUTPUT_NULL);
+        return TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_GET_PUBLIC_KEY_OUTPUT_NULL;
+    }
+
+    if (public_key_size == NULL) {
+        FATAL_ERR(TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_GET_PUBLIC_KEY_OUTPUT_SIZE_NULL);
+        return TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_GET_PUBLIC_KEY_OUTPUT_SIZE_NULL;
     }
 
     /* The fixed struct reserves the maximum ECDSA signature size, including
@@ -859,7 +879,8 @@ enum tfm_plat_err_t rse_asn1_iak_endorsement_cert_get_public_key(
      * smaller than sizeof(struct x509_v3_cert_s).
      */
     if (cert_size < sizeof(struct x509_v3_cert_s) - 2) {
-        return TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_SIGNATURE_INVALID_SIZE;
+        FATAL_ERR(TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_GET_PUBLIC_KEY_SIGNATURE_INVALID_SIZE);
+        return TFM_PLAT_ERR_ASN1_IAK_ENDORSEMENT_GET_PUBLIC_KEY_SIGNATURE_INVALID_SIZE;
     }
 
     *public_key = cert->tbs_certificate.key_info.key;
