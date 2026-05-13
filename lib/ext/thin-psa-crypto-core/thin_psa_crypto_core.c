@@ -34,12 +34,8 @@
 #include "mbedtls/lms.h"
 #endif /* PSA_WANT_ALG_LMS */
 
-/* For mbedtls_psa_ecdsa_verify_hash() */
-#include "psa_crypto_ecp.h"
-
 /* A few Mbed TLS definitions */
 #include "mbedtls/private/entropy.h"
-#include "mbedtls/private/ecp.h"
 #include "mbedtls/nist_kw.h"
 #if defined(CC3XX_CRYPTO_OPAQUE_KEYS)
 #include "cc3xx_opaque_keys.h"
@@ -1350,17 +1346,7 @@ psa_status_t psa_verify_hash_builtin(
 #elif PSA_WANT_ALG_ECDSA == 1
     if (PSA_KEY_TYPE_IS_ECC(psa_get_key_type(attributes))) {
         if (PSA_ALG_IS_ECDSA(alg)) {
-#if defined(MBEDTLS_PSA_BUILTIN_ALG_ECDSA) || \
-            defined(MBEDTLS_PSA_BUILTIN_ALG_DETERMINISTIC_ECDSA)
-            psa_status_t status = mbedtls_psa_ecdsa_verify_hash(
-                                        attributes,
-                                        key_buffer, key_buffer_size,
-                                        alg, hash, hash_length,
-                                        signature, signature_length);
-            return status;
-#endif /* defined(MBEDTLS_PSA_BUILTIN_ALG_ECDSA) ||
-        * defined(MBEDTLS_PSA_BUILTIN_ALG_DETERMINISTIC_ECDSA)
-        */
+            return PSA_ERROR_NOT_SUPPORTED;
         } else {
             return PSA_ERROR_INVALID_ARGUMENT;
         }
