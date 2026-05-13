@@ -37,7 +37,7 @@
 #include "mcuboot_suites.h"
 #endif /* TEST_BL2 */
 
-#if defined(MCUBOOT_USE_PSA_CRYPTO)
+#if defined(MCUBOOT_USE_PSA_CRYPTO) && !defined(TFM_BL2_MINIMAL)
 #include "psa/crypto.h"
 /* A few macros for stringification */
 #define str(X) #X
@@ -47,7 +47,7 @@ static const char *key_type_str = ", using builtin keys";
 #else
 static const char *key_type_str = "";
 #endif
-#endif /* MCUBOOT_USE_PSA_CRYPTO */
+#endif /* defined(MCUBOOT_USE_PSA_CRYPTO) && !defined(TFM_BL2_MINIMAL) */
 
 /* Avoids the semihosting issue */
 #if defined (__ARMCC_VERSION) && (__ARMCC_VERSION >= 6010050)
@@ -55,6 +55,7 @@ __asm("  .global __ARM_use_no_argv\n");
 __asm("  .global __use_no_semihosting\n");
 #endif
 
+#if !defined(TFM_BL2_MINIMAL)
 #ifdef MCUBOOT_ENCRYPT_RSA
 #define BL2_MBEDTLS_MEM_BUF_LEN 0x3000
 #else
@@ -110,7 +111,7 @@ static inline void uart_putch(char ch)
 }
 #endif /* TEST_BL2 */
 
-int main(void)
+static int main_full(void)
 {
     int err;
     fih_ret fih_rc = FIH_FAILURE;
@@ -251,4 +252,27 @@ int main(void)
     /* Dummy return to be compatible with some check tools */
     return FIH_FAILURE;
 }
+#else
+static int main_minimal(void)
+{
+    static const char startup_msg[] = "RSE BL2 started successfully\r\n";
 
+    stdio_init();
+    (void)stdio_output_string(startup_msg, sizeof(startup_msg) - 1);
+
+    while (1) {
+        __WFI();
+    }
+
+    return 0;
+}
+#endif /* !defined(TFM_BL2_MINIMAL) */
+
+int main(void)
+{
+#if defined(TFM_BL2_MINIMAL)
+    return main_minimal();
+#else
+    return main_full();
+#endif /* defined(TFM_BL2_MINIMAL) */
+}
