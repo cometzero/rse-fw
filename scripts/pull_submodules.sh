@@ -31,6 +31,27 @@ if test -e "${SOURCE_DIR}/.git"; then
 fi
 set_default SUBMODULE_FETCH_DEPTH 10
 
+submodule_should_recurse() {
+    # mcuboot carries its own nested submodules, but rse_fw does not use them.
+    if [ "$1" = "lib/ext/mcuboot/repo" ]; then
+        return 1
+    fi
+
+    return 0
+}
+
+submodule_update() {
+    # Update one submodule, optionally recursing into its nested submodules.
+    local repo_root="$1"
+    local path_rel="$2"
+
+    if submodule_should_recurse "${path_rel}"; then
+        git_with_rewrite -C "${repo_root}" submodule update --init --recursive -- "${path_rel}"
+    else
+        git_with_rewrite -C "${repo_root}" submodule update --init -- "${path_rel}"
+    fi
+}
+
 git_with_rewrite() {
     # Wraps `git clone` so SSH-style GitLab URLs are rewritten to HTTPS with CI_JOB_TOKEN.
     #
@@ -88,7 +109,7 @@ while IFS= read -r line; do
 
     if test -e ${SOURCE_DIR}/.git
     then
-        git_with_rewrite -C "${SOURCE_DIR}" submodule update --init --recursive -- "${path_rel}"
+        submodule_update "${SOURCE_DIR}" "${path_rel}"
     else
         url=$(git config -f ${SOURCE_DIR}/.gitmodules --get submodule.${path_rel}.url)
         if [[ ("$url" == ./*) || ("$url" == ../*) ]]; then
@@ -127,7 +148,9 @@ while IFS= read -r line; do
         fi
 
         git_with_rewrite -C "${SOURCE_DIR}/${path_rel}" checkout --detach "${version}"
-        git_with_rewrite -C "${SOURCE_DIR}/${path_rel}" submodule update --init --recursive
+        if submodule_should_recurse "${path_rel}"; then
+            git_with_rewrite -C "${SOURCE_DIR}/${path_rel}" submodule update --init --recursive
+        fi
     fi
 
     echo "  - Submodule '${path_rel}' initialized at '${sub_path}'"
