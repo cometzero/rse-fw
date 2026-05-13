@@ -1327,38 +1327,15 @@ psa_status_t psa_verify_hash_builtin(
     psa_algorithm_t alg, const uint8_t *hash, size_t hash_length,
     const uint8_t *signature, size_t signature_length)
 {
-#if PSA_WANT_ALG_RSA_PSS == 1
-    if (PSA_KEY_TYPE_IS_RSA(psa_get_key_type(attributes))) {
-        if (PSA_ALG_IS_RSA_PKCS1V15_SIGN(alg) ||
-            PSA_ALG_IS_RSA_PSS(alg)) {
-#if defined(MBEDTLS_PSA_BUILTIN_ALG_RSA_PSS)
-            psa_status_t status = mbedtls_psa_rsa_verify_hash(
-                                        attributes,
-                                        key_buffer, key_buffer_size,
-                                        alg, hash, hash_length,
-                                        signature, signature_length);
-            return status;
-#endif /* defined(MBEDTLS_PSA_BUILTIN_ALG_RSA_PSS) */
-        } else {
-            return PSA_ERROR_INVALID_ARGUMENT;
-        }
-    }
-#elif PSA_WANT_ALG_ECDSA == 1
-    if (PSA_KEY_TYPE_IS_ECC(psa_get_key_type(attributes))) {
-        if (PSA_ALG_IS_ECDSA(alg)) {
-            return PSA_ERROR_NOT_SUPPORTED;
-        } else {
-            return PSA_ERROR_INVALID_ARGUMENT;
-        }
-    }
-#endif
+    (void)attributes;
+    (void)key_buffer;
+    (void)key_buffer_size;
+    (void)alg;
+    (void)hash;
+    (void)hash_length;
+    (void)signature;
+    (void)signature_length;
 
-    (void) key_buffer;
-    (void) key_buffer_size;
-    (void) hash;
-    (void) hash_length;
-    (void) signature;
-    (void) signature_length;
     return PSA_ERROR_NOT_SUPPORTED;
 }
 
