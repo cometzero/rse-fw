@@ -7,8 +7,6 @@
 
 cmake_minimum_required(VERSION 3.21)
 
-find_package(Python3)
-
 project("Bootloader" VERSION 0.1.0 LANGUAGES C ASM)
 
 ############################### BL2_CRYPTO_CONFIG ##############################
@@ -43,29 +41,11 @@ target_include_directories(bl2_crypto_config
         ${TF_PSA_CRYPTO_PATH}/drivers/builtin/include
 )
 
-# Check if the p256m driver is enabled in the config file, as that will require
-# to build some 3rd party specific source code in addition to TF-PSA-Crypto source.
-# Note that 0 means SUCCESS here, 1 means FAILURE
-set(MBEDTLS_P256M_NOT_FOUND 1)
-execute_process(COMMAND
-    ${Python3_EXECUTABLE}
-    ${TF_PSA_CRYPTO_PATH}/scripts/config.py -f "${MCUBOOT_PSA_CRYPTO_CONFIG_FILEPATH}" get MBEDTLS_PSA_P256M_DRIVER_ENABLED
-    RESULT_VARIABLE MBEDTLS_P256M_NOT_FOUND)
-
-# If the enablement is conditional, the script would still mark it as found
-if (${MBEDTLS_P256M_NOT_FOUND} EQUAL 0)
-    set(MBEDTLS_P256M_ENABLED true)
-else()
-    set(MBEDTLS_P256M_ENABLED false)
-endif()
-
 ############################### BL2_CRYPTO #####################################
 
 set(is_384_bit_curve "$<STREQUAL:${SIG_LEN},384>")
-set(is_256_bit_curve "$<STREQUAL:${SIG_LEN},256>")
 set(build_sha_384    "$<AND:${is_ec_signature},${is_384_bit_curve}>")
 set(build_sha_256    "$<NOT:${build_sha_384}>")
-set(build_p256m      "$<IF:$<BOOL:${MBEDTLS_P256M_ENABLED}>,$<AND:${is_ec_signature},${is_256_bit_curve}>,0>")
 
 list(APPEND BL2_CRYPTO_SRC
     $<$<OR:$<BOOL:${MCUBOOT_USE_PSA_CRYPTO}>,$<BOOL:${MCUBOOT_USE_MBED_TLS}>>:${CMAKE_SOURCE_DIR}/lib/ext/thin-psa-crypto-core/thin_psa_crypto_core.c>
@@ -76,29 +56,26 @@ list(APPEND BL2_CRYPTO_SRC
     ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_crypto_hash.c
     $<${build_sha_256}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/sha256.c>
     $<${build_sha_384}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/sha512.c>
-    $<$<AND:${is_ec_signature},$<NOT:${build_p256m}>>:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_crypto_ecp.c>
-    $<$<AND:${is_ec_signature},$<NOT:${build_p256m}>>:${TF_PSA_CRYPTO_PATH}/core/psa_util.c>
-    $<$<AND:${is_ec_signature},$<NOT:${build_p256m}>>:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/ecp.c>
-    $<$<AND:${is_ec_signature},$<NOT:${build_p256m}>>:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/ecp_curves.c>
-    $<$<AND:${is_ec_signature},$<NOT:${build_p256m}>>:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/ecdsa.c>
-    $<$<AND:${is_ec_signature},$<NOT:${build_p256m}>>:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/bignum.c>
-    $<$<AND:${is_ec_signature},$<NOT:${build_p256m}>>:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/bignum_core.c>
-    $<$<AND:${is_ec_signature},$<NOT:${build_p256m}>>:${TF_PSA_CRYPTO_PATH}/utilities/constant_time.c>
+    $<${is_ec_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_crypto_ecp.c>
+    $<${is_ec_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_util.c>
+    $<${is_ec_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/ecp.c>
+    $<${is_ec_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/ecp_curves.c>
+    $<${is_ec_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/ecdsa.c>
+    $<${is_ec_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/bignum.c>
+    $<${is_ec_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/bignum_core.c>
+    $<${is_ec_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/constant_time.c>
     $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_crypto_rsa.c>
-    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/core/psa_util.c>
+    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_util.c>
     $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/rsa.c>
     $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/rsa_alt_helpers.c>
     $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/bignum.c>
     $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/bignum_core.c>
-    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_util_internal.c>
-    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/utilities/constant_time.c>
-    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/utilities/asn1parse.c>
-    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/utilities/asn1write.c>
-    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/extras/md.c>
-    $<$<AND:${is_ec_signature},${build_p256m}>:${TF_PSA_CRYPTO_PATH}/drivers/p256-m/p256-m_driver_entrypoints.c>
-    $<$<AND:${is_ec_signature},${build_p256m}>:${TF_PSA_CRYPTO_PATH}/drivers/p256-m/p256-m/p256-m.c>
-    $<$<BOOL:${MCUBOOT_ENCRYPT_KW}>:${TF_PSA_CRYPTO_PATH}/extras/nist_kw.c>
-    $<$<BOOL:${MCUBOOT_ENCRYPT_KW}>:${TF_PSA_CRYPTO_PATH}/utilities/constant_time.c>
+    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/constant_time.c>
+    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/asn1parse.c>
+    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/asn1write.c>
+    $<${is_rsa_signature}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/md.c>
+    $<$<BOOL:${MCUBOOT_ENCRYPT_KW}>:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/nist_kw.c>
+    $<$<BOOL:${MCUBOOT_ENCRYPT_KW}>:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/constant_time.c>
 )
 
 add_library(bl2_crypto STATIC ${BL2_CRYPTO_SRC})
