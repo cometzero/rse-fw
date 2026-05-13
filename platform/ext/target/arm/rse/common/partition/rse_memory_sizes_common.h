@@ -107,10 +107,7 @@
 
 //==============================================================================
 
-/* Heap and stack used by BL1 main. */
-#ifndef BL1_HEAP_SIZE
-#define BL1_HEAP_SIZE           (0x0001000)
-#endif
+/* Stack used by BL1 main, no explicit heap */
 #ifndef BL1_MSP_STACK_SIZE
 #define BL1_MSP_STACK_SIZE      (0x0001800)
 #endif

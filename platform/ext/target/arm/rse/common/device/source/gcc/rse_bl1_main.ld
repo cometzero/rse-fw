@@ -29,7 +29,6 @@ MEMORY
     MLDSA_RAM   (rwx) : ORIGIN = MLDSA_DATA_START, LENGTH = MLDSA_DATA_SIZE
 }
 
-__heap_size__  = BL1_HEAP_SIZE;
 __msp_stack_size__ = BL1_MSP_STACK_SIZE;
 
 ENTRY(Reset_Handler)
@@ -198,17 +197,11 @@ SECTIONS
     Image$$ARM_LIB_STACK$$ZI$$Base = ADDR(.msp_stack);
     Image$$ARM_LIB_STACK$$ZI$$Limit = ADDR(.msp_stack) + SIZEOF(.msp_stack);
 
-    .heap : ALIGN(8)
-    {
-        . = ALIGN(8);
-        __end__ = .;
-        PROVIDE(end = .);
-        __HeapBase = .;
-        . += __heap_size__;
-        __HeapLimit = .;
-        __heap_limit = .; /* Add for _sbrk */
-    } > RAM
-    Image$$ARM_LIB_HEAP$$ZI$$Limit = ADDR(.heap) + SIZEOF(.heap);
+    . = ALIGN(8);
+    __end__ = .;
+    PROVIDE(end = .);
+
+    /* No .heap section and associated symbols */
 
     PROVIDE(__stack = Image$$ARM_LIB_STACK$$ZI$$Limit);
     Image$$BL1_MAIN_ER_DATA_LIMIT$$Base = .;
