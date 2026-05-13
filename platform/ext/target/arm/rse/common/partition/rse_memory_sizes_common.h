@@ -82,7 +82,7 @@
 #endif
 
 #ifndef ROM_BL1_LOADER_CODE_SIZE
-#define ROM_BL1_LOADER_CODE_SIZE (0x6000) /* 24 KiB */
+#define ROM_BL1_LOADER_CODE_SIZE (0x5800) /* 22 KiB */
 #endif
 
 #ifndef BL1_LOADER_MSP_STACK_SIZE
