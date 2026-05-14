@@ -5,6 +5,8 @@
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #-------------------------------------------------------------------------------
 
+from __future__ import annotations
+
 from .. import framework
 from . import error_codes
 
