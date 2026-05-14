@@ -198,7 +198,7 @@ def _expected_soc_ieee_ecid(otp_state: OTP_config) -> bytes:
 def _populate_soc_id_area(otp_state: OTP_config):
     _ensure_soc_area_serialized(otp_state)
     soc_id_area = _soc_id_area(otp_state)
-    unique_id = secrets.token_bytes(len(soc_id_area.unique_id.to_bytes()))
+    unique_id = SOC_UID_FIXED[:len(soc_id_area.unique_id.to_bytes())]
     family_id = SOC_FAMILY_ID_DUMMY[:len(soc_id_area.family_id.to_bytes())]
     ieee_ecid = IEEE_ECID_DUMMY[:len(soc_id_area.ieee_ecid.to_bytes())]
 
@@ -219,7 +219,7 @@ def populate_soc_id(
     soc_id_area = _soc_id_area(otp_state)
 
     if unique_id is None:
-        unique_id = secrets.token_bytes(len(soc_id_area.unique_id.to_bytes()))
+        unique_id = SOC_UID_FIXED[:len(soc_id_area.unique_id.to_bytes())]
     if family_id is None:
         family_id = SOC_FAMILY_ID_DUMMY[:len(soc_id_area.family_id.to_bytes())]
     if ieee_ecid is None:
@@ -236,7 +236,7 @@ def populate_soc_uid(otp_state: OTP_config, unique_id: bytes | None = None):
     _ensure_soc_area_serialized(otp_state)
     soc_id_area = _soc_id_area(otp_state)
     if unique_id is None:
-        unique_id = secrets.token_bytes(len(soc_id_area.unique_id.to_bytes()))
+        unique_id = SOC_UID_FIXED[:len(soc_id_area.unique_id.to_bytes())]
 
     soc_id_area.unique_id.set_value_from_bytes(unique_id)
     _set_zero_count(soc_id_area.zero_count_unique_id, unique_id)
