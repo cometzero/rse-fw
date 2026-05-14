@@ -36,7 +36,7 @@ MR_TEST_STATES = {
     ),
     "RSE_TEST_DCSU_0009": framework.LCSState(
         framework.LCS.LCM_LCS_CM,
-        framework.TP_MODE.LCM_TP_MODE_VIRGIN,
+        framework.TP_MODE.LCM_TP_MODE_TCI,
     ),
 }
 

@@ -19,9 +19,7 @@ from test_framework.helpers import mcuboot_image as mcuboot_image_helpers
 from test_framework.helpers.output_helpers import test_assert, test_known_issue, test_passed, test_skipped
 
 @dataclass
-class BootTestState:
-    lcs: framework.LCS
-    tp_mode: framework.TP_MODE
+class BootTestState(framework.TestState):
     tfm_load_ns_image_enabled: bool
     rse_xip_mode: str
     bl1_image_binding_enabled: bool
@@ -70,14 +68,14 @@ def _is_boot_soc_uid_test_enabled(state: framework.BeforeState) -> tuple[bool, s
     )
 
 def _check_common_boot_known_issues(test_state: BootTestState):
-    if test_state.lcs == framework.LCS.LCM_LCS_RMA:
+    if test_state.after_state_lcs == framework.LCS.LCM_LCS_RMA:
         known_issue = test_known_issue("IOTPSW-7994", "Boot in RMA fails")
         if known_issue is not None:
             return known_issue
 
     if (
-        test_state.lcs == framework.LCS.LCM_LCS_SE
-        and test_state.tp_mode == framework.TP_MODE.LCM_TP_MODE_PCI
+        test_state.after_state_lcs == framework.LCS.LCM_LCS_SE
+        and test_state.after_state_tp_mode == framework.TP_MODE.LCM_TP_MODE_PCI
     ):
         known_issue = test_known_issue("IOTPSW-7993", "Boot in SE/PCI fails")
         if known_issue is not None:
@@ -94,9 +92,8 @@ def _check_boot_signature_negative_known_issues():
 
 def setup_boot_test(state: framework.BeforeState):
     test_assert(state.config is not None, "Config macros were not configured for the test")
-    return state, BootTestState(
-        lcs=state.lcs,
-        tp_mode=state.tp_mode,
+    return state, BootTestState.from_before_state(
+        state,
         tfm_load_ns_image_enabled=hasattr(state.config, "TFM_LOAD_NS_IMAGE"),
         rse_xip_mode="ON" if hasattr(state.config, "RSE_XIP") else "OFF",
         bl1_image_binding_enabled=hasattr(state.config, "RSE_BOOT_KEYS_BINDING"),
@@ -262,7 +259,11 @@ def _validate_boot_failure_error(failure_kind: str, success_prefix: str | None =
     )
 
 
-def validate_boot_writes_binding_tag(after_state: framework.AfterState, test_state: BootTestState):
+def validate_boot_writes_binding_tag(test_state: BootTestState, after_state: framework.AfterState):
+    result = framework.default_validate_final_state(test_state, after_state)
+    if result.result != framework.Result.TEST_PASSED:
+        return result
+
     test_assert(test_state.expected_bl2_binding_tag is not None, "Expected BL2 binding tag was not configured")
     test_assert(after_state.bl2_image is not None, "Afterstate did not contain a parsed BL2 image")
     test_assert(
@@ -272,7 +273,11 @@ def validate_boot_writes_binding_tag(after_state: framework.AfterState, test_sta
     return test_passed()
 
 
-def validate_boot_validates_synthetic_binding_tag(after_state: framework.AfterState, test_state: BootTestState):
+def validate_boot_validates_synthetic_binding_tag(test_state: BootTestState, after_state: framework.AfterState):
+    result = framework.default_validate_final_state(test_state, after_state)
+    if result.result != framework.Result.TEST_PASSED:
+        return result
+
     test_assert(test_state.expected_bl2_binding_tag is not None, "Expected BL2 binding tag was not configured")
     test_assert(after_state.bl2_image is not None, "Afterstate did not contain a parsed BL2 image")
     test_assert(

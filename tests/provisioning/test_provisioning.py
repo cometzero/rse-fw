@@ -40,9 +40,7 @@ LCM_TP_MODE_CONFIG_OFFSET = 0xE0
 LCM_TP_MODE_CONFIG_ADDR = LCM_BASE_S + LCM_OTP_OFFSET + LCM_TP_MODE_CONFIG_OFFSET
 
 @dataclass
-class TestState:
-    target_lcs_state: framework.LCSState | None = None
-    config: object | None = None
+class TestState(framework.TestState):
     fuzz_input: int | None = None
 
 
@@ -205,23 +203,9 @@ def set_tp_mode_with_probe(target_tp_mode: framework.TP_MODE):
 
 
 def _target_lcs_state(test_state: TestState) -> framework.LCSState:
-    test_assert(test_state.target_lcs_state is not None, "Target LCS state was not configured")
-    return test_state.target_lcs_state
-
-
-def _validate_otp_state_for_test_state(otp_state, test_state: TestState, stage_name: str):
-    target_lcs_state = _target_lcs_state(test_state)
-    test_assert(
-        otp_helpers.is_otp_valid_for_state(
-            otp_state,
-            target_lcs_state.lcs,
-            target_lcs_state.tp_mode,
-            test_state.config,
-        ),
-        f"{stage_name} OTP state did not match "
-        f"{target_lcs_state.lcs.name}/{target_lcs_state.tp_mode.name} target state:"
-        f"{otp_helpers.describe_otp_state_validation_errors(otp_state, target_lcs_state.lcs, target_lcs_state.tp_mode, test_state.config)}",
-    )
+    test_assert(test_state.after_state_lcs is not None, "Target LCS state was not configured")
+    test_assert(test_state.after_state_tp_mode is not None, "Target TP mode was not configured")
+    return framework.LCSState(test_state.after_state_lcs, test_state.after_state_tp_mode)
 
 
 def run_tp_mode_provisioning(test_state: TestState):
@@ -234,30 +218,15 @@ def run_tp_mode_provisioning(test_state: TestState):
     return test_passed()
 
 
-def validate_tp_mode_provisioning(
-    after_state: framework.AfterState,
-    test_state: TestState,
-):
-    _validate_otp_state_for_test_state(after_state.otp_state, test_state, "TP-mode provisioning")
-    return test_passed()
-
-
 def validate_cm_provisioning(
+    test_state: TestState,
     after_state: framework.AfterState,
-    test_state: TestState | None = None,
 ):
-    test_state = _get_provisioning_test_state(test_state)
-    _validate_otp_state_for_test_state(after_state.otp_state, test_state, "CM provisioning")
+    result = framework.default_validate_final_state(test_state, after_state)
+    if result.result != framework.Result.TEST_PASSED:
+        return result
+
     _validate_cod_from_persistent_data(after_state, test_state, "CM provisioning")
-    return test_passed()
-
-
-def validate_dm_provisioning(
-    after_state: framework.AfterState,
-    test_state: TestState | None = None,
-):
-    test_state = _get_provisioning_test_state(test_state)
-    _validate_otp_state_for_test_state(after_state.otp_state, test_state, "DM provisioning")
     return test_passed()
 
 
@@ -267,12 +236,14 @@ def _make_test_state(
     target_lcs_state: framework.LCSState | None = None,
     fuzz_input: int | None = None,
 ) -> TestState:
-    return TestState(
-        target_lcs_state=(
-            framework.LCSState(state.lcs, state.tp_mode)
-            if target_lcs_state is None else target_lcs_state
-        ),
-        config=state.config,
+    resolved_target_lcs_state = (
+        framework.LCSState(state.lcs, state.tp_mode)
+        if target_lcs_state is None else target_lcs_state
+    )
+    return TestState.from_before_state(
+        state,
+        after_state_lcs=resolved_target_lcs_state.lcs,
+        after_state_tp_mode=resolved_target_lcs_state.tp_mode,
         fuzz_input=fuzz_input,
     )
 
@@ -367,13 +338,6 @@ def _setup_provisioning_shared_test(
         return requested_state, provisioning_test_state
     return requested_state
 
-
-def _get_provisioning_test_state(test_state: TestState | None) -> TestState:
-    if test_state is not None:
-        return test_state
-
-    test_assert(provisioning_test_state is not None, "Provisioning test state was not configured")
-    return provisioning_test_state
 
 def _get_fuzz_input(test_state: TestState, stage_name: str) -> int:
     test_assert(test_state.fuzz_input is not None, f"{stage_name} fuzz input was not configured")
@@ -541,13 +505,6 @@ def _run_invalid_provisioning_message(
     )
     return test_passed()
 
-def validate_rejected_provisioning(
-    after_state: framework.AfterState,
-    test_state: TestState,
-):
-    _validate_otp_state_for_test_state(after_state.otp_state, test_state, "Rejected provisioning")
-    return test_passed()
-
 def run_authenticated_plain_data_type_rejected(test_state: TestState):
     return _run_invalid_provisioning_message(
         test_state,
@@ -668,7 +625,6 @@ PROVISIONING_TESTS = [
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_TP_MODE_STATES,
         state_setup=_setup_tp_mode_test(framework.TP_MODE.LCM_TP_MODE_TCI),
         companion_function=run_tp_mode_provisioning,
-        validate_final_state=validate_tp_mode_provisioning,
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(minutes=2),
@@ -679,7 +635,6 @@ PROVISIONING_TESTS = [
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_TP_MODE_STATES,
         state_setup=_setup_tp_mode_test(framework.TP_MODE.LCM_TP_MODE_PCI),
         companion_function=run_tp_mode_provisioning,
-        validate_final_state=validate_tp_mode_provisioning,
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(minutes=2),
@@ -725,7 +680,6 @@ PROVISIONING_TESTS = [
             target_lcs_state=framework.LCSState(framework.LCS.LCM_LCS_SE, state.tp_mode),
         ),
         companion_function=run_dm_provisioning,
-        validate_final_state=validate_dm_provisioning,
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=30),
@@ -741,7 +695,6 @@ PROVISIONING_TESTS = [
             target_lcs_state=framework.LCSState(framework.LCS.LCM_LCS_SE, state.tp_mode),
         ),
         companion_function=run_dm_provisioning,
-        validate_final_state=validate_dm_provisioning,
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=30),
@@ -755,7 +708,6 @@ PROVISIONING_COMMS_TESTS = [
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=_setup_plain_data_type_rejected_test(),
         companion_function=run_plain_data_type_rejected,
-        validate_final_state=validate_rejected_provisioning,
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=30),
@@ -766,7 +718,6 @@ PROVISIONING_COMMS_TESTS = [
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=_setup_authenticated_plain_data_type_rejected_test(),
         companion_function=run_authenticated_plain_data_type_rejected,
-        validate_final_state=validate_rejected_provisioning,
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=30),
@@ -777,7 +728,6 @@ PROVISIONING_COMMS_TESTS = [
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=_setup_certificate_type_rejected_test(),
         companion_function=run_certificate_type_rejected,
-        validate_final_state=validate_rejected_provisioning,
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=30),

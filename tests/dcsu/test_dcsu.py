@@ -43,12 +43,9 @@ VALID_SOC_ID_LCS_STATES = [
 ]
 
 @dataclass
-class TestState:
+class TestState(framework.TestState):
     cm_provisioning_blob: object | None = None
     otp_state: OTP_config | None = None
-    config: object | None = None
-    before_state_lcs: framework.LCS | None = None
-    before_state_tp_mode: framework.TP_MODE | None = None
 
 
 def get_random_bytes(num_bytes):
@@ -288,7 +285,7 @@ class invalid_dcsu_rx_command(Enum):
 
 
 def test_invalid_command(test_state: TestState):
-    if test_state.before_state_lcs == framework.LCS.LCM_LCS_RMA:
+    if test_state.after_state_lcs == framework.LCS.LCM_LCS_RMA:
         known_issue = test_known_issue("IOTPSW-7994", "Boot in RMA fails")
         if known_issue is not None:
             return known_issue
@@ -383,15 +380,6 @@ def test_soc_id_programming_flow(test_state: TestState):
     return test_passed()
 
 
-def validate_soc_id_programming_flow(after_state: framework.AfterState):
-    soc_uid = _soc_id_area(after_state.otp_state).unique_id.to_bytes()
-    test_assert(
-        soc_uid != bytes(len(soc_uid)),
-        "SoC UID in OTP remained zero after programming flow",
-    )
-    return test_passed()
-
-
 def test_soc_config_programming_flow(test_state: TestState):
     test_assert(test_state.otp_state is not None, "OTP state was not configured for the test")
     known_issue = test_known_issue(
@@ -417,23 +405,42 @@ def test_import_and_complete_flow(test_state: TestState):
 
 def setup_import_and_complete_flow(
     state: framework.BeforeState,
-    test_state: TestState,
-) -> TestState:
-    test_state.cm_provisioning_blob = framework.get_args().cm_provisioning_blob
-    return test_state
+) -> tuple[framework.BeforeState, TestState]:
+    test_assert(
+        state.provisioning_message is not None,
+        "CM provisioning blob was not present in the before state",
+    )
+    return (
+        state,
+        TestState.from_before_state(
+            state,
+            otp_state=state.otp_state,
+            cm_provisioning_blob=state.provisioning_message,
+            after_state_lcs=framework.LCS.LCM_LCS_DM,
+            after_state_tp_mode=state.tp_mode,
+        ),
+    )
 
 
 def setup_soc_uid_generated(
     state: framework.BeforeState,
-    test_state: TestState,
-) -> TestState:
+) -> tuple[framework.BeforeState, TestState]:
     soc_id_area = _soc_id_area(state.otp_state)
     otp_helpers.populate_soc_id(
         state.otp_state,
         get_random_bytes(len(soc_id_area.unique_id.to_bytes())),
     )
-    test_state.otp_state = state.otp_state
-    return test_state
+    return state, TestState.from_before_state(
+        state,
+        otp_state=state.otp_state,
+    )
+
+
+def setup_soc_uid_import_and_complete_flow(
+    state: framework.BeforeState,
+) -> tuple[framework.BeforeState, TestState]:
+    state, _ = setup_soc_uid_generated(state)
+    return setup_import_and_complete_flow(state)
 
 
 def _is_valid_dcsu_state(lcs_state: framework.LCSState) -> bool:
@@ -483,20 +490,20 @@ def _setup_dcsu_test(
     setup_fn,
 ) -> callable:
     def _setup(state: framework.BeforeState):
+        if setup_fn is not None:
+            state, test_state = setup_fn(state)
+        else:
+            test_state = TestState.from_before_state(
+                state,
+                otp_state=state.otp_state,
+            )
+
         # Remove the flash image and provisioning message so we can trigger the DCSU.
         state.flash_state = bytes(0)
         state.bl2_image = None
         state.rse_runtime_image = None
         state.persistent_data_state = None
-        state.provisioning_message=None
-        test_state = TestState(
-            otp_state=state.otp_state,
-            config=state.config,
-            before_state_lcs=state.lcs,
-            before_state_tp_mode=state.tp_mode,
-        )
-        if setup_fn is not None:
-            test_state = setup_fn(state, test_state)
+        state.provisioning_message = None
         return state, test_state
 
     return _setup
@@ -515,6 +522,10 @@ def _make_dcsu_test(
     reset_on_failure=False,
     timeout=timedelta(seconds=30),
 ):
+    test_kwargs = {}
+    if validate_final_state_fn is not None:
+        test_kwargs["validate_final_state"] = validate_final_state_fn
+
     return framework.Test(
         id=test_id,
         name=name,
@@ -522,26 +533,14 @@ def _make_dcsu_test(
         is_enabled=is_enabled_fn or _is_dcsu_test_enabled,
         state_setup=_setup_dcsu_test(setup_fn),
         companion_function=test_fn,
-        validate_final_state=validate_final_state_fn,
         reset_on_success=reset_on_success,
         reset_on_failure=reset_on_failure,
         timeout=timeout,
+        **test_kwargs,
     )
-
-
-def setup_soc_uid_import_and_complete_flow(
-    state: framework.BeforeState,
-    test_state: TestState,
-) -> TestState:
-    return setup_import_and_complete_flow(
-        state,
-        setup_soc_uid_generated(state, test_state),
-    )
-
 
 DCSU_TESTS = [
     _make_dcsu_test("RSE_TEST_DCSU_0001", "SoC ID programming flow", test_soc_id_programming_flow,
-                    validate_final_state_fn=validate_soc_id_programming_flow,
                     is_lcs_state_valid_fn=_is_valid_soc_id_dcsu_state),
     _make_dcsu_test("RSE_TEST_DCSU_0002", "SoC config programming flow", test_soc_config_programming_flow,
                     is_enabled_fn=_is_soc_config_programming_enabled,
@@ -558,10 +557,8 @@ DCSU_TESTS = [
         "RSE_TEST_DCSU_0009",
         "Import and complete flow",
         test_import_and_complete_flow,
-        setup_fn=lambda state, test_state: setup_import_and_complete_flow(
-            state,
-            setup_soc_uid_generated(state, test_state),
-        ),
+        is_lcs_state_valid_fn=_is_valid_soc_id_dcsu_state,
+        setup_fn=setup_soc_uid_import_and_complete_flow,
         reset_on_success=True,
     ),
     _make_dcsu_test(

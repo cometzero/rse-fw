@@ -34,7 +34,7 @@ EXPECTED_DCU_LOCK = (
 
 
 @dataclass
-class TestState:
+class TestState(framework.TestState):
     request_vector: tuple[int, int, int, int]
 
 def _is_debug_test_enabled(state: framework.BeforeState) -> tuple[bool, str]:
@@ -99,7 +99,10 @@ def setup_debug_suite(_execution_context):
 
 def setup_debug_test(state: framework.BeforeState):
     state = _setup_persistent_debug_request(state)
-    return state, TestState(request_vector=DEBUG_REQUEST_VECTOR)
+    return state, TestState.from_before_state(
+        state,
+        request_vector=DEBUG_REQUEST_VECTOR,
+    )
 
 
 def test_certified_debug_request_programs_dcu_registers(test_state: TestState):

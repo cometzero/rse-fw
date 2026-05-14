@@ -8,14 +8,13 @@
 import logging
 import os
 import signal
-import inspect
 import re
 import copy
 import secrets
 import hashlib
 
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import Callable, TypeVar
 from rse.otp_config import OTP_config
 from rse.provisioning_config import Provisioning_config
 from rse.provisioning_message_config import Provisioning_message_config
@@ -90,6 +89,29 @@ class TestResult:
     result : Result
     message : str
 
+
+TestStateT = TypeVar("TestStateT", bound="TestState")
+
+
+@dataclass(kw_only=True)
+class TestState:
+    after_state_lcs: LCS | None = None
+    after_state_tp_mode: TP_MODE | None = None
+    config: object | None = None
+
+    @classmethod
+    def from_before_state(
+        cls: type[TestStateT],
+        state: BeforeState,
+        **kwargs,
+    ) -> TestStateT:
+        kwargs.setdefault("after_state_lcs", state.lcs)
+        kwargs.setdefault("after_state_tp_mode", state.tp_mode)
+        kwargs.setdefault("config", state.config)
+        return cls(
+            **kwargs,
+        )
+
 class TestAssertionError(AssertionError):
     def __init__(self, result: TestResult):
         super().__init__(result.message)
@@ -100,10 +122,10 @@ class TestTimeoutError(TimeoutError):
 
 LCSStatePredicate = Callable[[LCSState], bool]
 TestEnabledPredicate = Callable[[BeforeState], tuple[bool, str]]
-StateSetupFunction = Callable[[BeforeState], BeforeState | tuple[BeforeState, object]]
-FuzzStateSetupFunction = Callable[[BeforeState, object], BeforeState | tuple[BeforeState, object]]
-CompanionFunction = Callable[[object], TestResult]
-ValidateFinalStateFunction = Callable[..., TestResult]
+StateSetupFunction = Callable[[BeforeState], BeforeState | tuple[BeforeState, TestState]]
+FuzzStateSetupFunction = Callable[[BeforeState, object], BeforeState | tuple[BeforeState, TestState]]
+CompanionFunction = Callable[[TestState], TestResult]
+ValidateFinalStateFunction = Callable[[TestState, AfterState], TestResult]
 SuiteExecutionSetupFunction = Callable[[execution.ExecutionContext], TestResult | None]
 DrbgFactory = Callable[[bytes], object]
 
@@ -167,6 +189,62 @@ def _resolve_timeout(timeout: timedelta | Callable[[], timedelta]) -> timedelta:
         raise TypeError(f"Expected timeout to resolve to timedelta, got {type(resolved_timeout).__name__}")
     return resolved_timeout
 
+
+_UART_FAILURE_PATTERN = re.compile(r"\bFAIL(?:ED|URE|S)?\b", re.IGNORECASE)
+_MAX_UART_FAILURE_LINES = 5
+
+
+def default_companion_function(_test_state: TestState) -> TestResult:
+    execution_helpers.run_until_idle_state()
+    return TestResult(Result.TEST_PASSED, "Reached idle state")
+
+
+def _find_uart_failure_lines(after_state: AfterState) -> list[str]:
+    matches = []
+    for uart_name, output in sorted(after_state.uart_output.items()):
+        for line_number, line in enumerate(output.splitlines(), start=1):
+            if _UART_FAILURE_PATTERN.search(line):
+                matches.append(f"{uart_name}:{line_number}: {line.strip()}")
+                if len(matches) >= _MAX_UART_FAILURE_LINES:
+                    return matches
+
+    return matches
+
+
+def default_validate_final_state(test_state: TestState, after_state: AfterState) -> TestResult:
+    if test_state.after_state_lcs is None or test_state.after_state_tp_mode is None:
+        return TestResult(
+            Result.TEST_FAILED,
+            "Test state did not define the expected after-state LCS/TP mode",
+        )
+
+    if not otp_helpers.is_otp_valid_for_state(
+        after_state.otp_state,
+        test_state.after_state_lcs,
+        test_state.after_state_tp_mode,
+        test_state.config,
+    ):
+        otp_errors = otp_helpers.describe_otp_state_validation_errors(
+            after_state.otp_state,
+            test_state.after_state_lcs,
+            test_state.after_state_tp_mode,
+            test_state.config,
+        )
+        return TestResult(
+            Result.TEST_FAILED,
+            "OTP state did not match the expected after state "
+            f"{test_state.after_state_lcs.name}/{test_state.after_state_tp_mode.name}:{otp_errors}",
+        )
+
+    uart_failures = _find_uart_failure_lines(after_state)
+    if uart_failures:
+        return TestResult(
+            Result.TEST_FAILED,
+            "UART output contained failure markers:\n" + "\n".join(uart_failures),
+        )
+
+    return TestResult(Result.TEST_PASSED, "")
+
 @dataclass
 class Test:
     id: str | None = None
@@ -175,8 +253,8 @@ class Test:
     is_lcs_state_valid: LCSStatePredicate = _default_is_lcs_state_valid
     is_enabled: TestEnabledPredicate = _default_is_enabled
     state_setup: StateSetupFunction = _default_state_setup
-    companion_function: CompanionFunction | None = None
-    validate_final_state: ValidateFinalStateFunction | None = None
+    companion_function: CompanionFunction | None = default_companion_function
+    validate_final_state: ValidateFinalStateFunction | None = default_validate_final_state
     reset_on_success: bool = False
     reset_on_failure: bool = True
     timeout: timedelta | Callable[[], timedelta] = field(default_factory=lambda: timedelta(seconds=5))
@@ -186,8 +264,8 @@ def _default_fuzz_state_setup(state: BeforeState, _drbg: object) -> BeforeState:
     return state
 
 def _default_suite_execution_setup(execution_state : execution.ExecutionContext) -> TestResult:
-    execution_helpers.run_until_idle_state()
-    return TestResult(Result.TEST_PASSED, "Reached idle state")
+    execution_helpers.resume_execution()
+    return TestResult(Result.TEST_PASSED, "")
 
 @dataclass
 class FuzzTest(Test):
@@ -363,13 +441,16 @@ def _run_state_setup(
 
 def _split_state_setup_result(
     test: Test,
-    state_setup_result: BeforeState | tuple[BeforeState, object],
-) -> tuple[BeforeState, object | None]:
-    expects_test_state = has_companion_function(test)
+    state_setup_result: BeforeState | tuple[BeforeState, TestState],
+) -> tuple[BeforeState, TestState | None]:
+    expects_test_state = has_companion_function(test) or test.validate_final_state is not None
 
     if isinstance(state_setup_result, tuple):
         if len(state_setup_result) != 2:
             raise ValueError("state_setup() must return BeforeState or (BeforeState, TestState)")
+
+        if state_setup_result[1] is not None and not isinstance(state_setup_result[1], TestState):
+            raise TypeError("state_setup() must return a TestState as its second tuple element")
 
         if not expects_test_state:
             raise ValueError("state_setup() must not return TestState when companion_function is not set")
@@ -377,35 +458,20 @@ def _split_state_setup_result(
         return state_setup_result
 
     if expects_test_state:
-        raise ValueError("state_setup() must return (BeforeState, TestState) when companion_function is set")
+        return state_setup_result, TestState.from_before_state(state_setup_result)
 
     return state_setup_result, None
 
 
 def _run_validate_final_state(
     validate_final_state: ValidateFinalStateFunction,
+    test_state: TestState | None,
     after_state: AfterState,
-    test_state: object | None,
 ) -> TestResult:
-    try:
-        parameters = inspect.signature(validate_final_state).parameters.values()
-    except (TypeError, ValueError):
-        return validate_final_state(after_state, test_state)
+    if test_state is None:
+        raise ValueError("validate_final_state() requires a TestState")
 
-    if any(parameter.kind == inspect.Parameter.VAR_POSITIONAL for parameter in parameters):
-        return validate_final_state(after_state, test_state)
-
-    positional_parameters = [
-        parameter for parameter in parameters
-        if parameter.kind in (
-            inspect.Parameter.POSITIONAL_ONLY,
-            inspect.Parameter.POSITIONAL_OR_KEYWORD,
-        )
-    ]
-    if len(positional_parameters) >= 2:
-        return validate_final_state(after_state, test_state)
-
-    return validate_final_state(after_state)
+    return validate_final_state(test_state, after_state)
 
 
 def _run_suite_execution_setup(
@@ -847,7 +913,7 @@ def run_test(
             try:
                 validate_result = _run_test_with_timeout(
                     test,
-                    lambda: _run_validate_final_state(test.validate_final_state, after_state, test_state),
+                    lambda: _run_validate_final_state(test.validate_final_state, test_state, after_state),
                     timeout,
                 )
             except TestAssertionError as e:
@@ -868,7 +934,7 @@ def run_test(
             timed_out = True
         else:
             try:
-                result = _run_validate_final_state(test.validate_final_state, after_state, test_state)
+                result = _run_validate_final_state(test.validate_final_state, test_state, after_state)
             except TestAssertionError as e:
                 result = e.result
                 _halt_on_assert(args, current_probe, "final-state validation")
