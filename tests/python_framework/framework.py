@@ -1002,6 +1002,8 @@ def main(requires_probe : bool = False):
     default_dm_provisioning_code_elf = os.path.join(default_provisioning_bundle_bin,
                                                     "dm_provisioning_code.axf")
 
+    default_fuzz_budget = arg_type_timedelta(os.environ.get("FUZZ_BUDGET") or "5m")
+
     parser = argparse.ArgumentParser(allow_abbrev=False,
                                      formatter_class=argparse.ArgumentDefaultsHelpFormatter,
                                      description=script_description)
@@ -1021,7 +1023,7 @@ def main(requires_probe : bool = False):
     parser.add_argument("--fuzz_seed", type=arg_type_bytes, required=False, default=None,
                         help="Seed for deterministic fuzz tests, supplied as raw bytes or hex")
     parser.add_argument("--fuzz_budget", type=arg_type_timedelta, required=False,
-                        default=timedelta(minutes=5),
+                        default=default_fuzz_budget,
                         help="Time budget for each fuzz test, e.g. 30s or 1m")
     flash_image_helpers.configure_flash_image_arguments(parser, default_build_dir)
     parser.add_argument("--otp_image", type=arg_type_bytes, required=False, default=bytes(16384))
