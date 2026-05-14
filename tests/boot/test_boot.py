@@ -67,6 +67,18 @@ def _is_boot_soc_uid_test_enabled(state: framework.BeforeState) -> tuple[bool, s
         "or RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER"
     )
 
+
+def _is_boot_binding_tag_test_enabled(state: framework.BeforeState) -> tuple[bool, str]:
+    enabled, reason = _is_boot_test_enabled(state)
+    if not enabled:
+        return enabled, reason
+
+    if hasattr(state.config, "TFM_BL1_MAIN_IMAGE_BINDING"):
+        return True, ""
+
+    return False, "BL1 image binding tags require TFM_BL1_MAIN_IMAGE_BINDING"
+
+
 def _check_common_boot_known_issues(test_state: BootTestState):
     if test_state.after_state_lcs == framework.LCS.LCM_LCS_RMA:
         known_issue = test_known_issue("IOTPSW-7994", "Boot in RMA fails")
@@ -96,7 +108,7 @@ def setup_boot_test(state: framework.BeforeState):
         state,
         tfm_load_ns_image_enabled=hasattr(state.config, "TFM_LOAD_NS_IMAGE"),
         rse_xip_mode="ON" if hasattr(state.config, "RSE_XIP") else "OFF",
-        bl1_image_binding_enabled=hasattr(state.config, "RSE_BOOT_KEYS_BINDING"),
+        bl1_image_binding_enabled=hasattr(state.config, "TFM_BL1_MAIN_IMAGE_BINDING"),
     )
 
 
@@ -326,7 +338,7 @@ BOOT_TESTS = [
         id="RSE_TEST_BOOT_0004",
         name="Boot writes the BL2 binding tag into flash",
         is_lcs_state_valid=_is_boot_lcs,
-        is_enabled=_is_boot_test_enabled,
+        is_enabled=_is_boot_binding_tag_test_enabled,
         state_setup=setup_boot_writes_binding_tag,
         companion_function=test_boot_reaches_idle_thread,
         validate_final_state=validate_boot_writes_binding_tag,
@@ -336,7 +348,7 @@ BOOT_TESTS = [
         id="RSE_TEST_BOOT_0005",
         name="Boot validates a synthetic BL2 binding tag",
         is_lcs_state_valid=_is_boot_lcs,
-        is_enabled=_is_boot_test_enabled,
+        is_enabled=_is_boot_binding_tag_test_enabled,
         state_setup=setup_boot_validates_synthetic_binding_tag,
         companion_function=test_boot_reaches_idle_thread,
         validate_final_state=validate_boot_validates_synthetic_binding_tag,
