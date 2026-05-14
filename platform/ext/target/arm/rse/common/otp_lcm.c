@@ -190,13 +190,15 @@ static psa_status_t otp_encrypt_decrypt(enum kmu_hardware_keyslot_t key,
                                        mbedtls_svc_key_id_make(0, psa_key_id),
                                        PSA_ALG_CTR);
      if (status != PSA_SUCCESS) {
-         return status;
+         FATAL_ERR(TFM_PLAT_ERR_OTP_ENCRYPT_DECRYPT_SETUP_FAILED);
+         return TFM_PLAT_ERR_OTP_ENCRYPT_DECRYPT_SETUP_FAILED;
      }
 
      status = psa_cipher_set_iv(&op, iv, iv_length);
      if (status != PSA_SUCCESS) {
          (void)psa_cipher_abort(&op);
-         return status;
+         FATAL_ERR(TFM_PLAT_ERR_OTP_ENCRYPT_DECRYPT_SET_IV_FAILED);
+         return TFM_PLAT_ERR_OTP_ENCRYPT_DECRYPT_SET_IV_FAILED;
      }
 
      status = psa_cipher_update(&op,
@@ -207,7 +209,8 @@ static psa_status_t otp_encrypt_decrypt(enum kmu_hardware_keyslot_t key,
                                 &output_length);
      if (status != PSA_SUCCESS) {
          (void)psa_cipher_abort(&op);
-         return status;
+         FATAL_ERR(TFM_PLAT_ERR_OTP_ENCRYPT_DECRYPT_UPDATE_FAILED);
+         return TFM_PLAT_ERR_OTP_ENCRYPT_DECRYPT_UPDATE_FAILED;
      }
 
      status = psa_cipher_finish(&op,
@@ -215,7 +218,8 @@ static psa_status_t otp_encrypt_decrypt(enum kmu_hardware_keyslot_t key,
                                 0,
                                 &output_length);
      if (status != PSA_SUCCESS) {
-         return status;
+         FATAL_ERR(TFM_PLAT_ERR_OTP_ENCRYPT_DECRYPT_FINISH_FAILED);
+         return TFM_PLAT_ERR_OTP_ENCRYPT_DECRYPT_FINISH_FAILED;
      }
 
      return PSA_SUCCESS;

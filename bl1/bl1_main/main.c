@@ -91,7 +91,8 @@ static int bl1_main_record_binding_signer(uint8_t *binding_context,
 
     status = psa_hash_setup(&hash_op, (psa_algorithm_t)TFM_BL1_MAIN_MEASUREMENT_HASH_ALG);
     if (status != PSA_SUCCESS) {
-        return (int)status;
+        FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_BINDING_HASH_SETUP_FAILED);
+        return (int)TFM_PLAT_ERR_BL1_MAIN_BINDING_HASH_SETUP_FAILED;
     }
 
     if (*successful_signer_count != 0U) {
@@ -113,7 +114,8 @@ static int bl1_main_record_binding_signer(uint8_t *binding_context,
                              binding_context_size);
     if (status != PSA_SUCCESS) {
         (void)psa_hash_abort(&hash_op);
-        return (int)status;
+        FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_BINDING_HASH_FINISH_FAILED);
+        return (int)TFM_PLAT_ERR_BL1_MAIN_BINDING_HASH_FINISH_FAILED;
     }
 
     (*successful_signer_count)++;
@@ -515,7 +517,8 @@ static int validate_image_signature(bl1_main_image_t *img,
                                rotpk_hash, sizeof(rotpk_hash),
                                &rotpk_hash_size);
     if (status != PSA_SUCCESS) {
-        return (int)status;
+        FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_SIGNER_HASH_COMPUTE_FAILED);
+        return (int)TFM_PLAT_ERR_BL1_MAIN_SIGNER_HASH_COMPUTE_FAILED;
     }
 #endif
     rc = add_signer_measurement(rotpk_hash, rotpk_hash_size);

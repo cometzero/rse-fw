@@ -42,7 +42,8 @@ enum tfm_plat_err_t rse_blob_encrypt_area(const uint8_t *input, size_t input_siz
 
     status = psa_import_key(&key_attr, key, key_size, &psa_key_id);
     if (status != PSA_SUCCESS) {
-        return (enum tfm_plat_err_t)status;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_IMPORT_KEY_FAILED);
+        return TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_IMPORT_KEY_FAILED;
     }
 
     /**
@@ -52,32 +53,37 @@ enum tfm_plat_err_t rse_blob_encrypt_area(const uint8_t *input, size_t input_siz
     status = psa_cipher_encrypt_setup(&op, psa_key_id, PSA_ALG_CTR);
     if (status != PSA_SUCCESS) {
         (void)psa_destroy_key(psa_key_id);
-        return (enum tfm_plat_err_t)status;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_SETUP_FAILED);
+        return TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_SETUP_FAILED;
     }
 
     status = psa_cipher_set_iv(&op, (const uint8_t *)iv, sizeof(iv));
     if (status != PSA_SUCCESS) {
         (void)psa_cipher_abort(&op);
         (void)psa_destroy_key(psa_key_id);
-        return (enum tfm_plat_err_t)status;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_SET_IV_FAILED);
+        return TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_SET_IV_FAILED;
     }
 
     status = psa_cipher_update(&op, input, input_size, output, output_size, &output_length);
     if (status != PSA_SUCCESS) {
         (void)psa_cipher_abort(&op);
         (void)psa_destroy_key(psa_key_id);
-        return (enum tfm_plat_err_t)status;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_UPDATE_FAILED);
+        return TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_UPDATE_FAILED;
     }
 
     status = psa_cipher_finish(&op, NULL, 0, &output_length);
     if (status != PSA_SUCCESS) {
         (void)psa_destroy_key(psa_key_id);
-        return (enum tfm_plat_err_t)status;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_FINISH_FAILED);
+        return TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_FINISH_FAILED;
     }
 
     status = psa_destroy_key(psa_key_id);
     if (status != PSA_SUCCESS) {
-        return (enum tfm_plat_err_t)status;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_DESTROY_KEY_FAILED);
+        return TFM_PLAT_ERR_PROVISIONING_BLOB_AES_CTR_ENCRYPT_DESTROY_KEY_FAILED;
     }
 
     return TFM_PLAT_ERR_SUCCESS;
