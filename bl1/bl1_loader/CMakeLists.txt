@@ -164,6 +164,7 @@ target_include_directories(bl1_loader_psa_crypto_interface
         ${CMAKE_CURRENT_SOURCE_DIR}/crypto
         ${RSE_SUBPLATFORM_PAL_CONFIG_DIR}
         ${TF_PSA_CRYPTO_PATH}/core
+        ${TF_PSA_CRYPTO_PATH}/dispatch
         ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src
         ${TF_PSA_CRYPTO_PATH}/drivers/builtin/include
 )
@@ -187,8 +188,8 @@ target_compile_definitions(bl1_loader_psa_crypto_interface
 target_sources(bl1_loader_psa_crypto
     PRIVATE
         ${CMAKE_SOURCE_DIR}/lib/ext/thin-psa-crypto-core/thin_psa_crypto_core.c
-        ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/platform_util.c
-        ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_util.c
+        ${TF_PSA_CRYPTO_PATH}/platform/platform_util.c
+        ${TF_PSA_CRYPTO_PATH}/core/psa_util.c
         ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_crypto_hash.c
         ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/sha512.c
 )

@@ -75,6 +75,7 @@ target_include_directories(tfm_psa_rot_partition_its_psa_crypto_interface
         ${CMAKE_SOURCE_DIR}/interface/include
         ${CMAKE_SOURCE_DIR}/lib/ext/thin-psa-crypto-core
         ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/rse/common
+        ${TF_PSA_CRYPTO_PATH}/dispatch
 )
 
 add_library(tfm_psa_rot_partition_its_psa_crypto STATIC)
