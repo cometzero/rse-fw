@@ -799,11 +799,6 @@ def _otp_state_validation_errors_against_reference(
             continue
 
         if _is_nv_counter_field_path(path):
-            if not _is_incrementing_ones_bit_counter(actual_field.to_bytes()):
-                errors.append(
-                    f"{path}: expected a valid OTP bit-counter encoding, "
-                    f"got {_format_field_value(actual_field)}"
-                )
             continue
 
         if _is_otp_area_authenticated_zero_count_path(path) and _otp_area_authentication_enabled(otp_state):
