@@ -484,10 +484,12 @@ def _setup_dcsu_test(
     setup_fn,
 ) -> callable:
     def _setup(state: framework.BeforeState):
-        # Remove the flash image so we can trigger the DCSU.
+        # Remove the flash image and provisioning message so we can trigger the DCSU.
         state.flash_state = bytes(0)
         state.bl2_image = None
         state.rse_runtime_image = None
+        state.persistent_data_state = None
+        state.provisioning_message_state=None
         test_state = TestState(
             otp_state=state.otp_state,
             config=state.config,
