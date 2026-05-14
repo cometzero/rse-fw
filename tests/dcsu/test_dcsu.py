@@ -489,7 +489,7 @@ def _setup_dcsu_test(
         state.bl2_image = None
         state.rse_runtime_image = None
         state.persistent_data_state = None
-        state.provisioning_message_state=None
+        state.provisioning_message=None
         test_state = TestState(
             otp_state=state.otp_state,
             config=state.config,
