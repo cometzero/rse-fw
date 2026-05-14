@@ -30,7 +30,7 @@ from tfm_tools.c_macro import C_macro
 from tfm_tools.arg_utils import arg_type_bool, arg_type_bytes, arg_type_elf_section, arg_type_input_filepath
 from datetime import timedelta, datetime
 import time
-import test_framework.execution as execution_helpers
+import test_framework.helpers.execution as execution_helpers
 from test_framework.helpers import ansi_colors, error_codes as error_code_helpers, otp as otp_helpers, persistent_data as persistent_data_helpers, provisioning as provisioning_helpers
 from test_framework.lcs import LCSState, LCS, TP_MODE, invalid_lcs_states
 
@@ -104,7 +104,7 @@ StateSetupFunction = Callable[[BeforeState], BeforeState | tuple[BeforeState, ob
 FuzzStateSetupFunction = Callable[[BeforeState, object], BeforeState | tuple[BeforeState, object]]
 CompanionFunction = Callable[[object], TestResult]
 ValidateFinalStateFunction = Callable[..., TestResult]
-SuiteExecutionSetupFunction = Callable[[execution_helpers.ExecutionContext], TestResult | None]
+SuiteExecutionSetupFunction = Callable[[execution.ExecutionContext], TestResult | None]
 DrbgFactory = Callable[[bytes], object]
 
 
@@ -167,7 +167,6 @@ def _resolve_timeout(timeout: timedelta | Callable[[], timedelta]) -> timedelta:
         raise TypeError(f"Expected timeout to resolve to timedelta, got {type(resolved_timeout).__name__}")
     return resolved_timeout
 
-
 @dataclass
 class Test:
     id: str | None = None
@@ -186,6 +185,9 @@ class Test:
 def _default_fuzz_state_setup(state: BeforeState, _drbg: object) -> BeforeState:
     return state
 
+def _default_suite_execution_setup(execution_state : execution.ExecutionContext) -> TestResult:
+    execution_helpers.run_until_idle_state()
+    return TestResult(Result.TEST_PASSED, "Reached idle state")
 
 @dataclass
 class FuzzTest(Test):
@@ -196,7 +198,7 @@ class FuzzTest(Test):
 class TestSuite:
     name: str
     tests: list[Test] = field(default_factory=list)
-    suite_execution_setup: SuiteExecutionSetupFunction | None = None
+    suite_execution_setup: SuiteExecutionSetupFunction | None = _default_suite_execution_setup
     teardown_function: Callable[[], TestResult | None] | None = None
     suite_execution_setup_timeout: timedelta = field(default_factory=lambda: timedelta(seconds=5))
     teardown_timeout: timedelta = field(default_factory=lambda: timedelta(seconds=5))
@@ -408,7 +410,7 @@ def _run_validate_final_state(
 
 def _run_suite_execution_setup(
     test_suite: TestSuite,
-    execution_context: execution_helpers.ExecutionContext,
+    execution_context: execution.ExecutionContext,
 ) -> TestResult:
     hook = test_suite.suite_execution_setup
     if hook is None:
@@ -720,7 +722,7 @@ def run_test(
     test: Test,
     test_suite: TestSuite,
     base_state: BeforeState,
-    execution_context: execution_helpers.ExecutionContext | None,
+    execution_context: execution.ExecutionContext | None,
     running_state: BeforeState,
     pending_reset: bool,
     suite_execution_setup_pending: bool,
@@ -728,7 +730,7 @@ def run_test(
     requires_probe: bool,
     current_probe,
     drbg: object | None = None,
-) -> tuple[TestResult, execution_helpers.ExecutionContext | None, BeforeState, bool, bool]:
+) -> tuple[TestResult, execution.ExecutionContext | None, BeforeState, bool, bool]:
     timeout = _resolve_timeout(test.timeout)
     try:
         requested_state, test_state = _split_state_setup_result(
@@ -756,11 +758,11 @@ def run_test(
     execution_restarted = False
 
     if execution_context is not None:
-        execution_helpers.set_execution_timeout(execution_context, timeout)
-        crashed_after_state = execution_helpers.poll_execution_ctx(execution_context, AfterState)
+        execution.set_execution_timeout(execution_context, timeout)
+        crashed_after_state = execution.poll_execution_ctx(execution_context, AfterState)
         if crashed_after_state is None:
             if current_probe is not None:
-                current_execution_state = execution_helpers.get_current_state(execution_context, AfterState)
+                current_execution_state = execution.get_current_state(execution_context, AfterState)
             else:
                 current_execution_state = running_state
 
@@ -772,9 +774,9 @@ def run_test(
 
     if not can_reuse_execution:
         if execution_context is not None and crashed_after_state is None:
-            execution_helpers.terminate_execution(execution_context, AfterState)
+            execution.terminate_execution(execution_context, AfterState)
 
-        execution_context = execution_helpers.start_execution(
+        execution_context = execution.start_execution(
             test.name,
             requested_state,
             start_paused=test_suite.suite_execution_setup is not None,
@@ -788,13 +790,13 @@ def run_test(
         if current_probe and requested_state == current_execution_state:
             try:
                 current_probe.trigger_reset(probe_module.ResetType.POR)
-                execution_helpers.set_execution_timeout(
+                execution.set_execution_timeout(
                     execution_context,
                     _get_restart_timeout(timeout, current_probe),
                 )
             except NotImplementedError:
-                execution_helpers.terminate_execution(execution_context, AfterState)
-                execution_context = execution_helpers.start_execution(
+                execution.terminate_execution(execution_context, AfterState)
+                execution_context = execution.start_execution(
                     test.name,
                     requested_state,
                     start_paused=test_suite.suite_execution_setup is not None,
@@ -804,8 +806,8 @@ def run_test(
                 running_state = requested_state
             execution_restarted = True
         else:
-            execution_helpers.terminate_execution(execution_context, AfterState)
-            execution_context = execution_helpers.start_execution(
+            execution.terminate_execution(execution_context, AfterState)
+            execution_context = execution.start_execution(
                 test.name,
                 requested_state,
                 start_paused=test_suite.suite_execution_setup is not None,
@@ -820,7 +822,7 @@ def run_test(
         setup_result = _run_suite_execution_setup(test_suite, execution_context)
         if setup_result.result != Result.TEST_PASSED:
             if execution_context is not None and current_probe is None:
-                execution_helpers.terminate_execution(execution_context, AfterState)
+                execution.terminate_execution(execution_context, AfterState)
                 execution_context = None
             return setup_result, execution_context, running_state, pending_reset, False
 
@@ -841,7 +843,7 @@ def run_test(
         if timed_out or companion_result.result != Result.TEST_PASSED:
             result = companion_result
         elif test.validate_final_state is not None:
-            after_state = execution_helpers.get_current_state(execution_context, AfterState)
+            after_state = execution.get_current_state(execution_context, AfterState)
             try:
                 validate_result = _run_test_with_timeout(
                     test,
@@ -859,7 +861,7 @@ def run_test(
         else:
             result = companion_result
     else:
-        after_state = execution_helpers.wait_for_finish_execution(execution_context, AfterState)
+        after_state = execution.wait_for_finish_execution(execution_context, AfterState)
         execution_context = None
         if after_state.timed_out:
             result = _timeout_test_result(test)
@@ -872,7 +874,7 @@ def run_test(
                 _halt_on_assert(args, current_probe, "final-state validation")
 
     if timed_out and execution_context is not None and current_probe is None:
-        execution_helpers.terminate_execution(execution_context, AfterState)
+        execution.terminate_execution(execution_context, AfterState)
         execution_context = None
 
     if execution_context is not None:
@@ -894,14 +896,14 @@ def run_fuzz_test(
     test: FuzzTest,
     test_suite: TestSuite,
     base_state: BeforeState,
-    execution_context: execution_helpers.ExecutionContext | None,
+    execution_context: execution.ExecutionContext | None,
     running_state: BeforeState,
     pending_reset: bool,
     suite_execution_setup_pending: bool,
     args,
     requires_probe: bool,
     current_probe,
-) -> tuple[TestResult, execution_helpers.ExecutionContext | None, BeforeState, bool, bool]:
+) -> tuple[TestResult, execution.ExecutionContext | None, BeforeState, bool, bool]:
     budget = args.fuzz_budget
     budget_seconds = budget.total_seconds()
     fuzz_started_at = time.monotonic()
@@ -1306,11 +1308,11 @@ def main(requires_probe : bool = False):
                         print(ansi_colors.cyan(f"  {teardown_result.message}"))
             except Exception as e:
                 if execution_context is not None:
-                    execution_helpers.terminate_execution(execution_context, AfterState)
+                    execution.terminate_execution(execution_context, AfterState)
                 raise(e)
             finally:
                 if execution_context is not None:
-                    execution_helpers.terminate_execution(execution_context, AfterState)
+                    execution.terminate_execution(execution_context, AfterState)
 
             _log_summary(
                 context=f"Test suite '{test_suite.name}' complete",

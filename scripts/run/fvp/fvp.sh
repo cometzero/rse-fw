@@ -445,7 +445,10 @@ start_iris_trace_capture() {
     local capture_args=()
     local target
 
-    if test -n "${IRIS_START_PAUSED:-}"
+    if test -n "${PROBE_RUN:-}"
+    then
+        capture_args+=(--keep-paused)
+    elif test -n "${IRIS_START_PAUSED:-}"
     then
         capture_args+=(--release-model)
     fi

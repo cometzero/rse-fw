@@ -386,11 +386,6 @@ def run_cm_provisioning_until_dm(test_state: TestState):
     return test_passed()
 
 
-def setup_provisioning_suite(_execution_context):
-    execution_helpers.resume_execution()
-    return test_passed()
-
-
 def _chip_output_data_enabled(config: object | None) -> bool:
     if config is None or not hasattr(config, "RSE_ENABLE_CHIP_OUTPUT_DATA"):
         return False
@@ -822,13 +817,11 @@ PROVISIONING_COMMS_TESTS = [
 PROVISIONING_SUITES = [
     framework.TestSuite(
         name="Provisioning",
-        suite_execution_setup=setup_provisioning_suite,
         suite_execution_setup_timeout=timedelta(seconds=30),
         tests=PROVISIONING_TESTS,
     ),
     framework.TestSuite(
         name="Provisioning Comms",
-        suite_execution_setup=setup_provisioning_suite,
         suite_execution_setup_timeout=timedelta(seconds=30),
         tests=PROVISIONING_COMMS_TESTS,
     ),
