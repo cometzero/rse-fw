@@ -19,8 +19,7 @@ import test_framework.framework as framework
 import test_framework.execution as execution
 import test_framework.helpers.execution as execution_helpers
 import test_framework.probe as probe_module
-import dcsu_protocol
-import dcsu_test_helpers
+from tests.dcsu import dcsu_protocol, dcsu_test_helpers
 from rse.otp_config import OTP_config
 from test_framework.helpers import error_codes, otp as otp_helpers, provisioning as provisioning_helpers
 from test_framework.helpers.output_helpers import test_assert, test_passed, test_known_issue
@@ -585,7 +584,7 @@ DCSU_SUITES = [
 ]
 
 
-def get_dcsu_suites(test_names: list[str] | None = None):
+def get_suites(test_names: list[str] | None = None):
     available_tests = {test.id for test in DCSU_TESTS}
 
     if not test_names:
@@ -606,7 +605,7 @@ def get_dcsu_suites(test_names: list[str] | None = None):
 
 
 def add_tests_to_suite():
-    for test_suite in get_dcsu_suites():
+    for test_suite in get_suites():
         framework.add_test_suite(test_suite)
 
 

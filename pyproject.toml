@@ -83,6 +83,11 @@ rse_check_bl1_diagnostic_outputs = "rse_scripts.check_bl1_diagnostic_outputs:mai
 
 [tool.setuptools]
 packages = [
+    "tests",
+    "tests.boot",
+    "tests.dcsu",
+    "tests.debug",
+    "tests.provisioning",
     "tfm_tools",
     "bl2",
     "bl1",
@@ -94,6 +99,7 @@ packages = [
 ]
 
 [tool.setuptools.package-dir]
+tests = "tests"
 tfm_tools = "tools/modules"
 test_framework = "tests/python_framework"
 "test_framework.helpers" = "tests/python_framework/helpers"

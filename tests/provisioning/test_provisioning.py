@@ -21,8 +21,8 @@ import test_framework.helpers.otp as otp_helpers
 from test_framework.helpers import persistent_data as persistent_data_helpers
 import test_framework.helpers.provisioning as provisioning_helpers
 from test_framework.helpers.output_helpers import test_assert, test_passed
-import dcsu_protocol
-import dcsu_test_helpers
+from tests.dcsu import dcsu_test_helpers
+from tests.dcsu.dcsu_protocol import dcsu_tx_message_error, import_ready
 
 logger = logging.getLogger(__name__)
 
@@ -411,7 +411,7 @@ def _dcsu_import_ready_if_needed(test_state: TestState, stage_name: str):
     if not _dcsu_provisioning_comms_enabled(test_state.config):
         return
 
-    status = dcsu_protocol.import_ready()
+    status = import_ready()
     test_assert(status == 0, f"{stage_name} IMPORT_READY failed with {_format_status(status)}")
 
 
@@ -421,7 +421,7 @@ def _complete_preloaded_dcsu_provisioning_if_needed(test_state: TestState, stage
 
     status = _submit_preloaded_dcsu_provisioning_if_needed(test_state, stage_name)
     test_assert(
-        status == dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        status == dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
         f"{stage_name} COMPLETE_IMPORT failed with {_format_status(status)}",
     )
 
@@ -835,7 +835,7 @@ PROVISIONING_SUITES = [
 ]
 
 
-def get_provisioning_suites(test_names: list[str] | None = None):
+def get_suites(test_names: list[str] | None = None):
     available_tests = {
         test.id
         for test_suite in PROVISIONING_SUITES
@@ -862,7 +862,7 @@ def get_provisioning_suites(test_names: list[str] | None = None):
 
 
 def add_tests_to_suite():
-    for test_suite in get_provisioning_suites():
+    for test_suite in get_suites():
         framework.add_test_suite(test_suite)
 
 

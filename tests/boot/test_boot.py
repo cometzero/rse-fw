@@ -366,7 +366,7 @@ BOOT_SUITES = [
 ]
 
 
-def get_boot_suites(test_names: list[str] | None = None):
+def get_suites(test_names: list[str] | None = None):
     available_tests = {test.id for test in BOOT_TESTS}
 
     if not test_names:
@@ -387,7 +387,7 @@ def get_boot_suites(test_names: list[str] | None = None):
 
 
 def add_tests_to_suite():
-    for test_suite in get_boot_suites():
+    for test_suite in get_suites():
         framework.add_test_suite(test_suite)
 
 

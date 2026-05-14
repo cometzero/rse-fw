@@ -5,10 +5,10 @@
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #-------------------------------------------------------------------------------
 
-import dcsu_protocol
 import test_framework.execution as execution
 import test_framework.helpers.execution as execution_helpers
 import test_framework.probe as probe_module
+from tests.dcsu import dcsu_protocol
 from test_framework.helpers import provisioning as provisioning_helpers
 
 

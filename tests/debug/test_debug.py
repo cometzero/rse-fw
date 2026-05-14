@@ -10,7 +10,7 @@ import struct
 import sys
 import types
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 
 import test_framework.framework as framework
@@ -132,25 +132,51 @@ def test_certified_debug_request_programs_dcu_registers(test_state: TestState):
     return test_passed()
 
 
-def add_tests_to_suite():
-    framework.add_test_suite(
-        framework.TestSuite(
-            name="Debug",
-            suite_execution_setup=setup_debug_suite,
-            suite_execution_setup_timeout=timedelta(seconds=30),
-            tests=[
-                framework.Test(
-                    id="RSE_TEST_DEBUG_0001",
-                    name="Certified debug request populates DCU registers",
-                    is_enabled=_is_debug_test_enabled,
-                    is_lcs_state_valid=lambda lcs_state: lcs_state.lcs == framework.LCS.LCM_LCS_SE,
-                    state_setup=setup_debug_test,
-                    companion_function=test_certified_debug_request_programs_dcu_registers,
-                    timeout=timedelta(seconds=30),
-                ),
-            ],
+DEBUG_TESTS = [
+    framework.Test(
+        id="RSE_TEST_DEBUG_0001",
+        name="Certified debug request populates DCU registers",
+        is_enabled=_is_debug_test_enabled,
+        is_lcs_state_valid=lambda lcs_state: lcs_state.lcs == framework.LCS.LCM_LCS_SE,
+        state_setup=setup_debug_test,
+        companion_function=test_certified_debug_request_programs_dcu_registers,
+        timeout=timedelta(seconds=30),
+    ),
+]
+
+DEBUG_SUITES = [
+    framework.TestSuite(
+        name="Debug",
+        suite_execution_setup=setup_debug_suite,
+        suite_execution_setup_timeout=timedelta(seconds=30),
+        tests=DEBUG_TESTS,
+    ),
+]
+
+
+def get_suites(test_names: list[str] | None = None):
+    available_tests = {test.id for test in DEBUG_TESTS}
+
+    if not test_names:
+        return [replace(test_suite, tests=list(test_suite.tests)) for test_suite in DEBUG_SUITES]
+
+    unknown_tests = set(test_names) - available_tests
+    if unknown_tests:
+        raise ValueError(f"Unknown debug tests: {', '.join(sorted(unknown_tests))}")
+
+    return [
+        replace(
+            test_suite,
+            tests=[test for test in test_suite.tests if test.id in test_names],
         )
-    )
+        for test_suite in DEBUG_SUITES
+        if any(test.id in test_names for test in test_suite.tests)
+    ]
+
+
+def add_tests_to_suite():
+    for test_suite in get_suites():
+        framework.add_test_suite(test_suite)
 
 
 if __name__ == "__main__":
