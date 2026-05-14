@@ -21,7 +21,6 @@ from test_framework.helpers import provisioning as provisioning_helpers
 
 
 _args = None
-_otp_config: OTP_config | None = None
 _persistent_data_state = None
 _region_defines_config = None
 _otp_states: dict[LCSState, OTP_config] = {}
@@ -65,7 +64,6 @@ def _clone_before_state(state: BeforeState) -> BeforeState:
         config=copy.deepcopy(state.config),
         lcs=state.lcs,
         tp_mode=state.tp_mode,
-        otp_config=copy.deepcopy(state.otp_config),
         persistent_data_state=copy.deepcopy(state.persistent_data_state),
     )
 
@@ -118,10 +116,6 @@ def get_tp_mode_for_state(lcs: LCS, tp_mode: TP_MODE) -> TP_MODE:
     return tp_mode
 
 
-def get_otp_config_for_state(lcs: LCS, tp_mode: TP_MODE) -> OTP_config:
-    return copy.deepcopy(_otp_config)
-
-
 def get_persistent_data_state_for_state(lcs: LCS, tp_mode: TP_MODE):
     return copy.deepcopy(_persistent_data_state)
 
@@ -137,11 +131,10 @@ def get_before_state_for_state(lcs: LCS, tp_mode: TP_MODE) -> BeforeState:
         flash_state=get_flash_state_for_state(lcs, tp_mode),
         bl2_image=get_bl2_image_for_state(lcs, tp_mode),
         rse_runtime_image=get_rse_runtime_image_for_state(lcs, tp_mode),
-        provisioning_message=None,
+        provisioning_message=get_provisioning_blob_for_state(lcs, tp_mode),
         config=get_config_for_state(lcs, tp_mode),
         lcs=get_lcs_for_state(lcs, tp_mode),
         tp_mode=get_tp_mode_for_state(lcs, tp_mode),
-        otp_config=get_otp_config_for_state(lcs, tp_mode),
         persistent_data_state=get_persistent_data_state_for_state(lcs, tp_mode),
     )
 
@@ -171,14 +164,12 @@ def _validate_reference_start_states(reference_start_states: dict[LCSState, Befo
 def build_start_states(
     args,
     default_otp_state: OTP_config,
-    otp_config: OTP_config,
     persistent_data_state,
     provisioning_message_config,
     provisioning_config,
     region_defines_config,
 ) -> dict[LCSState, BeforeState]:
     global _args
-    global _otp_config
     global _persistent_data_state
     global _region_defines_config
     global _otp_states
@@ -186,7 +177,6 @@ def build_start_states(
     global _provisioning_blobs
 
     _args = args
-    _otp_config = otp_config
     _persistent_data_state = persistent_data_state
     _region_defines_config = region_defines_config
 

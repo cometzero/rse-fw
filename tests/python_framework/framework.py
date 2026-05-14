@@ -690,7 +690,6 @@ def _resolve_header_from_compile_includes(
 def _build_start_states(
     args,
     default_otp_state: OTP_config,
-    otp_config: OTP_config,
     persistent_data_state,
     provisioning_message_config: Provisioning_message_config,
     provisioning_config: Provisioning_config,
@@ -699,7 +698,6 @@ def _build_start_states(
     return synthetic_states.build_start_states(
         args,
         default_otp_state,
-        otp_config,
         persistent_data_state,
         provisioning_message_config,
         provisioning_config,
@@ -1175,7 +1173,6 @@ def main(requires_probe : bool = False):
             _build_start_states(
                 args,
                 default_otp_state,
-                otp_config,
                 persistent_data_state,
                 provisioning_message_config,
                 provisioning_config,

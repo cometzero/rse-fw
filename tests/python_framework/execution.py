@@ -65,7 +65,6 @@ class BeforeState(ExecutionState):
     config: object | None = None
     lcs: LCS | None = None
     tp_mode: TP_MODE | None = None
-    otp_config: OTP_config | None = None
 
 
 @dataclass(eq=False)
