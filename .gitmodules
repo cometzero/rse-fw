@@ -30,7 +30,7 @@
 [submodule "lib/ext/tf-psa-crypto/repo"]
 	path = lib/ext/tf-psa-crypto/repo
 	url = ../ext/TF-PSA-Crypto
-	branch = rse_integration-1.0.0
+	branch = rse_integration-1.1.0
 [submodule "platform/ext/target/arm/drivers/cc3xx/repo"]
 	path = platform/ext/target/arm/drivers/cc3xx/repo
 	url = https://review.trustedfirmware.org/shared/tf-psa-crypto-drivers
