@@ -56,6 +56,31 @@ get_rse_rom_layout_value() {
         "${macro_name}"
 }
 
+print_rom_layout() {
+    local bl1_loader_base="$1"
+    local bl1_loader_size="$2"
+    local bl1_main_base="$3"
+    local bl1_main_size="$4"
+    local rom_dma_ics_base="$5"
+    local rom_dma_ics_size="$6"
+    local rom_size="$7"
+    local rom_limit
+
+    rom_limit=$((bl1_loader_base + rom_size))
+
+    printf '%s\n' \
+           "" \
+           "ROM layout:" \
+           "  0x$(printf '%05x' "${bl1_loader_base}")                                                                       0x$(printf '%05x' $((rom_limit - 1)))" \
+           "  +-------------------+---------------------------------------------+-----------------+" \
+           "  | BL1_loader        | BL1_main                                    | DMA ICS         |" \
+           "  | offset: 0x$(printf '%05x' "${bl1_loader_base}")   | offset: 0x$(printf '%05x' "${bl1_main_base}")                             | offset: 0x$(printf '%05x' "${rom_dma_ics_base}") |" \
+           "  | size:   0x$(printf '%05x' "${bl1_loader_size}")   | size:   0x$(printf '%05x' "${bl1_main_size}")                             | size:   0x$(printf '%05x' "${rom_dma_ics_size}") |" \
+           "  +-------------------+---------------------------------------------+-----------------+" \
+           "  ROM size: 0x$(printf '%x' "${rom_size}")" \
+           ""
+}
+
 # Make sure if any build argument uses ${SOURCE_DIR} or variants it gets
 # expanded at this point. Required when trying to build_in_docker.sh
 expanded_args=()
@@ -107,19 +132,22 @@ then
     source "${SOURCE_DIR}/platform/ext/target/${TFM_PLATFORM}/configure_build.sh"
 fi
 
-BL1_MAIN_ROM_OFFSET=$(get_rse_rom_layout_value ROM_BL1_LOADER_CODE_SIZE)
+ROM_BL1_LOADER_CODE_SIZE=$(get_rse_rom_layout_value ROM_BL1_LOADER_CODE_SIZE)
+BL1_MAIN_ROM_OFFSET="${ROM_BL1_LOADER_CODE_SIZE}"
 ROM_SIZE=$(get_rse_rom_layout_value ROM_SIZE)
 ROM_DMA_ICS_SIZE=$(get_rse_rom_layout_value ROM_DMA_ICS_SIZE)
 ROM_DMA_ICS_OFFSET=$((ROM_SIZE - ROM_DMA_ICS_SIZE))
 ROM_LIMIT=$((ROM_SIZE))
+BL1_MAIN_ROM_SIZE=$((ROM_DMA_ICS_OFFSET - BL1_MAIN_ROM_OFFSET))
 
-printf 'ROM layout: ROM_BL1_LOADER_CODE_SIZE=0x%x, BL1_MAIN_ROM_OFFSET=0x%x, ROM_SIZE=0x%x, ROM_DMA_ICS_SIZE=0x%x, ROM_DMA_ICS_OFFSET=0x%x, ROM_LIMIT=0x%x\n' \
-       "${BL1_MAIN_ROM_OFFSET}" \
-       "${BL1_MAIN_ROM_OFFSET}" \
-       "${ROM_SIZE}" \
-       "${ROM_DMA_ICS_SIZE}" \
-       "${ROM_DMA_ICS_OFFSET}" \
-       "${ROM_LIMIT}"
+print_rom_layout \
+    0 \
+    "${ROM_BL1_LOADER_CODE_SIZE}" \
+    "${BL1_MAIN_ROM_OFFSET}" \
+    "${BL1_MAIN_ROM_SIZE}" \
+    "${ROM_DMA_ICS_OFFSET}" \
+    "${ROM_DMA_ICS_SIZE}" \
+    "${ROM_SIZE}"
 
 srec_cat \
             ${BUILD_DIR}/bin/bl1_loader.bin -Binary -offset 0x0 \
