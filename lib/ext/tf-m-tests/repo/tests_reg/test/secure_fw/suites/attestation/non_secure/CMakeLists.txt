@@ -18,6 +18,7 @@ target_sources(tfm_test_suite_attestation_ns
         ../ext/qcbor_util/qcbor_util.c
         $<$<BOOL:${SYMMETRIC_INITIAL_ATTESTATION}>:../attest_token_decode_symmetric.c>
         $<$<BOOL:${SYMMETRIC_INITIAL_ATTESTATION}>:attest_symmetric_ns_interface_testsuite.c>
+        $<$<NOT:$<BOOL:${SYMMETRIC_INITIAL_ATTESTATION}>>:../parser/asn1_der_parser.c>
         $<$<NOT:$<BOOL:${SYMMETRIC_INITIAL_ATTESTATION}>>:../attest_token_decode_asymmetric.c>
         $<$<NOT:$<BOOL:${SYMMETRIC_INITIAL_ATTESTATION}>>:attest_asymmetric_ns_interface_testsuite.c>
 )
@@ -25,6 +26,7 @@ target_sources(tfm_test_suite_attestation_ns
 target_include_directories(tfm_test_suite_attestation_ns
     PUBLIC
         .
+        ../parser
         ../ext/qcbor_util
     PRIVATE
         ../
