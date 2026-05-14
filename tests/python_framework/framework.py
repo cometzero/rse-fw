@@ -775,9 +775,10 @@ def run_test(
             execution_helpers.terminate_execution(execution_context, AfterState)
 
         execution_context = execution_helpers.start_execution(
+            test.name,
             requested_state,
             start_paused=test_suite.suite_execution_setup is not None,
-            probe_args=args,
+            args=args,
             timeout=_get_restart_timeout(timeout, current_probe),
         )
         running_state = requested_state
@@ -794,9 +795,10 @@ def run_test(
             except NotImplementedError:
                 execution_helpers.terminate_execution(execution_context, AfterState)
                 execution_context = execution_helpers.start_execution(
+                    test.name,
                     requested_state,
                     start_paused=test_suite.suite_execution_setup is not None,
-                    probe_args=args,
+                    args=args,
                     timeout=_get_restart_timeout(timeout, current_probe),
                 )
                 running_state = requested_state
@@ -804,9 +806,10 @@ def run_test(
         else:
             execution_helpers.terminate_execution(execution_context, AfterState)
             execution_context = execution_helpers.start_execution(
+                test.name,
                 requested_state,
                 start_paused=test_suite.suite_execution_setup is not None,
-                probe_args=args,
+                args=args,
                 timeout=_get_restart_timeout(timeout, current_probe),
             )
             running_state = requested_state
@@ -972,6 +975,9 @@ def main(requires_probe : bool = False):
     default_build_dir = os.path.realpath(os.environ.get("BUILD_DIR",
                                                         os.path.join(default_source_dir,
                                                                      "build")))
+
+    default_run_dir = os.path.realpath(os.environ.get("RUN_DIR", os.path.join(default_build_dir,
+                                                                     "run")))
     default_compile_commands = _first_existing_path(
         os.path.join(default_build_dir, "build-spe", "compile_commands.json"),
     )
@@ -1114,6 +1120,11 @@ def main(requires_probe : bool = False):
     parser.add_argument("--dm_provisioning_axf_file",
                         required=False,
                         default=_default_provisioning_axf_path(default_build_dir, "dm_provisioning_code"))
+    parser.add_argument(
+        "--coverage-xml-dir",
+        default=os.path.dirname(os.environ.get("CODE_COVERAGE_XML_FILE") or os.path.join(default_run_dir, "coverage", "coverage.xml")),
+        help="Cobertura XML output file written directly by the capture process.",
+    )
 
     if (requires_probe):
         current_probe = probe_module.probe_from_argument_parser(parser)

@@ -215,9 +215,10 @@ def _update_timeout_budget(execution_context: ExecutionContext) -> bool:
     return execution_context.timeout_remaining <= timedelta()
 
 
-def start_execution(state: BeforeState,
+def start_execution(test_name : str,
+                    state: BeforeState,
                     start_paused : bool = True,
-                    probe_args = None,
+                    args = None,
                     timeout: timedelta = timedelta(minutes=10)) -> ExecutionContext:
     global execution_started
     global execution_ctx
@@ -264,6 +265,8 @@ def start_execution(state: BeforeState,
     env["FLASH_IMAGE_WRITEBACK"] = flash_out_file_path
     env["FLASH_WRITE_AFTER_RESET"] = "1"
     env["OTP_FILE"] = otp_file_path
+    env["CODE_COVERAGE_XML_FILE"] = os.path.join(args.coverage_xml_dir,
+                                                 "coverage_{}.xml".format(test_name))
     if provisioning_message_file_path is not None:
         env["PROVISIONING_MESSAGE"] = provisioning_message_file_path
     else:
@@ -286,7 +289,7 @@ def start_execution(state: BeforeState,
         # Probe-driven tests control target execution themselves, so the run
         # wrapper must keep the model alive until the framework tears it down.
         env["PROBE_RUN"] = "1"
-        env |= probe.get_env(start_paused, probe_args)
+        env |= probe.get_env(start_paused, args)
 
     popen_kwargs = {
         "start_new_session": True,
@@ -312,8 +315,8 @@ def start_execution(state: BeforeState,
     except ProcessLookupError:
         child_process_group = None
 
-    if probe and probe_args is not None:
-        probe.setup_from_args(probe_args)
+    if probe and args is not None:
+        probe.setup_from_args(args)
 
     otp_out_file_path = _get_otp_output_file_path(source_dir, probe, otp_file_path)
 
