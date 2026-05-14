@@ -197,7 +197,7 @@ target_link_libraries(${TF_PSA_CRYPTO_TARGET_PREFIX}tfpsacrypto
         platform_common_interface
     )
 
-############################### TF-PSA-Crypto internal drivers #################
+######################## TF-PSA-Crypto internal targets ########################
 
 target_compile_definitions(${TF_PSA_CRYPTO_TARGET_PREFIX}p256-m
     PRIVATE
@@ -208,23 +208,26 @@ target_compile_definitions(${TF_PSA_CRYPTO_TARGET_PREFIX}p256-m
         MULADD64_IGNORE_ASM
 )
 
-# FPU flags for p256-m
-target_compile_options(${TF_PSA_CRYPTO_TARGET_PREFIX}p256-m
-    PRIVATE
-        ${COMPILER_CP_FLAG}
-)
-
-# Passing TF-PSA-Crypto configuration, include paths and compiler flags to the driver targets
-set(TF_PSA_CRYPTO_DRIVER_TARGETS
+set(_tfpsa_internal_targets
     ${TF_PSA_CRYPTO_TARGET_PREFIX}builtin
     ${TF_PSA_CRYPTO_TARGET_PREFIX}p256-m
     ${TF_PSA_CRYPTO_TARGET_PREFIX}everest
+    ${TF_PSA_CRYPTO_TARGET_PREFIX}platform
+    ${TF_PSA_CRYPTO_TARGET_PREFIX}pqcp
+    ${TF_PSA_CRYPTO_TARGET_PREFIX}utilities
+    ${TF_PSA_CRYPTO_TARGET_PREFIX}extras
 )
 
-foreach(__tfpsa_driver IN LISTS TF_PSA_CRYPTO_DRIVER_TARGETS)
-    target_link_libraries(${__tfpsa_driver}
+foreach(_tfpsa_target IN LISTS _tfpsa_internal_targets)
+    # Passing TF-PSA-Crypto configuration, include paths and compiler flags to internal targets
+    target_link_libraries(${_tfpsa_target}
         PRIVATE
             crypto_service_tfpsacrypto_config
             psa_crypto_library_flags
+    )
+    # Propagating FPU flags to internal targets
+    target_compile_options(${_tfpsa_target}
+        PRIVATE
+            ${COMPILER_CP_FLAG}
     )
 endforeach()
