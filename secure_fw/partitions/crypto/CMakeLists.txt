@@ -130,6 +130,7 @@ target_compile_definitions(crypto_service_tfpsacrypto_config
 
 target_include_directories(crypto_service_tfpsacrypto_config
     INTERFACE
+        ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/rse/common
         $<$<BOOL:${CRYPTO_TFM_OPAQUE_KEYS_DRIVER}>:${PLATFORM_DIR}/ext/target/arm/drivers/cc3xx/psa_driver_api/include>
  )
 
@@ -198,6 +199,40 @@ target_link_libraries(${TF_PSA_CRYPTO_TARGET_PREFIX}tfpsacrypto
     )
 
 ######################## TF-PSA-Crypto internal targets ########################
+set(CC3XX_TARGET_PREFIX crypto_service_)
+set(CC3XX_DRIVER_API_TARGET ${CC3XX_TARGET_PREFIX}cc3xx_psa_driver_api)
+set(CC3XX_PLATFORM_INTERFACE platform_s)
+add_subdirectory(
+    ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx
+    ${CMAKE_CURRENT_BINARY_DIR}/${CC3XX_TARGET_PREFIX}cc3xx
+)
+
+target_link_libraries(${CC3XX_DRIVER_API_TARGET}
+    PRIVATE
+        crypto_service_tfpsacrypto
+    PUBLIC
+        platform_s
+)
+
+target_link_libraries(crypto_service_tfpsacrypto
+    PUBLIC
+        ${CC3XX_DRIVER_API_TARGET}
+)
+
+target_compile_definitions(crypto_service_tfpsacrypto
+    PUBLIC
+        MBEDTLS_ECDH_LEGACY_CONTEXT
+        PSA_CRYPTO_DRIVER_CC3XX
+)
+
+if (${PLATFORM_PSA_ADAC_SECURE_DEBUG} AND TARGET trusted-firmware-m-psa-adac)
+    target_link_libraries(trusted-firmware-m-psa-adac
+        PRIVATE
+            crypto_service_cc3xx
+    )
+endif()
+
+############################### TF-PSA-Crypto internal drivers #################
 
 set(_tfpsa_internal_targets
     ${TF_PSA_CRYPTO_TARGET_PREFIX}builtin

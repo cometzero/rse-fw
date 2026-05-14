@@ -61,11 +61,6 @@ target_include_directories(platform_common_interface
 
 #========================= Platform Secure ====================================#
 
-target_include_directories(platform_s
-    PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}/ext/accelerator/interface
-)
-
 target_sources(platform_s
     PRIVATE
         $<$<AND:$<BOOL:${TFM_PARTITION_PROTECTED_STORAGE}>,$<BOOL:${PLATFORM_DEFAULT_PS_HAL}>,$<BOOL:${INTERNAL_FLASH_AVAILABLE}>>:${CMAKE_CURRENT_SOURCE_DIR}/ext/common/tfm_hal_ps.c>
@@ -197,7 +192,6 @@ if(BL2)
     #TODO import policy
     target_include_directories(platform_bl2
         PUBLIC
-            ${CMAKE_CURRENT_SOURCE_DIR}/ext/accelerator/interface
             ${MCUBOOT_PATH}/boot/bootutil/include
             ${CMAKE_SOURCE_DIR}/bl2/ext/mcuboot/include
             ${TFM_EXTRAS_REPO_PATH}/partitions/measured_boot/interface/include

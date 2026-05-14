@@ -51,4 +51,6 @@
 /* Static keyslots are used so that the footprint of MbedTLS can be kept under control. */
 #define MBEDTLS_PSA_STATIC_KEY_SLOTS
 
+#include "tf_psa_crypto_accelerator_config.h"
+
 #endif /* __TF_PSA_CRYPTO_EXTRA_CONFIG_H__ */

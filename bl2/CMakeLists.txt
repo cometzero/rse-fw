@@ -9,6 +9,10 @@ cmake_minimum_required(VERSION 3.21)
 
 project("Bootloader" VERSION 0.1.0 LANGUAGES C ASM)
 
+set(BL2_CC3XX_DRIVER_PATH
+    ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx
+)
+
 ############################### BL2_CRYPTO_CONFIG ##############################
 
 if(NOT MCUBOOT_USE_PSA_CRYPTO)
@@ -29,6 +33,7 @@ add_library(bl2_crypto_config INTERFACE)
 target_compile_definitions(bl2_crypto_config
     INTERFACE
         TF_PSA_CRYPTO_CONFIG_FILE="${MCUBOOT_PSA_CRYPTO_CONFIG_FILEPATH}"
+        TF_PSA_CRYPTO_ACCELERATOR_CONFIG_FILE="${CMAKE_SOURCE_DIR}/platform/ext/target/arm/rse/common/psa/tf_psa_crypto_accelerator_config_bl2.h"
         MCUBOOT_SIGN_EC${SIG_LEN}
         MCUBOOT_USE_PSA_CRYPTO
         $<$<BOOL:${MCUBOOT_IMAGE_BINDING}>:MCUBOOT_IMAGE_BINDING>
@@ -38,6 +43,7 @@ target_compile_definitions(bl2_crypto_config
 target_include_directories(bl2_crypto_config
     INTERFACE
         ${CMAKE_SOURCE_DIR}/interface/include
+        ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/rse/common
         # Workaround: needed for private headers in drivers/builtin/include/mbedtls/private
         # which are included by some of the TF-PSA-Crypto interface headers.
         ${TF_PSA_CRYPTO_PATH}/drivers/builtin/include
@@ -65,6 +71,16 @@ list(APPEND BL2_CRYPTO_SRC
 
 add_library(bl2_crypto STATIC ${BL2_CRYPTO_SRC})
 
+set(CC3XX_PLATFORM_INTERFACE platform_bl2)
+set(CC3XX_TARGET_PREFIX bl2_)
+set(SAVED_BUILD_TYPE ${CMAKE_BUILD_TYPE})
+set(CMAKE_BUILD_TYPE ${TF_PSA_CRYPTO_BUILD_TYPE})
+add_subdirectory(
+    ${BL2_CC3XX_DRIVER_PATH}
+    ${CMAKE_CURRENT_BINARY_DIR}/${CC3XX_TARGET_PREFIX}cc3xx
+)
+set(CMAKE_BUILD_TYPE ${SAVED_BUILD_TYPE})
+
 target_compile_definitions(bl2_crypto
     PRIVATE
         $<$<BOOL:${MCUBOOT_ROTPK_SIGN_POLICY}>:MCUBOOT_ROTPK_SIGN_POLICY>
@@ -90,6 +106,12 @@ target_compile_options(bl2_crypto
 target_link_libraries(bl2_crypto
     PUBLIC
         bootutil
+        bl2_crypto_config
+        ${CC3XX_TARGET_PREFIX}cc3xx_psa_driver_api
+)
+
+target_link_libraries(${CC3XX_TARGET_PREFIX}cc3xx_psa_driver_api
+    PUBLIC
         bl2_crypto_config
 )
 
