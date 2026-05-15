@@ -128,6 +128,14 @@ def _has_high_entropy(data: bytes) -> bool:
     return _shannon_entropy(data) >= 3.0
 
 
+def _all_ones_bytes(length: int) -> bytes:
+    return bytes([0xFF]) * length
+
+
+def _is_all_ones(data: bytes) -> bool:
+    return data == _all_ones_bytes(len(data))
+
+
 def _soc_id_area(otp_state: OTP_config):
     if hasattr(otp_state.defines, "RSE_OTP_HAS_SOC_AREA"):
         return otp_state.soc.soc_id_area
@@ -415,7 +423,11 @@ def _source_reference_states_for_validation(lcs: LCS, tp_mode: TP_MODE) -> list[
     return candidates
 
 
-def _device_specific_field_paths_for_lcs(otp_state: OTP_config, lcs: LCS) -> set[str]:
+def _device_specific_field_paths_for_lcs(
+    otp_state: OTP_config,
+    source_lcs: LCS,
+    validation_lcs: LCS,
+) -> set[str]:
     paths = set()
 
     paths.update(
@@ -427,7 +439,7 @@ def _device_specific_field_paths_for_lcs(otp_state: OTP_config, lcs: LCS) -> set
         }
     )
 
-    if lcs in (LCS.LCM_LCS_DM, LCS.LCM_LCS_SE):
+    if source_lcs in (LCS.LCM_LCS_DM, LCS.LCM_LCS_SE):
         paths.update(
             {
                 "header.lcm_hardware_area.huk",
@@ -440,7 +452,7 @@ def _device_specific_field_paths_for_lcs(otp_state: OTP_config, lcs: LCS) -> set
             }
         )
 
-    if lcs in (LCS.LCM_LCS_CM, LCS.LCM_LCS_DM, LCS.LCM_LCS_SE):
+    if source_lcs in (LCS.LCM_LCS_CM, LCS.LCM_LCS_DM, LCS.LCM_LCS_SE):
         if hasattr(otp_state.defines, "RSE_OTP_HAS_SOC_AREA"):
             paths.update(
                 {
@@ -456,13 +468,27 @@ def _device_specific_field_paths_for_lcs(otp_state: OTP_config, lcs: LCS) -> set
         paths.add(f"{soc_prefix}.zero_count_unique_id")
         paths.add(f"{soc_prefix}.zero_count_id")
 
-    if lcs == LCS.LCM_LCS_SE:
+    if source_lcs == LCS.LCM_LCS_SE:
         paths.update(
             {
                 "header.lcm_hardware_area.kp_dm",
                 "header.lcm_hardware_area.kce_dm",
                 "dm.secret_keys",
                 "dm.zero_count",
+            }
+        )
+
+    if validation_lcs == LCS.LCM_LCS_RMA:
+        paths.update(
+            {
+                "header.lcm_hardware_area.guk",
+                "header.lcm_hardware_area.huk",
+                "header.lcm_hardware_area.kp_cm",
+                "header.lcm_hardware_area.kce_cm",
+                "header.lcm_hardware_area.kp_dm",
+                "header.lcm_hardware_area.kce_dm",
+                "cm.secret_keys",
+                "dm.secret_keys",
             }
         )
 
@@ -657,6 +683,28 @@ def _validate_device_specific_fields_for_lcs(
                     f"got 0x{zero_count_id:08x}"
                 )
 
+    if validation_lcs == LCS.LCM_LCS_RMA:
+        rma_overwritten_fields = [
+            ("header.lcm_hardware_area.guk", otp_state.header.lcm_hardware_area.guk.to_bytes()),
+            ("header.lcm_hardware_area.huk", otp_state.header.lcm_hardware_area.huk.to_bytes()),
+            ("header.lcm_hardware_area.kp_cm", otp_state.header.lcm_hardware_area.kp_cm.to_bytes()),
+            ("header.lcm_hardware_area.kce_cm", otp_state.header.lcm_hardware_area.kce_cm.to_bytes()),
+            ("header.lcm_hardware_area.kp_dm", otp_state.header.lcm_hardware_area.kp_dm.to_bytes()),
+            ("header.lcm_hardware_area.kce_dm", otp_state.header.lcm_hardware_area.kce_dm.to_bytes()),
+        ]
+        for path, value in rma_overwritten_fields:
+            expected_value = _all_ones_bytes(len(value))
+            if value != expected_value:
+                errors.append(f"{path}: expected {expected_value.hex()}, got {value.hex()}")
+
+        if hasattr(otp_state.cm, "secret_keys") and not _has_high_entropy(otp_state.cm.secret_keys.to_bytes()):
+            errors.append("cm.secret_keys: expected high-entropy encrypted data")
+
+        if hasattr(otp_state.dm, "secret_keys") and not _has_high_entropy(otp_state.dm.secret_keys.to_bytes()):
+            errors.append("dm.secret_keys: expected high-entropy encrypted data")
+
+        return errors
+
     if source_lcs in (LCS.LCM_LCS_DM, LCS.LCM_LCS_SE):
         if not _has_high_entropy(otp_state.header.lcm_hardware_area.huk.to_bytes()):
             errors.append("header.lcm_hardware_area.huk: expected high-entropy device-specific data")
@@ -729,8 +777,12 @@ def _validate_decrypted_secret_keys_against_reference(
     otp_state: OTP_config,
     reference_state: OTP_config,
     source_lcs: LCS,
+    validation_lcs: LCS,
 ) -> list[str]:
     errors = []
+
+    if validation_lcs == LCS.LCM_LCS_RMA:
+        return errors
 
     if source_lcs in (LCS.LCM_LCS_DM, LCS.LCM_LCS_SE) and hasattr(otp_state.cm, "secret_keys"):
         actual_plaintext = _decrypt_secret_keys(
@@ -782,7 +834,7 @@ def _otp_state_validation_errors_against_reference(
 ) -> list[str]:
     actual_fields = dict(_iter_otp_fields(otp_state))
     expected_fields = dict(_iter_otp_fields(reference_state))
-    ignored_paths = _device_specific_field_paths_for_lcs(otp_state, source_lcs)
+    ignored_paths = _device_specific_field_paths_for_lcs(otp_state, source_lcs, validation_lcs)
     errors = []
 
     for path, actual_field in actual_fields.items():
@@ -817,7 +869,14 @@ def _otp_state_validation_errors_against_reference(
                 f"got {_format_field_value(actual_field)}"
             )
 
-    errors.extend(_validate_decrypted_secret_keys_against_reference(otp_state, reference_state, source_lcs))
+    errors.extend(
+        _validate_decrypted_secret_keys_against_reference(
+            otp_state,
+            reference_state,
+            source_lcs,
+            validation_lcs,
+        )
+    )
     errors.extend(_validate_device_specific_fields_for_lcs(otp_state, source_lcs, validation_lcs, config))
     return errors
 
@@ -967,6 +1026,15 @@ def apply_provisioning_message(
 
 def generate_rma_state(otp_state: OTP_config) -> OTP_config:
     new_state = copy.deepcopy(otp_state)
+    for field in (
+        new_state.header.lcm_hardware_area.guk,
+        new_state.header.lcm_hardware_area.huk,
+        new_state.header.lcm_hardware_area.kp_cm,
+        new_state.header.lcm_hardware_area.kce_cm,
+        new_state.header.lcm_hardware_area.kp_dm,
+        new_state.header.lcm_hardware_area.kce_dm,
+    ):
+        field.set_value_from_bytes(_all_ones_bytes(len(field.to_bytes())))
     new_state.header.lcm_hardware_area.cm_rma_flag.set_value(RMA_FLAG_SET_VALUE)
     new_state.header.lcm_hardware_area.dm_rma_flag.set_value(RMA_FLAG_SET_VALUE)
     return new_state
