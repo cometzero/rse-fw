@@ -26,14 +26,22 @@ def load_macro_parser():
     return module
 
 
-def evaluate_macro(file_path: Path, macro_name: str) -> int:
-    macro_parser = load_macro_parser()
-    regexp = rf"^\s*#define\s+{macro_name}\s+([A-Za-z0-9_xXa-fA-F()+\-*/ ]+?)(?:\s*/[/*].*)?$"
-    value = macro_parser.evaluate_macro(str(file_path), regexp, 0, 1, bracketless=True)
-    if value is None:
-        raise ValueError(f"Unable to evaluate macro {macro_name} from {file_path}")
+def load_rom_layout_helper():
+    script_dir = Path(__file__).resolve().parent
+    repo_root = script_dir.parents[2]
+    helper_path = repo_root / "scripts" / "build" / "get_rse_rom_layout_value.py"
+    spec = importlib.util.spec_from_file_location(
+        "get_rse_rom_layout_value",
+        helper_path,
+    )
+    if spec is None or spec.loader is None:
+        raise ImportError(
+            f"Unable to load get_rse_rom_layout_value from {helper_path}"
+        )
 
-    return int(value)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def try_evaluate_macro(file_path: Path, macro_name: str) -> Optional[int]:
@@ -46,15 +54,22 @@ def try_evaluate_macro(file_path: Path, macro_name: str) -> Optional[int]:
     return int(value)
 
 
-def calculate_rse_bl1_main_pad_size() -> int:
-    script_dir = Path(__file__).resolve().parent
-    repo_root = script_dir.parents[2]
-    platform_base_address = repo_root / "platform" / "ext" / "target" / "arm" / "rse" / "common" / "partition" / "platform_base_address.h"
-    rse_memory_sizes = repo_root / "platform" / "ext" / "target" / "arm" / "rse" / "common" / "partition" / "rse_memory_sizes_common.h"
+def evaluate_rom_layout_macro(compile_commands_file: Path, macro_name: str) -> int:
+    helper = load_rom_layout_helper()
+    entry = helper.load_compile_command(compile_commands_file)
+    return helper.parse_macro_value(entry, compile_commands_file, macro_name)
 
-    rom_size = evaluate_macro(platform_base_address, "ROM_SIZE")
-    rom_dma_ics_size = evaluate_macro(rse_memory_sizes, "ROM_DMA_ICS_SIZE")
-    rom_bl1_loader_code_size = evaluate_macro(rse_memory_sizes, "ROM_BL1_LOADER_CODE_SIZE")
+
+def calculate_rse_bl1_main_pad_size(compile_commands_file: Path) -> int:
+    rom_size = evaluate_rom_layout_macro(compile_commands_file, "ROM_SIZE")
+    rom_dma_ics_size = evaluate_rom_layout_macro(
+        compile_commands_file,
+        "ROM_DMA_ICS_SIZE",
+    )
+    rom_bl1_loader_code_size = evaluate_rom_layout_macro(
+        compile_commands_file,
+        "ROM_BL1_LOADER_CODE_SIZE",
+    )
 
     return rom_size - rom_dma_ics_size - rom_bl1_loader_code_size
 
@@ -153,6 +168,7 @@ def main() -> None:
     parser.add_argument("--hash_output_file", required=True)
     parser.add_argument("--hash_alg")
     parser.add_argument("--otp_config_file")
+    parser.add_argument("--compile_commands_file")
     parser.add_argument("--pad_to", type=lambda x: int(x, 0))
     args = parser.parse_args()
 
@@ -162,7 +178,16 @@ def main() -> None:
     with open(args.input_file, "rb") as in_file:
         image = in_file.read()
 
-    pad_to = args.pad_to if args.pad_to is not None else calculate_rse_bl1_main_pad_size()
+    if args.pad_to is not None:
+        pad_to = args.pad_to
+    else:
+        if args.compile_commands_file is None:
+            raise ValueError(
+                "--compile_commands_file is required when --pad_to is omitted"
+            )
+        pad_to = calculate_rse_bl1_main_pad_size(
+            Path(args.compile_commands_file)
+        )
     if len(image) > pad_to:
         raise ValueError(f"Input size {len(image)} exceeds pad_to {pad_to}")
     if len(image) < pad_to:

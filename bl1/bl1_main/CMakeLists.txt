@@ -125,6 +125,7 @@ add_custom_command(OUTPUT bl1_main_hash.bin
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_bl1_main_hash.py
                     --input_file ${bin_dir}/bl1_main.bin
                     --otp_config_file ${RSE_SUBPLATFORM_PAL_CONFIG_DIR}/rse_otp_config.h
+                    --compile_commands_file ${CMAKE_BINARY_DIR}/compile_commands.json
                     --hash_output_file bl1_main_hash.bin
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/bl1_main_hash.bin ${bin_dir}
 )
