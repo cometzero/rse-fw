@@ -1330,6 +1330,7 @@ add_custom_command(
             ${CMAKE_CURRENT_SOURCE_DIR}/../../drivers/usart/pl011/uart_pl011_drv.h:uart_pl011_error_t
             ${CMAKE_CURRENT_SOURCE_DIR}/../../drivers/usart/cmsdk/uart_cmsdk_drv.h:uart_cmsdk_error_t
             ${CC3XX_DRIVER_PATH}/common/cc3xx_error.h:cc3xx_error
+            ${CMAKE_CURRENT_SOURCE_DIR}/psa_error_enum.h:psa_error_t_enum
 )
 
 install(FILES       ${CMAKE_CURRENT_BINARY_DIR}/config/error_codes_mapping.csv
