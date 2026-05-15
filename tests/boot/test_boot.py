@@ -27,6 +27,18 @@ class BootTestState(framework.TestState):
     expected_bl2_binding_tag: bytes | None = None
     expected_bl2_signature_zero: bool = False
 
+def _valid_signature_lcs(lcs_state: framework.LCSState) -> bool:
+    return (
+        lcs_state.tp_mode in (
+            framework.TP_MODE.LCM_TP_MODE_TCI,
+            framework.TP_MODE.LCM_TP_MODE_PCI,
+        )
+        and lcs_state.lcs in (
+            framework.LCS.LCM_LCS_SE,
+            framework.LCS.LCM_LCS_DM,
+        )
+    )
+
 
 def _is_boot_lcs(lcs_state: framework.LCSState) -> bool:
     return (
@@ -41,6 +53,13 @@ def _is_boot_lcs(lcs_state: framework.LCSState) -> bool:
         )
     )
 
+def _is_runtime_boot_test_enabled(state: framework.BeforeState) -> tuple[bool, str]:
+    if (
+        framework.get_args().stop_at_fmc
+    ):
+        return False, "--stop_at_fmc is incompatible with loading runtime images"
+
+    return _is_boot_test_enabled(state)
 
 def _is_boot_test_enabled(state: framework.BeforeState) -> tuple[bool, str]:
     if (
@@ -189,10 +208,13 @@ def test_boot_reaches_idle_thread(test_state: BootTestState):
 
     return test_passed()
 
+invalid_signature_errors = ["CC3XX_ERR_ECDSA_SIGNATURE_INVALID",
+                            "PSA_ERROR_INVALID_SIGNATURE",
+                            "MBEDTLS_ERR_LMS_VERIFY_FAILED"]
 
 def test_boot_rejects_invalid_bl2_signature(test_state: BootTestState):
     execution_helpers.run_until_error_state()
-    return _validate_boot_failure_error("invalid BL2 signature")
+    return _validate_boot_failure_error(invalid_signature_errors)
 
 
 def test_boot_rejects_invalid_runtime_signature(test_state: BootTestState):
@@ -201,29 +223,28 @@ def test_boot_rejects_invalid_runtime_signature(test_state: BootTestState):
 
     execution_helpers.run_until_error_state()
 
-    return _validate_boot_failure_error("invalid runtime image signature")
+    return _validate_boot_failure_error(invalid_signature_errors)
 
 
 def test_boot_rejects_mismatching_bl2_soc_uid(test_state: BootTestState):
     execution_helpers.run_until_error_state()
-    return _validate_boot_failure_error("mismatching BL2 SoC UID")
+    return _validate_boot_failure_error(["TFM_PLAT_ERR_BL1_MAIN_INVALID_SOC_UID"])
 
 
-def _validate_boot_failure_error(failure_kind: str, success_prefix: str | None = None):
+def _validate_boot_failure_error(allowable_errors: list[str] = [], allowable_stages: list[str] = []):
     error_string = error_code_helpers.get_dcsu_error_string()
-    if error_string is not None:
-        prefix = "" if success_prefix is None else f"{success_prefix} "
-        return test_passed(f"{prefix}DCSU reported boot failure error code {error_string}")
-
     boot_stage = error_code_helpers.get_boot_stage()
-    stage_suffix = "" if boot_stage is None else f" Boot stage was 0x{boot_stage:08X}."
-    if success_prefix is not None:
-        return test_passed(f"{success_prefix} DCSU did not report a boot failure error code for {failure_kind}.{stage_suffix}")
 
-    return framework.TestResult(
-        framework.Result.TEST_KNOWN_ISSUE,
-        f"DCSU did not report a boot failure error code for {failure_kind}.{stage_suffix}",
-    )
+    test_assert(not allowable_stages or boot_stage in allowable_stages,
+                f"DCSU reported boot stage {error_string} not in acceptable stages {allowable_stages}")
+
+    test_assert(not allowable_errors or error_string in allowable_errors,
+                f"DCSU reported boot failure error code {error_string} not in acceptable errors {allowable_errors}")
+
+    test_assert(error_string != "TFM_PLAT_ERR_SUCCESS",
+                f"DCSU reported boot success")
+
+    return test_passed()
 
 
 def validate_boot_writes_binding_tag(test_state: BootTestState, after_state: framework.AfterState):
@@ -274,7 +295,8 @@ BOOT_TESTS = [
     framework.Test(
         id="RSE_TEST_BOOT_0002",
         name="Boot rejects an invalid BL2 signature",
-        is_lcs_state_valid=_is_boot_lcs,
+        is_lcs_state_valid=_valid_signature_lcs,
+        has_known_issue=lambda _:(True, "IOTPSW-8059"),
         is_enabled=_is_boot_test_enabled,
         state_setup=setup_boot_with_invalid_bl2_signature,
         companion_function=test_boot_rejects_invalid_bl2_signature,
@@ -283,8 +305,8 @@ BOOT_TESTS = [
     framework.Test(
         id="RSE_TEST_BOOT_0003",
         name="Boot rejects an invalid runtime image signature",
-        is_lcs_state_valid=_is_boot_lcs,
-        is_enabled=_is_boot_test_enabled,
+        is_lcs_state_valid=_valid_signature_lcs,
+        is_enabled=_is_runtime_boot_test_enabled,
         state_setup=setup_boot_with_invalid_runtime_signature,
         companion_function=test_boot_rejects_invalid_runtime_signature,
         timeout=timedelta(seconds=40),
