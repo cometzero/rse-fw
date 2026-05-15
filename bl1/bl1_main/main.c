@@ -717,7 +717,7 @@ static int check_image_soc_unique_id(uint32_t image_id)
             if (!unset_is_allowed) {
                 ERROR("BL2 insecure image is not SoC UID bound\n");
             }
-            return -1;
+            return TFM_PLAT_ERR_BL1_MAIN_INVALID_SOC_UID;
         }
     }
 
