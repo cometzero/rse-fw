@@ -20,6 +20,8 @@ CHECKPATCH_EXCLUDE_DIRS=(   \
     "lib/ext/tf-m-tools"    \
     "lib/ext/mldsa-native"    \
     "lib/ext/t_cose"    \
+    "interface/include/mbedtls" \
+    "interface/include/tf-psa-crypto" \
 )
 
 if ! test -e ${CHECKPATCH}
