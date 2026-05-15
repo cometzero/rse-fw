@@ -1761,6 +1761,7 @@ void psa_aead_test(const psa_key_type_t key_type,
                    size_t key_bits,
                    size_t chunk_size,
                    enum psa_test_iovec_inline inline_conf,
+                   enum psa_test_aead_ad ad_conf,
                    struct test_result_t *ret)
 {
     psa_aead_operation_t encop = psa_aead_operation_init();
@@ -1771,8 +1772,10 @@ void psa_aead_test(const psa_key_type_t key_type,
     const uint8_t nonce[] = "01234567890";
     const uint8_t plain_text[MAX_PLAIN_DATA_SIZE_AEAD] =
         "This is my plaintext message and it's made of 68 characters...!1234";
-    const uint8_t associated_data[] =
+    const uint8_t associated_data_buf[] =
         "This is my associated data to authenticate";
+    const uint8_t *associated_data = NULL;
+    size_t associated_data_length = 0;
     uint8_t inline_buf[ENC_DEC_BUFFER_SIZE_AEAD] = {0};
     uint8_t decrypted_data[MAX_PLAIN_DATA_SIZE_AEAD] = {0};
     uint8_t encrypted_data[ENC_DEC_BUFFER_SIZE_AEAD] = {0};
@@ -1790,6 +1793,20 @@ void psa_aead_test(const psa_key_type_t key_type,
 #endif
     bool is_inline = (inline_conf == PSA_TEST_IOVEC_INLINED) ? true : false;
 
+    ret->val = TEST_PASSED;
+
+    switch (ad_conf) {
+    case PSA_TEST_AEAD_WITH_AD:
+        associated_data = associated_data_buf;
+        associated_data_length = sizeof(associated_data_buf);
+        break;
+    case PSA_TEST_AEAD_WITHOUT_AD:
+        break;
+    default:
+        TEST_FAIL("Invalid AEAD associated data config");
+        return;
+    }
+
     /* Variables required for multipart operations */
     size_t tag_size = PSA_AEAD_TAG_LENGTH(key_type,
                                           psa_get_key_bits(&key_attributes),
@@ -1804,8 +1821,6 @@ void psa_aead_test(const psa_key_type_t key_type,
     } else {
         tag = &encrypted_data[MAX_PLAIN_DATA_SIZE_AEAD];
     }
-
-    ret->val = TEST_PASSED;
 
     if (sizeof(encop) != sizeof(uint32_t)) {
         TEST_FAIL("The test client is not picking up the client side definitions");
@@ -1856,7 +1871,7 @@ void psa_aead_test(const psa_key_type_t key_type,
 
     status = psa_aead_encrypt(key_id_local, alg, nonce, nonce_length,
                               associated_data,
-                              sizeof(associated_data),
+                              associated_data_length,
                               input_buffer,
                               sizeof(plain_text),
                               output_buffer,
@@ -1896,7 +1911,7 @@ void psa_aead_test(const psa_key_type_t key_type,
     /* Perform AEAD decryption */
     status = psa_aead_decrypt(key_id_local, alg, nonce, nonce_length,
                               associated_data,
-                              sizeof(associated_data),
+                              associated_data_length,
                               input_buffer,
                               encrypted_data_length,
                               output_buffer,
@@ -1945,7 +1960,7 @@ void psa_aead_test(const psa_key_type_t key_type,
 
     /* Set lengths */
     status = psa_aead_set_lengths(&encop,
-                                  sizeof(associated_data),
+                                  associated_data_length,
                                   sizeof(plain_text));
     if (status != PSA_SUCCESS) {
         /* Implementations using the mbed TLS _ALT APIs, that don't support
@@ -1989,17 +2004,19 @@ void psa_aead_test(const psa_key_type_t key_type,
         goto destroy_key_aead;
     }
 
-    /* Update additional data */
-    status = psa_aead_update_ad(&encop,
-                                associated_data,
-                                sizeof(associated_data));
-    if (status != PSA_SUCCESS) {
-        TEST_FAIL("Error updating additional data");
-        status = psa_aead_abort(&encop);
+    if (associated_data_length > 0) {
+        /* Update additional data */
+        status = psa_aead_update_ad(&encop,
+                                    associated_data,
+                                    associated_data_length);
         if (status != PSA_SUCCESS) {
-            TEST_FAIL("Error aborting the operation");
+            TEST_FAIL("Error updating additional data");
+            status = psa_aead_abort(&encop);
+            if (status != PSA_SUCCESS) {
+                TEST_FAIL("Error aborting the operation");
+            }
+            goto destroy_key_aead;
         }
-        goto destroy_key_aead;
     }
 
     if (is_inline) {
@@ -2086,7 +2103,7 @@ void psa_aead_test(const psa_key_type_t key_type,
 
     /* Set lengths */
     status = psa_aead_set_lengths(&decop,
-                                  sizeof(associated_data),
+                                  associated_data_length,
                                   sizeof(plain_text));
     if (status != PSA_SUCCESS) {
         TEST_FAIL("Error setting lengths");
@@ -2108,17 +2125,19 @@ void psa_aead_test(const psa_key_type_t key_type,
         goto destroy_key_aead;
     }
 
-    /* Update additional data */
-    status = psa_aead_update_ad(&decop,
-                                associated_data,
-                                sizeof(associated_data));
-    if (status != PSA_SUCCESS) {
-        TEST_FAIL("Error updating additional data");
-        status = psa_aead_abort(&decop);
+    if (associated_data_length > 0) {
+        /* Update additional data */
+        status = psa_aead_update_ad(&decop,
+                                    associated_data,
+                                    associated_data_length);
         if (status != PSA_SUCCESS) {
-            TEST_FAIL("Error aborting the operation");
+            TEST_FAIL("Error updating additional data");
+            status = psa_aead_abort(&decop);
+            if (status != PSA_SUCCESS) {
+                TEST_FAIL("Error aborting the operation");
+            }
+            goto destroy_key_aead;
         }
-        goto destroy_key_aead;
     }
 
     if (is_inline) {

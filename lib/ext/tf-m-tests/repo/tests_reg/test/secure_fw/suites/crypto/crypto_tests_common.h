@@ -22,6 +22,16 @@ enum psa_test_iovec_inline {
 };
 
 /**
+ * \brief Associated data configuration for AEAD tests.
+ */
+enum psa_test_aead_ad {
+    /** Use the default associated data buffer. */
+    PSA_TEST_AEAD_WITH_AD,
+    /** Do not pass associated data to the AEAD operation. */
+    PSA_TEST_AEAD_WITHOUT_AD,
+};
+
+/**
  * \brief Size of the key to use in tests in bits
  *
  */
@@ -210,8 +220,9 @@ void psa_mac_test(const psa_algorithm_t alg,
  * \param[in]  alg         PSA algorithm
  * \param[in]  key         Encryption key
  * \param[in]  key_bits    Encryption key size in bits
- * \param[in]  inline_conf inline config of IOVEC buffers
  * \param[in]  chunk_size  Chunk size in bytes
+ * \param[in]  inline_conf inline config of IOVEC buffers
+ * \param[in]  ad_conf     associated data config
  * \param[out] ret         Test result
  *
  */
@@ -221,6 +232,7 @@ void psa_aead_test(const psa_key_type_t key_type,
                    size_t key_bits,
                    size_t chunk_size,
                    enum psa_test_iovec_inline inline_conf,
+                   enum psa_test_aead_ad ad_conf,
                    struct test_result_t *ret);
 /**
  * \brief Tests invalid key length
