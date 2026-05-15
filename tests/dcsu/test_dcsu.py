@@ -21,8 +21,8 @@ import test_framework.helpers.execution as execution_helpers
 import test_framework.probe as probe_module
 from tests.dcsu import dcsu_protocol, dcsu_test_helpers
 from rse.otp_config import OTP_config
-from test_framework.helpers import error_codes, otp as otp_helpers, provisioning as provisioning_helpers
-from test_framework.helpers.output_helpers import test_assert, test_passed, test_known_issue
+from test_framework.helpers import error_codes, known_issues as known_issue_helpers, otp as otp_helpers, provisioning as provisioning_helpers
+from test_framework.helpers.output_helpers import test_assert, test_passed
 
 WORD_SIZE = 4
 
@@ -84,14 +84,19 @@ def test_initial_import_ready():
 
 
 def setup_dcsu_suite(_execution_context):
-    args = framework.get_args()
-    if args.test_id == "RSE_TEST_DCSU_0010" and args.lcs == framework.LCS.LCM_LCS_RMA.name:
-        known_issue = test_known_issue("IOTPSW-7994", "Boot in RMA fails")
-        if known_issue is not None:
-            return known_issue
-
     execution_helpers.resume_execution()
     return test_initial_import_ready()
+
+
+def _soc_config_programming_known_issue(state: framework.BeforeState) -> tuple[bool, str]:
+    has_default_issue, default_issue_message = known_issue_helpers.has_known_issue(state)
+    if has_default_issue:
+        return has_default_issue, default_issue_message
+
+    return True, known_issue_helpers.format_known_issue(
+        "CEOSSFVP-11911",
+        "FVP/IRIS race on soc_cfg_data_zc readback verify",
+    )
 
 
 def _soc_id_area(otp_state):
@@ -285,11 +290,6 @@ class invalid_dcsu_rx_command(Enum):
 
 
 def test_invalid_command(test_state: TestState):
-    if test_state.after_state_lcs == framework.LCS.LCM_LCS_RMA:
-        known_issue = test_known_issue("IOTPSW-7994", "Boot in RMA fails")
-        if known_issue is not None:
-            return known_issue
-
     probe = framework.get_probe()
     dummy_data = bytes([0xEF])
     probe.write_register(component="dcsu", register="DIAG_RX_LARGE_PARAM", value=0x0)
@@ -382,13 +382,6 @@ def test_soc_id_programming_flow(test_state: TestState):
 
 def test_soc_config_programming_flow(test_state: TestState):
     test_assert(test_state.otp_state is not None, "OTP state was not configured for the test")
-    known_issue = test_known_issue(
-        "CEOSSFVP-11911",
-        "FVP/IRIS race on soc_cfg_data_zc readback verify",
-    )
-    if known_issue is not None:
-        return known_issue
-
     test_soc_config_area_with_too_large_offset(test_state)
     test_write_valid_soc_config_area(test_state)
     test_second_write_soc_config_area(test_state)
@@ -517,6 +510,7 @@ def _make_dcsu_test(
     validate_final_state_fn=None,
     is_lcs_state_valid_fn=None,
     is_enabled_fn=None,
+    has_known_issue_fn=None,
     *,
     reset_on_success=False,
     reset_on_failure=False,
@@ -525,6 +519,8 @@ def _make_dcsu_test(
     test_kwargs = {}
     if validate_final_state_fn is not None:
         test_kwargs["validate_final_state"] = validate_final_state_fn
+    if has_known_issue_fn is not None:
+        test_kwargs["has_known_issue"] = has_known_issue_fn
 
     return framework.Test(
         id=test_id,
@@ -544,7 +540,8 @@ DCSU_TESTS = [
                     is_lcs_state_valid_fn=_is_valid_soc_id_dcsu_state),
     _make_dcsu_test("RSE_TEST_DCSU_0002", "SoC config programming flow", test_soc_config_programming_flow,
                     is_enabled_fn=_is_soc_config_programming_enabled,
-                    setup_fn=setup_soc_uid_generated),
+                    setup_fn=setup_soc_uid_generated,
+                    has_known_issue_fn=_soc_config_programming_known_issue),
     _make_dcsu_test("RSE_TEST_DCSU_0003", "Data with checksum", test_data_with_checksum,
                     timeout=timedelta(seconds=60)),
     _make_dcsu_test("RSE_TEST_DCSU_0004", "Data without checksum", test_data_without_checksum,

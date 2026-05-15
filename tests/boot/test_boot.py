@@ -15,8 +15,9 @@ import test_framework.framework as framework
 from test_framework.helpers import bl1_image as bl1_image_helpers
 from test_framework.helpers import error_codes as error_code_helpers
 from test_framework.helpers import keys as key_helpers
+from test_framework.helpers import known_issues as known_issue_helpers
 from test_framework.helpers import mcuboot_image as mcuboot_image_helpers
-from test_framework.helpers.output_helpers import test_assert, test_known_issue, test_passed, test_skipped
+from test_framework.helpers.output_helpers import test_assert, test_passed, test_skipped
 
 @dataclass
 class BootTestState(framework.TestState):
@@ -79,25 +80,12 @@ def _is_boot_binding_tag_test_enabled(state: framework.BeforeState) -> tuple[boo
     return False, "BL1 image binding tags require TFM_BL1_MAIN_IMAGE_BINDING"
 
 
-def _check_common_boot_known_issues(test_state: BootTestState):
-    if test_state.after_state_lcs == framework.LCS.LCM_LCS_RMA:
-        known_issue = test_known_issue("IOTPSW-7994", "Boot in RMA fails")
-        if known_issue is not None:
-            return known_issue
+def _boot_signature_negative_known_issue(state: framework.BeforeState) -> tuple[bool, str]:
+    has_common_issue, common_issue_message = known_issue_helpers.has_known_issue(state)
+    if has_common_issue:
+        return has_common_issue, common_issue_message
 
-    if (
-        test_state.after_state_lcs == framework.LCS.LCM_LCS_SE
-        and test_state.after_state_tp_mode == framework.TP_MODE.LCM_TP_MODE_PCI
-    ):
-        known_issue = test_known_issue("IOTPSW-7993", "Boot in SE/PCI fails")
-        if known_issue is not None:
-            return known_issue
-
-    return None
-
-
-def _check_boot_signature_negative_known_issues():
-    return test_known_issue(
+    return True, known_issue_helpers.format_known_issue(
         "IOTPSW-7836",
         "Boot signature negative tests fail",
     )
@@ -208,35 +196,17 @@ def _derive_bl1_binding_key_and_tag(state: framework.BeforeState) -> bytes:
 
 
 def test_boot_reaches_idle_thread(test_state: BootTestState):
-    known_issue = _check_common_boot_known_issues(test_state)
-    if known_issue is not None:
-        return known_issue
-
     execution_helpers.run_until_idle_state()
 
     return test_passed()
 
 
 def test_boot_rejects_invalid_bl2_signature(test_state: BootTestState):
-    known_issue = _check_common_boot_known_issues(test_state)
-    if known_issue is not None:
-        return known_issue
-    known_issue = _check_boot_signature_negative_known_issues()
-    if known_issue is not None:
-        return known_issue
-
     execution_helpers.run_until_error_state()
     return _validate_boot_failure_error("invalid BL2 signature")
 
 
 def test_boot_rejects_invalid_runtime_signature(test_state: BootTestState):
-    known_issue = _check_common_boot_known_issues(test_state)
-    if known_issue is not None:
-        return known_issue
-    known_issue = _check_boot_signature_negative_known_issues()
-    if known_issue is not None:
-        return known_issue
-
     if test_state.rse_xip_mode != "OFF":
         return test_skipped("Runtime image signature negative test requires RSE_XIP=OFF")
 
@@ -246,10 +216,6 @@ def test_boot_rejects_invalid_runtime_signature(test_state: BootTestState):
 
 
 def test_boot_rejects_mismatching_bl2_soc_uid(test_state: BootTestState):
-    known_issue = _check_common_boot_known_issues(test_state)
-    if known_issue is not None:
-        return known_issue
-
     execution_helpers.run_until_error_state()
     return _validate_boot_failure_error("mismatching BL2 SoC UID")
 
@@ -321,6 +287,7 @@ BOOT_TESTS = [
         name="Boot rejects an invalid BL2 signature",
         is_lcs_state_valid=_is_boot_lcs,
         is_enabled=_is_boot_test_enabled,
+        has_known_issue=_boot_signature_negative_known_issue,
         state_setup=setup_boot_with_invalid_bl2_signature,
         companion_function=test_boot_rejects_invalid_bl2_signature,
         timeout=timedelta(seconds=40),
@@ -330,6 +297,7 @@ BOOT_TESTS = [
         name="Boot rejects an invalid runtime image signature",
         is_lcs_state_valid=_is_boot_lcs,
         is_enabled=_is_boot_test_enabled,
+        has_known_issue=_boot_signature_negative_known_issue,
         state_setup=setup_boot_with_invalid_runtime_signature,
         companion_function=test_boot_rejects_invalid_runtime_signature,
         timeout=timedelta(seconds=40),

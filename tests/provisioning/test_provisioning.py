@@ -16,7 +16,7 @@ import test_framework.framework as framework
 import test_framework.helpers.error_codes as error_codes
 import test_framework.probe as probe_module
 import test_framework.helpers.execution as execution_helpers
-from test_framework.helpers import keys as key_helpers
+from test_framework.helpers import keys as key_helpers, known_issues as known_issue_helpers
 import test_framework.helpers.otp as otp_helpers
 from test_framework.helpers import persistent_data as persistent_data_helpers
 import test_framework.helpers.provisioning as provisioning_helpers
@@ -618,6 +618,20 @@ def _setup_blob_signature_size_exceeds_max_test():
 
     return _setup_cm_provisioning_comms_test(_transform)
 
+
+def _dm_provisioning_known_issue(state: framework.BeforeState) -> tuple[bool, str]:
+    has_known_issue, known_issue_message = known_issue_helpers.has_known_issue(state)
+    if has_known_issue:
+        return has_known_issue, known_issue_message
+
+    if state.tp_mode == framework.TP_MODE.LCM_TP_MODE_PCI:
+        return True, known_issue_helpers.format_known_issue(
+            "IOTPSW-7993",
+            "Boot in SE/PCI fails",
+        )
+
+    return False, ""
+
 PROVISIONING_TESTS = [
     framework.Test(
         id="RSE_TEST_PROVISIONING_0001",
@@ -674,6 +688,7 @@ PROVISIONING_TESTS = [
         id="RSE_TEST_PROVISIONING_0005",
         name="DM provisioning",
         is_lcs_state_valid=lambda lcs_state: lcs_state.lcs == framework.LCS.LCM_LCS_DM,
+        has_known_issue=_dm_provisioning_known_issue,
         state_setup=lambda state: _setup_provisioning_shared_test(
             state,
             return_test_state=True,
@@ -688,6 +703,7 @@ PROVISIONING_TESTS = [
         id="RSE_TEST_PROVISIONING_0006",
         name="DM provisioning with SoC UID binding",
         is_lcs_state_valid=lambda lcs_state: lcs_state.lcs == framework.LCS.LCM_LCS_DM,
+        has_known_issue=_dm_provisioning_known_issue,
         state_setup=lambda state: _setup_provisioning_shared_test(
             state,
             bind_soc_uid=True,

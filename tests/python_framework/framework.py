@@ -30,7 +30,7 @@ from tfm_tools.arg_utils import arg_type_bool, arg_type_bytes, arg_type_elf_sect
 from datetime import timedelta, datetime
 import time
 import test_framework.helpers.execution as execution_helpers
-from test_framework.helpers import ansi_colors, error_codes as error_code_helpers, otp as otp_helpers, persistent_data as persistent_data_helpers, provisioning as provisioning_helpers
+from test_framework.helpers import ansi_colors, error_codes as error_code_helpers, known_issues as known_issue_helpers, otp as otp_helpers, persistent_data as persistent_data_helpers, provisioning as provisioning_helpers
 from test_framework.lcs import LCSState, LCS, TP_MODE, invalid_lcs_states
 
 def _first_existing_path(*candidates: str) -> str:
@@ -80,6 +80,7 @@ class Result(Enum):
     TEST_FAILED = "Failed"
     TEST_SKIPPED = "Skipped"
     TEST_KNOWN_ISSUE = "Known Issue"
+    TEST_KNOWN_ISSUE_NOT_OBSERVED = "Known Issue Not Observed"
 
 BeforeState = execution.BeforeState
 AfterState = execution.AfterState
@@ -122,6 +123,7 @@ class TestTimeoutError(TimeoutError):
 
 LCSStatePredicate = Callable[[LCSState], bool]
 TestEnabledPredicate = Callable[[BeforeState], tuple[bool, str]]
+KnownIssuePredicate = Callable[[BeforeState], tuple[bool, str]]
 StateSetupFunction = Callable[[BeforeState], BeforeState | tuple[BeforeState, TestState]]
 FuzzStateSetupFunction = Callable[[BeforeState, object], BeforeState | tuple[BeforeState, TestState]]
 CompanionFunction = Callable[[TestState], TestResult]
@@ -140,6 +142,10 @@ def _default_state_setup(state: BeforeState) -> BeforeState:
 
 def _default_is_enabled(_: BeforeState) -> tuple[bool, str]:
     return True, ""
+
+
+def _default_has_known_issue(state: BeforeState) -> tuple[bool, str]:
+    return known_issue_helpers.has_known_issue(state)
 
 
 def _clone_before_state(state: BeforeState) -> BeforeState:
@@ -252,6 +258,7 @@ class Test:
     desc: str | None = None
     is_lcs_state_valid: LCSStatePredicate = _default_is_lcs_state_valid
     is_enabled: TestEnabledPredicate = _default_is_enabled
+    has_known_issue: KnownIssuePredicate = _default_has_known_issue
     state_setup: StateSetupFunction = _default_state_setup
     companion_function: CompanionFunction | None = default_companion_function
     validate_final_state: ValidateFinalStateFunction | None = default_validate_final_state
@@ -339,6 +346,29 @@ _test_timeout_tick_interval = timedelta(seconds=2)
 def has_companion_function(test: Test) -> bool:
     return test.companion_function is not None
 
+
+def _transform_known_issue_result(
+    result: TestResult,
+    has_known_issue: bool,
+    known_issue_message: str,
+) -> TestResult:
+    if not has_known_issue:
+        return result
+
+    if result.result == Result.TEST_PASSED:
+        message = known_issue_message
+        if result.message:
+            message += f"; test unexpectedly passed: {result.message}"
+        return TestResult(Result.TEST_KNOWN_ISSUE_NOT_OBSERVED, message)
+
+    if result.result == Result.TEST_FAILED:
+        message = known_issue_message
+        if result.message:
+            message += f"; observed result: {result.message}"
+        return TestResult(Result.TEST_KNOWN_ISSUE, message)
+
+    return result
+
 def _arm_test_timeout(timeout: timedelta, track_probe_execution: bool = True):
     previous_handler = signal.getsignal(signal.SIGALRM)
     previous_timer = signal.setitimer(signal.ITIMER_REAL, 0)
@@ -391,7 +421,10 @@ def _timeout_test_result(test: Test) -> TestResult:
 
 
 def _combine_test_results(companion_result: TestResult, validate_result: TestResult) -> TestResult:
-    if companion_result.result == Result.TEST_FAILED or validate_result.result == Result.TEST_FAILED:
+    if (
+        companion_result.result in (Result.TEST_FAILED, Result.TEST_KNOWN_ISSUE_NOT_OBSERVED)
+        or validate_result.result in (Result.TEST_FAILED, Result.TEST_KNOWN_ISSUE_NOT_OBSERVED)
+    ):
         messages = []
         if companion_result.message:
             messages.append(f"Companion phase: {companion_result.message}")
@@ -633,6 +666,8 @@ def _log_test_result(test: Test, result: TestResult, elapsed_seconds: float | No
                 print(ansi_colors.yellow(f"  {result.message}"))
             case Result.TEST_KNOWN_ISSUE:
                 print(ansi_colors.cyan(f"  {result.message}"))
+            case Result.TEST_KNOWN_ISSUE_NOT_OBSERVED:
+                print(ansi_colors.red(f"  {result.message}"))
             case _:
                 print(ansi_colors.red(f"  {result.message}"))
 
@@ -641,12 +676,14 @@ def _log_test_result(test: Test, result: TestResult, elapsed_seconds: float | No
         Result.TEST_FAILED: "FAILED!",
         Result.TEST_SKIPPED: "SKIPPED!",
         Result.TEST_KNOWN_ISSUE: "KNOWN ISSUE!",
+        Result.TEST_KNOWN_ISSUE_NOT_OBSERVED: "KNOWN ISSUE NOT OBSERVED!",
     }[result.result]
     colorize = {
         Result.TEST_PASSED: ansi_colors.green,
         Result.TEST_FAILED: ansi_colors.red,
         Result.TEST_SKIPPED: ansi_colors.yellow,
         Result.TEST_KNOWN_ISSUE: ansi_colors.cyan,
+        Result.TEST_KNOWN_ISSUE_NOT_OBSERVED: ansi_colors.red,
     }[result.result]
     elapsed_suffix = ""
     if elapsed_seconds is not None:
@@ -948,7 +985,11 @@ def run_test(
             pending_reset = current_probe is not None
         elif result.result in [Result.TEST_PASSED, Result.TEST_SKIPPED]:
             pending_reset = test.reset_on_success
-        elif result.result in [Result.TEST_FAILED, Result.TEST_KNOWN_ISSUE]:
+        elif result.result in [
+            Result.TEST_FAILED,
+            Result.TEST_KNOWN_ISSUE,
+            Result.TEST_KNOWN_ISSUE_NOT_OBSERVED,
+        ]:
             pending_reset = test.reset_on_failure
         else:
             pending_reset = False
@@ -1093,7 +1134,7 @@ def main(requires_probe : bool = False):
     parser.add_argument("--halt_on_assert", action="store_true",
                         help="Halt the target on test_assert() failure and keep the run alive until Ctrl-C")
     parser.add_argument("--skip_known_issues", type=arg_type_bool, required=False, default=True,
-                        help="Skip tests or test paths marked as known issues")
+                        help="Apply known-issue result handling while still running matching tests")
     parser.add_argument("--fuzz_seed", type=arg_type_bytes, required=False, default=None,
                         help="Seed for deterministic fuzz tests, supplied as raw bytes or hex")
     parser.add_argument("--fuzz_budget", type=arg_type_timedelta, required=False,
@@ -1310,10 +1351,16 @@ def main(requires_probe : bool = False):
                     _log_test_start(t)
 
                     enabled, disabled_reason = t.is_enabled(base_state)
+                    test_has_known_issue = False
+                    known_issue_message = ""
                     if not enabled:
                         result = _disabled_test_result(base_state, disabled_reason)
                         elapsed_seconds = None
                     else:
+                        test_has_known_issue, known_issue_message = t.has_known_issue(base_state)
+                        if not args.skip_known_issues:
+                            test_has_known_issue = False
+                            known_issue_message = ""
                         ran_enabled_test = True
                         started_at = time.monotonic()
                         if isinstance(t, FuzzTest):
@@ -1347,9 +1394,17 @@ def main(requires_probe : bool = False):
                                 and (pending_reset or execution_context is None)
                             )
                         elapsed_seconds = time.monotonic() - started_at
+                        result = _transform_known_issue_result(
+                            result,
+                            test_has_known_issue,
+                            known_issue_message,
+                        )
 
                     _log_test_result(t, result, elapsed_seconds)
                     if result.result == Result.TEST_FAILED:
+                        failed_tests += 1
+                        suite_failed_tests += 1
+                    elif result.result == Result.TEST_KNOWN_ISSUE_NOT_OBSERVED:
                         failed_tests += 1
                         suite_failed_tests += 1
                     elif result.result == Result.TEST_PASSED:

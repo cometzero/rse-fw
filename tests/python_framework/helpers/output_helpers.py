@@ -37,7 +37,7 @@ def test_known_issue(jira_issue_id: str, message: str = "") -> framework.TestRes
 
     args = framework.get_args()
     if args is not None and not args.skip_known_issues:
-        logger.warning("known issue (not skipped) " + full_message)
+        logger.warning("known issue handling disabled " + full_message)
         return None
 
     logger.info("known issue " + full_message)
