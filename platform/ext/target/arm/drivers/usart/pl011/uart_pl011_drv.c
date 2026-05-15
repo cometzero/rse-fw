@@ -19,6 +19,16 @@
 #include <stddef.h>
 #include "cmsis_compiler.h"
 
+/* The UART PL011 driver is built into both secure and non-secure images.
+ * fatal_error.h is only available on the secure side, so keep FATAL_ERR()
+ * as a no-op in the non-secure DOMAIN_NS build.
+ */
+#if defined(DOMAIN_NS) && (DOMAIN_NS == 1)
+#define FATAL_ERR(err) ((void)(err))
+#else
+#include "fatal_error.h"
+#endif
+
 #define FREQ_IRLPBAUD16_MIN             (1420000u)     /* 1.42 MHz */
 #define FREQ_IRLPBAUD16_MAX             (2120000u)     /* 2.12 MHz */
 #define SAMPLING_FACTOR                 (16u)
@@ -207,9 +217,14 @@ static enum uart_pl011_error_t _uart_pl011_set_baudrate(
      * uart_clk (min) >= 16 x baud_rate (max)
      * uart_clk (max) <= 16 x 65535 x baud_rate (min)
      */
-    if((bauddiv < (1u<<UART_PL011_FBRD_WIDTH))
-       || (bauddiv > (65535u<<UART_PL011_FBRD_WIDTH))) {
-        return UART_PL011_ERR_INVALID_BAUD;
+    if (bauddiv < (1u<<UART_PL011_FBRD_WIDTH)) {
+        FATAL_ERR(UART_PL011_ERR_SET_BAUDRATE_DIVISOR_BELOW_MIN);
+        return UART_PL011_ERR_SET_BAUDRATE_DIVISOR_BELOW_MIN;
+    }
+
+    if (bauddiv > (65535u<<UART_PL011_FBRD_WIDTH)) {
+        FATAL_ERR(UART_PL011_ERR_SET_BAUDRATE_DIVISOR_ABOVE_MAX);
+        return UART_PL011_ERR_SET_BAUDRATE_DIVISOR_ABOVE_MAX;
     }
 
     p_uart->uartibrd = (uint32_t)(bauddiv >> UART_PL011_FBRD_WIDTH);
@@ -362,12 +377,14 @@ enum uart_pl011_error_t uart_pl011_init(struct uart_pl011_dev_t* dev,
 
     uint32_t def_baud = dev->cfg->def_baudrate;
 
-    if(uart_clk == 0) {
-        return UART_PL011_ERR_INVALID_ARG;
+    if (uart_clk == 0) {
+        FATAL_ERR(UART_PL011_ERR_INIT_CLOCK_ZERO);
+        return UART_PL011_ERR_INIT_CLOCK_ZERO;
     }
 
-    if(def_baud == 0) {
-        return UART_PL011_ERR_INVALID_BAUD;
+    if (def_baud == 0) {
+        FATAL_ERR(UART_PL011_ERR_INIT_DEFAULT_BAUD_ZERO);
+        return UART_PL011_ERR_INIT_DEFAULT_BAUD_ZERO;
     }
 
     /* Updating the system clock */
@@ -423,12 +440,14 @@ enum uart_pl011_error_t uart_pl011_set_baudrate(
 
     bool uart_enabled = _uart_pl011_is_enabled(p_uart);
 
-    if(uart_pl011_get_state(dev) != UART_PL011_INITIALIZED) {
-        return UART_PL011_ERR_NOT_INIT;
+    if (uart_pl011_get_state(dev) != UART_PL011_INITIALIZED) {
+        FATAL_ERR(UART_PL011_ERR_SET_BAUDRATE_NOT_INIT);
+        return UART_PL011_ERR_SET_BAUDRATE_NOT_INIT;
     }
 
-    if(baudrate == 0) {
-        return UART_PL011_ERR_INVALID_BAUD;
+    if (baudrate == 0) {
+        FATAL_ERR(UART_PL011_ERR_SET_BAUDRATE_ZERO);
+        return UART_PL011_ERR_SET_BAUDRATE_ZERO;
     }
 
     /* UART must be disabled before any Control Register or
@@ -650,8 +669,9 @@ enum uart_pl011_error_t uart_pl011_set_format(struct uart_pl011_dev_t* dev,
 
     bool uart_enabled = _uart_pl011_is_enabled(p_uart);
 
-    if(uart_pl011_get_state(dev) != UART_PL011_INITIALIZED) {
-        return UART_PL011_ERR_NOT_INIT;
+    if (uart_pl011_get_state(dev) != UART_PL011_INITIALIZED) {
+        FATAL_ERR(UART_PL011_ERR_SET_FORMAT_NOT_INIT);
+        return UART_PL011_ERR_SET_FORMAT_NOT_INIT;
     }
 
     /* UART must be disabled before any Control Register or
@@ -990,12 +1010,14 @@ enum uart_pl011_error_t uart_pl011_set_sirlp_divisor(
 
     uint32_t irlp_baud16_clk;
 
-    if(uart_pl011_get_state(dev) != UART_PL011_INITIALIZED) {
-        return UART_PL011_ERR_NOT_INIT;
+    if (uart_pl011_get_state(dev) != UART_PL011_INITIALIZED) {
+        FATAL_ERR(UART_PL011_ERR_SET_SIRLP_DIVISOR_NOT_INIT);
+        return UART_PL011_ERR_SET_SIRLP_DIVISOR_NOT_INIT;
     }
 
-    if(value == 0) {
-        return UART_PL011_ERR_INVALID_ARG;
+    if (value == 0) {
+        FATAL_ERR(UART_PL011_ERR_SET_SIRLP_DIVISOR_ZERO);
+        return UART_PL011_ERR_SET_SIRLP_DIVISOR_ZERO;
     }
 
     irlp_baud16_clk = dev->data->uart_clk/value;
@@ -1003,9 +1025,14 @@ enum uart_pl011_error_t uart_pl011_set_sirlp_divisor(
     /* Chose the divisor so that 1.42MHz < FIrLPBaud16 < 2.12MHz, that
      * results in a low-power pulse duration of 1.41–2.11μs (three times
      * the period of IrLPBaud16). ARM DDI0183F Pg 3-9 */
-    if(irlp_baud16_clk < FREQ_IRLPBAUD16_MIN ||
-       irlp_baud16_clk > FREQ_IRLPBAUD16_MAX) {
-        return UART_PL011_ERR_INVALID_ARG;
+    if (irlp_baud16_clk < FREQ_IRLPBAUD16_MIN) {
+        FATAL_ERR(UART_PL011_ERR_SET_SIRLP_DIVISOR_CLOCK_BELOW_MIN);
+        return UART_PL011_ERR_SET_SIRLP_DIVISOR_CLOCK_BELOW_MIN;
+    }
+
+    if (irlp_baud16_clk > FREQ_IRLPBAUD16_MAX) {
+        FATAL_ERR(UART_PL011_ERR_SET_SIRLP_DIVISOR_CLOCK_ABOVE_MAX);
+        return UART_PL011_ERR_SET_SIRLP_DIVISOR_CLOCK_ABOVE_MAX;
     }
 
     p_uart->uartilpr = value;
