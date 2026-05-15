@@ -12,6 +12,7 @@
 #include "otp.h"
 #include "platform_error_codes.h"
 #include "psa/crypto.h"
+#include "psa/crypto_values_lms.h"
 
 int pq_crypto_verify(const uint8_t *key, size_t key_size,
                      const uint8_t *data,
@@ -19,21 +20,36 @@ int pq_crypto_verify(const uint8_t *key, size_t key_size,
                      const uint8_t *signature,
                      size_t signature_length)
 {
-    int rc;
-    mbedtls_lms_public_t ctx;
+    psa_key_attributes_t key_attr = psa_key_attributes_init();
+    psa_key_id_t key_id;
+    psa_status_t destroy_status;
+    const psa_algorithm_t alg = PSA_ALG_LMS((psa_algorithm_t)TFM_BL1_HASH_ALG_SHA256);
+    psa_status_t status;
 
-    mbedtls_lms_public_init(&ctx);
+    psa_set_key_type(&key_attr, PSA_KEY_TYPE_RAW_DATA);
+    psa_set_key_algorithm(&key_attr, alg);
+    psa_set_key_usage_flags(&key_attr, PSA_KEY_USAGE_VERIFY_MESSAGE);
+    psa_set_key_lifetime(&key_attr, PSA_KEY_LIFETIME_VOLATILE);
+    psa_set_key_bits(&key_attr, PSA_BYTES_TO_BITS(key_size));
 
-    rc = mbedtls_lms_import_public_key(&ctx, key, key_size);
-    if (rc != 0) {
-        goto out;
+    status = psa_import_key(&key_attr, key, key_size, &key_id);
+    if (status != PSA_SUCCESS) {
+        return (int)status;
     }
 
-    rc = mbedtls_lms_verify(&ctx, data, data_length, signature, signature_length);
+    status = psa_verify_message(key_id, alg, data, data_length,
+                                signature, signature_length);
+    destroy_status = psa_destroy_key(key_id);
 
-out:
-    mbedtls_lms_public_free(&ctx);
-    return rc;
+    if (status != PSA_SUCCESS) {
+        return (int)status;
+    }
+
+    if (destroy_status != PSA_SUCCESS) {
+        return (int)destroy_status;
+    }
+
+    return 0;
 }
 
 int pq_crypto_get_pub_key_hash(enum tfm_bl1_key_id_t key,

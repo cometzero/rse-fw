@@ -33,6 +33,7 @@ extern "C" {
 
 #ifdef TFM_BL1_MAIN_ENABLE_LMS
 #define MBEDTLS_LMS_C
+#define PSA_WANT_ALG_LMS                      1
 #endif /* TFM_BL1_MAIN_ENABLE_LMS */
 
 /** \} name SECTION: Cryptographic mechanism selection (extended API) */

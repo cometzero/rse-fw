@@ -84,7 +84,7 @@ target_sources(bl1_main_psa_crypto
         ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/sha512.c
 
         # LMS-specific
-        $<$<BOOL:${TFM_BL1_MAIN_ENABLE_LMS}>:${CMAKE_SOURCE_DIR}/bl1/bl1_main/pq_crypto/pq_crypto_psa.c>
+        $<$<BOOL:${TFM_BL1_MAIN_ENABLE_LMS}>:${CMAKE_SOURCE_DIR}/bl1/bl1_main/pq_crypto/pq_crypto_lms.c>
         $<$<BOOL:${TFM_BL1_MAIN_ENABLE_LMS}>:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/lmots.c>
         $<$<BOOL:${TFM_BL1_MAIN_ENABLE_LMS}>:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/lms.c>
 
