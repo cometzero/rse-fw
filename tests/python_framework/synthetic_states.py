@@ -143,15 +143,20 @@ def _validate_reference_start_states(reference_start_states: dict[LCSState, Befo
     validation_errors = []
 
     for lcs_state, before_state in reference_start_states.items():
-        errors = otp_helpers.get_otp_state_validation_errors(
+        if not otp_helpers.is_otp_valid_for_state(
             before_state.otp_state,
             lcs_state.lcs,
             lcs_state.tp_mode,
             before_state.config,
-        )
-        if errors:
+        ):
+            errors = otp_helpers.describe_otp_state_validation_errors(
+                before_state.otp_state,
+                lcs_state.lcs,
+                lcs_state.tp_mode,
+                before_state.config,
+            ).lstrip("\n")
             validation_errors.append(
-                f"{lcs_state.lcs.name}/{lcs_state.tp_mode.name}:\n" + "\n".join(errors)
+                f"{lcs_state.lcs.name}/{lcs_state.tp_mode.name}:\n{errors}"
             )
 
     if validation_errors:
