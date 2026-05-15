@@ -11,6 +11,7 @@ import os
 
 from enum import Enum
 from .. import probe as probe_module
+from .output_helpers import test_assert, test_passed, test_skipped
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +22,21 @@ _error_code_values: dict[str, int] = {}
 _DCSU_BOOT_STAGE_REGISTER = "BOOT_INFO"
 _DCSU_SW_DEFINED_1_REGISTER = "SW_DEFINDED1" # No, this isn't a typo (here)
 
+
+def validate_boot_fails(allowable_errors: list[str] = [], allowable_stages: list[str] = []):
+    error_string = get_dcsu_error_string()
+    boot_stage = get_boot_stage()
+
+    test_assert(not allowable_stages or boot_stage in allowable_stages,
+                f"DCSU reported boot stage {error_string} not in acceptable stages {allowable_stages}")
+
+    test_assert(not allowable_errors or error_string in allowable_errors,
+                f"DCSU reported boot failure error code {error_string} not in acceptable errors {allowable_errors}")
+
+    test_assert(error_string != "TFM_PLAT_ERR_SUCCESS",
+                f"DCSU reported boot success")
+
+    return test_passed()
 
 def set_error_code_csv_path(error_code_csv_file: str | None):
     global _error_code_csv_file

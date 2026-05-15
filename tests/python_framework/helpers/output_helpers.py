@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 from .. import framework
-from . import error_codes
 
 import logging
 
@@ -20,10 +19,6 @@ def test_passed(message: str = "") -> framework.TestResult:
 
 
 def test_failed(message: str) -> framework.TestResult:
-    dcsu_error = error_codes.get_dcsu_error_string()
-    if dcsu_error is not None:
-        message = f"{message}: {dcsu_error}" if message else dcsu_error
-
     return framework.TestResult(framework.Result.TEST_FAILED, message)
 
 

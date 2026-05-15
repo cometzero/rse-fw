@@ -214,7 +214,7 @@ invalid_signature_errors = ["CC3XX_ERR_ECDSA_SIGNATURE_INVALID",
 
 def test_boot_rejects_invalid_bl2_signature(test_state: BootTestState):
     execution_helpers.run_until_error_state()
-    return _validate_boot_failure_error(invalid_signature_errors)
+    return error_code_helpers.validate_boot_fails(invalid_signature_errors)
 
 
 def test_boot_rejects_invalid_runtime_signature(test_state: BootTestState):
@@ -223,28 +223,12 @@ def test_boot_rejects_invalid_runtime_signature(test_state: BootTestState):
 
     execution_helpers.run_until_error_state()
 
-    return _validate_boot_failure_error(invalid_signature_errors)
+    return error_code_helpers.validate_boot_fails(invalid_signature_errors)
 
 
 def test_boot_rejects_mismatching_bl2_soc_uid(test_state: BootTestState):
     execution_helpers.run_until_error_state()
-    return _validate_boot_failure_error(["TFM_PLAT_ERR_BL1_MAIN_INVALID_SOC_UID"])
-
-
-def _validate_boot_failure_error(allowable_errors: list[str] = [], allowable_stages: list[str] = []):
-    error_string = error_code_helpers.get_dcsu_error_string()
-    boot_stage = error_code_helpers.get_boot_stage()
-
-    test_assert(not allowable_stages or boot_stage in allowable_stages,
-                f"DCSU reported boot stage {error_string} not in acceptable stages {allowable_stages}")
-
-    test_assert(not allowable_errors or error_string in allowable_errors,
-                f"DCSU reported boot failure error code {error_string} not in acceptable errors {allowable_errors}")
-
-    test_assert(error_string != "TFM_PLAT_ERR_SUCCESS",
-                f"DCSU reported boot success")
-
-    return test_passed()
+    return error_code_helpers.validate_boot_fails(["TFM_PLAT_ERR_BL1_MAIN_INVALID_SOC_UID"])
 
 
 def validate_boot_writes_binding_tag(test_state: BootTestState, after_state: framework.AfterState):
