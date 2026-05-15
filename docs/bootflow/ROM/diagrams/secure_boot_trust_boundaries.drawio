@@ -1,0 +1,76 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="secure-boot-trust-boundaries" name="Secure boot trust boundaries">
+    <mxGraphModel dx="2086" dy="1183" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="1260" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=38;fontColor=#111827;" value="Secure Boot Trust Boundaries" vertex="1">
+          <mxGeometry height="58" width="860" x="470" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=19;fontColor=#475467;" value="What the ROM trusts directly, what it authenticates, and when data becomes accepted" vertex="1">
+          <mxGeometry height="40" width="1020" x="390" y="82" as="geometry" />
+        </mxCell>
+        <mxCell id="lane" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eef6ff;strokeColor=#b8d8f8;strokeWidth=2;fontSize=28;fontStyle=1;fontColor=#184e77;align=left;verticalAlign=top;spacingLeft=20;spacingTop=20;arcSize=3;" value="Secure boot validation boundary" vertex="1">
+          <mxGeometry height="1005" width="1660" x="70" y="145" as="geometry" />
+        </mxCell>
+        <mxCell id="untrusted" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff1f1;strokeColor=#b42318;strokeWidth=2;fontSize=23;fontStyle=1;arcSize=8;" value="Mutable or externally supplied" vertex="1">
+          <mxGeometry height="58" width="390" x="130" y="245" as="geometry" />
+        </mxCell>
+        <mxCell id="flash" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff1f1;strokeColor=#b42318;strokeWidth=2;fontSize=20;arcSize=8;align=left;spacingLeft=28;" value="Flash image container&lt;br&gt;- header and signatures&lt;br&gt;- signed protected-values field&lt;br&gt;- optional binding tag / signer bitmap&lt;br&gt;- optional encrypted payload&lt;br&gt;&lt;br&gt;Note&lt;br&gt;- not trusted until verified" vertex="1">
+          <mxGeometry height="210" width="390" x="130" y="335" as="geometry" />
+        </mxCell>
+        <mxCell id="staged" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff1f1;strokeColor=#b42318;strokeWidth=2;fontSize=19;arcSize=8;" value="Staged recovery/provisioning inputs&lt;br&gt;not trusted as proof of validity" vertex="1">
+          <mxGeometry height="105" width="390" x="130" y="560" as="geometry" />
+        </mxCell>
+        <mxCell id="rom" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#55708a;strokeWidth=2;fontSize=23;fontStyle=1;arcSize=8;" value="ROM-owned validation" vertex="1">
+          <mxGeometry height="58" width="390" x="705" y="245" as="geometry" />
+        </mxCell>
+        <mxCell id="validation" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#55708a;strokeWidth=2;fontSize=20;arcSize=8;align=left;spacingLeft=28;" value="BL1 main validation&lt;br&gt;- load bounds and SoC UID checks&lt;br&gt;- ROTPK hash comparison&lt;br&gt;- signature verification&lt;br&gt;- security-counter check&lt;br&gt;- binding/decryption checks when enabled" vertex="1">
+          <mxGeometry height="230" width="390" x="705" y="335" as="geometry" />
+        </mxCell>
+        <mxCell id="accepted" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e8f5e9;strokeColor=#2e7d32;strokeWidth=2;fontSize=20;fontStyle=1;arcSize=8;align=left;spacingLeft=28;" value="Accepted only after validation&lt;br&gt;- authenticated protected values&lt;br&gt;- verified signer bitmap/metadata&lt;br&gt;- load address and payload&lt;br&gt;- boot measurement" vertex="1">
+          <mxGeometry height="170" width="390" x="705" y="720" as="geometry" />
+        </mxCell>
+        <mxCell id="secrets" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff8e6;strokeColor=#9a6b00;strokeWidth=2;fontSize=23;fontStyle=1;arcSize=8;" value="Provisioned trust anchors&lt;br&gt;and key sources" vertex="1">
+          <mxGeometry height="76" width="390" x="1280" y="245" as="geometry" />
+        </mxCell>
+        <mxCell id="otp_kmu" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff8e6;strokeColor=#9a6b00;strokeWidth=2;fontSize=20;arcSize=8;align=left;spacingLeft=28;" value="Trust anchors / state&lt;br&gt;- active ROTPK hashes/material&lt;br&gt;- NV counters&lt;br&gt;- SoC UID&lt;br&gt;&lt;br&gt;Key sources&lt;br&gt;- HUK&lt;br&gt;- CM&lt;br&gt;- GUK&lt;br&gt;- KRTL&lt;br&gt;&lt;br&gt;ROM-derived keys&lt;br&gt;- binding key&lt;br&gt;- image decryption key" vertex="1">
+          <mxGeometry height="285" width="390" x="1280" y="335" as="geometry" />
+        </mxCell>
+        <mxCell id="handoff" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e8f5e9;strokeColor=#2e7d32;strokeWidth=2;fontSize=20;fontStyle=1;arcSize=8;align=left;spacingLeft=28;" value="Handoff state&lt;br&gt;- ROM execute-never&lt;br&gt;- transient keys invalidated&lt;br&gt;- validated image reset handler" vertex="1">
+          <mxGeometry height="170" width="390" x="1280" y="720" as="geometry" />
+        </mxCell>
+        <mxCell id="legend" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d0d5dd;strokeWidth=2;fontSize=18;fontColor=#111827;arcSize=8;align=left;verticalAlign=top;spacingLeft=16;spacingTop=12;" value="Legend" vertex="1">
+          <mxGeometry height="115" width="1540" x="130" y="970" as="geometry" />
+        </mxCell>
+        <mxCell id="legend_mutable" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff1f1;strokeColor=#b42318;strokeWidth=2;fontSize=16;arcSize=8;" value="Mutable / external inputs" vertex="1">
+          <mxGeometry height="42" width="275" x="250" y="1020" as="geometry" />
+        </mxCell>
+        <mxCell id="legend_rom" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#55708a;strokeWidth=2;fontSize=16;arcSize=8;" value="ROM-owned checks" vertex="1">
+          <mxGeometry height="42" width="245" x="585" y="1020" as="geometry" />
+        </mxCell>
+        <mxCell id="legend_trust" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff8e6;strokeColor=#9a6b00;strokeWidth=2;fontSize=16;arcSize=8;" value="Provisioned anchors / key sources" vertex="1">
+          <mxGeometry height="42" width="330" x="890" y="1020" as="geometry" />
+        </mxCell>
+        <mxCell id="legend_accepted" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e8f5e9;strokeColor=#2e7d32;strokeWidth=2;fontSize=16;arcSize=8;" value="Accepted state / handoff" vertex="1">
+          <mxGeometry height="42" width="300" x="1280" y="1020" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="flash" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=3;strokeColor=#344054;fontSize=17;fontColor=#344054;" target="validation" value="authenticated before trust">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="otp_kmu" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=3;strokeColor=#9a6b00;fontSize=17;fontColor=#9a6b00;" target="validation" value="trusted reference inputs">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="validation" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=3;strokeColor=#2e7d32;fontSize=17;fontColor=#2e7d32;" target="accepted" value="checks pass">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="accepted" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=3;strokeColor=#2e7d32;fontSize=17;fontColor=#2e7d32;" target="handoff" value="handoff with cleanup">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="staged" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#b42318;fontSize=17;fontColor=#b42318;" target="validation" value="not proof of validity">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
