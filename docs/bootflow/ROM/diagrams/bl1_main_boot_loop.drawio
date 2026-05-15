@@ -1,0 +1,132 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="bl1-main-boot-loop" name="BL1 main boot loop">
+    <mxGraphModel dx="3390" dy="1923" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="1900" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=38;fontColor=#111827;" value="BL1 Main Boot Loop" vertex="1">
+          <mxGeometry height="58" width="760" x="370" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=20;fontColor=#475467;" value="Normal image boot, recoverable rollback retry, recovery, and successful handoff" vertex="1">
+          <mxGeometry height="38" width="760" x="370" y="75" as="geometry" />
+        </mxCell>
+        <mxCell id="lane" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#edfdf4;strokeColor=#b7e4c7;strokeWidth=2;fontSize=28;fontStyle=1;fontColor=#1b5e20;align=left;verticalAlign=top;spacingLeft=20;spacingTop=20;arcSize=3;" value="BL1 main normal image boot path" vertex="1">
+          <mxGeometry height="1630" width="1360" x="70" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="ready" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e8f5e9;strokeColor=#2e7d32;strokeWidth=2;fontSize=22;fontStyle=1;fontColor=#111827;arcSize=14;" value="Provisioning passed&lt;br&gt;post-init complete" vertex="1">
+          <mxGeometry height="82" width="350" x="575" y="240" as="geometry" />
+        </mxCell>
+        <mxCell id="initial_keys" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#55708a;strokeWidth=2;fontSize=23;fontColor=#111827;arcSize=8;" value="Set up initial keys for image validation" vertex="1">
+          <mxGeometry height="82" width="610" x="445" y="370" as="geometry" />
+        </mxCell>
+        <mxCell id="select" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#55708a;strokeWidth=2;fontSize=23;fontColor=#111827;arcSize=8;" value="Select image ID" vertex="1">
+          <mxGeometry height="76" width="610" x="445" y="500" as="geometry" />
+        </mxCell>
+        <mxCell id="attempt" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#55708a;strokeWidth=2;fontSize=22;fontColor=#111827;arcSize=8;" value="attempt_image_boot(image_id)&lt;br&gt;pre-load hooks, load address, protected values, validate image" vertex="1">
+          <mxGeometry height="112" width="610" x="445" y="630" as="geometry" />
+        </mxCell>
+        <mxCell id="valid" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff7d6;strokeColor=#9a6b00;strokeWidth=2;fontSize=23;fontStyle=1;fontColor=#111827;" value="Image valid?" vertex="1">
+          <mxGeometry height="122" width="330" x="585" y="800" as="geometry" />
+        </mxCell>
+        <mxCell id="rollback" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff8e6;strokeColor=#9a6b00;strokeWidth=2;fontSize=22;fontColor=#111827;arcSize=8;" value="Recoverable error:&lt;br&gt;report and request rollback image" vertex="1">
+          <mxGeometry height="88" width="450" x="135" y="980" as="geometry" />
+        </mxCell>
+        <mxCell id="invalidate_transient" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff8e6;strokeColor=#9a6b00;strokeWidth=2;fontSize=22;fontColor=#111827;arcSize=8;" value="Invalidate transient binding/decryption keys" vertex="1">
+          <mxGeometry height="88" width="450" x="135" y="1120" as="geometry" />
+        </mxCell>
+        <mxCell id="retry" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff8e6;strokeColor=#9a6b00;strokeWidth=2;fontSize=22;fontColor=#111827;arcSize=8;" value="Retry attempt_image_boot(rollback image)" vertex="1">
+          <mxGeometry height="88" width="450" x="135" y="1260" as="geometry" />
+        </mxCell>
+        <mxCell id="retry_valid" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff7d6;strokeColor=#9a6b00;strokeWidth=2;fontSize=23;fontStyle=1;fontColor=#111827;" value="Retry valid?" vertex="1">
+          <mxGeometry height="122" width="330" x="195" y="1410" as="geometry" />
+        </mxCell>
+        <mxCell id="recovery" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff1f1;strokeColor=#b42318;strokeWidth=2;fontSize=21;fontColor=#111827;arcSize=8;" value="Retry failure or non-recoverable image error&lt;br&gt;requests recovery-mode provisioning" vertex="1">
+          <mxGeometry height="96" width="520" x="100" y="1620" as="geometry" />
+        </mxCell>
+        <mxCell id="auth" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#55708a;strokeWidth=2;fontSize=22;fontColor=#111827;arcSize=8;" value="Authentication success postcode" vertex="1">
+          <mxGeometry height="82" width="450" x="895" y="980" as="geometry" />
+        </mxCell>
+        <mxCell id="invalidate_binding" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#55708a;strokeWidth=2;fontSize=22;fontColor=#111827;arcSize=8;" value="Invalidate binding key when enabled" vertex="1">
+          <mxGeometry height="82" width="450" x="895" y="1110" as="geometry" />
+        </mxCell>
+        <mxCell id="remaining_keys" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#55708a;strokeWidth=2;fontSize=22;fontColor=#111827;arcSize=8;" value="Set up remaining boot keys" vertex="1">
+          <mxGeometry height="82" width="450" x="895" y="1240" as="geometry" />
+        </mxCell>
+        <mxCell id="post_load" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#55708a;strokeWidth=2;fontSize=22;fontColor=#111827;arcSize=8;" value="Post-load hooks and hardware-key invalidation" vertex="1">
+          <mxGeometry height="82" width="450" x="895" y="1370" as="geometry" />
+        </mxCell>
+        <mxCell id="teardown" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#55708a;strokeWidth=2;fontSize=22;fontColor=#111827;arcSize=8;" value="Free crypto, finish SAM, uninit flash/logging, disable ROM execution" vertex="1">
+          <mxGeometry height="96" width="450" x="895" y="1500" as="geometry" />
+        </mxCell>
+        <mxCell id="jump" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e8f5e9;strokeColor=#2e7d32;strokeWidth=2;fontSize=23;fontStyle=1;fontColor=#111827;arcSize=14;" value="Jump to next image reset handler" vertex="1">
+          <mxGeometry height="74" width="350" x="945" y="1650" as="geometry" />
+        </mxCell>
+        <mxCell id="note" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=19;fontColor=#475467;" value="A recovery request normally enters the provisioning path and may reset the system; if it returns success without validating an image, the loop is entered again." vertex="1">
+          <mxGeometry height="44" width="1000" x="250" y="1825" as="geometry" />
+        </mxCell>
+        <mxCell id="e_ready_keys" edge="1" parent="1" source="ready" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;" target="initial_keys" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_keys_select" edge="1" parent="1" source="initial_keys" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;" target="select" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_select_attempt" edge="1" parent="1" source="select" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;" target="attempt" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_attempt_valid" edge="1" parent="1" source="attempt" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;" target="valid" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_valid_no" edge="1" parent="1" source="valid" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;fontSize=19;fontColor=#475467;" target="rollback" value="No, recoverable">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_rollback_invalidate" edge="1" parent="1" source="rollback" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;" target="invalidate_transient" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_invalidate_retry" edge="1" parent="1" source="invalidate_transient" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;" target="retry" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_retry_valid" edge="1" parent="1" source="retry" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;" target="retry_valid" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_retry_no" edge="1" parent="1" source="retry_valid" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;fontSize=19;fontColor=#475467;" target="recovery" value="No">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_valid_nonrecoverable" edge="1" parent="1" source="valid" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#b42318;dashed=1;fontSize=19;fontColor=#b42318;" target="recovery" value="No, non-recoverable">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="735" y="940" />
+              <mxPoint x="735" y="1668" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_valid_yes" edge="1" parent="1" source="valid" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;fontSize=19;fontColor=#475467;" target="auth" value="Yes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_retry_yes" edge="1" parent="1" source="retry_valid" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;fontSize=19;fontColor=#475467;" target="auth" value="Yes">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="670" y="1471" />
+              <mxPoint x="670" y="1090" />
+              <mxPoint x="1120" y="1090" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_auth_binding" edge="1" parent="1" source="auth" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;" target="invalidate_binding" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_binding_keys" edge="1" parent="1" source="invalidate_binding" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;" target="remaining_keys" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_keys_post" edge="1" parent="1" source="remaining_keys" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;" target="post_load" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_post_teardown" edge="1" parent="1" source="post_load" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;" target="teardown" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_teardown_jump" edge="1" parent="1" source="teardown" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;" target="jump" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

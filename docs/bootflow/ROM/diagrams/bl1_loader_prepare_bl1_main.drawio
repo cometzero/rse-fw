@@ -1,0 +1,87 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="bl1-loader-prepare-bl1-main" name="BL1 main preparation">
+    <mxGraphModel dx="3013" dy="1709" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1450" pageHeight="1780" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=38;fontColor=#111827;" value="BL1 Main Preparation" vertex="1">
+          <mxGeometry height="58" width="730" x="360" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=20;fontColor=#475467;" value="How BL1 loader creates a trusted BL1 main image in VM0" vertex="1">
+          <mxGeometry height="38" width="730" x="360" y="75" as="geometry" />
+        </mxCell>
+        <mxCell id="lane" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eef6ff;strokeColor=#b8d8f8;strokeWidth=2;fontSize=28;fontStyle=1;fontColor=#184e77;align=left;verticalAlign=top;spacingLeft=20;spacingTop=20;arcSize=3;" value="bl1_loader_prepare_bl1_main()" vertex="1">
+          <mxGeometry height="1510" width="1310" x="70" y="160" as="geometry" />
+        </mxCell>
+        <mxCell id="start" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e8f5e9;strokeColor=#2e7d32;strokeWidth=2;fontSize=23;fontStyle=1;fontColor=#111827;arcSize=14;" value="Start preparation" vertex="1">
+          <mxGeometry height="74" width="330" x="560" y="245" as="geometry" />
+        </mxCell>
+        <mxCell id="copy" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#55708a;strokeWidth=2;fontSize=23;fontColor=#111827;arcSize=8;" value="Copy BL1 main from ROM to VM0" vertex="1">
+          <mxGeometry height="82" width="610" x="420" y="365" as="geometry" />
+        </mxCell>
+        <mxCell id="lifecycle" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff7d6;strokeColor=#9a6b00;strokeWidth=2;fontSize=23;fontStyle=1;fontColor=#111827;" value="Lifecycle state?" vertex="1">
+          <mxGeometry height="122" width="330" x="560" y="520" as="geometry" />
+        </mxCell>
+        <mxCell id="cm_verify" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#55708a;strokeWidth=2;fontSize=22;fontColor=#111827;arcSize=8;" value="CM path&lt;br&gt;Verify copied image against&lt;br&gt;ROM-embedded hash" vertex="1">
+          <mxGeometry height="126" width="440" x="155" y="710" as="geometry" />
+        </mxCell>
+        <mxCell id="zc" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#55708a;strokeWidth=2;fontSize=22;fontColor=#111827;arcSize=8;" value="Non-CM path&lt;br&gt;Check BL1 patch zero-count region" vertex="1">
+          <mxGeometry height="106" width="440" x="855" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="apply" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#55708a;strokeWidth=2;fontSize=22;fontColor=#111827;arcSize=8;" value="Validate OTP patch area and apply patch records to VM0 image" vertex="1">
+          <mxGeometry height="106" width="440" x="855" y="855" as="geometry" />
+        </mxCell>
+        <mxCell id="non_cm_verify" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#55708a;strokeWidth=2;fontSize=22;fontColor=#111827;arcSize=8;" value="Read expected BL1 main hash from OTP and verify patched image" vertex="1">
+          <mxGeometry height="106" width="440" x="855" y="1010" as="geometry" />
+        </mxCell>
+        <mxCell id="store" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#55708a;strokeWidth=2;fontSize=23;fontColor=#111827;arcSize=8;" value="Store computed BL1 main hash and patch version in persistent data" vertex="1">
+          <mxGeometry height="92" width="610" x="420" y="1180" as="geometry" />
+        </mxCell>
+        <mxCell id="success" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e8f5e9;strokeColor=#2e7d32;strokeWidth=2;fontSize=23;fontStyle=1;fontColor=#111827;arcSize=14;" value="Return success to main()" vertex="1">
+          <mxGeometry height="74" width="330" x="560" y="1325" as="geometry" />
+        </mxCell>
+        <mxCell id="handoff" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#edfdf4;strokeColor=#2e7d32;strokeWidth=2;fontSize=23;fontStyle=1;fontColor=#111827;arcSize=14;" value="main() jumps to BL1 main reset handler" vertex="1">
+          <mxGeometry height="74" width="450" x="500" y="1455" as="geometry" />
+        </mxCell>
+        <mxCell id="failure_note" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff1f1;strokeColor=#b42318;strokeWidth=2;fontSize=20;fontColor=#111827;arcSize=8;" value="Any copy, zero-count, patch-validation, or hash-verification failure reports FATAL_ERR, returns an error to main(), and enters bl1_loader_panic()." vertex="1">
+          <mxGeometry height="74" width="1080" x="185" y="1570" as="geometry" />
+        </mxCell>
+        <mxCell id="e_start_copy" edge="1" parent="1" source="start" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;" target="copy" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_copy_lifecycle" edge="1" parent="1" source="copy" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;" target="lifecycle" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_lcs_cm" edge="1" parent="1" source="lifecycle" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;fontSize=19;fontColor=#475467;" target="cm_verify" value="CM">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="725" y="670" />
+              <mxPoint x="375" y="670" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_lcs_non_cm" edge="1" parent="1" source="lifecycle" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;fontSize=19;fontColor=#475467;" target="zc" value="Non-CM">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_zc_apply" edge="1" parent="1" source="zc" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;" target="apply" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_apply_verify" edge="1" parent="1" source="apply" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;" target="non_cm_verify" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_cm_store" edge="1" parent="1" source="cm_verify" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;fontSize=19;fontColor=#475467;" target="store" value="Verified">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_non_cm_store" edge="1" parent="1" source="non_cm_verify" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;fontSize=19;fontColor=#475467;" target="store" value="Verified">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_store_success" edge="1" parent="1" source="store" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;" target="success" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_success_handoff" edge="1" parent="1" source="success" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#344054;" target="handoff" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
