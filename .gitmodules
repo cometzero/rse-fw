@@ -57,6 +57,8 @@
 	path = platform/ext/target/arm/rse/common/unittests/framework/unity/repo
 	url = ../ext/unity
 
+# Internal confidential submodule
+
 # RSE platforms, the CI iterates through each submodule in this
 # file in order and will cache the state in a docker build layer.
 # Therefore, as these are likely to be updated most frequently, they
