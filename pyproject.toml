@@ -88,6 +88,7 @@ packages = [
     "tests.dcsu",
     "tests.debug",
     "tests.provisioning",
+    "tests.otp",
     "tfm_tools",
     "bl2",
     "bl1",
