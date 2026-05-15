@@ -296,7 +296,6 @@ BOOT_TESTS = [
         id="RSE_TEST_BOOT_0002",
         name="Boot rejects an invalid BL2 signature",
         is_lcs_state_valid=_valid_signature_lcs,
-        has_known_issue=lambda _:(True, "IOTPSW-8059"),
         is_enabled=_is_boot_test_enabled,
         state_setup=setup_boot_with_invalid_bl2_signature,
         companion_function=test_boot_rejects_invalid_bl2_signature,
