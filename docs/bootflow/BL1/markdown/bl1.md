@@ -6,6 +6,14 @@ patch authentication flow.
 
 The two stages are called "BL1 loader" and "BL1 main"
 
+Terminology note: older design material and some existing documentation use
+`BL1_1` for the first BL1 stage and `BL1_2` for the second BL1 stage. In the
+current split ROM source, those stages are named `BL1 loader` and `BL1 main`
+respectively. Sections below that explicitly compare against the previous
+`BL1_1` and `BL1_2` design are historical comparison text. For the
+source-traced current ROM behavior, see
+[RSE ROM design and implementation](../../ROM/markdown/00_overview.md).
+
 Note that there is no code-sharing between bl1 loader and bl1 main, to reduce complexity. It is for
 this reason that the provisioning code is moved into bl1 main, because having multiple copies of it
 would increase ROM size unreasonably.

@@ -14,6 +14,15 @@ requiring some rewriting of the ROM code. This is a known limitation, and is
 planned to be fixed by using the (thin) PSA crypto API in BL1 in the medium
 term.
 
+Terminology note: this page still contains older `BL1_1` and `BL1_2`
+terminology in several places. In the current split ROM source, `BL1_1`
+corresponds to the first BL1 stage now named `BL1 loader`, and `BL1_2`
+corresponds to the second BL1 stage now named `BL1 main`. Current source-traced
+ROM behavior is documented in
+[RSE ROM design and implementation](../../bootflow/ROM/markdown/00_overview.md),
+with cryptographic flow details in
+[ROM cryptography](../../bootflow/ROM/markdown/06_rom_cryptography.md).
+
 Bootloader usage
 ----------------
 
