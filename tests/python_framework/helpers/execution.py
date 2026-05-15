@@ -124,6 +124,10 @@ def run_until_idle_state():
         FunctionDefinition("tfm_ns.axf", "osRtxIdleThread"),
     ]
 
+    args = framework.get_args()
+    if args is not None and getattr(args, "stop_at_fmc", False):
+        idle_functions.append(FunctionDefinition("bl2", "Reset_Handler"))
+
     idle_subfunctions = [
         FunctionDefinition("bl1_main", "provisioning_comms_receive_command_non_blocking"),
         FunctionDefinition("bl1_main", "dcsu_poll_for_tx_response"),

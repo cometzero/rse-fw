@@ -1133,6 +1133,9 @@ def main(requires_probe : bool = False):
                         help="Use scripts/gdb.sh and always show FVP output")
     parser.add_argument("--halt_on_assert", action="store_true",
                         help="Halt the target on test_assert() failure and keep the run alive until Ctrl-C")
+    parser.add_argument("--stop_at_fmc", action="store_true",
+                        default="STOP_AT_FMC" in os.environ,
+                        help="Treat BL2 Reset_Handler as an idle-state breakpoint")
     parser.add_argument("--skip_known_issues", type=arg_type_bool, required=False, default=True,
                         help="Apply known-issue result handling while still running matching tests")
     parser.add_argument("--fuzz_seed", type=arg_type_bytes, required=False, default=None,
