@@ -3,8 +3,9 @@
  * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  */
 
-#include "rse_sam_config.h"
+#include <assert.h>
 
+#include "rse_sam_config.h"
 #include "tfm_hal_device_header.h"
 #include "tfm_plat_nv_counters.h"
 #include "tfm_hal_platform.h"
@@ -186,6 +187,37 @@ static const enum sam_response_t rse_responses[RSE_SAM_EVENT_COUNT] = {
     [RSE_SAM_EVENT_VM1_DOUBLE_ECC_ERROR]    = SAM_RESPONSE_SEVERE_FAULT_INTERRUPT,
 };
 
+#ifdef RSE_SUBPLATFORM_OVERRIDE_SAM_EVENT_RESPONSES
+extern const struct sam_event_response_override_t sam_event_response_overrides[];
+extern const size_t sam_event_response_override_count;
+
+static void apply_sam_event_response_override(enum sam_event_id_t event_id,
+                                              enum sam_response_t *response)
+{
+    for (size_t idx = 0; idx < sam_event_response_override_count; idx++) {
+        if (sam_event_response_overrides[idx].event_id == event_id) {
+            *response = sam_event_response_overrides[idx].response;
+
+            assert(*response <= SAM_RESPONSE_ACTION_MAX);
+            assert((((uint32_t)*response) &
+                    (((uint32_t)*response) - 1U)) == 0U);
+
+            return;
+        }
+    }
+}
+#endif /* RSE_SUBPLATFORM_OVERRIDE_SAM_EVENT_RESPONSES */
+
+static void get_sam_event_response(enum sam_event_id_t event_id,
+                                   enum sam_response_t *response)
+{
+    *response = rse_responses[event_id];
+
+#ifdef RSE_SUBPLATFORM_OVERRIDE_SAM_EVENT_RESPONSES
+    apply_sam_event_response_override(event_id, response);
+#endif /* RSE_SUBPLATFORM_OVERRIDE_SAM_EVENT_RESPONSES */
+}
+
 static void rse_enable_sam_interrupts(void)
 {
     /* Enable SAM interrupts. Set SAM critical security fault to the highest
@@ -257,9 +289,13 @@ uint32_t rse_sam_init(enum rse_sam_init_setup_t setup)
         static bool trigger_dma_ack = true;
 
         for (uint32_t idx = 0; idx < ARRAY_SIZE(rse_responses); idx++) {
+            enum sam_response_t response;
+
+            get_sam_event_response((enum sam_event_id_t)idx, &response);
+
             sam_err = sam_set_event_response(&SAM_DEV_S,
                                              idx,
-                                             rse_responses[idx]);
+                                             response);
             if (sam_err != SAM_ERROR_NONE) {
                 return sam_err;
             }

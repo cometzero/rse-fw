@@ -70,6 +70,8 @@ set(RSE_SUBPLATFORM_BOOT_HAL_HOOKS              OFF        CACHE BOOL      "Call
 set(RSE_SUBPLATFORM_FLASH_READY_HOOK            OFF        CACHE BOOL      "Provide a subplatform-specific BL1 flash-ready hook implementation")
 set(RSE_SUBPLATFORM_OVERRIDE_DEBUG_STATE_HOOKS  OFF        CACHE BOOL      "Provide a subplatform-specific BL1 hook to override the debug state")
 
+set(RSE_SUBPLATFORM_OVERRIDE_SAM_EVENT_RESPONSES        OFF        CACHE BOOL      "Provide a subplatform-specific table to override SAM event responses")
+
 set(LCM_VERSION                         0          CACHE STRING    "The version of the LCM driver to use [0 (RSE100/RSE1.5), 1 (RSE1.6)]")
 set(RSE_ILCU_VERSION                    0          CACHE STRING    "The ILCU register layout version [0 (RSE100/RSE1.5), 1 (RSE1.6)]")
 

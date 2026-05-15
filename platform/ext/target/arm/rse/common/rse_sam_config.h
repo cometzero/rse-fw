@@ -92,6 +92,17 @@ void sam_handle_nmi_event(void);
  */
 void sam_handle_critical_serverity_event(void);
 
+#ifdef RSE_SUBPLATFORM_OVERRIDE_SAM_EVENT_RESPONSES
+/**
+ * \brief SAM event response override entry.
+ */
+struct sam_event_response_override_t {
+    enum sam_event_id_t event_id;     /*!< SAM event to override. */
+    enum sam_response_t response;     /*!< Subplatform response for event_id. */
+};
+
+#endif /* RSE_SUBPLATFORM_OVERRIDE_SAM_EVENT_RESPONSES */
+
 /**
  * @brief Select how SAM init should run.
  *
