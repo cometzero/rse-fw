@@ -79,17 +79,6 @@ def _is_boot_binding_tag_test_enabled(state: framework.BeforeState) -> tuple[boo
 
     return False, "BL1 image binding tags require TFM_BL1_MAIN_IMAGE_BINDING"
 
-
-def _boot_signature_negative_known_issue(state: framework.BeforeState) -> tuple[bool, str]:
-    has_common_issue, common_issue_message = known_issue_helpers.has_known_issue(state)
-    if has_common_issue:
-        return has_common_issue, common_issue_message
-
-    return True, known_issue_helpers.format_known_issue(
-        "IOTPSW-7836",
-        "Boot signature negative tests fail",
-    )
-
 def setup_boot_test(state: framework.BeforeState):
     test_assert(state.config is not None, "Config macros were not configured for the test")
     return state, BootTestState.from_before_state(
@@ -287,7 +276,6 @@ BOOT_TESTS = [
         name="Boot rejects an invalid BL2 signature",
         is_lcs_state_valid=_is_boot_lcs,
         is_enabled=_is_boot_test_enabled,
-        has_known_issue=_boot_signature_negative_known_issue,
         state_setup=setup_boot_with_invalid_bl2_signature,
         companion_function=test_boot_rejects_invalid_bl2_signature,
         timeout=timedelta(seconds=40),
@@ -297,7 +285,6 @@ BOOT_TESTS = [
         name="Boot rejects an invalid runtime image signature",
         is_lcs_state_valid=_is_boot_lcs,
         is_enabled=_is_boot_test_enabled,
-        has_known_issue=_boot_signature_negative_known_issue,
         state_setup=setup_boot_with_invalid_runtime_signature,
         companion_function=test_boot_rejects_invalid_runtime_signature,
         timeout=timedelta(seconds=40),
