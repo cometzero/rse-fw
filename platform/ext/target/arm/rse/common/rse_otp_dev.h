@@ -9,6 +9,9 @@
 #define __RSE_OTP_DEV_H__
 
 #include <assert.h>
+#if defined(RSE_OTP_HAS_CALIPTRA)
+#include "caliptra_fuse_map.h"
+#endif /* RSE_OTP_HAS_CALIPTRA */
 #include "device_definition.h"
 #include "rse_otp_layout.h"
 #include "rse_persistent_data.h"
@@ -30,6 +33,10 @@ extern const struct rse_otp_area_info_t soc_area_info;
 #endif
 
 #define OTP_BASE_S (LCM_BASE_S + 0x1000)
+
+#ifdef RSE_OTP_HAS_CALIPTRA
+#define OTP_CALIPTRA_BASE_S (OTP_BASE_S + CALIPTRA_OTP_OFFSET_S)
+#endif /* RSE_OTP_HAS_CALIPTRA */
 
 #define OTP_OFFSET(x) (((uintptr_t)&x) - OTP_BASE_S)
 

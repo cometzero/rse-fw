@@ -9,6 +9,7 @@
 #define __CALIPTRA_FUSE_MAP_H__
 
 #include <stdint.h>
+#include "rse_otp_layout.h"
 
 #ifdef __cplusplus
 extern "C" {

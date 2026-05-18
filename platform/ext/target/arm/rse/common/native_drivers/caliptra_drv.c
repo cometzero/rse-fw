@@ -10,7 +10,9 @@
 #include <string.h>
 
 #include "caliptra_drv.h"
+#include "caliptra_fuse_map.h"
 #include "device_definition.h"
+#include "lcm_drv.h"
 #include "platform_base_address.h"
 #include "platform_regs.h"
 
@@ -300,17 +302,25 @@ static uint32_t calculate_checksum(uint32_t cmd, uint8_t *data, size_t data_len)
 
 enum caliptra_error_t caliptra_is_available(struct caliptra_dev_t *caliptra_dev, bool *is_enabled)
 {
-    struct _caliptra_ss_reg_map_t *p_caliptra = NULL;
+    enum lcm_error_t err = LCM_ERROR_NONE;
     const struct rse_sysinfo_t *rse_sysinfo = (const struct rse_sysinfo_t *)RSE_SYSINFO_BASE_S;
+    uint32_t caliptra_sku_enable;
 
     if ((caliptra_dev == NULL) || (is_enabled == NULL)) {
         return CALIPTRA_ERROR_INVALID_ARGUMENT;
     }
-    p_caliptra = (struct _caliptra_ss_reg_map_t *)caliptra_dev->cfg->ss_base;
+
+    err = lcm_otp_read(&LCM_DEV_S, CALIPTRA_OTP_SKU_ENABLE_OFFSET,
+                       sizeof(uint32_t),
+                       (uint8_t *)(&caliptra_sku_enable));
+
+    if (err != LCM_ERROR_NONE) {
+        return (enum caliptra_error_t) err;
+    }
 
     /* Check if Caliptra is available in the system */
     *is_enabled = (rse_sysinfo->sys_config1 & SYSCONFIG1_HAS_CALIPTRA) &&
-        (p_caliptra->sku_en == SKU_ENABLED_VALUE);
+        (caliptra_sku_enable == SKU_ENABLED_VALUE);
 
 
     return CALIPTRA_ERROR_NONE;

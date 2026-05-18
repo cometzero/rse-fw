@@ -18,6 +18,9 @@
 #define CALIPTRA_PROT_FIELD_OFFSET(member_) \
     ((uint32_t)offsetof(struct rse_otp_caliptra_area_t, member_))
 
+_Static_assert(CALIPTRA_OTP_OFFSET_S + sizeof(struct rse_otp_caliptra_area_t) <= RSE_OTP_SIZE,
+    "Caliptra OTP area exceeds OTP size");
+
 struct zero_count_caliptra_region_details_t {
     uint32_t protected_area_offset;  /**< Offset of the region start in OTP */
     uint32_t protected_area_end;     /**< Offset of the region end in OTP */

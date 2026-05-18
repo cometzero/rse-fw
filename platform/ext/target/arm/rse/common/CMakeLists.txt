@@ -793,6 +793,7 @@ set(RSE_BL1_PLATFORM_COMMON_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/bl1/sku_se_dev.c
     $<$<BOOL:${RSE_PROVISION_RSE_ID}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_get_rse_id.c>
     ${CMAKE_CURRENT_SOURCE_DIR}/provisioning/bundle/rse_provisioning_blob_library.c
+    $<$<BOOL:${RSE_HAS_CALIPTRA}>:${CMAKE_CURRENT_SOURCE_DIR}/native_drivers/caliptra_fuse_map.c>
 )
 
 add_dependencies(platform_s test_rotpk_stubs_gen)

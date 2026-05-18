@@ -16,6 +16,9 @@
 #if defined(RSE_OTP_HAS_PLATFORM_DEBUG_STATE_OVERRIDE) || defined(RSE_OTP_HAS_HIGH_VALUE_DCU_MASK)
 #include "lcm_drv.h"
 #endif /* RSE_OTP_HAS_PLATFORM_DEBUG_STATE_OVERRIDE || RSE_OTP_HAS_HIGH_VALUE_DCU_MASK */
+#if defined(RSE_OTP_HAS_CALIPTRA)
+#include "caliptra_fuse_map.h"
+#endif /* RSE_OTP_HAS_CALIPTRA */
 
 #ifdef __cplusplus
 extern "C" {
@@ -34,6 +37,9 @@ extern "C" {
 
 #define COUNTER_BYTES(x) ALIGN((ROUND_UP((x), 8) / 8), 4)
 
+#if defined(RSE_OTP_HAS_CALIPTRA)
+#define CALIPTRA_OTP_OFFSET_S            0x00002E68 /* Offset of Caliptra fuse area inside the OTP */
+#endif /* RSE_OTP_HAS_CALIPTRA */
 /*
  * DEVICE_STATUS layout:
  * - bits [31:17] contain the latched device status code

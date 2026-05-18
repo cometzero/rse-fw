@@ -76,6 +76,15 @@ enum tfm_plat_err_t do_cm_provision(void) {
         return TFM_PLAT_ERR_PROVISIONING_CM_TAMPERING_DETECTED;
     }
 
+#ifdef RSE_HAS_CALIPTRA
+    err = rse_blob_check_area_is_empty((uint8_t *)OTP_CALIPTRA_BASE_S,
+                                       sizeof(values->caliptra));
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_OTP_MODIFIED_BEFORE_CM_PROVISIONING);
+        return TFM_PLAT_ERR_PROVISIONING_CM_TAMPERING_DETECTED;
+    }
+#endif /* RSE_OTP_HAS_CALIPTRA */
+
     /* Check the KRTL usage counter value against the acceptable range */
     err = tfm_plat_read_nv_counter(PLAT_NV_COUNTER_KRTL_USAGE,
                                    sizeof(krtl_usage_counter),
@@ -309,6 +318,22 @@ enum tfm_plat_err_t do_cm_provision(void) {
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
+
+#ifdef RSE_HAS_CALIPTRA
+    INFO("Writing Caliptra fuse map to OTP\n");
+    err = (enum tfm_plat_err_t)lcm_otp_write(&LCM_DEV_S, CALIPTRA_OTP_OFFSET_S,
+                                             sizeof(values->caliptra),
+                                             (uint8_t *)(&values->caliptra));
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    INFO("Writing Caliptra fuse zero counts to OTP\n");
+    err = rse_zc_caliptra_set_all_zero_counts();
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+#endif /* RSE_OTP_HAS_CALIPTRA */
 
     err = rse_zc_region_write_zero_count(ZC_OTP_CM_AREA);
     if (err != TFM_PLAT_ERR_SUCCESS) {

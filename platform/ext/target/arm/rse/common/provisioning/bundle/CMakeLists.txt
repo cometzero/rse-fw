@@ -391,6 +391,12 @@ if (NOT DEFINED CM_BUNDLE_SCRIPT_ARGS)
             --non_secret_cm:cm.rotpk_areas_0.rotpk_hash_alg_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_IDX} RSE_ROTPK_HASH_ALG_${RSE_PROVISIONING_DM_SIGN_KEY_CM_ROTPK_HASH_ALG}
         )
     endif()
+
+    if (RSE_HAS_CALIPTRA)
+        list(APPEND CM_BUNDLE_SCRIPT_ARGS
+            ${RSE_CM_PROVISIONING_CALIPTRA_ARGS}
+        )
+    endif()
 endif()
 
 set(CM_BUNDLE_SCRIPT_DEPS

@@ -8,6 +8,9 @@
 #ifndef __RSE_PROVISIONING_VALUES_H__
 #define __RSE_PROVISIONING_VALUES_H__
 
+#if defined(RSE_OTP_HAS_CALIPTRA)
+#include "caliptra_fuse_map.h"
+#endif /* RSE_OTP_HAS_CALIPTRA */
 #include "rse_otp_layout.h"
 #include "rse_provisioning_config.h"
 
@@ -38,6 +41,9 @@ struct __attribute__((__packed__)) rse_non_secret_cm_provisioning_values_t {
 
     struct rse_otp_cm_area_t cm;
     struct rse_otp_bl1_patch_area_t bl1_patch;
+#ifdef RSE_OTP_HAS_CALIPTRA
+    struct rse_otp_caliptra_area_t caliptra;
+#endif /* RSE_OTP_HAS_CALIPTRA */
 };
 
 struct __attribute__((__packed__)) rse_secret_cm_provisioning_values_t {
