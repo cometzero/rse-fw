@@ -41,6 +41,7 @@ LCM_BASE_S = 0x500A0000
 LCM_OTP_OFFSET = 0x1000
 LCM_TP_MODE_CONFIG_OFFSET = 0xE0
 LCM_TP_MODE_CONFIG_ADDR = LCM_BASE_S + LCM_OTP_OFFSET + LCM_TP_MODE_CONFIG_OFFSET
+LCM_CM_CONFIG_2_SP_ENABLED_MASK = 0x800
 
 @dataclass
 class TestState(framework.TestState):
@@ -268,6 +269,30 @@ def validate_cm_provisioning(
     return test_passed()
 
 
+def validate_sp_mode_disabled_only(
+    test_state: TestState,
+    after_state: framework.AfterState,
+):
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+
+    actual_tp_mode = after_state.otp_state.header.lcm_hardware_area.tp_mode_config.get_value()
+    expected_tp_mode = otp_helpers.lcm_tp_mode_register_value(test_state.before_state_tp_mode)
+    test_assert(
+        actual_tp_mode == expected_tp_mode,
+        "Provisioning comms SP-mode rejection changed TP mode unexpectedly: "
+        f"expected 0x{expected_tp_mode:08x}, got 0x{actual_tp_mode:08x}",
+    )
+
+    actual_sp_mode = after_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value()
+    test_assert(
+        (actual_sp_mode & LCM_CM_CONFIG_2_SP_ENABLED_MASK) == 0,
+        "Provisioning comms SP-mode rejection enabled SP mode unexpectedly in CM config 2: "
+        f"got 0x{actual_sp_mode:08x}",
+    )
+
+    return test_passed()
+
+
 def _make_test_state(
     state: framework.BeforeState,
     *,
@@ -278,12 +303,15 @@ def _make_test_state(
         framework.LCSState(state.lcs, state.tp_mode)
         if target_lcs_state is None else target_lcs_state
     )
-    return TestState.from_before_state(
+    test_state = TestState.from_before_state(
         state,
         after_state_lcs=resolved_target_lcs_state.lcs,
         after_state_tp_mode=resolved_target_lcs_state.tp_mode,
         fuzz_input=fuzz_input,
     )
+    test_state.before_state_lcs = state.lcs
+    test_state.before_state_tp_mode = state.tp_mode
+    return test_state
 
 def _setup_tp_mode_test(target_tp_mode: framework.TP_MODE):
     def _setup(state: framework.BeforeState):
@@ -296,6 +324,19 @@ def _setup_tp_mode_test(target_tp_mode: framework.TP_MODE):
         )
 
     return _setup
+
+
+def _setup_provisioning_with_soc_uid_test(state: framework.BeforeState):
+    requested_state, _ = _get_preloaded_provisioning_state(
+        state,
+        bind_soc_uid=False,
+    )
+    requested_state.provisioning_message = None
+    requested_state.otp_state = _ensure_soc_id_fields(requested_state.otp_state)
+    test_state = _make_test_state(requested_state)
+    test_state.otp_state = requested_state.otp_state
+    test_state.soc_uid = _get_soc_uid_from_otp_state(requested_state.otp_state)
+    return requested_state, test_state
 
 
 def _format_status(status):
@@ -982,6 +1023,58 @@ def run_blob_signature_size_exceeds_max_is_rejected(test_state: TestState):
     )
 
 
+def test_blob_with_chained_blob_sequencing_is_rejected(test_state: TestState):
+    test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
+    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+    test_assert(
+        test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
+        f"Provisioning comms chained sequencing requires CM start state, got {test_state.before_state_lcs.name}",
+    )
+    test_assert(
+        test_state.before_state_tp_mode == framework.TP_MODE.LCM_TP_MODE_TCI,
+        "Provisioning comms chained sequencing requires TCI TP mode, got "
+        f"{test_state.before_state_tp_mode.name}",
+    )
+    test_assert(
+        test_state.soc_uid is not None and any(test_state.soc_uid),
+        "Provisioning comms chained sequencing setup did not provide a SoC UID",
+    )
+    test_assert(
+        (test_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value() & LCM_CM_CONFIG_2_SP_ENABLED_MASK) == 0,
+        "Provisioning comms chained sequencing requires SP mode to start disabled",
+    )
+
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+        test_state.before_state_tp_mode,
+        chained=True,
+    )
+    test_assert(
+        provisioning_test_helpers.get_blob_sequencing(blob).name == "RSE_PROVISIONING_AUTH_MSG_CHAINED",
+        "Provisioning comms chained sequencing test did not submit a chained blob",
+    )
+
+    status = dcsu_test_helpers.submit_blob(blob)
+    test_assert(
+        status != dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        f"Blob with chained sequencing should be rejected, got {_format_status(status)}",
+    )
+
+    error_code_name = error_codes.get_error_code_name(status)
+    if error_code_name is not None:
+        test_assert(
+            error_code_name in {
+                "TFM_PLAT_ERR_PROVISIONING_INVALID_MESSAGE_SEQUENCING",
+                "TFM_PLAT_ERR_SYSTEM_ERR",
+            },
+            "Blob with chained sequencing failed with "
+            f"{_format_status(status)} instead of an expected sequencing/system validation error",
+        )
+
+    return test_passed()
+
+
 def _setup_cm_provisioning_comms_test(
     provisioning_message_transform=None,
 ):
@@ -1292,6 +1385,20 @@ PROVISIONING_COMMS_TESTS = [
         state_setup=_setup_provisioning_with_soc_uid_test,
         companion_function=test_blob_with_non_matching_lcs_is_rejected,
         validate_final_state=validate_tp_mode_unchanged_only,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_035",
+        name="Test blob with chained blob sequencing is rejected",
+        is_lcs_state_valid=lambda lcs_state: lcs_state == framework.LCSState(
+            framework.LCS.LCM_LCS_CM,
+            framework.TP_MODE.LCM_TP_MODE_TCI,
+        ),
+        state_setup=_setup_provisioning_with_soc_uid_test,
+        companion_function=test_blob_with_chained_blob_sequencing_is_rejected,
+        validate_final_state=validate_sp_mode_disabled_only,
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=30),
