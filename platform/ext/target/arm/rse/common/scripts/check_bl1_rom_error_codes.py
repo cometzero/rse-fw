@@ -1331,6 +1331,21 @@ def should_exclude_psa_failure_check_path(
     )
 
 
+def should_exclude_psa_error_occurrence(
+    occurrence: Occurrence,
+    expression: str,
+    repo_root: Path,
+) -> bool:
+    if not should_exclude_psa_failure_check_path(
+        occurrence.source_path, repo_root):
+        return False
+
+    return any(
+        identifier.startswith("PSA_ERROR_")
+        for identifier in IDENTIFIER_RE.findall(expression)
+    )
+
+
 def expression_mentions_error_type(
     expression: str,
     tracked_type_names: tuple[str, ...],
@@ -1424,8 +1439,13 @@ def is_relevant_occurrence(
     unknown_prefixed: list[str],
     direct_identifier: str | None,
     tracked_type_names: tuple[str, ...],
+    repo_root: Path,
 ) -> bool:
     """Filter out irrelevant returns while keeping macro uses in scope."""
+    if should_exclude_psa_error_occurrence(
+        occurrence, expression, repo_root):
+        return False
+
     if (
         occurrence.kind == "log"
         and should_ignore_macro_argument_expression(expression)
@@ -1611,6 +1631,7 @@ def main() -> int:
             unknown_prefixed,
             direct_identifier,
             tracked_type_names,
+            repo_root,
         ):
             continue
 
