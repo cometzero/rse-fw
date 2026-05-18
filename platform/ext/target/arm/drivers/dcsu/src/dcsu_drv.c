@@ -185,7 +185,7 @@ enum dcsu_error_t dcsu_poll_for_any_rx_command(struct dcsu_dev_t *dev)
     if (p_dcsu->diag_cmd_irq_status & (0b1 << 0)) {
         return DCSU_ERROR_NONE;
     }
-    return DCSU_ERROR_POLL_NO_COMMAND_PENDING;
+    return DCSU_ERROR_POLL_ANY_RX_NO_COMMAND_PENDING;
 }
 
 enum dcsu_error_t dcsu_poll_for_rx_command(struct dcsu_dev_t *dev, enum dcsu_rx_command command)
@@ -198,7 +198,7 @@ enum dcsu_error_t dcsu_poll_for_rx_command(struct dcsu_dev_t *dev, enum dcsu_rx_
     }
 
     if (get_rx_command(dev) != command) {
-        return DCSU_ERROR_POLL_NO_COMMAND_PENDING;
+        return DCSU_ERROR_POLL_RX_UNEXPECTED_COMMAND_PENDING;
     }
 
     return DCSU_ERROR_NONE;
@@ -211,7 +211,7 @@ enum dcsu_error_t dcsu_poll_for_tx_response(struct dcsu_dev_t *dev)
     if (p_dcsu->diag_cmd_irq_status & (0b1 << 1)) {
         return DCSU_ERROR_NONE;
     }
-    return DCSU_ERROR_POLL_NO_COMMAND_PENDING;
+    return DCSU_ERROR_POLL_TX_NO_RESPONSE_PENDING;
 }
 
 static void dcsu_wait_for_tx_response(struct dcsu_dev_t *dev)
@@ -764,7 +764,7 @@ enum dcsu_error_t dcsu_respond_to_rx_command(struct dcsu_dev_t *dev,
     enum dcsu_error_t err;
 
     err = dcsu_poll_for_rx_command(dev, command);
-    if (err != DCSU_ERROR_NONE && err != DCSU_ERROR_POLL_NO_COMMAND_PENDING) {
+    if (err != DCSU_ERROR_NONE && err != DCSU_ERROR_POLL_RX_UNEXPECTED_COMMAND_PENDING) {
         return err;
     }
 
