@@ -113,6 +113,14 @@ arg_add_handlers = {
     "rotpk_": _handle_rotpk_add,
 }
 
+def _get_layout_field(layout, field_path):
+    # Check top level fields
+    for field in layout._fields:
+        if field.name == field_path:
+            return field
+
+    # Check nested paths (e.g cm.rotpk_areas_0.rotpk_1)
+    return layout.get_field(field_path)
 
 def add_arguments(parser: argparse.ArgumentParser,
                   prefix: str = "",
@@ -127,9 +135,29 @@ def add_arguments(parser: argparse.ArgumentParser,
     )
 
     for r in regions:
+        layout = getattr(provisioning_config, r + "_layout")
+
+        for field in layout._fields:
+            # Skip non top level structs
+            if not isinstance(field, C_struct):
+                continue
+
+            # Create an argument name for the struct which expects a binary file
+            #   e.g. --non_secret_cm:caliptra
+            f_name = arg_utils.join_prefix(field.name, prefix)
+            f_name = arg_utils.join_prefix(f_name, r)
+            arg_utils.add_prefixed_argument(
+                parser,
+                "{}".format(f_name),
+                prefix,
+                help="binary blob to set {} to".format(f_name),
+                metavar="<path or hex>",
+                type=arg_utils.arg_type_bytes,
+                required=False,
+            )
+
         optional_fields = []
-        optional_fields += [f.split(".", 1)[1] for f in getattr(
-            provisioning_config, r + "_layout").get_field_strings()]
+        optional_fields += [f.split(".", 1)[1] for f in layout.get_field_strings()]
         optional_fields = [
             f for f in optional_fields
             if "zero_count" not in f
@@ -140,7 +168,7 @@ def add_arguments(parser: argparse.ArgumentParser,
         for f in optional_fields:
             f_name = arg_utils.join_prefix(f, prefix)
             f_name = arg_utils.join_prefix(f_name, r)
-            if isinstance(getattr(provisioning_config, r + "_layout").get_field(f), C_array):
+            if isinstance(_get_layout_field(layout, f), C_array):
                 arg_type = arg_utils.arg_type_bytes
             else:
                 arg_type = int
@@ -350,8 +378,12 @@ def parse_args(args: argparse.Namespace,
             continue
 
         try:
-            getattr(out["provisioning_config"], "{}_layout".format(
-                field_owner)).get_field(f).set_value(v)
+            layout = getattr(out["provisioning_config"], "{}_layout".format(field_owner))
+            field = _get_layout_field(layout, f)
+            if isinstance(field, C_struct):
+                field.set_value_from_bytes(v)
+            else:
+                field.set_value(v)
         except KeyError:
             logger.warning(
                 "Skipping field {}:{} because no key matches".format(field_owner, f))
@@ -413,15 +445,7 @@ class Provisioning_config:
         regions = [make_region(x) for x in all_regions]
         config = C_macro.from_h_file(h_file_path, includes, defines)
 
-        rotpk_types = C_enum.from_h_file(
-            policy_h_file_path, "rse_rotpk_type", compiler, includes, defines)
-        rotpk_policies = C_enum.from_h_file(
-            policy_h_file_path, "rse_rotpk_policy", compiler, includes, defines)
-        rotpk_hash_algs = C_enum.from_h_file(
-            policy_h_file_path, "rse_rotpk_hash_alg", compiler, includes, defines)
-
-        def create_enum(x): return C_enum.from_h_file(
-            policy_h_file_path, x, compiler, includes, defines)
+        create_enum = lambda x:C_enum.from_h_file(policy_h_file_path, x, compiler, includes, defines)
         enum_names = [
             'rse_rotpk_type',
             'rse_rotpk_policy',
@@ -520,7 +544,6 @@ if __name__ == "__main__":
     parser.add_argument("--log_level", help="log level", required=False,
                         default="ERROR", choices=logging._levelToName.values())
 
-    from rich import inspect
     args = parser.parse_args()
     logging.getLogger("TF-M").setLevel(args.log_level)
     logger.addHandler(logging.StreamHandler())
