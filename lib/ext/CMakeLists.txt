@@ -22,4 +22,9 @@ if (${TFM_PARTITION_DTPM_CLIENT})
     add_subdirectory(dtpm)
 endif()
 
+# BL1 main has a fixed ROM budget, so keep mldsa-native size-optimised
+# regardless of the top-level build type.
+set(SAVED_BUILD_TYPE ${CMAKE_BUILD_TYPE})
+set(CMAKE_BUILD_TYPE "RelWithDebInfo")
 add_subdirectory(mldsa-native)
+set(CMAKE_BUILD_TYPE ${SAVED_BUILD_TYPE})
