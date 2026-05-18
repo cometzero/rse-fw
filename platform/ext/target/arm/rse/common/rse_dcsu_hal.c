@@ -352,7 +352,7 @@ static enum dcsu_error_t __dcsu_hal_read_write_otp(uint32_t otp_field_read_offse
     } else {
         /* Unaligned read too large for us to handle */
         *response = DCSU_RX_MSG_RESP_OTP_WRITE_FAILED;
-        return DCSU_ERROR_RX_MSG_OTP_WRITE_FAILED;
+        return DCSU_ERROR_READ_WRITE_OTP_UNALIGNED_ACCESS_TOO_LARGE;
     }
 
     if (!write) {
@@ -360,7 +360,7 @@ static enum dcsu_error_t __dcsu_hal_read_write_otp(uint32_t otp_field_read_offse
         if (lcm_err != LCM_ERROR_NONE) {
             /* Most responses don't make sense this is closest interpret as OTP access failed */
             *response = DCSU_RX_MSG_RESP_OTP_WRITE_FAILED;
-            return DCSU_ERROR_RX_MSG_OTP_WRITE_FAILED;
+            return DCSU_ERROR_READ_OTP_READ_FAILED;
         }
 
         if (unaligned_read_write) {
@@ -374,7 +374,7 @@ static enum dcsu_error_t __dcsu_hal_read_write_otp(uint32_t otp_field_read_offse
             if (lcm_err != LCM_ERROR_NONE) {
                 /* Most responses don't make sense this is closest interpret as OTP access failed */
                 *response = DCSU_RX_MSG_RESP_OTP_WRITE_FAILED;
-                return DCSU_ERROR_RX_MSG_OTP_WRITE_FAILED;
+                return DCSU_ERROR_WRITE_OTP_RMW_READ_FAILED;
             }
 
             memcpy(otp_read_buf + read_write_offset_in_buffer, data, data_size);
@@ -383,7 +383,7 @@ static enum dcsu_error_t __dcsu_hal_read_write_otp(uint32_t otp_field_read_offse
         lcm_err = lcm_otp_write(&LCM_DEV_S, read_write_offset, read_write_size, otp_read_buf_ptr);
         if (lcm_err != LCM_ERROR_NONE) {
             *response = DCSU_RX_MSG_RESP_OTP_WRITE_FAILED;
-            return DCSU_ERROR_RX_MSG_OTP_WRITE_FAILED;
+            return DCSU_ERROR_WRITE_OTP_WRITE_FAILED;
         }
     }
 
@@ -572,7 +572,7 @@ enum dcsu_error_t dcsu_hal_write_zero_count(enum dcsu_otp_field_t otp_field,
     if (lcm_err != LCM_ERROR_NONE) {
         /* Closest response that isn't already used */
         *response = DCSU_RX_MSG_RESP_OTP_WRITE_FAILED;
-        return DCSU_ERROR_RX_MSG_OTP_WRITE_FAILED;
+        return DCSU_ERROR_WRITE_ZERO_COUNT_OTP_WRITE_FAILED;
     }
 
     plat_err = rse_check_zero_bit_count(
@@ -581,7 +581,7 @@ enum dcsu_error_t dcsu_hal_write_zero_count(enum dcsu_otp_field_t otp_field,
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         /* Closest response that isn't already used */
         *response = DCSU_RX_MSG_RESP_OTP_WRITE_FAILED;
-        return DCSU_ERROR_RX_MSG_OTP_WRITE_FAILED;
+        return DCSU_ERROR_WRITE_ZERO_COUNT_VERIFY_FAILED;
     }
 
     *response = DCSU_RX_MSG_RESP_SUCCESS;

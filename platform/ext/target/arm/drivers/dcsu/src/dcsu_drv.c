@@ -347,7 +347,7 @@ static enum dcsu_error_t write_otp_field(struct dcsu_dev_t *dev, enum dcsu_otp_f
     msg_err = dcsu_hal_get_field_offset(otp_field, &field_offset);
     if (msg_err != DCSU_ERROR_NONE) {
         *msg_resp = DCSU_RX_MSG_RESP_OTP_WRITE_FAILED;
-        return DCSU_ERROR_RX_MSG_OTP_WRITE_FAILED;
+        return DCSU_ERROR_WRITE_OTP_FIELD_OFFSET_LOOKUP_FAILED;
     }
 
     msg_err = dcsu_hal_write_otp(otp_field, field_offset, data, size, clean_write, msg_resp);
@@ -464,7 +464,7 @@ static enum dcsu_error_t rx_write_field(struct dcsu_dev_t *dev, enum dcsu_otp_fi
     if (msg_err != DCSU_ERROR_NONE) {
         /* Couldn't find field so write failed */
         *msg_resp = DCSU_RX_MSG_RESP_OTP_WRITE_FAILED;
-        return DCSU_ERROR_RX_MSG_OTP_WRITE_FAILED;
+        return DCSU_ERROR_RX_WRITE_FIELD_OFFSET_LOOKUP_FAILED;
     }
     if (offset_param) {
         field_offset += DCSU_get_word_offset(p_dcsu);
