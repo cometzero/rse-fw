@@ -918,6 +918,7 @@ enum dcsu_error_t dcsu_report_status(struct dcsu_dev_t *dev, const uint32_t *sta
     uint32_t send_num_words = (size + (sizeof(uint32_t) - 1)) / sizeof(uint32_t);
 
     if (send_num_words > 4) {
+        FATAL_ERR(DCSU_ERROR_TX_MSG_PAYLOAD_TOO_LARGE);
         return DCSU_ERROR_TX_MSG_PAYLOAD_TOO_LARGE;
     }
 
