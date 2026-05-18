@@ -5,6 +5,7 @@
  *
  */
 
+#include <assert.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -598,7 +599,7 @@ set_boot_measurement_metadata(struct rse_boot_measurement_metadata_t *metadata,
     psa_key_attributes_t key_attributes = psa_key_attributes_init();
     psa_key_type_t root_key_type;
     uint8_t exported_key[MAX_KEY_SIZE_BYTES];
-    uint32_t key_size;
+    size_t key_size = 0;
     struct rse_image_verification_chain_link_t *current_link;
     uint32_t countersigner_amount = 0;
     uint8_t *key_ptr;
@@ -619,8 +620,8 @@ set_boot_measurement_metadata(struct rse_boot_measurement_metadata_t *metadata,
             return RSE_VERIFICATION_SERVICE_ERR_BAD_KEY;
         }
     } else {
-        psa_status = psa_export_key(chain->root_key_id, exported_key,
-                                    sizeof(exported_key), (size_t *)&key_size);
+        psa_status = psa_export_key(chain->root_key_id, exported_key, sizeof(exported_key),
+                                    &key_size);
         if (psa_status != PSA_SUCCESS) {
             return RSE_VERIFICATION_SERVICE_ERR_BAD_KEY;
         }
@@ -687,13 +688,18 @@ set_boot_measurement_value(struct rse_boot_measurement_value_t *value,
                            uint32_t measurement_size)
 {
     enum rse_verification_service_err_t status;
+    size_t hash_buf_size = 0;
 
-    status =
-        compute_hash(measurement_buffer, measurement_size, value->hash_buf,
-                     sizeof(value->hash_buf), (size_t *)&value->hash_buf_size,
-                     MEASURED_BOOT_HASH_ALG);
+    status = compute_hash(measurement_buffer, measurement_size, value->hash_buf,
+                          sizeof(value->hash_buf), &hash_buf_size, MEASURED_BOOT_HASH_ALG);
+    if (status != RSE_VERIFICATION_SERVICE_SUCCESS) {
+        return status;
+    }
 
-    return status;
+    assert(hash_buf_size <= sizeof(value->hash_buf));
+    value->hash_buf_size = (uint8_t)hash_buf_size;
+
+    return RSE_VERIFICATION_SERVICE_SUCCESS;
 }
 
 static enum rse_verification_service_err_t populate_boot_measurement(
