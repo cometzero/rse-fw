@@ -9,8 +9,13 @@ import argparse
 import hashlib
 import importlib.util
 import re
+import sys
 from pathlib import Path
 from typing import List, Optional, Set
+
+SCRIPT_NAME = Path(__file__).name
+ERROR_COLOR = "\033[31m"
+RESET_COLOR = "\033[0m"
 
 
 def load_macro_parser():
@@ -84,7 +89,11 @@ def iter_local_includes(file_path: Path):
                 yield match.group(1)
 
 
-def resolve_include(source_file: Path, include_name: str, include_dirs: List[Path]) -> Optional[Path]:
+def resolve_include(
+    source_file: Path,
+    include_name: str,
+    include_dirs: List[Path],
+) -> Optional[Path]:
     candidate = (source_file.parent / include_name).resolve()
     if candidate.is_file():
         return candidate
@@ -162,6 +171,10 @@ def hash_binary_blob(blob: bytes, hash_alg: str) -> bytes:
     return h.digest()
 
 
+def format_size_kib(size_bytes: int) -> str:
+    return f"{size_bytes / 1024:.2f} KiB"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("--input_file", required=True)
@@ -189,7 +202,11 @@ def main() -> None:
             Path(args.compile_commands_file)
         )
     if len(image) > pad_to:
-        raise ValueError(f"Input size {len(image)} exceeds pad_to {pad_to}")
+        overflow = len(image) - pad_to
+        raise ValueError(
+            f"input_size exceeds pad_to {format_size_kib(pad_to)} "
+            f"by {overflow} bytes"
+        )
     if len(image) < pad_to:
         image = image + (b"\x00" * (pad_to - len(image)))
 
@@ -204,4 +221,11 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (ImportError, OSError, ValueError) as err:
+        print(
+            f"{ERROR_COLOR}{SCRIPT_NAME}: ***ERROR: {err}{RESET_COLOR}",
+            file=sys.stderr,
+        )
+        sys.exit(1)
