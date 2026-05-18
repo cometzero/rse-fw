@@ -119,7 +119,7 @@ enum dcsu_error_t dcsu_hal_get_field_offset(enum dcsu_otp_field_t field, uint32_
 #endif /* RSE_HAS_SE_DEV_SOFT_LCS */
     default:
         *offset = 0;
-        return DCSU_ERROR_RX_MSG_INVALID_OTP_FIELD;
+        return DCSU_ERROR_GET_FIELD_OFFSET_INVALID_FIELD;
     }
     return DCSU_ERROR_NONE;
 }
@@ -188,7 +188,7 @@ enum dcsu_error_t dcsu_hal_get_field_size(enum dcsu_otp_field_t field, uint32_t 
 #endif /* RSE_HAS_SE_DEV_SOFT_LCS */
     default:
         *size = 0;
-        return DCSU_ERROR_RX_MSG_INVALID_OTP_FIELD;
+        return DCSU_ERROR_GET_FIELD_SIZE_INVALID_FIELD;
     }
     return DCSU_ERROR_NONE;
 }
@@ -209,7 +209,7 @@ enum dcsu_error_t dcsu_hal_generate_soc_unique_id(enum dcsu_rx_msg_response_t *r
     }
 
     if (err == TFM_PLAT_ERR_SOC_UID_REQUEST_AFTER_RESET_NOT_SUPPORTED) {
-        return DCSU_ERROR_RX_MSG_INVALID_OTP_FIELD;
+        return DCSU_ERROR_GENERATE_SOC_UNIQUE_ID_NOT_SUPPORTED;
     } else {
         return DCSU_ERROR_NONE;
     }
@@ -233,7 +233,7 @@ enum dcsu_error_t dcsu_hal_set_sb_trusted(enum dcsu_rx_msg_response_t *response)
     plat_err = rse_soc_uid_is_generated(&soc_uid_generated);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         *response = DCSU_RX_MSG_RESP_INVALID_COMMAND;
-        return DCSU_ERROR_RX_MSG_INVALID_OTP_FIELD;
+        return DCSU_ERROR_SET_SB_TRUSTED_SOC_UID_STATUS_FAILED;
     }
 
     if (!soc_uid_generated) {
@@ -321,7 +321,7 @@ enum dcsu_error_t dcsu_hal_read_cod_data(uint32_t cod_offset, uint32_t read_size
     return DCSU_ERROR_NONE;
 #else
     *msg_resp = DCSU_RX_MSG_RESP_INVALID_COMMAND;
-    return DCSU_ERROR_RX_MSG_INVALID_OTP_FIELD;
+    return DCSU_ERROR_READ_COD_DATA_NOT_SUPPORTED;
 #endif /* RSE_ENABLE_CHIP_OUTPUT_DATA */
 }
 
@@ -415,7 +415,7 @@ enum dcsu_error_t dcsu_hal_write_otp(enum dcsu_otp_field_t otp_field, uint32_t o
     plat_err = rse_soc_uid_is_generated(&soc_uid_generated);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         *response = DCSU_RX_MSG_RESP_INVALID_COMMAND;
-        return DCSU_ERROR_RX_MSG_INVALID_OTP_FIELD;
+        return DCSU_ERROR_WRITE_OTP_SOC_UID_STATUS_FAILED;
     }
 
     if (!soc_uid_generated) {

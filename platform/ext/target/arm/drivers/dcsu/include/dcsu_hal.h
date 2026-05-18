@@ -76,7 +76,8 @@ enum dcsu_error_t dcsu_hal_cancel_import_data(enum dcsu_rx_msg_response_t *respo
  * \param[out] offset   the offset of the field relative to start of OTP
  *
  * \retval DCSU_ERROR_NONE                          The operation has succeeded.
- * \retval DCSU_TX_MSG_ERROR_GENERIC_FAILURE        Unrecoverable command failure.
+ * \retval DCSU_ERROR_GET_FIELD_OFFSET_INVALID_FIELD
+ *                                                 The requested OTP field is not supported.
  */
 enum dcsu_error_t dcsu_hal_get_field_offset(enum dcsu_otp_field_t field, uint32_t *offset);
 
@@ -87,7 +88,7 @@ enum dcsu_error_t dcsu_hal_get_field_offset(enum dcsu_otp_field_t field, uint32_
  * \param[out] size     the size of the field
  *
  * \retval DCSU_ERROR_NONE                          The operation has succeeded.
- * \retval DCSU_TX_MSG_ERROR_GENERIC_FAILURE        Unrecoverable command failure.
+ * \retval DCSU_ERROR_GET_FIELD_SIZE_INVALID_FIELD  The requested OTP field is not supported.
  */
 enum dcsu_error_t dcsu_hal_get_field_size(enum dcsu_otp_field_t field, uint32_t *size);
 
@@ -101,7 +102,8 @@ enum dcsu_error_t dcsu_hal_get_field_size(enum dcsu_otp_field_t field, uint32_t 
  *                          DCSU_RX_MSG_RESP_OTP_WRITE_FAILED       OTP write failed
  *
  * \retval DCSU_ERROR_NONE                          The operation has succeeded.
- * \retval DCSU_TX_MSG_ERROR_GENERIC_FAILURE        Unrecoverable command failure.
+ * \retval DCSU_ERROR_GENERATE_SOC_UNIQUE_ID_NOT_SUPPORTED
+ *                                                 SoC UID generation is not supported after reset.
  */
 enum dcsu_error_t dcsu_hal_generate_soc_unique_id(enum dcsu_rx_msg_response_t *response);
 
@@ -113,6 +115,8 @@ enum dcsu_error_t dcsu_hal_generate_soc_unique_id(enum dcsu_rx_msg_response_t *r
  *                          DCSU_RX_MSG_RESP_WRITE_ERROR  OTP write/read error
  *
  * \retval DCSU_ERROR_NONE                The operation has succeeded.
+ * \retval DCSU_ERROR_SET_SB_TRUSTED_SOC_UID_STATUS_FAILED
+ *                                        The SoC UID generation state could not be queried.
  */
 enum dcsu_error_t dcsu_hal_set_sb_trusted(enum dcsu_rx_msg_response_t *response);
 
@@ -132,9 +136,8 @@ enum dcsu_error_t dcsu_hal_set_sb_trusted(enum dcsu_rx_msg_response_t *response)
  *                          DCSU_RX_MSG_RESP_TOO_LARGE_OFFSET_PARAM   offset was outside field
  *                          DCSU_RX_MSG_RESP_TOO_LARGE_ACCESS_REQUEST size put read end outside field
  *
- * @retval DCSU_ERROR_NONE                     Operation has succeeded
- * @retval DCSU_ERROR_RX_MSG_INVALID_OTP_FIELD The OTP field is invalid because the COD generation
- *                                             has not been enabled
+ * @retval DCSU_ERROR_NONE                        Operation has succeeded
+ * @retval DCSU_ERROR_READ_COD_DATA_NOT_SUPPORTED COD generation has not been enabled
  */
 enum dcsu_error_t dcsu_hal_read_cod_data(uint32_t cod_offset, uint32_t read_size,
                                          uint32_t *cod_data, enum dcsu_rx_msg_response_t *msg_resp);
@@ -154,7 +157,9 @@ enum dcsu_error_t dcsu_hal_read_cod_data(uint32_t cod_offset, uint32_t read_size
  *                          DCSU_RX_MSG_RESP_TOO_LARGE_OFFSET_PARAM offset was outside field
  *                          DCSU_RX_MSG_RESP_TOO_LARGE_ACCESS_REQUEST size put write end outside field
  *
- * \retval DCSU_ERROR_NONE  The operation has succeeded.
+ * \retval DCSU_ERROR_NONE                       The operation has succeeded.
+ * \retval DCSU_ERROR_WRITE_OTP_SOC_UID_STATUS_FAILED
+ *                                               The SoC UID generation state could not be queried.
  */
 enum dcsu_error_t dcsu_hal_write_otp(enum dcsu_otp_field_t otp_field, uint32_t otp_field_write_offset,
                                      uint32_t *data, size_t data_size, bool clean_write,
