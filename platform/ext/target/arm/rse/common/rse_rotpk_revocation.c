@@ -36,8 +36,14 @@ static enum tfm_plat_err_t revoke_rotpks(enum tfm_nv_counter_t counter_id, bool 
         idx_in = current_revocation_idx + 1;
     }
 
-    if ((idx_in <= current_revocation_idx) || (idx_in >= rotpk_array_len)) {
-        return TFM_PLAT_ERR_ROTPK_REVOCATION_INVALID_INDEX;
+    if (idx_in <= current_revocation_idx) {
+        FATAL_ERR(TFM_PLAT_ERR_ROTPK_REVOCATION_INDEX_NOT_INCREASING);
+        return TFM_PLAT_ERR_ROTPK_REVOCATION_INDEX_NOT_INCREASING;
+    }
+
+    if (idx_in >= rotpk_array_len) {
+        FATAL_ERR(TFM_PLAT_ERR_ROTPK_REVOCATION_INDEX_TOO_LARGE);
+        return TFM_PLAT_ERR_ROTPK_REVOCATION_INDEX_TOO_LARGE;
     }
 
     err = tfm_plat_set_nv_counter(counter_id, idx_in);
@@ -86,6 +92,7 @@ enum tfm_plat_err_t rse_update_cm_rotpks(bool specify_idx, uint32_t new_idx, uin
     enum lcm_error_t lcm_err;
 
     if (rotpks_len != RSE_OTP_CM_ROTPK_AMOUNT * RSE_OTP_CM_ROTPK_SIZE) {
+        FATAL_ERR(TFM_PLAT_ERR_CM_ROTPK_UPDATE_INVALID_SIZE);
         return TFM_PLAT_ERR_CM_ROTPK_UPDATE_INVALID_SIZE;
     }
 
@@ -110,6 +117,7 @@ enum tfm_plat_err_t rse_update_cm_rotpks(bool specify_idx, uint32_t new_idx, uin
      * in this area have yet been written. If they have, we cannot overwrite them */
     if (!is_otp_area_clean(OTP_OFFSET(P_RSE_OTP_CM->rotpk_areas[new_idx]),
                            sizeof(P_RSE_OTP_CM->rotpk_areas[new_idx]))) {
+        FATAL_ERR(TFM_PLAT_ERR_CM_ROTPK_UPDATE_INVALID_AREA);
         return TFM_PLAT_ERR_CM_ROTPK_UPDATE_INVALID_AREA;
     }
 
@@ -147,6 +155,7 @@ enum tfm_plat_err_t rse_update_dm_rotpks(bool specify_idx, uint32_t new_idx, boo
     enum lcm_error_t lcm_err;
 
     if (rotpks_len != RSE_OTP_DM_ROTPK_AMOUNT * RSE_OTP_DM_ROTPK_SIZE) {
+        FATAL_ERR(TFM_PLAT_ERR_DM_ROTPK_UPDATE_INVALID_SIZE);
         return TFM_PLAT_ERR_DM_ROTPK_UPDATE_INVALID_SIZE;
     }
 
@@ -156,6 +165,7 @@ enum tfm_plat_err_t rse_update_dm_rotpks(bool specify_idx, uint32_t new_idx, boo
      */
     if (specify_idx || (IS_RSE_OTP_AREA_VALID(DM_ROTPK) && (P_RSE_OTP_DM_ROTPK->zero_count != 0))) {
         if (!allow_revocation) {
+            FATAL_ERR(TFM_PLAT_ERR_DM_ROTPK_UPDATE_REVOCATION_NOT_PERMITTED);
             return TFM_PLAT_ERR_DM_ROTPK_UPDATE_REVOCATION_NOT_PERMITTED;
         }
 
@@ -175,7 +185,8 @@ enum tfm_plat_err_t rse_update_dm_rotpks(bool specify_idx, uint32_t new_idx, boo
      * in this area have yet been written. If they have, we cannot overwrite them */
     if (!is_otp_area_clean(OTP_OFFSET(P_RSE_OTP_DM->rotpk_areas[new_idx]),
                            sizeof(P_RSE_OTP_DM->rotpk_areas[new_idx]))) {
-        return TFM_PLAT_ERR_CM_ROTPK_UPDATE_INVALID_AREA;
+        FATAL_ERR(TFM_PLAT_ERR_DM_ROTPK_UPDATE_INVALID_AREA);
+        return TFM_PLAT_ERR_DM_ROTPK_UPDATE_INVALID_AREA;
     }
 
     const struct lcm_otp_write_req_t write_reqs[] = {

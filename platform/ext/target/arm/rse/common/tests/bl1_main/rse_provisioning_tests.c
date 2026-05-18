@@ -1743,14 +1743,14 @@ void rse_bl1_provisioning_test_0602(struct test_result_t *ret)
 {
     initialise_provision_rotpk_revocation(ret, test_auth_plain, 7, RSE_OTP_CM_ROTPK_AMOUNT, 0,
                                           cm_rotpk, sizeof(cm_rotpk), &cm_key_in_blob_data,
-                                          TFM_PLAT_ERR_ROTPK_REVOCATION_INVALID_INDEX, true);
+                                          TFM_PLAT_ERR_ROTPK_REVOCATION_INDEX_TOO_LARGE, true);
 }
 
 void rse_bl1_provisioning_test_0603(struct test_result_t *ret)
 {
     initialise_provision_rotpk_revocation(ret, test_auth_plain, 7, RSE_OTP_DM_ROTPK_AMOUNT, 0,
                                           dm_rotpk, sizeof(dm_rotpk), &dm_key_in_blob_data,
-                                          TFM_PLAT_ERR_ROTPK_REVOCATION_INVALID_INDEX, false);
+                                          TFM_PLAT_ERR_ROTPK_REVOCATION_INDEX_TOO_LARGE, false);
 }
 
 void rse_bl1_provisioning_test_0604(struct test_result_t *ret)
