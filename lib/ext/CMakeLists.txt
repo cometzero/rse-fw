@@ -23,8 +23,11 @@ if (${TFM_PARTITION_DTPM_CLIENT})
 endif()
 
 # BL1 main has a fixed ROM budget, so keep mldsa-native size-optimised
-# regardless of the top-level build type.
+# when a Debug build was explicitly requested.
 set(SAVED_BUILD_TYPE ${CMAKE_BUILD_TYPE})
-set(CMAKE_BUILD_TYPE "RelWithDebInfo")
+string(TOLOWER "${CMAKE_BUILD_TYPE}" CMAKE_BUILD_TYPE_LOWER)
+if(CMAKE_BUILD_TYPE_LOWER STREQUAL "debug")
+    set(CMAKE_BUILD_TYPE "RelWithDebInfo")
+endif()
 add_subdirectory(mldsa-native)
 set(CMAKE_BUILD_TYPE ${SAVED_BUILD_TYPE})

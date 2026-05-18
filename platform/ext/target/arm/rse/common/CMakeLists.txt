@@ -291,11 +291,14 @@ set(CC3XX_PLATFORM_INTERFACE platform_bl1_main_interface)
 set(CC3XX_TARGET_PREFIX bl1_)
 
 # BL1 code size is dimensioned for production hence we can't afford
-# the variability required by building with different build type:
-# Force the usage of RelWithDebInfo for the PSA crypto driver regardless
-# of the specified build option
+# the variability required by a Debug build type:
+# use RelWithDebInfo for the PSA crypto driver only when Debug was
+# explicitly requested
 set(SAVED_BUILD_TYPE ${CMAKE_BUILD_TYPE})
-set(CMAKE_BUILD_TYPE "RelWithDebInfo")
+string(TOLOWER "${CMAKE_BUILD_TYPE}" BL1_BUILD_TYPE_LOWER)
+if(BL1_BUILD_TYPE_LOWER STREQUAL "debug")
+    set(CMAKE_BUILD_TYPE "RelWithDebInfo")
+endif()
 add_subdirectory(${CC3XX_DRIVER_PATH} cc3xx)
 add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/psa bl1_psa_crypto)
 set(CMAKE_BUILD_TYPE ${SAVED_BUILD_TYPE})

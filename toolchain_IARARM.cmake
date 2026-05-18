@@ -82,6 +82,7 @@ set(CMAKE_ASM_LINK_FLAGS "--cpu ${CMAKE_SYSTEM_PROCESSOR}")
 
 set(CMAKE_C_FLAGS ${CMAKE_C_FLAGS_INIT})
 set(CMAKE_ASM_FLAGS ${CMAKE_ASM_FLAGS_INIT})
+string(TOLOWER "${CMAKE_BUILD_TYPE}" CMAKE_BUILD_TYPE_LOWER)
 
 # Can't use the highest optimization with IAR on v8.1m arch because of the
 # compilation bug in mbedcrypto
@@ -89,7 +90,7 @@ if ((IAR_VERSION VERSION_GREATER_EQUAL "9.20") AND
     (IAR_VERSION VERSION_LESS_EQUAL "9.32.1") AND
     ((TFM_SYSTEM_PROCESSOR STREQUAL "cortex-m85") OR
         (TFM_SYSTEM_PROCESSOR STREQUAL "cortex-m55")) AND
-    (NOT (CMAKE_BUILD_TYPE STREQUAL "Debug")))
+    (NOT (CMAKE_BUILD_TYPE_LOWER STREQUAL "debug")))
     message(FATAL_ERROR "Only debug build available for M55 and M85"
             " cores with IAR version between 9.20 and 9.32.1")
 endif()
