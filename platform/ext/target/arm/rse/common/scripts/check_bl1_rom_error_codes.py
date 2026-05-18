@@ -102,6 +102,12 @@ IGNORED_MISSING_IDENTIFIER_SUFFIXES = (
     "_FORCE_UINT_SIZE",
 )
 
+IGNORED_MACRO_ARGUMENT_EXPRESSIONS = (
+    "LOOKUP_ERROR_CODE(item, ret)",
+    "expected_hash->mismatch_err",
+    "expected_hash->size_mismatch_err",
+)
+
 OFFSET_RE = re.compile(r"offset (?P<offset>\d+)")
 
 """
@@ -1235,6 +1241,17 @@ def should_ignore_missing_identifier(identifier: str) -> bool:
     return identifier.endswith(IGNORED_MISSING_IDENTIFIER_SUFFIXES)
 
 
+def should_ignore_macro_argument_expression(expression: str) -> bool:
+    normalized = normalize_expression_for_grouping(
+        strip_outer_parentheses(
+            strip_leading_casts(
+                strip_outer_parentheses(expression)
+            )
+        )
+    )
+    return normalized in IGNORED_MACRO_ARGUMENT_EXPRESSIONS
+
+
 def looks_like_named_constant(identifier: str) -> bool:
     return bool(DIRECT_CONSTANT_RE.fullmatch(identifier))
 
@@ -1350,6 +1367,9 @@ def is_invalid_macro_usage(
     if occurrence.kind != "log":
         return False
 
+    if should_ignore_macro_argument_expression(occurrence.expression):
+        return False
+
     if referenced_codes or unknown_prefixed:
         return False
 
@@ -1406,6 +1426,12 @@ def is_relevant_occurrence(
     tracked_type_names: tuple[str, ...],
 ) -> bool:
     """Filter out irrelevant returns while keeping macro uses in scope."""
+    if (
+        occurrence.kind == "log"
+        and should_ignore_macro_argument_expression(expression)
+    ):
+        return False
+
     if referenced_codes or unknown_prefixed:
         return True
 
