@@ -7,6 +7,7 @@
 
 #include "dcsu_hal.h"
 #include "device_definition.h"
+#include "fatal_error.h"
 #include "lcm_drv.h"
 #include "rse_otp_config.h"
 #include "rse_otp_dev.h"
@@ -59,7 +60,8 @@ static enum dcsu_error_t __dcsu_hal_read_write_otp(uint32_t otp_field_read_offse
 enum dcsu_error_t dcsu_hal_get_field_offset(enum dcsu_otp_field_t field, uint32_t *offset)
 {
     if (offset == NULL) {
-        return DCSU_ERROR_INVALID_POINTER;
+        FATAL_ERR(DCSU_ERROR_GET_FIELD_OFFSET_NULL_OFFSET);
+        return DCSU_ERROR_GET_FIELD_OFFSET_NULL_OFFSET;
     }
 
     switch (field) {
@@ -125,7 +127,8 @@ enum dcsu_error_t dcsu_hal_get_field_offset(enum dcsu_otp_field_t field, uint32_
 enum dcsu_error_t dcsu_hal_get_field_size(enum dcsu_otp_field_t field, uint32_t *size)
 {
     if (size == NULL) {
-        return DCSU_ERROR_INVALID_POINTER;
+        FATAL_ERR(DCSU_ERROR_GET_FIELD_SIZE_NULL_SIZE);
+        return DCSU_ERROR_GET_FIELD_SIZE_NULL_SIZE;
     }
 
     switch (field) {
@@ -195,7 +198,8 @@ enum dcsu_error_t dcsu_hal_generate_soc_unique_id(enum dcsu_rx_msg_response_t *r
     enum tfm_plat_err_t err;
 
     if (response == NULL) {
-        return DCSU_ERROR_INVALID_POINTER;
+        FATAL_ERR(DCSU_ERROR_GENERATE_SOC_UNIQUE_ID_NULL_RESPONSE);
+        return DCSU_ERROR_GENERATE_SOC_UNIQUE_ID_NULL_RESPONSE;
     }
 
     *response = DCSU_RX_MSG_RESP_NO_RESP;
@@ -221,7 +225,8 @@ enum dcsu_error_t dcsu_hal_set_sb_trusted(enum dcsu_rx_msg_response_t *response)
     const uint32_t field_offset = OTP_OFFSET(P_RSE_OTP_HEADER->secure_boot_properties);
 
     if (response == NULL) {
-        return DCSU_ERROR_INVALID_POINTER;
+        FATAL_ERR(DCSU_ERROR_SET_SB_TRUSTED_NULL_RESPONSE);
+        return DCSU_ERROR_SET_SB_TRUSTED_NULL_RESPONSE;
     }
 
     /* DCSU can't write to OTP until SoC Unique ID generated */
@@ -259,7 +264,8 @@ enum dcsu_error_t dcsu_hal_set_sb_trusted(enum dcsu_rx_msg_response_t *response)
     return DCSU_ERROR_NONE;
 #else
     if (response == NULL) {
-        return DCSU_ERROR_INVALID_POINTER;
+        FATAL_ERR(DCSU_ERROR_SET_SB_TRUSTED_NO_SECURE_BOOT_PROPERTIES_NULL_RESPONSE);
+        return DCSU_ERROR_SET_SB_TRUSTED_NO_SECURE_BOOT_PROPERTIES_NULL_RESPONSE;
     }
 
     *response = DCSU_RX_MSG_RESP_WRITE_ERROR;
@@ -395,8 +401,14 @@ enum dcsu_error_t dcsu_hal_write_otp(enum dcsu_otp_field_t otp_field, uint32_t o
     uint32_t field_max_size;
     bool soc_uid_generated;
 
-    if ((data == NULL) || (response == NULL)) {
-        return DCSU_ERROR_INVALID_POINTER;
+    if (data == NULL) {
+        FATAL_ERR(DCSU_ERROR_WRITE_OTP_NULL_DATA);
+        return DCSU_ERROR_WRITE_OTP_NULL_DATA;
+    }
+
+    if (response == NULL) {
+        FATAL_ERR(DCSU_ERROR_WRITE_OTP_NULL_RESPONSE);
+        return DCSU_ERROR_WRITE_OTP_NULL_RESPONSE;
     }
 
     /* DCSU can't write to OTP until SoC Unique ID generated */
@@ -452,8 +464,14 @@ enum dcsu_error_t dcsu_hal_read_otp(enum dcsu_otp_field_t otp_field, uint32_t ot
     uint32_t field_offset;
     uint32_t field_max_size;
 
-    if ((data == NULL) || (response == NULL)) {
-        return DCSU_ERROR_INVALID_POINTER;
+    if (data == NULL) {
+        FATAL_ERR(DCSU_ERROR_READ_OTP_NULL_DATA);
+        return DCSU_ERROR_READ_OTP_NULL_DATA;
+    }
+
+    if (response == NULL) {
+        FATAL_ERR(DCSU_ERROR_READ_OTP_NULL_RESPONSE);
+        return DCSU_ERROR_READ_OTP_NULL_RESPONSE;
     }
 
     msg_err = dcsu_hal_get_field_offset(otp_field, &field_offset);
@@ -496,7 +514,8 @@ enum dcsu_error_t dcsu_hal_write_zero_count(enum dcsu_otp_field_t otp_field,
     uint32_t field_max_size;
 
     if (response == NULL) {
-        return DCSU_ERROR_INVALID_POINTER;
+        FATAL_ERR(DCSU_ERROR_WRITE_ZERO_COUNT_NULL_RESPONSE);
+        return DCSU_ERROR_WRITE_ZERO_COUNT_NULL_RESPONSE;
     }
 
     msg_err = dcsu_hal_get_field_offset(otp_field, &field_offset);
@@ -578,7 +597,8 @@ uint32_t dcsu_hal_checksum_data(uint32_t *data, uint32_t word_count, uint32_t ex
     uint8_t *bytes = (uint8_t *)&word;
 
     if (data == NULL) {
-        return DCSU_ERROR_INVALID_POINTER;
+        FATAL_ERR(DCSU_ERROR_CHECKSUM_DATA_NULL_DATA);
+        return DCSU_ERROR_CHECKSUM_DATA_NULL_DATA;
     }
 
     for (idx = 0; idx < word_count; idx++) {
@@ -597,7 +617,8 @@ uint32_t dcsu_hal_checksum_data(uint32_t *data, uint32_t word_count, uint32_t ex
 enum dcsu_error_t dcsu_hal_complete_import_data(enum dcsu_rx_msg_response_t *response)
 {
     if (response == NULL) {
-        return DCSU_ERROR_INVALID_POINTER;
+        FATAL_ERR(DCSU_ERROR_COMPLETE_IMPORT_DATA_NULL_RESPONSE);
+        return DCSU_ERROR_COMPLETE_IMPORT_DATA_NULL_RESPONSE;
     }
 
     /* Use no response to delay response to after import verification */
@@ -608,7 +629,8 @@ enum dcsu_error_t dcsu_hal_complete_import_data(enum dcsu_rx_msg_response_t *res
 enum dcsu_error_t dcsu_hal_cancel_import_data(enum dcsu_rx_msg_response_t *response)
 {
     if (response == NULL) {
-        return DCSU_ERROR_INVALID_POINTER;
+        FATAL_ERR(DCSU_ERROR_CANCEL_IMPORT_DATA_NULL_RESPONSE);
+        return DCSU_ERROR_CANCEL_IMPORT_DATA_NULL_RESPONSE;
     }
 
     *response = DCSU_RX_MSG_RESP_SUCCESS;
