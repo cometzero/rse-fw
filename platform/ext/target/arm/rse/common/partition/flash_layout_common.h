@@ -20,6 +20,23 @@
 #endif /* RSE_XIP */
 #endif /* !FLASH_SIC_TABLE_SIZE */
 
+#ifdef TFM_BL1_MAIN_ENABLE_MLDSA
+#if defined(RSE_BL1_TEST_BINARY)
+/* Testing uses memory optimized MLDSA functions that are not used in production */
+#define MLDSA_DATA_SIZE   (0x27880)
+#else
+#define MLDSA_DATA_SIZE   (0x33840)
+#endif /* RSE_BL1_TEST_BINARY */
+#else
+#define MLDSA_DATA_SIZE   (0)
+#endif
+
+#define MLDSA_DATA_START \
+     (((VM1_SIZE - RETAINED_RAM_SIZE - PROVISIONING_BUNDLE_DATA_SIZE) < 0 ? \
+      VM1_BASE_S + PROVISIONING_BUNDLE_DATA_SIZE : \
+      VM1_BASE_S + VM1_SIZE - RETAINED_RAM_SIZE) - MLDSA_DATA_SIZE)
+#define MLDSA_DATA_LIMIT  (MLDSA_DATA_START + MLDSA_DATA_SIZE - 1)
+
 /* Image load addresses used by imgtool.py. These must be secure addresses as
  * BL2 does the loading and runs as secure.
  */
@@ -27,10 +44,15 @@
 #define S_IMAGE_LOAD_ADDRESS            (VM0_BASE_S)
 #define NS_IMAGE_LOAD_ADDRESS           (VM0_BASE_S + FLASH_SIC_TABLE_SIZE)
 #else
+#ifdef TFM_BL1_MAIN_ENABLE_MLDSA
+#define S_IMAGE_LOAD_ADDRESS            (MLDSA_DATA_START - \
+                                         FLASH_S_PARTITION_SIZE)
+#else
 #define S_IMAGE_LOAD_ADDRESS            (VM1_BASE_S + VM1_SIZE - \
                                          PERSISTENT_DATA_SIZE - \
                                          RSE_OTP_EMULATION_SRAM_SIZE - \
                                          FLASH_S_PARTITION_SIZE)
+#endif /* TFM_BL1_MAIN_ENABLE_MLDSA */
 #define NS_IMAGE_LOAD_ADDRESS           (S_IMAGE_LOAD_ADDRESS - \
                                          FLASH_NS_PARTITION_SIZE)
 #endif

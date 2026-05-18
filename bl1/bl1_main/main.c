@@ -757,8 +757,12 @@ static int check_image_protected_values(uint32_t image_id,
                                         uint32_t image_load_addr)
 {
     uintptr_t image_end;
-    const uintptr_t bl1_code_end = BL1_MAIN_CODE_START + BL1_MAIN_CODE_SIZE;
-    const uintptr_t loadable_vm_end = PERSISTENT_DATA_BASE;
+    const uintptr_t loadable_sram_start = BL1_MAIN_CODE_START + BL1_MAIN_CODE_SIZE;
+#ifdef TFM_BL1_MAIN_ENABLE_MLDSA
+    const uintptr_t loadable_sram_end = MLDSA_DATA_START;
+#else
+    const uintptr_t loadable_sram_end = PERSISTENT_DATA_BASE;
+#endif /* TFM_BL1_MAIN_ENABLE_MLDSA */
     const size_t image_size = BL1_MAIN_HEADER_SIZE + BL1_MAIN_LOAD_CODE_SIZE;
 
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CHECK_PROTECTED_VALUES);
@@ -769,12 +773,7 @@ static int check_image_protected_values(uint32_t image_id,
 
     image_end = image_load_addr + image_size;
 
-    /* BL1 main executes from the bottom of VM0, and the upper
-     * persistent-data / OTP-emulation window is still needed
-     * when the next image is loaded, so the image must not
-     * overlap either region
-     */
-    if ((image_load_addr < bl1_code_end) || (image_end > loadable_vm_end)) {
+    if ((image_load_addr < loadable_sram_start) || (image_end > loadable_sram_end)) {
         return -1;
     }
 
