@@ -5,17 +5,16 @@
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #-------------------------------------------------------------------------------
 
-import os
 import struct
 import sys
-import types
 
 from dataclasses import dataclass, replace
 from datetime import timedelta
 
+import test_framework.axf as axf_helpers
 import test_framework.framework as framework
 import test_framework.helpers.execution as execution_helpers
-from test_framework.helpers.output_helpers import test_assert, test_passed, test_skipped
+from test_framework.helpers.output_helpers import test_assert, test_passed
 
 RSE_DEBUG_REQUEST_COOKIE = 0xD3B09C00
 
@@ -84,15 +83,9 @@ def _setup_persistent_debug_request(state: framework.BeforeState) -> framework.B
 
 
 def setup_debug_suite(_execution_context):
-    if not _has_psa_adac_secure_debug():
-        return test_skipped("PLATFORM_PSA_ADAC_SECURE_DEBUG is not enabled in this build")
-
-    try:
-        execution_helpers.run_until_function(
-            execution_helpers.FunctionDefinition("bl1_main", "main"),
-        )
-    except ValueError:
-        return test_skipped("bl1_main main is not present in this build")
+    execution_helpers.run_until_function(
+        execution_helpers.FunctionDefinition("bl1_main", "main"),
+    )
 
     return test_passed()
 

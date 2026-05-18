@@ -22,11 +22,6 @@ def test_failed(message: str) -> framework.TestResult:
     return framework.TestResult(framework.Result.TEST_FAILED, message)
 
 
-def test_skipped(message: str = "") -> framework.TestResult:
-    logger.info("skipped " + message)
-    return framework.TestResult(framework.Result.TEST_SKIPPED, message)
-
-
 def test_known_issue(jira_issue_id: str, message: str = "") -> framework.TestResult | None:
     full_message = f"{message} Jira: {jira_issue_id}" if message else f"Jira: {jira_issue_id}"
 

@@ -11,7 +11,7 @@ import os
 
 from enum import Enum
 from .. import probe as probe_module
-from .output_helpers import test_assert, test_passed, test_skipped
+from .output_helpers import test_assert, test_passed
 
 logger = logging.getLogger(__name__)
 

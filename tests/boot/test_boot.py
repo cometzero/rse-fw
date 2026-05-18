@@ -17,12 +17,11 @@ from test_framework.helpers import error_codes as error_code_helpers
 from test_framework.helpers import keys as key_helpers
 from test_framework.helpers import known_issues as known_issue_helpers
 from test_framework.helpers import mcuboot_image as mcuboot_image_helpers
-from test_framework.helpers.output_helpers import test_assert, test_passed, test_skipped
+from test_framework.helpers.output_helpers import test_assert, test_passed
 
 @dataclass
 class BootTestState(framework.TestState):
     tfm_load_ns_image_enabled: bool
-    rse_xip_mode: str
     bl1_image_binding_enabled: bool
     expected_bl2_binding_tag: bytes | None = None
     expected_bl2_signature_zero: bool = False
@@ -103,7 +102,6 @@ def setup_boot_test(state: framework.BeforeState):
     return state, BootTestState.from_before_state(
         state,
         tfm_load_ns_image_enabled=hasattr(state.config, "TFM_LOAD_NS_IMAGE"),
-        rse_xip_mode="ON" if hasattr(state.config, "RSE_XIP") else "OFF",
         bl1_image_binding_enabled=hasattr(state.config, "TFM_BL1_MAIN_IMAGE_BINDING"),
     )
 
@@ -218,9 +216,6 @@ def test_boot_rejects_invalid_bl2_signature(test_state: BootTestState):
 
 
 def test_boot_rejects_invalid_runtime_signature(test_state: BootTestState):
-    if test_state.rse_xip_mode != "OFF":
-        return test_skipped("Runtime image signature negative test requires RSE_XIP=OFF")
-
     execution_helpers.run_until_error_state()
 
     return error_code_helpers.validate_boot_fails(invalid_signature_errors)
