@@ -64,9 +64,9 @@ list(APPEND BL2_CRYPTO_SRC
     ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_crypto_hash.c
     $<${build_sha_256}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/sha256.c>
     $<${build_sha_384}:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/sha512.c>
-    ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_util.c
-    $<$<BOOL:${MCUBOOT_ENCRYPT_KW}>:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/nist_kw.c>
-    $<$<BOOL:${MCUBOOT_ENCRYPT_KW}>:${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/constant_time.c>
+    ${TF_PSA_CRYPTO_PATH}/core/psa_util.c
+    $<$<BOOL:${MCUBOOT_ENCRYPT_KW}>:${TF_PSA_CRYPTO_PATH}/extras/nist_kw.c>
+    $<$<BOOL:${MCUBOOT_ENCRYPT_KW}>:${TF_PSA_CRYPTO_PATH}/utilities/constant_time.c>
 )
 
 add_library(bl2_crypto STATIC ${BL2_CRYPTO_SRC})
