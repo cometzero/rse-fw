@@ -336,10 +336,6 @@ int32_t rse_bl1_main_platform_init(void)
         return plat_err;
     }
 
-    plat_err = rse_caliptra_init();
-    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        return plat_err;
-    }
 
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_NV_COUNTER_INIT);
     plat_err = tfm_plat_init_nv_counter();
@@ -409,6 +405,11 @@ int32_t rse_bl1_main_platform_init(void)
 int32_t rse_bl1_main_platform_post_init(void)
 {
     enum tfm_plat_err_t plat_err;
+
+    plat_err = rse_caliptra_init();
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
 
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SKU_OVERRIDES);
     plat_err = rse_apply_sku_se_dev_overrides();

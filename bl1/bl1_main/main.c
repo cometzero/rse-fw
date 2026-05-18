@@ -1380,10 +1380,6 @@ int main(void)
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CLEAR_SHARED_DATA);
     memset((void *)tfm_plat_get_shared_measurement_data_base(), 0,
            tfm_plat_get_shared_measurement_data_size());
-#ifdef TFM_MEASURED_BOOT_API
-    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_COLLECT_MEASUREMENT);
-    collect_bl1_main_measurement();
-#endif
 
     INFO("BL1 main: Platform init done\n");
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CRYPTO_INIT);
@@ -1441,6 +1437,11 @@ int main(void)
         bl1_panic();
     }
     EXTRA_BL1_LOG_INFO("BL1 main: post init done\n");
+
+#ifdef TFM_MEASURED_BOOT_API
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_COLLECT_MEASUREMENT);
+    collect_bl1_main_measurement();
+#endif
 
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SETUP_INITIAL_KEYS);
     rc = bl1_setup_initial_keys();

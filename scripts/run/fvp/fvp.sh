@@ -379,8 +379,7 @@ configure_one_rse() {
 
     # Caliptra parameters
     fvp_add_param_if_exists "${rse_prefix}.caliptra_ss.caliptra_core.rom_path" "${SOURCE_DIR}/scripts/run/fvp/arm/rse/common/caliptra/caliptra-rom.bin"
-    # TODO: Temporary workaround while Caliptra ROM handling is not implemented in the FVP
-    fvp_add_param_if_exists "${rse_prefix}.caliptra_ss.caliptra_ss_reg.ss_sku_en" "0xAAAAAAAA"
+    fvp_add_param_if_exists "${rse_prefix}.caliptra_ss.ignore_OTP" "0"
 }
 
 configure_rse_instances() {
