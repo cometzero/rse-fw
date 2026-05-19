@@ -1,0 +1,1939 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Test Plan Editor</title>
+    <style>
+      :root {
+        --bg: #f2efe8;
+        --panel: #fffdf9;
+        --panel-strong: #f9f2e5;
+        --text: #22201b;
+        --muted: #6d665b;
+        --border: #d8cebf;
+        --border-strong: #bea98a;
+        --accent: #0b6e4f;
+        --accent-soft: #dff3eb;
+        --warning: #a44a15;
+        --warning-soft: #f9e5d8;
+        --shadow: 0 20px 50px rgba(57, 42, 23, 0.12);
+        --radius: 18px;
+        --radius-sm: 12px;
+        --font-sans: "IBM Plex Sans", "Aptos", "Segoe UI Variable", "Segoe UI",
+          sans-serif;
+        --font-mono: "IBM Plex Mono", "Cascadia Code", "SFMono-Regular",
+          Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        height: 100%;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        color: var(--text);
+        font-family: var(--font-sans);
+        background:
+          radial-gradient(circle at top left, rgba(11, 110, 79, 0.12), transparent 24%),
+          radial-gradient(circle at bottom right, rgba(164, 74, 21, 0.08), transparent 28%),
+          linear-gradient(180deg, #f8f4ec 0%, var(--bg) 100%);
+      }
+
+      .shell {
+        display: grid;
+        grid-template-rows: auto auto minmax(0, 1fr);
+        min-height: 100vh;
+        height: 100vh;
+      }
+
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 14px;
+        align-items: flex-start;
+        justify-content: space-between;
+        padding: 14px 24px 10px;
+        border-bottom: 1px solid rgba(190, 169, 138, 0.55);
+        background: rgba(255, 253, 249, 0.82);
+        backdrop-filter: blur(12px);
+      }
+
+      .titleblock h1 {
+        margin: 0;
+        font-size: clamp(1.4rem, 2vw, 2rem);
+        line-height: 1.05;
+        letter-spacing: -0.04em;
+      }
+
+      .titleblock p {
+        margin: 2px 0 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+
+      button,
+      .button-like,
+      input,
+      select,
+      textarea {
+        font: inherit;
+      }
+
+      button,
+      .button-like {
+        border: 1px solid var(--border-strong);
+        background: var(--panel);
+        color: var(--text);
+        border-radius: 999px;
+        padding: 10px 16px;
+        cursor: pointer;
+        transition: transform 120ms ease, background 120ms ease, border-color 120ms ease;
+      }
+
+      button:hover,
+      .button-like:hover {
+        transform: translateY(-1px);
+        border-color: #8d7351;
+      }
+
+      button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #f6fff9;
+      }
+
+      button.warn {
+        background: var(--warning-soft);
+        border-color: #d39a77;
+        color: #6a3110;
+      }
+
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+        transform: none;
+      }
+
+      .statusline {
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 8px;
+        align-items: center;
+        padding: 0 24px 12px;
+        color: var(--muted);
+        font-size: 0.88rem;
+        overflow-x: auto;
+        scrollbar-width: thin;
+      }
+
+      .statusline > * {
+        flex: 0 0 auto;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        border-radius: 999px;
+        background: var(--panel-strong);
+        border: 1px solid var(--border);
+      }
+
+      .pill.positive {
+        background: var(--accent-soft);
+        border-color: #9fcdbb;
+        color: #084d38;
+      }
+
+      .pill.warning {
+        background: var(--warning-soft);
+        border-color: #e0b190;
+        color: #7d3a11;
+      }
+
+      .status-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--panel-strong);
+        color: var(--text);
+        white-space: nowrap;
+      }
+
+      .status-button.positive {
+        background: var(--accent-soft);
+        border-color: #9fcdbb;
+        color: #084d38;
+      }
+
+      .status-button.warning {
+        background: var(--warning-soft);
+        border-color: #e0b190;
+        color: #7d3a11;
+      }
+
+      .main {
+        display: grid;
+        grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+        gap: 18px;
+        padding: 0 24px 24px;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      .panel {
+        min-height: 0;
+        background: rgba(255, 253, 249, 0.88);
+        border: 1px solid rgba(190, 169, 138, 0.52);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+
+      .sidebar {
+        display: grid;
+        grid-template-rows: auto auto 1fr;
+      }
+
+      .sidebar-header,
+      .editor-header {
+        padding: 18px 18px 12px;
+        border-bottom: 1px solid rgba(216, 206, 191, 0.9);
+      }
+
+      .sidebar-header h2,
+      .editor-header h2 {
+        margin: 0;
+        font-size: 1rem;
+        letter-spacing: 0.01em;
+      }
+
+      .sidebar-controls {
+        display: grid;
+        gap: 12px;
+        padding: 16px 18px;
+        border-bottom: 1px solid rgba(216, 206, 191, 0.9);
+      }
+
+      .filter-stack {
+        display: grid;
+        gap: 12px;
+      }
+
+      .field {
+        display: grid;
+        gap: 6px;
+      }
+
+      .field label {
+        font-size: 0.84rem;
+        color: var(--muted);
+        font-weight: 600;
+      }
+
+      .field-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .field-row input[readonly] {
+        background: rgba(245, 239, 230, 0.92);
+        color: #4f493f;
+      }
+
+      input,
+      select,
+      textarea {
+        width: 100%;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.88);
+        color: var(--text);
+        padding: 10px 12px;
+      }
+
+      input:focus,
+      select:focus,
+      textarea:focus {
+        outline: 2px solid rgba(11, 110, 79, 0.18);
+        border-color: #6ea992;
+      }
+
+      textarea {
+        min-height: 92px;
+        resize: vertical;
+      }
+
+      .list {
+        overflow: auto;
+        padding: 12px;
+      }
+
+      .row-card {
+        display: grid;
+        gap: 8px;
+        padding: 14px;
+        margin-bottom: 10px;
+        border-radius: 16px;
+        border: 1px solid transparent;
+        background: linear-gradient(180deg, rgba(251, 247, 241, 0.95), rgba(247, 240, 231, 0.95));
+        cursor: pointer;
+      }
+
+      .row-card:hover {
+        border-color: rgba(190, 169, 138, 0.78);
+      }
+
+      .row-card.active {
+        border-color: #6ea992;
+        background: linear-gradient(180deg, rgba(229, 244, 237, 0.96), rgba(241, 249, 245, 0.96));
+      }
+
+      .row-card-header {
+        display: flex;
+        gap: 12px;
+        align-items: baseline;
+        justify-content: space-between;
+      }
+
+      .row-id {
+        font-family: var(--font-mono);
+        font-size: 0.83rem;
+        color: #3e453f;
+        word-break: break-all;
+      }
+
+      .row-desc {
+        font-size: 0.95rem;
+        line-height: 1.35;
+      }
+
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .meta button {
+        appearance: none;
+        border: 1px solid rgba(216, 206, 191, 0.86);
+        background: rgba(255, 255, 255, 0.74);
+        color: #5f584d;
+        cursor: pointer;
+        font: inherit;
+        line-height: 1;
+        margin: 0;
+        padding: 4px 8px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+      }
+
+      .meta button:hover {
+        transform: translateY(-1px);
+        border-color: var(--border-strong);
+      }
+
+      .meta button.issue-tag {
+        color: #7d3a11;
+        background: var(--warning-soft);
+        border-color: #e0b190;
+      }
+
+      .editor {
+        display: grid;
+        grid-template-rows: auto 1fr;
+      }
+
+      .editor-body {
+        overflow: auto;
+        padding: 18px;
+      }
+
+      .editor-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .editor-grid .field.full {
+        grid-column: 1 / -1;
+      }
+
+      .editor-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 14px;
+      }
+
+      .priority-grid {
+        display: grid;
+        gap: 14px;
+      }
+
+      .priority-card {
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 14px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(248, 244, 237, 0.95));
+      }
+
+      .priority-card h3 {
+        margin: 0 0 10px;
+        font-size: 0.95rem;
+      }
+
+      .state-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 8px;
+      }
+
+      .state-option {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.8);
+        border: 1px solid rgba(216, 206, 191, 0.86);
+      }
+
+      .state-option input {
+        width: auto;
+        margin: 0;
+      }
+
+      .empty {
+        display: grid;
+        place-items: center;
+        min-height: 100%;
+        padding: 30px;
+        color: var(--muted);
+        text-align: center;
+      }
+
+      .hint {
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+
+      .hidden-input {
+        display: none;
+      }
+
+      @media (max-width: 1100px) {
+        .main {
+          grid-template-columns: 1fr;
+        }
+
+        .editor-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <div class="titleblock">
+          <h1>Test Plan Editor</h1>
+          <p>Load, filter, edit, validate, and save <code>test_plan.json</code>.</p>
+        </div>
+        <div class="toolbar">
+          <input id="fileInput" class="hidden-input" type="file" accept=".json,application/json">
+          <button id="openButton">Open JSON</button>
+          <button id="saveButton" class="primary" disabled>Save</button>
+          <button id="downloadButton">Download Copy</button>
+          <button id="reloadJsonButton">Reload JSON</button>
+          <button id="addRowButton">New Row</button>
+        </div>
+      </header>
+      <div class="statusline">
+        <span class="pill" id="sourcePill">No file loaded</span>
+        <span class="pill" id="countPill">0 rows</span>
+        <span class="pill" id="filterPill">0 shown</span>
+        <span class="pill" id="dirtyPill">Clean</span>
+        <button id="cleanRowsButton" class="status-button positive" type="button">Clean: 0</button>
+        <button id="issueRowsButton" class="status-button warning" type="button">Issues: 0</button>
+        <button id="duplicateIdsButton" class="status-button warning" type="button">Duplicate IDs: 0</button>
+        <span class="pill positive" id="validationPill">No validation run yet</span>
+      </div>
+      <main class="main">
+        <section class="panel sidebar">
+          <div class="sidebar-header">
+            <h2>Rows</h2>
+          </div>
+          <div class="sidebar-controls">
+            <div class="field">
+              <label for="searchInput">Search</label>
+              <input id="searchInput" type="search" placeholder="Search current fields">
+            </div>
+            <div id="filterContainer" class="filter-stack"></div>
+          </div>
+          <div id="rowList" class="list"></div>
+        </section>
+
+        <section class="panel editor">
+          <div class="editor-header">
+            <h2 id="editorTitle">No row selected</h2>
+          </div>
+          <div id="editorBody" class="editor-body">
+            <div class="empty">
+              <div>
+                <p>Select a row from the list, or open a JSON file to begin.</p>
+                <p class="hint">
+                  Tip: if this page is served from the same directory as
+                  <code>test_plan.json</code>, it will try to load it automatically.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      const FALLBACK_SCHEMA = {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        title: "Test Plan",
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["Component", "Type", "ID", "Condition", "Description", "negative", "priority"],
+          propertyOrder: ["Component", "Type", "ID", "Condition", "Description", "negative", "priority"],
+          properties: {
+            Component: {
+              type: "string",
+              title: "Component",
+              default: "",
+              "x-filter": "select",
+            },
+            Type: {
+              type: "string",
+              title: "Type",
+              default: "",
+              enum: ["Python Framework", "Regression", "Unit"],
+              "x-filter": "select",
+            },
+            ID: {
+              type: "string",
+              title: "ID",
+              default: "",
+              pattern: "^RSE_TEST_[A-Z_]*_[0-9]{4}$",
+            },
+            Condition: {
+              type: "array",
+              title: "Condition",
+              default: [],
+              items: {
+                type: "string",
+              },
+              "x-widget": "textarea",
+              "x-full-width": true,
+            },
+            Description: {
+              type: "string",
+              title: "Description",
+              default: "",
+              "x-widget": "textarea",
+              "x-full-width": true,
+            },
+            negative: {
+              type: "boolean",
+              title: "Negative",
+              default: false,
+              "x-filter": "select",
+            },
+            priority: {
+              type: "object",
+              title: "Priority",
+              default: { "0": [], "1": [], "2": [] },
+              description: 'Priority buckets keyed by "0", "1", and "2" as arrays of [LCS, TP mode] pairs.',
+              "x-widget": "priority",
+              "x-full-width": true,
+              "x-valid-lcs-states": [
+                ["LCM_LCS_CM", "LCM_TP_MODE_VIRGIN"],
+                ["LCM_LCS_CM", "LCM_TP_MODE_TCI"],
+                ["LCM_LCS_CM", "LCM_TP_MODE_PCI"],
+                ["LCM_LCS_DM", "LCM_TP_MODE_TCI"],
+                ["LCM_LCS_DM", "LCM_TP_MODE_PCI"],
+                ["LCM_LCS_SE", "LCM_TP_MODE_TCI"],
+                ["LCM_LCS_SE", "LCM_TP_MODE_PCI"],
+                ["LCM_LCS_RMA", "LCM_TP_MODE_TCI"],
+                ["LCM_LCS_RMA", "LCM_TP_MODE_PCI"],
+              ],
+              additionalProperties: false,
+              required: ["0", "1", "2"],
+            },
+          },
+        },
+      };
+
+      let planSchema = deepClone(FALLBACK_SCHEMA);
+      let rows = [];
+      let selectedRowIndex = -1;
+      let filteredIndexes = [];
+      let fileHandle = null;
+      let lastLoadedRows = [];
+      let sourceLabel = "No file loaded";
+      let dirty = false;
+
+      const fileInput = document.getElementById("fileInput");
+      const openButton = document.getElementById("openButton");
+      const saveButton = document.getElementById("saveButton");
+      const downloadButton = document.getElementById("downloadButton");
+      const reloadJsonButton = document.getElementById("reloadJsonButton");
+      const addRowButton = document.getElementById("addRowButton");
+      const searchInput = document.getElementById("searchInput");
+      const filterContainer = document.getElementById("filterContainer");
+      const rowList = document.getElementById("rowList");
+      const editorTitle = document.getElementById("editorTitle");
+      const editorBody = document.getElementById("editorBody");
+      const sourcePill = document.getElementById("sourcePill");
+      const countPill = document.getElementById("countPill");
+      const filterPill = document.getElementById("filterPill");
+      const dirtyPill = document.getElementById("dirtyPill");
+      const cleanRowsButton = document.getElementById("cleanRowsButton");
+      const issueRowsButton = document.getElementById("issueRowsButton");
+      const duplicateIdsButton = document.getElementById("duplicateIdsButton");
+      const validationPill = document.getElementById("validationPill");
+      const filterControls = new Map();
+      let issueFilterSelect = null;
+      let currentIssueAnalysis = createEmptyIssueAnalysis();
+
+      function createEmptyIssueAnalysis() {
+        return {
+          schemaIssueRows: new Set(),
+          missingIdRows: new Set(),
+          invalidIdRows: new Set(),
+          duplicateIdRows: new Set(),
+          issueRows: new Set(),
+          cleanRows: new Set(),
+          duplicateIds: new Map(),
+          validation: { ok: true, message: "Schema + IDs look sane" },
+        };
+      }
+
+      function deepClone(data) {
+        return JSON.parse(JSON.stringify(data));
+      }
+
+      function canUseFileSave() {
+        return "showSaveFilePicker" in window;
+      }
+
+      async function ensureHandlePermission(handle, mode = "read") {
+        if (!handle) {
+          return false;
+        }
+        if (typeof handle.queryPermission !== "function") {
+          return true;
+        }
+
+        try {
+          const current = await handle.queryPermission({ mode });
+          if (current === "granted") {
+            return true;
+          }
+          if (typeof handle.requestPermission === "function") {
+            const requested = await handle.requestPermission({ mode });
+            return requested === "granted";
+          }
+        } catch (_error) {
+          return false;
+        }
+
+        return false;
+      }
+
+      function getRowSchema() {
+        const rowSchema = planSchema && typeof planSchema === "object" ? planSchema.items : null;
+        return rowSchema && typeof rowSchema === "object" ? rowSchema : { properties: {} };
+      }
+
+      function getFieldDefinitions() {
+        const rowSchema = getRowSchema();
+        return rowSchema.properties && typeof rowSchema.properties === "object" ? rowSchema.properties : {};
+      }
+
+      function getFieldOrder() {
+        const rowSchema = getRowSchema();
+        const definitions = getFieldDefinitions();
+        if (Array.isArray(rowSchema.propertyOrder)) {
+          return rowSchema.propertyOrder.filter((key) => key in definitions);
+        }
+        return Object.keys(definitions);
+      }
+
+      function getFieldSchema(key) {
+        return getFieldDefinitions()[key] || {};
+      }
+
+      function getFieldLabel(key) {
+        const fieldSchema = getFieldSchema(key);
+        return fieldSchema.title || key;
+      }
+
+      function getFieldDefault(key) {
+        const fieldSchema = getFieldSchema(key);
+        if (Object.prototype.hasOwnProperty.call(fieldSchema, "default")) {
+          return deepClone(fieldSchema.default);
+        }
+        if (fieldSchema.type === "boolean") {
+          return false;
+        }
+        if (fieldSchema.type === "array") {
+          return [];
+        }
+        return "";
+      }
+
+      function getIdPattern() {
+        const fieldSchema = getFieldSchema("ID");
+        if (!fieldSchema.pattern) {
+          return null;
+        }
+        try {
+          return new RegExp(fieldSchema.pattern);
+        } catch (_error) {
+          return null;
+        }
+      }
+
+      function getEmptyRow() {
+        const row = {};
+        for (const key of getFieldOrder()) {
+          row[key] = getFieldDefault(key);
+        }
+        return row;
+      }
+
+      function getValidPriorityStates() {
+        const fieldSchema = getFieldSchema("priority");
+        return Array.isArray(fieldSchema["x-valid-lcs-states"])
+          ? fieldSchema["x-valid-lcs-states"].filter(
+              (state) => Array.isArray(state) && state.length === 2 && state.every((part) => typeof part === "string")
+            )
+          : [];
+      }
+
+      function statePairKey(statePair) {
+        return `${statePair[0]}::${statePair[1]}`;
+      }
+
+      function formatStatePart(value, prefix) {
+        return String(value || "")
+          .replace(prefix, "")
+          .replaceAll("_", " ");
+      }
+
+      function formatStatePair(statePair) {
+        if (!Array.isArray(statePair) || statePair.length !== 2) {
+          return "";
+        }
+        return `${formatStatePart(statePair[0], "LCM_LCS_")} / ${formatStatePart(
+          statePair[1],
+          "LCM_TP_MODE_"
+        )}`;
+      }
+
+      function normalizeStringList(value) {
+        const source = Array.isArray(value)
+          ? value
+          : typeof value === "string"
+            ? value.split(/\r?\n/)
+            : value == null
+              ? []
+              : [value];
+        return source
+          .map((item) => String(item).trim())
+          .filter((item) => item);
+      }
+
+      function normalizePriorityValue(value) {
+        const validStates = getValidPriorityStates();
+        const validKeys = new Set(validStates.map(statePairKey));
+        const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+        const normalized = { "0": [], "1": [], "2": [] };
+
+        for (const priorityKey of ["0", "1", "2"]) {
+          const bucket = Array.isArray(source[priorityKey]) ? source[priorityKey] : [];
+          const selectedKeys = new Set();
+
+          for (const entry of bucket) {
+            if (!Array.isArray(entry) || entry.length !== 2) {
+              continue;
+            }
+            const pair = [String(entry[0]), String(entry[1])];
+            const key = statePairKey(pair);
+            if (validKeys.has(key)) {
+              selectedKeys.add(key);
+            }
+          }
+
+          normalized[priorityKey] = validStates
+            .filter((statePair) => selectedKeys.has(statePairKey(statePair)))
+            .map((statePair) => deepClone(statePair));
+        }
+
+        return normalized;
+      }
+
+      function isValidPriorityValue(value) {
+        if (!value || typeof value !== "object" || Array.isArray(value)) {
+          return false;
+        }
+        const keys = Object.keys(value).sort();
+        if (keys.length !== 3 || keys.join(",") !== "0,1,2") {
+          return false;
+        }
+
+        const validStates = getValidPriorityStates();
+        const validKeys = new Set(validStates.map(statePairKey));
+
+        return ["0", "1", "2"].every((priorityKey) => {
+          const bucket = value[priorityKey];
+          if (!Array.isArray(bucket)) {
+            return false;
+          }
+          const seen = new Set();
+          return bucket.every((entry) => {
+            if (!Array.isArray(entry) || entry.length !== 2) {
+              return false;
+            }
+            if (typeof entry[0] !== "string" || typeof entry[1] !== "string") {
+              return false;
+            }
+            const key = statePairKey(entry);
+            if (!validKeys.has(key) || seen.has(key)) {
+              return false;
+            }
+            seen.add(key);
+            return true;
+          });
+        });
+      }
+
+      function normalizeComponentForId(component) {
+        return String(component || "")
+          .trim()
+          .toUpperCase()
+          .replaceAll(" ", "_")
+          .replace(/[^A-Z_]/g, "_")
+          .replace(/_+/g, "_")
+          .replace(/^_+|_+$/g, "");
+      }
+
+      function getIdNamespace(type, component) {
+        const componentKey = normalizeComponentForId(component) || "UNNAMED";
+        if (type === "Regression") {
+          return `REGRESSION_${componentKey}`;
+        }
+        if (type === "Unit") {
+          return `UNIT_${componentKey}`;
+        }
+        return componentKey;
+      }
+
+      function generateNextId(type, component) {
+        const namespace = getIdNamespace(type, component);
+        const prefix = `RSE_TEST_${namespace}_`;
+        const used = new Set(
+          rows
+            .map((row) => (typeof row.ID === "string" ? row.ID.trim() : ""))
+            .filter((id) => id.startsWith(prefix))
+        );
+
+        for (let number = 1; number <= 9999; number += 1) {
+          const candidate = `${prefix}${String(number).padStart(4, "0")}`;
+          if (!used.has(candidate)) {
+            return candidate;
+          }
+        }
+
+        return `${prefix}9999`;
+      }
+
+      function updateGeneratedId(index) {
+        if (index < 0 || !rows[index]) {
+          return;
+        }
+        rows[index].ID = generateNextId(rows[index].Type, rows[index].Component);
+        markDirty();
+        refreshAll();
+      }
+
+      function normalizeBoolean(value) {
+        if (typeof value === "boolean") {
+          return value;
+        }
+        if (typeof value === "string") {
+          const normalized = value.trim().toLowerCase();
+          return ["1", "true", "yes", "negative"].includes(normalized);
+        }
+        return Boolean(value);
+      }
+
+      function normalizeFieldValue(key, value) {
+        const fieldSchema = getFieldSchema(key);
+        if (key === "negative" || fieldSchema.type === "boolean") {
+          return normalizeBoolean(value);
+        }
+        if (key === "priority" || fieldSchema["x-widget"] === "priority") {
+          return normalizePriorityValue(value);
+        }
+        if (fieldSchema.type === "array") {
+          if (fieldSchema.items && fieldSchema.items.type === "string") {
+            return normalizeStringList(value);
+          }
+          return Array.isArray(value) ? deepClone(value) : getFieldDefault(key);
+        }
+        if (fieldSchema.type === "string") {
+          const normalized = value == null ? "" : String(value);
+          if (Array.isArray(fieldSchema.enum) && !fieldSchema.enum.includes(normalized)) {
+            return getFieldDefault(key);
+          }
+          return normalized;
+        }
+        return value == null ? getFieldDefault(key) : value;
+      }
+
+      function normalizeRow(row) {
+        const source = row && typeof row === "object" ? row : {};
+        const normalized = getEmptyRow();
+        for (const key of getFieldOrder()) {
+          let value = source[key];
+          if (key === "negative" && value === undefined && source["Positive/Negative"] !== undefined) {
+            value = source["Positive/Negative"];
+          }
+          normalized[key] = normalizeFieldValue(key, value);
+        }
+        return normalized;
+      }
+
+      function setRows(newRows, newSourceLabel, preserveSelection = false) {
+        rows = newRows.map(normalizeRow);
+        lastLoadedRows = deepClone(rows);
+        sourceLabel = newSourceLabel;
+        dirty = false;
+        if (!preserveSelection) {
+          selectedRowIndex = rows.length ? 0 : -1;
+        } else if (selectedRowIndex >= rows.length) {
+          selectedRowIndex = rows.length - 1;
+        }
+        refreshAll();
+      }
+
+      function markDirty() {
+        dirty = true;
+      }
+
+      function formatFieldValue(key, value) {
+        if (key === "negative") {
+          return value ? "Negative" : "Positive";
+        }
+        if (key === "priority") {
+          if (!value || typeof value !== "object" || Array.isArray(value)) {
+            return "";
+          }
+          return ["0", "1", "2"]
+            .map((priorityKey) => {
+              const bucket = value[priorityKey];
+              if (!Array.isArray(bucket) || !bucket.length) {
+                return `P${priorityKey}:`;
+              }
+              return `P${priorityKey}: ${bucket.map(formatStatePair).join(", ")}`;
+            })
+            .join("\n");
+        }
+        if (Array.isArray(value)) {
+          return value.join("\n");
+        }
+        if (typeof value === "boolean") {
+          return value ? "True" : "False";
+        }
+        return value == null ? "" : String(value);
+      }
+
+      function refreshStatus() {
+        sourcePill.textContent = sourceLabel;
+        countPill.textContent = `${rows.length} rows`;
+        filterPill.textContent = `${filteredIndexes.length} shown`;
+        dirtyPill.textContent = dirty ? "Unsaved changes" : "Clean";
+        dirtyPill.className = dirty ? "pill warning" : "pill";
+        const { validation } = currentIssueAnalysis;
+        validationPill.textContent = validation.message;
+        validationPill.className = validation.ok ? "pill positive" : "pill warning";
+        cleanRowsButton.textContent = `Clean: ${currentIssueAnalysis.cleanRows.size}`;
+        cleanRowsButton.disabled = !rows.length;
+        issueRowsButton.textContent = `Issues: ${currentIssueAnalysis.issueRows.size}`;
+        issueRowsButton.disabled = !currentIssueAnalysis.issueRows.size;
+        duplicateIdsButton.textContent = `Duplicate IDs: ${currentIssueAnalysis.duplicateIdRows.size}`;
+        duplicateIdsButton.disabled = !currentIssueAnalysis.duplicateIdRows.size;
+        saveButton.disabled = !rows.length || !canUseFileSave();
+        saveButton.title = canUseFileSave()
+          ? ""
+          : "Save is unavailable in this browser because the File System Access API is not supported.";
+      }
+
+      function analyzeRows() {
+        const analysis = createEmptyIssueAnalysis();
+        const duplicateIndexesById = new Map();
+        const idPattern = getIdPattern();
+
+        for (let index = 0; index < rows.length; index += 1) {
+          const row = rows[index];
+          for (const key of getFieldOrder()) {
+            const fieldSchema = getFieldSchema(key);
+            const value = row[key];
+            if (fieldSchema.type === "string" && typeof value !== "string") {
+              analysis.schemaIssueRows.add(index);
+            }
+            if (fieldSchema.type === "boolean" && typeof value !== "boolean") {
+              analysis.schemaIssueRows.add(index);
+            }
+            if (key === "priority") {
+              if (!isValidPriorityValue(value)) {
+                analysis.schemaIssueRows.add(index);
+              }
+            }
+            if (fieldSchema.type === "array" && key !== "priority") {
+              if (
+                !Array.isArray(value) ||
+                (fieldSchema.items && fieldSchema.items.type === "string" && value.some((item) => typeof item !== "string"))
+              ) {
+                analysis.schemaIssueRows.add(index);
+              }
+            }
+            if (Array.isArray(fieldSchema.enum) && !fieldSchema.enum.includes(value)) {
+              analysis.schemaIssueRows.add(index);
+            }
+          }
+
+          const id = typeof row.ID === "string" ? row.ID.trim() : "";
+          if (!id) {
+            analysis.missingIdRows.add(index);
+            continue;
+          }
+          if (idPattern && !idPattern.test(id)) {
+            analysis.invalidIdRows.add(index);
+          }
+          const indexes = duplicateIndexesById.get(id) || [];
+          indexes.push(index);
+          duplicateIndexesById.set(id, indexes);
+        }
+
+        for (const [id, indexes] of duplicateIndexesById.entries()) {
+          if (indexes.length < 2) {
+            continue;
+          }
+          analysis.duplicateIds.set(id, indexes);
+          for (const index of indexes) {
+            analysis.duplicateIdRows.add(index);
+          }
+        }
+
+        rows.forEach((_row, index) => {
+          if (
+            analysis.schemaIssueRows.has(index) ||
+            analysis.missingIdRows.has(index) ||
+            analysis.invalidIdRows.has(index) ||
+            analysis.duplicateIdRows.has(index)
+          ) {
+            analysis.issueRows.add(index);
+          } else {
+            analysis.cleanRows.add(index);
+          }
+        });
+
+        const messages = [];
+        if (analysis.schemaIssueRows.size) {
+          messages.push(
+            `${analysis.schemaIssueRows.size} row${analysis.schemaIssueRows.size === 1 ? "" : "s"} fail schema rules`
+          );
+        }
+        if (analysis.missingIdRows.size) {
+          messages.push(
+            `${analysis.missingIdRows.size} row${analysis.missingIdRows.size === 1 ? "" : "s"} missing an ID`
+          );
+        }
+        if (analysis.invalidIdRows.size) {
+          messages.push(
+            `${analysis.invalidIdRows.size} row${analysis.invalidIdRows.size === 1 ? "" : "s"} with an invalid ID`
+          );
+        }
+        if (analysis.duplicateIds.size) {
+          messages.push(
+            `${analysis.duplicateIds.size} duplicate ID${analysis.duplicateIds.size === 1 ? "" : "s"} detected`
+          );
+        }
+
+        analysis.validation = messages.length
+          ? { ok: false, message: messages.join(" | ") }
+          : { ok: true, message: "Schema + IDs look sane" };
+
+        return analysis;
+      }
+
+      function buildOptions(select, values, placeholder, formatOption = (value) => value) {
+        const current = select.value;
+        select.innerHTML = "";
+
+        const allOption = document.createElement("option");
+        allOption.value = "";
+        allOption.textContent = placeholder;
+        select.appendChild(allOption);
+
+        for (const value of values) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = formatOption(value) || "(blank)";
+          select.appendChild(option);
+        }
+
+        select.value = values.includes(current) ? current : "";
+      }
+
+      function formatFilterOption(key, value) {
+        if (key === "negative") {
+          return value === "true" ? "Negative" : "Positive";
+        }
+        return value || "(blank)";
+      }
+
+      function buildFilterControls() {
+        const previousValues = new Map(
+          [...filterControls.entries()].map(([key, select]) => [key, select.value])
+        );
+        const previousIssueFilter = issueFilterSelect ? issueFilterSelect.value : "";
+
+        filterControls.clear();
+        filterContainer.innerHTML = "";
+        issueFilterSelect = null;
+
+        const issueWrapper = document.createElement("div");
+        issueWrapper.className = "field";
+
+        const issueLabel = document.createElement("label");
+        issueLabel.textContent = "Issues";
+        issueWrapper.appendChild(issueLabel);
+
+        issueFilterSelect = document.createElement("select");
+        issueFilterSelect.addEventListener("change", () => refreshAll(false));
+        issueWrapper.appendChild(issueFilterSelect);
+
+        filterContainer.appendChild(issueWrapper);
+        buildOptions(
+          issueFilterSelect,
+          ["has-issues", "clean", "missing-id", "invalid-id", "duplicate-id", "schema"],
+          "All issue states",
+          (value) =>
+            ({
+              "has-issues": "Rows with issues",
+              clean: "Clean rows",
+              "missing-id": "Missing ID",
+              "invalid-id": "Invalid ID format",
+              "duplicate-id": "Duplicate ID",
+              schema: "Other schema issues",
+            })[value] || value
+        );
+        issueFilterSelect.value = [
+          "",
+          "has-issues",
+          "clean",
+          "missing-id",
+          "invalid-id",
+          "duplicate-id",
+          "schema",
+        ].includes(previousIssueFilter)
+          ? previousIssueFilter
+          : "";
+
+        for (const key of getFieldOrder()) {
+          const fieldSchema = getFieldSchema(key);
+          if (fieldSchema["x-filter"] !== "select") {
+            continue;
+          }
+
+          const wrapper = document.createElement("div");
+          wrapper.className = "field";
+
+          const label = document.createElement("label");
+          label.textContent = getFieldLabel(key);
+          wrapper.appendChild(label);
+
+          const select = document.createElement("select");
+          select.dataset.fieldKey = key;
+          select.addEventListener("change", () => refreshAll(false));
+          wrapper.appendChild(select);
+
+          filterContainer.appendChild(wrapper);
+          filterControls.set(key, select);
+
+          if (previousValues.has(key)) {
+            select.value = previousValues.get(key);
+          }
+        }
+      }
+
+      function refreshFilters() {
+        for (const [key, select] of filterControls.entries()) {
+          const fieldSchema = getFieldSchema(key);
+          const values = [...new Set([...(fieldSchema.enum || []), ...rows.map((row) => String(row[key] ?? ""))])]
+            .filter((value) => value)
+            .sort((left, right) => left.localeCompare(right));
+          buildOptions(
+            select,
+            values,
+            key === "negative" ? "All polarity" : `All ${getFieldLabel(key).toLowerCase()}`,
+            (value) => formatFilterOption(key, value)
+          );
+        }
+      }
+
+      function applyFieldFilter(key, value) {
+        const select = filterControls.get(key);
+        if (!select) {
+          return;
+        }
+        select.value = String(value ?? "");
+        refreshAll(false);
+      }
+
+      function matchesIssueFilter(index) {
+        if (!issueFilterSelect || !issueFilterSelect.value) {
+          return true;
+        }
+
+        switch (issueFilterSelect.value) {
+          case "has-issues":
+            return currentIssueAnalysis.issueRows.has(index);
+          case "clean":
+            return currentIssueAnalysis.cleanRows.has(index);
+          case "missing-id":
+            return currentIssueAnalysis.missingIdRows.has(index);
+          case "invalid-id":
+            return currentIssueAnalysis.invalidIdRows.has(index);
+          case "duplicate-id":
+            return currentIssueAnalysis.duplicateIdRows.has(index);
+          case "schema":
+            return currentIssueAnalysis.schemaIssueRows.has(index);
+          default:
+            return true;
+        }
+      }
+
+      function matchesFilters(row, index) {
+        const search = searchInput.value.trim().toLowerCase();
+
+        if (!matchesIssueFilter(index)) {
+          return false;
+        }
+
+        for (const [key, select] of filterControls.entries()) {
+          if (select.value && String(row[key] ?? "") !== select.value) {
+            return false;
+          }
+        }
+
+        if (!search) {
+          return true;
+        }
+
+        const haystack = getFieldOrder()
+          .map((key) => formatFieldValue(key, row[key]))
+          .join("\n")
+          .toLowerCase();
+        return haystack.includes(search);
+      }
+
+      function getFilteredIndexes() {
+        const indexes = [];
+        rows.forEach((row, index) => {
+          if (matchesFilters(row, index)) {
+            indexes.push(index);
+          }
+        });
+        return indexes;
+      }
+
+      function createMetaFilterButton(text, onClick, className = "") {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = className;
+        button.textContent = text;
+        button.addEventListener("click", (event) => {
+          event.stopPropagation();
+          onClick();
+        });
+        return button;
+      }
+
+      function renderList() {
+        filteredIndexes = getFilteredIndexes();
+        if (filteredIndexes.length && !filteredIndexes.includes(selectedRowIndex)) {
+          selectedRowIndex = filteredIndexes[0];
+        } else if (!filteredIndexes.length && selectedRowIndex >= rows.length) {
+          selectedRowIndex = rows.length - 1;
+        }
+
+        rowList.innerHTML = "";
+
+        filteredIndexes.forEach((index) => {
+          const row = rows[index];
+
+          const card = document.createElement("article");
+          card.className = `row-card${index === selectedRowIndex ? " active" : ""}`;
+          card.addEventListener("click", () => {
+            selectedRowIndex = index;
+            renderList();
+            renderEditor();
+          });
+
+          const header = document.createElement("div");
+          header.className = "row-card-header";
+
+          const id = document.createElement("div");
+          id.className = "row-id";
+          id.textContent = row.ID || "(no ID)";
+          header.appendChild(id);
+
+          const desc = document.createElement("div");
+          desc.className = "row-desc";
+          desc.textContent = row.Description || "(no description)";
+
+          const meta = document.createElement("div");
+          meta.className = "meta";
+          for (const [key, value] of [
+            ["Component", row.Component],
+            ["Type", row.Type],
+            ["negative", String(row.negative)],
+          ]) {
+            const text = formatFilterOption(key, String(value ?? ""));
+            if (!text || text === "(blank)") {
+              continue;
+            }
+            meta.appendChild(createMetaFilterButton(text, () => applyFieldFilter(key, value)));
+          }
+          if (currentIssueAnalysis.missingIdRows.has(index)) {
+            meta.appendChild(
+              createMetaFilterButton("Missing ID", () => applyIssueFilter("missing-id"), "issue-tag")
+            );
+          }
+          if (currentIssueAnalysis.invalidIdRows.has(index)) {
+            meta.appendChild(
+              createMetaFilterButton("Invalid ID", () => applyIssueFilter("invalid-id"), "issue-tag")
+            );
+          }
+          if (currentIssueAnalysis.duplicateIdRows.has(index)) {
+            meta.appendChild(
+              createMetaFilterButton("Duplicate ID", () => applyIssueFilter("duplicate-id"), "issue-tag")
+            );
+          }
+          if (currentIssueAnalysis.schemaIssueRows.has(index)) {
+            meta.appendChild(
+              createMetaFilterButton("Schema issue", () => applyIssueFilter("schema"), "issue-tag")
+            );
+          }
+
+          card.appendChild(header);
+          card.appendChild(desc);
+          if (meta.childElementCount) {
+            card.appendChild(meta);
+          }
+          rowList.appendChild(card);
+        });
+
+        if (!filteredIndexes.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty";
+          empty.innerHTML = "<div><p>No rows match the current filters.</p></div>";
+          rowList.appendChild(empty);
+        }
+      }
+
+      function updateRowField(index, key, value) {
+        rows[index][key] = normalizeFieldValue(key, value);
+        markDirty();
+        currentIssueAnalysis = analyzeRows();
+        refreshFilters();
+        const previousSelectedRowIndex = selectedRowIndex;
+        renderList();
+        if (selectedRowIndex !== previousSelectedRowIndex) {
+          renderEditor();
+        }
+        refreshStatus();
+      }
+
+      function createGeneratedIdField(row, key, fieldSchema) {
+        const wrapper = document.createElement("div");
+        wrapper.className = "field";
+
+        const label = document.createElement("label");
+        label.textContent = getFieldLabel(key);
+        wrapper.appendChild(label);
+
+        const rowContainer = document.createElement("div");
+        rowContainer.className = "field-row";
+
+        const input = document.createElement("input");
+        input.type = "text";
+        input.value = row[key] || "";
+        input.readOnly = true;
+        rowContainer.appendChild(input);
+
+        const updateButton = document.createElement("button");
+        updateButton.type = "button";
+        updateButton.textContent = "Update";
+        updateButton.addEventListener("click", () => {
+          updateGeneratedId(selectedRowIndex);
+        });
+        rowContainer.appendChild(updateButton);
+
+        wrapper.appendChild(rowContainer);
+
+        const hint = document.createElement("div");
+        hint.className = "hint";
+        hint.textContent =
+          fieldSchema.description || "Generated from Type and Component using the next unused RSE test ID.";
+        wrapper.appendChild(hint);
+
+        return wrapper;
+      }
+
+      function createPriorityField(row, key, fieldSchema) {
+        const wrapper = document.createElement("div");
+        wrapper.className = "field full";
+
+        const label = document.createElement("label");
+        label.textContent = getFieldLabel(key);
+        wrapper.appendChild(label);
+
+        const grid = document.createElement("div");
+        grid.className = "priority-grid";
+
+        const priority = normalizePriorityValue(row[key]);
+        const validStates = getValidPriorityStates();
+
+        for (const priorityKey of ["0", "1", "2"]) {
+          const card = document.createElement("div");
+          card.className = "priority-card";
+
+          const heading = document.createElement("h3");
+          heading.textContent = `Priority ${priorityKey}`;
+          card.appendChild(heading);
+
+          const stateGrid = document.createElement("div");
+          stateGrid.className = "state-grid";
+
+          for (const statePair of validStates) {
+            const option = document.createElement("label");
+            option.className = "state-option";
+
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.checked = priority[priorityKey].some(
+              (entry) => statePairKey(entry) === statePairKey(statePair)
+            );
+            checkbox.addEventListener("change", (event) => {
+              const nextPriority = normalizePriorityValue(rows[selectedRowIndex][key]);
+              const bucketKeys = new Set(nextPriority[priorityKey].map(statePairKey));
+              const stateKey = statePairKey(statePair);
+
+              if (event.target.checked) {
+                bucketKeys.add(stateKey);
+              } else {
+                bucketKeys.delete(stateKey);
+              }
+
+              nextPriority[priorityKey] = validStates
+                .filter((entry) => bucketKeys.has(statePairKey(entry)))
+                .map((entry) => deepClone(entry));
+
+              updateRowField(selectedRowIndex, key, nextPriority);
+              renderEditor();
+            });
+
+            const text = document.createElement("span");
+            text.textContent = formatStatePair(statePair);
+
+            option.appendChild(checkbox);
+            option.appendChild(text);
+            stateGrid.appendChild(option);
+          }
+
+          card.appendChild(stateGrid);
+          grid.appendChild(card);
+        }
+
+        wrapper.appendChild(grid);
+
+        if (fieldSchema.description) {
+          const hint = document.createElement("div");
+          hint.className = "hint";
+          hint.textContent = fieldSchema.description;
+          wrapper.appendChild(hint);
+        }
+
+        return wrapper;
+      }
+
+      function createTextLikeField(row, key, fieldSchema) {
+        if (key === "ID") {
+          return createGeneratedIdField(row, key, fieldSchema);
+        }
+        if (fieldSchema["x-widget"] === "priority") {
+          return createPriorityField(row, key, fieldSchema);
+        }
+
+        const wrapper = document.createElement("div");
+        wrapper.className = `field${fieldSchema["x-full-width"] ? " full" : ""}`;
+
+        const label = document.createElement("label");
+        label.textContent = getFieldLabel(key);
+        wrapper.appendChild(label);
+
+        const element = document.createElement(
+          fieldSchema["x-widget"] === "textarea" ? "textarea" : Array.isArray(fieldSchema.enum) ? "select" : "input"
+        );
+
+        if (element.tagName === "INPUT") {
+          element.type = "text";
+        }
+
+        if (element.tagName === "SELECT") {
+          buildOptions(
+            element,
+            fieldSchema.enum || [],
+            `Select ${getFieldLabel(key).toLowerCase()}`,
+            (value) => formatFilterOption(key, String(value))
+          );
+          element.value = row[key] || "";
+          element.addEventListener("change", (event) => {
+            updateRowField(selectedRowIndex, key, event.target.value);
+          });
+        } else {
+          element.value =
+            fieldSchema.type === "array" && fieldSchema.items && fieldSchema.items.type === "string"
+              ? (Array.isArray(row[key]) ? row[key].join("\n") : "")
+              : row[key] || "";
+          element.addEventListener("input", (event) => {
+            updateRowField(selectedRowIndex, key, event.target.value);
+          });
+        }
+
+        wrapper.appendChild(element);
+
+        if (fieldSchema.description) {
+          const hint = document.createElement("div");
+          hint.className = "hint";
+          hint.textContent = fieldSchema.description;
+          wrapper.appendChild(hint);
+        }
+
+        return wrapper;
+      }
+
+      function createBooleanField(row, key, fieldSchema) {
+        const wrapper = document.createElement("div");
+        wrapper.className = "field full";
+
+        const option = document.createElement("label");
+        option.className = "state-option";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = Boolean(row[key]);
+        checkbox.addEventListener("change", (event) => {
+          updateRowField(selectedRowIndex, key, event.target.checked);
+        });
+
+        const text = document.createElement("span");
+        text.textContent = getFieldLabel(key);
+
+        option.appendChild(checkbox);
+        option.appendChild(text);
+        wrapper.appendChild(option);
+
+        if (fieldSchema.description) {
+          const hint = document.createElement("div");
+          hint.className = "hint";
+          hint.textContent = fieldSchema.description;
+          wrapper.appendChild(hint);
+        }
+
+        return wrapper;
+      }
+
+      function renderEditor() {
+        if (selectedRowIndex < 0 || !rows[selectedRowIndex]) {
+          editorTitle.textContent = "No row selected";
+          editorBody.innerHTML = `
+            <div class="empty">
+              <div>
+                <p>Select a row from the list, or open a JSON file to begin.</p>
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        const row = rows[selectedRowIndex];
+        editorTitle.textContent = row.ID || "Untitled row";
+        editorBody.innerHTML = "";
+
+        const form = document.createElement("div");
+        form.className = "editor-grid";
+
+        for (const key of getFieldOrder()) {
+          const fieldSchema = getFieldSchema(key);
+          const field =
+            fieldSchema.type === "boolean"
+              ? createBooleanField(row, key, fieldSchema)
+              : createTextLikeField(row, key, fieldSchema);
+          form.appendChild(field);
+        }
+
+        const actions = document.createElement("div");
+        actions.className = "editor-actions";
+
+        const duplicateButton = document.createElement("button");
+        duplicateButton.textContent = "Duplicate Row";
+        duplicateButton.addEventListener("click", () => {
+          const copy = deepClone(rows[selectedRowIndex]);
+          copy.ID = generateNextId(copy.Type, copy.Component);
+          rows.splice(selectedRowIndex + 1, 0, copy);
+          selectedRowIndex += 1;
+          markDirty();
+          refreshAll(false);
+        });
+
+        const deleteButton = document.createElement("button");
+        deleteButton.className = "warn";
+        deleteButton.textContent = "Delete Row";
+        deleteButton.addEventListener("click", () => {
+          if (!window.confirm(`Delete ${row.ID || "this row"}?`)) {
+            return;
+          }
+          rows.splice(selectedRowIndex, 1);
+          selectedRowIndex = Math.min(selectedRowIndex, rows.length - 1);
+          markDirty();
+          refreshAll(false);
+        });
+
+        actions.appendChild(duplicateButton);
+        actions.appendChild(deleteButton);
+        form.appendChild(actions);
+        editorBody.appendChild(form);
+      }
+
+      function refreshAll(refreshFilterOptions = true) {
+        currentIssueAnalysis = analyzeRows();
+        if (refreshFilterOptions) {
+          refreshFilters();
+        }
+        renderList();
+        renderEditor();
+        refreshStatus();
+      }
+
+      function applyIssueFilter(value) {
+        if (!issueFilterSelect) {
+          return;
+        }
+        searchInput.value = "";
+        for (const select of filterControls.values()) {
+          select.value = "";
+        }
+        issueFilterSelect.value = value;
+        issueFilterSelect.focus();
+        refreshAll(false);
+      }
+
+      async function readFile(file) {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        if (!Array.isArray(parsed)) {
+          throw new Error("Expected the JSON root to be an array");
+        }
+        return parsed;
+      }
+
+      async function openViaPicker() {
+        if ("showOpenFilePicker" in window) {
+          const [handle] = await window.showOpenFilePicker({
+            multiple: false,
+            types: [
+              {
+                description: "JSON files",
+                accept: { "application/json": [".json"] },
+              },
+            ],
+          });
+          if (!handle) {
+            return;
+          }
+          fileHandle = handle;
+          await ensureHandlePermission(fileHandle, "read");
+          const file = await handle.getFile();
+          setRows(await readFile(file), `Loaded ${file.name}`);
+          return;
+        }
+        fileInput.click();
+      }
+
+      function markPersisted(label) {
+        lastLoadedRows = deepClone(rows);
+        dirty = false;
+        sourceLabel = label;
+        refreshStatus();
+      }
+
+      function getSuggestedFileName() {
+        if (fileHandle && typeof fileHandle.name === "string" && fileHandle.name.trim()) {
+          return fileHandle.name.trim();
+        }
+        const sourceMatch = /^(?:Loaded|Saved)\s+(.+)$/.exec(sourceLabel);
+        if (sourceMatch && sourceMatch[1]) {
+          return sourceMatch[1].trim();
+        }
+        return "test_plan.json";
+      }
+
+      async function writeRowsToHandle(handle) {
+        const writableGranted = await ensureHandlePermission(handle, "readwrite");
+        if (!writableGranted) {
+          throw new Error("Write permission was not granted for the selected file");
+        }
+        const writable = await handle.createWritable();
+        await writable.write(`${JSON.stringify(rows, null, 2)}\n`);
+        await writable.close();
+      }
+
+      function downloadCurrentRows(markSaved = false) {
+        if (!rows.length) {
+          return;
+        }
+        const blob = new Blob([`${JSON.stringify(rows, null, 2)}\n`], {
+          type: "application/json",
+        });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = "test_plan.json";
+        anchor.style.display = "none";
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => {
+          URL.revokeObjectURL(url);
+        }, 1000);
+        if (markSaved) {
+          markPersisted("Downloaded test_plan.json");
+        }
+      }
+
+      async function saveToHandle() {
+        if (!rows.length) {
+          return;
+        }
+        try {
+          if (!canUseFileSave()) {
+            throw new Error(
+              "This browser cannot request a writable local file handle. Use a browser with the system file picker."
+            );
+          }
+
+          if (fileHandle) {
+            try {
+              await writeRowsToHandle(fileHandle);
+              markPersisted(`Saved ${fileHandle.name || "JSON file"}`);
+              return;
+            } catch (error) {
+              if (!error || error.name !== "AbortError") {
+                fileHandle = null;
+              }
+              if (error && error.name === "AbortError") {
+                return;
+              }
+            }
+          }
+
+          const handle = await window.showSaveFilePicker({
+            suggestedName: getSuggestedFileName(),
+            types: [
+              {
+                description: "JSON files",
+                accept: { "application/json": [".json"] },
+              },
+            ],
+          });
+          await writeRowsToHandle(handle);
+          fileHandle = handle;
+          markPersisted(`Saved ${handle.name || "JSON file"}`);
+        } catch (error) {
+          if (error && error.name === "AbortError") {
+            return;
+          }
+          throw error;
+        }
+      }
+
+      async function reloadJsonSource() {
+        if (fileHandle) {
+          const readableGranted = await ensureHandlePermission(fileHandle, "read");
+          if (!readableGranted) {
+            throw new Error("Read permission was not granted for the selected file");
+          }
+          const file = await fileHandle.getFile();
+          setRows(await readFile(file), `Loaded ${file.name}`, true);
+          return;
+        }
+        if (lastLoadedRows.length) {
+          setRows(lastLoadedRows, sourceLabel, true);
+        }
+      }
+
+      function addRow() {
+        rows.push(getEmptyRow());
+        selectedRowIndex = rows.length - 1;
+        markDirty();
+        refreshAll();
+      }
+
+      function schemaLooksUsable(schema) {
+        return Boolean(
+          schema &&
+            schema.type === "array" &&
+            schema.items &&
+            typeof schema.items === "object" &&
+            schema.items.properties &&
+            typeof schema.items.properties === "object"
+        );
+      }
+
+      async function loadSchema() {
+        planSchema = deepClone(FALLBACK_SCHEMA);
+
+        if (window.location.protocol !== "file:") {
+          try {
+            const response = await fetch("./test_plan.schema.json", { cache: "no-store" });
+            if (response.ok) {
+              const parsed = await response.json();
+              if (schemaLooksUsable(parsed)) {
+                planSchema = parsed;
+              }
+            }
+          } catch (_error) {
+            // Ignore schema load failures and keep the fallback.
+          }
+        }
+
+        buildFilterControls();
+      }
+
+      async function attemptAutoLoad() {
+        if (window.location.protocol === "file:") {
+          return;
+        }
+        try {
+          const response = await fetch("./test_plan.json", { cache: "no-store" });
+          if (!response.ok) {
+            return;
+          }
+          const parsed = await response.json();
+          if (!Array.isArray(parsed)) {
+            return;
+          }
+          setRows(parsed, "Loaded ./test_plan.json");
+        } catch (_error) {
+          // Ignore auto-load failures. The page still works via manual Open.
+        }
+      }
+
+      openButton.addEventListener("click", async () => {
+        try {
+          await openViaPicker();
+        } catch (error) {
+          window.alert(`Open failed: ${error.message}`);
+        }
+      });
+
+      fileInput.addEventListener("change", async (event) => {
+        const [file] = event.target.files;
+        if (!file) {
+          return;
+        }
+        try {
+          fileHandle = null;
+          setRows(await readFile(file), `Loaded ${file.name}`);
+        } catch (error) {
+          window.alert(`Open failed: ${error.message}`);
+        } finally {
+          event.target.value = "";
+        }
+      });
+
+      saveButton.addEventListener("click", async () => {
+        try {
+          await saveToHandle();
+        } catch (error) {
+          window.alert(`Save failed: ${error.message}`);
+        }
+      });
+
+      downloadButton.addEventListener("click", downloadCurrentRows);
+      reloadJsonButton.addEventListener("click", async () => {
+        try {
+          await reloadJsonSource();
+        } catch (error) {
+          window.alert(`Reload JSON failed: ${error.message}`);
+        }
+      });
+      addRowButton.addEventListener("click", addRow);
+      searchInput.addEventListener("input", () => refreshAll(false));
+      cleanRowsButton.addEventListener("click", () => applyIssueFilter("clean"));
+      issueRowsButton.addEventListener("click", () => applyIssueFilter("has-issues"));
+      duplicateIdsButton.addEventListener("click", () => applyIssueFilter("duplicate-id"));
+
+      window.addEventListener("beforeunload", (event) => {
+        if (!dirty) {
+          return;
+        }
+        event.preventDefault();
+        event.returnValue = "";
+      });
+
+      async function init() {
+        await loadSchema();
+        refreshAll();
+        await attemptAutoLoad();
+      }
+
+      init();
+    </script>
+  </body>
+</html>
