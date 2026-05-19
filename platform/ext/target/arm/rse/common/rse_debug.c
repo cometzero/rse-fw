@@ -135,6 +135,8 @@ static enum tfm_plat_err_t mac_op(const uint32_t *request, uint32_t *tag, bool i
 
     status = psa_mac_update(&operation, (const uint8_t *)request, LCM_DCU_WIDTH_IN_BYTES);
     if (status != PSA_SUCCESS) {
+        NONFATAL_ERR(TFM_PLAT_ERR_RSE_DEBUG_MAC_UPDATE_FAILED);
+        status = TFM_PLAT_ERR_RSE_DEBUG_MAC_UPDATE_FAILED;
         goto out;
     }
 

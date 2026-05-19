@@ -73,7 +73,8 @@ static psa_status_t compute_binding_tag(const struct bl1_main_image_t *image, ui
     if (st != PSA_SUCCESS) {
         ERROR("Failed to get binding key\n");
         memset(hash, 0, sizeof(hash));
-        return PSA_ERROR_INVALID_HANDLE;
+        FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_BINDING_TAG_GET_KEY_FAILED);
+        return TFM_PLAT_ERR_BL1_MAIN_BINDING_TAG_GET_KEY_FAILED;
     }
 
     /* Setup CMAC (AES-CMAC) */
