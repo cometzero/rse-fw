@@ -34,7 +34,8 @@ int pq_crypto_verify(const uint8_t *key, size_t key_size,
 
     status = psa_import_key(&key_attr, key, key_size, &key_id);
     if (status != PSA_SUCCESS) {
-        return (int)status;
+        FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_PQ_CRYPTO_VERIFY_IMPORT_KEY_FAILED);
+        return TFM_PLAT_ERR_BL1_MAIN_PQ_CRYPTO_VERIFY_IMPORT_KEY_FAILED;
     }
 
     status = psa_verify_message(key_id, alg, data, data_length,

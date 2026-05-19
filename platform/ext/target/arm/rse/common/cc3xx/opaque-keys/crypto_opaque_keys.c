@@ -7,6 +7,7 @@
 #include <assert.h>
 #include "cc3xx_opaque_keys.h"
 #include "crypto_opaque_key_ids.h"
+#include "fatal_error.h"
 #include "rse_kmu_slot_ids.h"
 #include "psa/crypto.h"
 
@@ -180,6 +181,7 @@ inline psa_status_t cc3xx_get_opaque_key(uint32_t hw_key_id, psa_key_id_t *key_i
         break;
 #endif
     default:
+        FATAL_ERR(PSA_ERROR_INVALID_ARGUMENT);
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 

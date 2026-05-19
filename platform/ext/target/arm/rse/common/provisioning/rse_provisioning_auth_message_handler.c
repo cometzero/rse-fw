@@ -227,7 +227,8 @@ static psa_status_t decrypt_code(psa_aead_operation_t *operation,
         FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_DECRYPT_CODE_UPDATE_FAILED);
         return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_DECRYPT_CODE_UPDATE_FAILED;
     } else if (output_length != header->code_size) {
-        return PSA_ERROR_BUFFER_TOO_SMALL;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_DECRYPT_CODE_SIZE_MISMATCH);
+        return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_DECRYPT_CODE_SIZE_MISMATCH;
     }
 
     return PSA_SUCCESS;
@@ -256,7 +257,8 @@ static psa_status_t decrypt_data(psa_aead_operation_t *operation,
         FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_DECRYPT_DATA_UPDATE_FAILED);
         return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_DECRYPT_DATA_UPDATE_FAILED;
     } else if (output_length != header->data_size) {
-        return PSA_ERROR_BUFFER_TOO_SMALL;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_DECRYPT_DATA_SIZE_MISMATCH);
+        return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_DECRYPT_DATA_SIZE_MISMATCH;
     }
 
     return PSA_SUCCESS;
@@ -302,7 +304,8 @@ static psa_status_t decrypt_secret_values(psa_aead_operation_t *operation,
         FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_DECRYPT_VALUES_UPDATE_FAILED);
         return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_DECRYPT_VALUES_UPDATE_FAILED;
     } else if (output_length != header->secret_values_size) {
-        return PSA_ERROR_BUFFER_TOO_SMALL;
+        FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_DECRYPT_SECRET_VALUES_SIZE_MISMATCH);
+        return TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_DECRYPT_SECRET_VALUES_SIZE_MISMATCH;
     }
 
     return PSA_SUCCESS;
