@@ -9,10 +9,13 @@
 #include <fip_parser.h>
 #include <platform_error_codes.h>
 #include <string.h>
-#include "bootutil/image.h"
+#include "bl2_image_id.h"
+#include "fih.h"
 #include "flash_layout.h"
 #include "fwu_esrt.h"
 #include "fwu_flash.h"
+#include "fwu_image_id.h"
+#include "fwu_image_utils.h"
 #include "fwu_metadata_v2.h"
 #include "fwu_private_metadata.h"
 #include "psa/error.h"
@@ -20,6 +23,7 @@
 #include "tfm_boot_status.h"
 #include "tfm_bootloader_fwu_abstraction.h"
 #include "tfm_log.h"
+#include "tfm_plat_nv_counters.h"
 
 #define LOG_TAG "FWU_SHIM: "
 
@@ -29,13 +33,18 @@ static struct fwu_metadata_v2 fwu_mdata = {0};
 /* Read and update the component state */
 static psa_status_t fwu_update_component_state(psa_fwu_component_t component,
                                                uint8_t next_state,
-                                               bool switch_bank_index)
+                                               bool switch_bank_index,
+                                               bool write_to_flash)
 {
     private_mdata.fwu_image_state[component] = next_state;
 
     /* Handle boot_index update for FWU PSA_FWU_REJECTED state */
     if (switch_bank_index) {
         private_mdata.boot_index ^= 1;
+    }
+
+    if (!write_to_flash) {
+        return PSA_SUCCESS;
     }
 
     return fwu_private_metadata_write(&private_mdata);
@@ -81,7 +90,7 @@ psa_status_t fwu_bootloader_init(void)
         return status;
     }
 
-    status = esrt_init_boot_data();
+    status = esrt_init_boot_data(&private_mdata);
 
     return status;
 }
@@ -113,8 +122,7 @@ psa_status_t fwu_bootloader_staging_area_init(psa_fwu_component_t component,
         return status;
     }
 
-    return fwu_update_component_state(component, PSA_FWU_WRITING_CANDIDATE,
-                                      false);
+    return fwu_update_component_state(component, PSA_FWU_WRITING, false, false);
 }
 
 psa_status_t fwu_bootloader_load_image(psa_fwu_component_t component,
@@ -123,7 +131,6 @@ psa_status_t fwu_bootloader_load_image(psa_fwu_component_t component,
 {
     const struct fwu_image_location *image_bank;
     uint32_t update_offset;
-    uint8_t current_state;
     psa_status_t status;
     uint8_t update_bank;
 
@@ -146,11 +153,6 @@ psa_status_t fwu_bootloader_load_image(psa_fwu_component_t component,
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
-    current_state = private_mdata.fwu_image_state[component];
-    if (current_state != PSA_FWU_WRITING_CANDIDATE) {
-        return PSA_ERROR_PROGRAMMER_ERROR;
-    }
-
     update_bank = (fwu_mdata.active_index == FWU_BANK_0) ? FWU_BANK_1 : FWU_BANK_0;
     update_offset = image_bank->partition_offset[update_bank] + block_offset;
 
@@ -162,7 +164,7 @@ psa_status_t fwu_bootloader_install_image(const psa_fwu_component_t *candidates,
                                           uint8_t number)
 {
     uint8_t update_bank, idx;
-    psa_status_t status;
+    psa_status_t status, write_status;
 
     if (candidates == NULL) {
         return PSA_ERROR_INVALID_ARGUMENT;
@@ -171,7 +173,7 @@ psa_status_t fwu_bootloader_install_image(const psa_fwu_component_t *candidates,
     for (idx = 0; idx < number; idx++) {
         status = esrt_update_last_attempt(&private_mdata, candidates[idx]);
         if (status != PSA_SUCCESS) {
-            return status;
+            goto write_private_mdata;
         }
     }
 
@@ -180,15 +182,8 @@ psa_status_t fwu_bootloader_install_image(const psa_fwu_component_t *candidates,
         return status;
     }
 
-    /* switch boot_index in private metadata */
-    private_mdata.boot_index ^= 1;
-
-    status = fwu_private_metadata_write(&private_mdata);
-    if (status != PSA_SUCCESS) {
-        return status;
-    }
-
     update_bank = (fwu_mdata.active_index == FWU_BANK_0) ? FWU_BANK_1 : FWU_BANK_0;
+
     /* Update active index, previous index and bank state in Metadata v2 */
     fwu_mdata.previous_active_index = fwu_mdata.active_index;
     fwu_mdata.active_index = update_bank;
@@ -196,10 +191,22 @@ psa_status_t fwu_bootloader_install_image(const psa_fwu_component_t *candidates,
 
     status = fwu_metadata_write(&fwu_mdata);
     if (status != PSA_SUCCESS) {
-        return status;
+        goto write_private_mdata;
     }
 
-    return PSA_SUCCESS_REBOOT;
+    /* switch boot_index in private metadata */
+    private_mdata.boot_index ^= 1;
+    private_mdata.last_trial_index = private_mdata.boot_index;
+
+    status = PSA_SUCCESS_REBOOT;
+
+write_private_mdata:
+    write_status = fwu_private_metadata_write(&private_mdata);
+    if (write_status != PSA_SUCCESS) {
+        return write_status;
+    }
+
+    return status;
 }
 
 psa_status_t fwu_bootloader_mark_image_accepted(const psa_fwu_component_t *trials,
@@ -221,51 +228,49 @@ psa_status_t fwu_bootloader_mark_image_accepted(const psa_fwu_component_t *trial
     for (int idx = 0; idx < number; idx++) {
         fwu_mdata.fw_desc.img_entry[trials[idx]].img_props[active_index].accepted =
                 FWU_IMAGE_ACCEPTED;
-
-        /* lowest_supported_fw_version should be updated when the
-         * security counter increases. For now we are relying on
-         * last_attempt_version. */
-        private_mdata.esrt_entries[trials[idx]].lowest_supported_fw_version =
-            private_mdata.esrt_entries[trials[idx]].last_attempt_version;
     }
     fwu_mdata.bank_state[active_index] = FWU_BANK_STATE_ACCEPTED;
+
+    status = fwu_metadata_write(&fwu_mdata);
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
 
     status = fwu_private_metadata_write(&private_mdata);
     if (status != PSA_SUCCESS) {
         return status;
     }
 
-    status = fwu_metadata_write(&fwu_mdata);
+    for (int idx = 0; idx < number; idx++) {
+        uint32_t security_cnt = 0;
+        uint32_t existing_cnt = 0;
+
+        status = fwu_get_image_security_cnt(trials[idx], active_index,
+                                            &security_cnt);
+        if (status != PSA_SUCCESS) {
+            return status;
+        }
+
+        status = fwu_get_otp_security_cnt(trials[idx], &existing_cnt);
+        if (status != PSA_SUCCESS) {
+            return status;
+        }
+
+        if (FIH_COND_CHECK_SAFE_SKIP(security_cnt > existing_cnt)) {
+            status = fwu_set_otp_security_cnt(trials[idx], security_cnt);
+        }
+    }
+
     return status;
 }
 
 /* Reject the staged image. */
 psa_status_t fwu_bootloader_reject_staged_image(psa_fwu_component_t component)
 {
-    psa_status_t status;
-
     private_mdata.esrt_entries[component].last_attempt_status =
                                         LAST_ATTEMPT_STATUS_ERROR_UNSUCCESSFUL;
 
-    /* Set the component state to PSA_FWU_FAILED and rollback the boot_index
-     * in private metadata
-     */
-    status = fwu_update_component_state(component, PSA_FWU_FAILED, true);
-    if (status != PSA_SUCCESS) {
-        return status;
-    }
-
-    fwu_mdata.bank_state[fwu_mdata.active_index] = FWU_BANK_STATE_INVALID;
-    fwu_mdata.fw_desc.img_entry[component].img_props[fwu_mdata.active_index].accepted =
-            FWU_IMAGE_NOT_ACCEPTED;
-
-    /* Swap the active and previous active image indices
-     * Note: Both indices can only be 0 or 1
-     */
-    fwu_mdata.previous_active_index ^= 1;
-    fwu_mdata.active_index ^= 1;
-
-    return fwu_metadata_write(&fwu_mdata);
+    return fwu_update_component_state(component, PSA_FWU_FAILED, false, false);
 }
 
 /* Reject the running image in trial state.
@@ -278,27 +283,9 @@ psa_status_t fwu_bootloader_reject_trial_image(psa_fwu_component_t component)
     private_mdata.esrt_entries[component].last_attempt_status =
                                         LAST_ATTEMPT_STATUS_ERROR_UNSUCCESSFUL;
 
-    /* Set the component state to PSA_FWU_REJECTED and rollback the boot_index
-     * in private metadata
-     */
-    status = fwu_update_component_state(component, PSA_FWU_REJECTED, true);
+    status = fwu_update_component_state(component, PSA_FWU_REJECTED, false, false);
     if (status != PSA_SUCCESS)
         return status;
-
-    fwu_mdata.bank_state[fwu_mdata.active_index] = FWU_BANK_STATE_INVALID;
-    fwu_mdata.fw_desc.img_entry[component].img_props[fwu_mdata.active_index].accepted =
-            FWU_IMAGE_NOT_ACCEPTED;
-
-    /* Swap the active and previous active image indices
-     * Note: Both indices can only be 0 or 1
-     */
-    fwu_mdata.previous_active_index ^= 1;
-    fwu_mdata.active_index ^= 1;
-
-    status = fwu_metadata_write(&fwu_mdata);
-    if (status != PSA_SUCCESS) {
-        return status;
-    }
 
     return PSA_SUCCESS_REBOOT;
 }
@@ -314,12 +301,16 @@ static psa_status_t construct_impl_info(psa_fwu_component_t component,
 {
     struct esrt_info_entry *entry = &private_mdata.esrt_entries[component];
     psa_status_t status = PSA_ERROR_GENERIC_ERROR;
+    uint8_t boot_index = private_mdata.boot_index;
 
-    if (entry->lowest_supported_fw_version == 0) {
+    if (entry->lowest_supported_fw_version[boot_index] == 0) {
         /* Set LowestSupportedFwVersion if it is not provisioned. */
-        entry->lowest_supported_fw_version = CONVERT_FWU_VERSION(info->version.major,
-                                                                 info->version.minor,
-                                                                 info->version.patch);
+        entry->lowest_supported_fw_version[boot_index] =
+            CONVERT_FWU_VERSION(info->version.major,
+                                info->version.minor,
+                                info->version.patch);
+        entry->lowest_supported_fw_version[boot_index ^ 1] =
+            entry->lowest_supported_fw_version[boot_index];
 
         status = fwu_private_metadata_write(&private_mdata);
         if (status != PSA_SUCCESS) {
@@ -327,7 +318,8 @@ static psa_status_t construct_impl_info(psa_fwu_component_t component,
         }
     }
 
-    info->impl.lowest_supported_fw_version = entry->lowest_supported_fw_version;
+    info->impl.lowest_supported_fw_version =
+        entry->lowest_supported_fw_version[boot_index];
     info->impl.last_attempt_version = entry->last_attempt_version;
     info->impl.last_attempt_status = entry->last_attempt_status;
     info->impl.fw_type = ESRT_FW_TYPE_SYSTEMFIRMWARE;
@@ -375,13 +367,32 @@ psa_status_t fwu_bootloader_clean_component(psa_fwu_component_t component)
 {
     psa_status_t status;
 
-    status = fwu_update_component_state(component, PSA_FWU_READY, false);
-    /* TODO: try and find */
+    status = fwu_update_component_state(component, PSA_FWU_READY, false, true);
+
     return status;
 }
 
-/* TODO: Add proper implementation when FWU failsafe gets implemented. */
 psa_status_t fwu_bootloader_mark_reject_complete(void)
 {
-    return PSA_SUCCESS;
+    psa_status_t status;
+
+    fwu_mdata.bank_state[fwu_mdata.active_index] = FWU_BANK_STATE_INVALID;
+    for (psa_fwu_component_t component = 0;
+         component < FWU_COMPONENT_NUMBER; component++) {
+        fwu_mdata.fw_desc.img_entry[component]
+            .img_props[fwu_mdata.active_index].accepted = FWU_IMAGE_NOT_ACCEPTED;
+    }
+
+    /* Swap the active and previous active image indices */
+    fwu_mdata.previous_active_index ^= 1;
+    fwu_mdata.active_index ^= 1;
+
+    status = fwu_metadata_write(&fwu_mdata);
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+
+    private_mdata.boot_index ^= 1;
+
+    return fwu_private_metadata_write(&private_mdata);
 }

@@ -72,10 +72,12 @@ psa_status_t esrt_update_last_attempt(struct fwu_private_metadata *mdata,
 /**
  * \brief                   Initialize boot data for ESRT
  *
+ * \param[in,out] mdata     \ref fwu_private_metadata.
+ *
  * \return                  \ref PSA_SUCCESS if operation completed
  *                          successfully. Otherwise another value on error.
  */
-psa_status_t esrt_init_boot_data(void);
+psa_status_t esrt_init_boot_data(struct fwu_private_metadata *mdata);
 
 #ifdef __cplusplus
 }

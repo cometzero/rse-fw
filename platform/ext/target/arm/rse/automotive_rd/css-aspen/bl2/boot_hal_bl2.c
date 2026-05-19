@@ -17,6 +17,8 @@
 #include "flash_layout.h"
 #include "flash_map/flash_map.h"
 #include "fwu_hal_bl2.h"
+#include "fwu_metadata_v2.h"
+#include "fwu_private_metadata.h"
 #include "host_base_address.h"
 #include "mhu_v3_x.h"
 #include "platform_base_address.h"
@@ -38,6 +40,54 @@
 extern struct flash_area flash_map[];
 extern const int flash_map_entry_num;
 extern ARM_DRIVER_FLASH AP_FLASH_DEV_NAME;
+
+static int correct_psa_fwu_metadata(void)
+{
+    struct fwu_private_metadata private_mdata = {0};
+    struct fwu_metadata_v2 fwu_mdata = {0};
+    psa_status_t status;
+
+    status = fwu_private_metadata_init();
+    if (status != PSA_SUCCESS) {
+        BOOT_LOG_ERR("BL2: failed to init private FWU metadata");
+        return 1;
+    }
+
+    status = fwu_private_metadata_read(&private_mdata);
+    if (status != PSA_SUCCESS) {
+        BOOT_LOG_ERR("BL2: failed to read private FWU metadata");
+        return 1;
+    }
+
+    status = fwu_metadata_init();
+    if (status != PSA_SUCCESS) {
+        BOOT_LOG_ERR("BL2: failed to init PSA FWU metadata");
+        return 1;
+    }
+
+    status = fwu_metadata_read(&fwu_mdata);
+    if (status != PSA_SUCCESS) {
+        BOOT_LOG_ERR("BL2: failed to read PSA FWU metadata");
+        return 1;
+    }
+
+    if (fwu_mdata.active_index == private_mdata.boot_index) {
+        return 0;
+    }
+
+    fwu_mdata.active_index = private_mdata.boot_index;
+    fwu_mdata.previous_active_index = private_mdata.boot_index ^ 0x1;
+    fwu_mdata.bank_state[fwu_mdata.previous_active_index] =
+        FWU_BANK_STATE_INVALID;
+
+    status = fwu_metadata_write(&fwu_mdata);
+    if (status != PSA_SUCCESS) {
+        BOOT_LOG_ERR("BL2: failed to correct PSA FWU metadata");
+        return 1;
+    }
+
+    return 0;
+}
 
 static int32_t fill_secure_flash_map_with_data(void)
 {
@@ -514,6 +564,11 @@ static int boot_platform_post_load_ap_bl2(void)
     /* Configure the AP ATU */
     atu_err = initialize_ap_atu();
     if (atu_err != ATU_ERR_NONE) {
+        return 1;
+    }
+
+    if (correct_psa_fwu_metadata() != 0) {
+        BOOT_LOG_ERR("BL2: Failed to correct PSA FWU metadata");
         return 1;
     }
 

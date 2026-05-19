@@ -33,6 +33,7 @@ target_sources(tfm_bootloader_fwu_abstraction
         ${CMAKE_CURRENT_SOURCE_DIR}/fwu_private_metadata.c
         ${CMAKE_CURRENT_SOURCE_DIR}/fwu_flash.c
         ${CMAKE_CURRENT_SOURCE_DIR}/fwu_esrt.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/fwu_image_utils.c
         ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/rse/common/soft_crc/soft_crc.c
         ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/rse/common/fip_parser/fip_parser.c
 )

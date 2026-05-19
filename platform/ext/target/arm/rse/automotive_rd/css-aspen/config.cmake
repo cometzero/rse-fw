@@ -13,6 +13,7 @@ set(MCUBOOT_IMAGE_NUMBER                5        CACHE STRING  "Number of images
 if (TFM_PARTITION_FIRMWARE_UPDATE)
     set(PLATFORM_DEFAULT_BL1_MAIN_IMAGE_SELECT OFF CACHE BOOL "Use default BL1 main image selection implementation")
 endif()
+set(DEFAULT_MCUBOOT_SECURITY_COUNTERS   OFF      CACHE BOOL    "Whether to use the default security counter configuration defined by TF-M project")
 set(PLATFORM_DEFAULT_BL2_ENC_KEY_SELECT OFF      CACHE BOOL    "Use default BL2 image encryption key selection implementation")
 set(MCUBOOT_ENC_IMAGES                  ON       CACHE BOOL    "Enable image encryption")
 set(MCUBOOT_ENCRYPT_KW                  ON       CACHE BOOL    "Enable Key Wrapping encryption")

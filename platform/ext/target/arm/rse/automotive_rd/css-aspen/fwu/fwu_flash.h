@@ -24,9 +24,6 @@ extern "C" {
 #define FWU_STORE_INITIALIZED       (1U)
 #define FWU_STORE_UNINITIALIZED     (0U)
 
-/* Represents both PSA_FWU_WRITING and PSA_FWU_CANDIDATE states as combined state for Shim layer */
-#define PSA_FWU_WRITING_CANDIDATE   (8u)
-
 /**
  * Describes the location and identity of a firmware image in flash.
  *

@@ -5,6 +5,7 @@
  *
  */
 
+#include <stdbool.h>
 #include <string.h>
 #include "bl2_image_id.h"
 #include "bootutil/image.h"
@@ -12,6 +13,7 @@
 #include "flash_layout.h"
 #include "fwu_esrt.h"
 #include "fwu_flash.h"
+#include "fwu_image_utils.h"
 #include "fwu_private_metadata.h"
 #include "image_layout_bl1_main.h"
 #include "platform_error_codes.h"
@@ -244,7 +246,8 @@ psa_status_t esrt_update_last_attempt(struct fwu_private_metadata *mdata,
 
 {
     psa_status_t status = PSA_SUCCESS;
-    uint32_t version;
+    uint32_t version, new_security_cnt, current_security_cnt;
+    uint8_t active_bank, update_bank;
 
     switch (component) {
     case FWU_COMPONENT_INDEX_BL2:
@@ -267,26 +270,88 @@ psa_status_t esrt_update_last_attempt(struct fwu_private_metadata *mdata,
     }
 
     if (status != PSA_SUCCESS) {
-        return status;
+        mdata->esrt_entries[component].last_attempt_version = 0;
+        mdata->esrt_entries[component].last_attempt_status =
+            LAST_ATTEMPT_STATUS_ERROR_INVALID_FORMAT;
+        return PSA_ERROR_INVALID_ARGUMENT;
     }
 
     mdata->esrt_entries[component].last_attempt_version = version;
 
-    if (version < mdata->esrt_entries[component].lowest_supported_fw_version) {
+    active_bank = mdata->boot_index;
+    update_bank = mdata->boot_index ^ 1;
+    if (version <
+        mdata->esrt_entries[component].lowest_supported_fw_version[active_bank]) {
         mdata->esrt_entries[component].last_attempt_status =
                                     LAST_ATTEMPT_STATUS_ERROR_INCORRECT_VERSION;
-        return PSA_ERROR_GENERIC_ERROR;
+        return PSA_ERROR_NOT_PERMITTED;
     }
 
-    mdata->esrt_entries[component].last_attempt_status = LAST_ATTEMPT_STATUS_SUCCESS;
+    status = fwu_get_image_security_cnt(component, update_bank, &new_security_cnt);
+    if (status != PSA_SUCCESS) {
+        mdata->esrt_entries[component].last_attempt_status =
+            LAST_ATTEMPT_STATUS_ERROR_INVALID_FORMAT;
+        return PSA_ERROR_INVALID_ARGUMENT;
+    }
+
+    status = fwu_get_otp_security_cnt(component, &current_security_cnt);
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+
+    if (new_security_cnt < current_security_cnt) {
+        mdata->esrt_entries[component].last_attempt_status =
+            LAST_ATTEMPT_STATUS_ERROR_INCORRECT_VERSION;
+        return PSA_ERROR_NOT_PERMITTED;
+    } else if (new_security_cnt > current_security_cnt) {
+        mdata->esrt_entries[component].lowest_supported_fw_version[update_bank] =
+            version;
+    } else {
+        mdata->esrt_entries[component].lowest_supported_fw_version[update_bank] =
+            mdata->esrt_entries[component].lowest_supported_fw_version[active_bank];
+    }
+
+    mdata->esrt_entries[component].last_attempt_status =
+        LAST_ATTEMPT_STATUS_SUCCESS;
 
     return PSA_SUCCESS;
 }
 
 /* Get shared bootloader data */
-psa_status_t esrt_init_boot_data(void)
+psa_status_t esrt_init_boot_data(struct fwu_private_metadata *mdata)
 {
-    return tfm_core_get_boot_data(TLV_MAJOR_FWU,
-                                  (struct tfm_boot_data *)&boot_shared_data,
-                                  sizeof(boot_shared_data));
+    psa_status_t status;
+    bool updated = false;
+
+    status = tfm_core_get_boot_data(TLV_MAJOR_FWU,
+                                    (struct tfm_boot_data *)&boot_shared_data,
+                                    sizeof(boot_shared_data));
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+
+    if (mdata == NULL) {
+        return PSA_ERROR_INVALID_ARGUMENT;
+    }
+
+    if (mdata->last_trial_index != mdata->boot_index) {
+        for (psa_fwu_component_t component = 0;
+             component < FWU_COMPONENT_NUMBER; component++) {
+            if (mdata->esrt_entries[component].last_attempt_status ==
+                LAST_ATTEMPT_STATUS_SUCCESS) {
+                mdata->esrt_entries[component].last_attempt_status =
+                    LAST_ATTEMPT_STATUS_ERROR_UNSUCCESSFUL;
+                updated = true;
+            }
+        }
+    }
+
+    if (updated) {
+        status = fwu_private_metadata_write(mdata);
+        if (status != PSA_SUCCESS) {
+            return status;
+        }
+    }
+
+    return PSA_SUCCESS;
 }

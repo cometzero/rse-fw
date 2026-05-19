@@ -55,6 +55,8 @@ foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
     target_include_directories(${bl1_main_target}
         PRIVATE
             $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu>
+            $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_SOURCE_DIR}/bl1/bl1_main/lib/interface>
+            $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${PLATFORM_DIR}/ext/target/arm/rse/common/soft_crc>
         PUBLIC
             cmsis_drivers
             device
@@ -68,6 +70,7 @@ foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
         PRIVATE
             $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_hal_bl1_main.c>
             $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_private_metadata.c>
+            $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${PLATFORM_DIR}/ext/target/arm/rse/common/soft_crc/soft_crc.c>
     )
 endforeach()
 
@@ -95,6 +98,7 @@ target_sources(platform_bl2
     PRIVATE
         bl2/boot_hal_bl2.c
         bl2/flash_map_bl2.c
+        bl2/security_cnt.c
         cmsis_drivers/Driver_Flash.c
         device/host_device_definition.c
         device/rse_expansion_device_definition.c
@@ -112,7 +116,9 @@ target_sources(platform_bl2
         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c>
         $<$<BOOL:${RSE_USE_HOST_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_pl011.c>
         $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_hal_bl2.c>
+        $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_metadata.c>
         $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_private_metadata.c>
+        $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${PLATFORM_DIR}/ext/target/arm/rse/common/soft_crc/soft_crc.c>
 )
 
 target_include_directories(platform_bl2
@@ -131,6 +137,7 @@ target_include_directories(platform_bl2
         ${PLATFORM_DIR}/ext/target/arm/drivers/flash/common
         ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata
         ${PLATFORM_DIR}/ext/target/arm/rse/common/fip_parser
+        ${PLATFORM_DIR}/ext/target/arm/rse/common/soft_crc
         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011>
 )
 
