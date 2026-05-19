@@ -6,20 +6,25 @@
 #
 # -------------------------------------------------------------------------------
 
-
-from tfm_tools.crypto_conversion_utils import convert_hash_define
-from cryptography.hazmat.primitives.serialization import load_der_public_key, Encoding, PublicFormat
-from tfm_tools.c_struct import C_array, C_enum, C_struct
-from tfm_tools.c_macro import C_macro
-from tfm_tools import c_include
-from tfm_tools import arg_utils
-import pickle
 import argparse
+import logging
+import pickle
+
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.serialization import (
+    Encoding,
+    PublicFormat,
+    load_der_public_key,
+)
+
 from rse.otp_config import OTP_config
 from rse.routing_tables import Routing_tables
-from cryptography.hazmat.primitives import hashes
+from tfm_tools import arg_utils
+from tfm_tools import c_include
+from tfm_tools.c_macro import C_macro
+from tfm_tools.c_struct import C_array, C_enum, C_struct
+from tfm_tools.crypto_conversion_utils import convert_hash_define
 
-import logging
 logger = logging.getLogger("TF-M.{}".format(__name__))
 
 
@@ -66,7 +71,7 @@ def _handle_rotpk_add(config,
                       parser: argparse.ArgumentParser,
                       prefix: str,
                       required: bool,
-                      region: str,
+                      _region: str,
                       rotpk_field: str,
                       ):
     try:
@@ -113,6 +118,7 @@ arg_add_handlers = {
     "rotpk_": _handle_rotpk_add,
 }
 
+
 def _get_layout_field(layout, field_path):
     # Check top level fields
     for field in layout._fields:
@@ -122,10 +128,11 @@ def _get_layout_field(layout, field_path):
     # Check nested paths (e.g cm.rotpk_areas_0.rotpk_1)
     return layout.get_field(field_path)
 
+
 def add_arguments(parser: argparse.ArgumentParser,
                   prefix: str = "",
                   required: bool = True,
-                  regions: [str] = all_regions,
+                  regions: list[str] = all_regions,
                   ) -> None:
     provisioning_config = arg_utils.pre_parse_args(
         parser,
@@ -173,10 +180,10 @@ def add_arguments(parser: argparse.ArgumentParser,
             else:
                 arg_type = int
 
-            for h in arg_add_handlers.keys():
-                if h in f:
-                    v = arg_add_handlers[h](
-                        provisioning_config, parser, prefix, False, r, f_name)
+            for handler_prefix, handler in arg_add_handlers.items():
+                if handler_prefix in f:
+                    handler(provisioning_config, parser, prefix, False, r, f_name)
+                    break
 
             arg_utils.add_prefixed_argument(
                 parser,
@@ -197,9 +204,12 @@ def _get_policy_field(provisioning_config, field_owner, area_index):
         rotpk_policy_str = "{}.rotpk_areas_{}.{}_rotpk_policies".format(
             lcs, area_index, lcs)
     else:
-        rotpk_policy_str = "{}_rotpk_policies".format(field_owner, field_owner)
+        rotpk_policy_str = "{}_rotpk_policies".format(field_owner)
 
-    return getattr(provisioning_config, "{}_layout".format(field_owner)).get_field(rotpk_policy_str)
+    return getattr(
+        provisioning_config,
+        "{}_layout".format(field_owner),
+    ).get_field(rotpk_policy_str)
 
 
 def _handle_rotpk_hash_alg(args: argparse.Namespace,
@@ -207,7 +217,7 @@ def _handle_rotpk_hash_alg(args: argparse.Namespace,
                            v: C_enum,
                            field_owner: str,
                            provisioning_config,
-                           **kwargs
+                           **_kwargs
                            ):
     rotpk = _get_rotpk_str(field_owner, f)
     rotpk = arg_utils.join_prefix(rotpk, field_owner)
@@ -234,7 +244,7 @@ def _handle_rotpk_policy(args: argparse.Namespace,
                          v: C_enum,
                          field_owner: str,
                          provisioning_config,
-                         **kwargs
+                         **_kwargs
                          ):
     rotpk = _get_rotpk_str(field_owner, f)
     rotpk = arg_utils.join_prefix(rotpk, field_owner)
@@ -257,7 +267,7 @@ def _handle_rotpk_type(args: argparse.Namespace,
                        v: C_enum,
                        field_owner: str,
                        provisioning_config,
-                       **kwargs
+                       **_kwargs
                        ):
     rotpk = _get_rotpk_str(field_owner, f)
     rotpk = arg_utils.join_prefix(rotpk, field_owner)
@@ -284,29 +294,32 @@ def _handle_rotpk(args: argparse.Namespace,
                   field_owner: str,
                   otp_config: OTP_config,
                   provisioning_config,
-                  **kwargs,
+                  **_kwargs,
                   ):
-    assert (v)
+    if not v:
+        raise ValueError("ROTPK value cannot be empty")
 
     rotpk_index = _get_rotpk_index(f)
     is_hash_not_key = hasattr(otp_config.defines, "RSE_OTP_{}_ROTPK_IS_HASH_NOT_KEY".format(
         _get_field_owner_lcs(field_owner).upper()))
     if is_hash_not_key:
         area_index = _get_rotpk_area_index(f)
-        assert (
-            (area_index, rotpk_index)
-            in getattr(
-                provisioning_config,
-                "{}_rotpk_hash_algs".format(field_owner),
-            ).keys()
-        ), "--{}:{}.rotpk_hash_alg_{} required but not set".format(
-            field_owner,
-            field_owner,
-            rotpk_index,
-        )
+        if (area_index, rotpk_index) not in getattr(
+            provisioning_config,
+            "{}_rotpk_hash_algs".format(field_owner),
+        ):
+            raise ValueError(
+                "--{}:{}.rotpk_hash_alg_{} required but not set".format(
+                    field_owner,
+                    field_owner,
+                    rotpk_index,
+                )
+            )
 
-        hash_alg = getattr(provisioning_config,
-                           "{}_rotpk_hash_algs".format(field_owner))[area_index, rotpk_index]
+        hash_alg = getattr(
+            provisioning_config,
+            "{}_rotpk_hash_algs".format(field_owner),
+        )[area_index, rotpk_index]
         hash_alg = convert_hash_define(hash_alg, "RSE_ROTPK_HASH_ALG_")
         if len(v) != hash_alg.digest_size:
             digest = hashes.Hash(hash_alg())
@@ -319,14 +332,18 @@ def _handle_rotpk(args: argparse.Namespace,
             logger.info(
                 "Using pre-hashed value {} for public key {}".format(out.hex(), f))
         return out
-    else:
-        type = getattr(provisioning_config, "{}_rotpk_type".format(field_owner))[
-            rotpk_index]
-        if type == "RSE_ROTPK_TYPE_ECDSA":
-            return load_der_public_key(v).public_bytes(Encoding.X962,
-                                                       PublicFormat.UncompressedPoint)
-        else:
-            return v
+
+    rotpk_type = getattr(
+        provisioning_config,
+        "{}_rotpk_types".format(field_owner),
+    )[rotpk_index]
+    if rotpk_type == "RSE_ROTPK_TYPE_ECDSA":
+        return load_der_public_key(v).public_bytes(
+            Encoding.X962,
+            PublicFormat.UncompressedPoint,
+        )
+
+    return v
 
 
 arg_parse_handlers = {
@@ -340,11 +357,11 @@ arg_parse_handlers = {
 def parse_args(args: argparse.Namespace,
                otp_config: OTP_config,
                prefix: str = "",
-               regions: [str] = all_regions,
+               regions: list[str] = all_regions,
                ) -> dict:
     out = {}
 
-    if "provisioning_config" not in out.keys():
+    if "provisioning_config" not in out:
         out |= arg_utils.parse_args_automatically(
             args, ["provisioning_config"], prefix)
 
@@ -366,19 +383,28 @@ def parse_args(args: argparse.Namespace,
             logger.info("Skipping field {} due to unknown owner".format(f))
             continue
 
-        for h in arg_parse_handlers.keys():
-            if h in f:
+        for handler_prefix, handler in arg_parse_handlers.items():
+            if handler_prefix in f:
                 logger.info("Running handler {} on field {}".format(
-                    arg_parse_handlers[h], f))
-                v = arg_parse_handlers[h](args, f, v, field_owner=field_owner,
-                                          otp_config=otp_config, **out)
+                    handler, f))
+                v = handler(
+                    args,
+                    f,
+                    v,
+                    field_owner=field_owner,
+                    otp_config=otp_config,
+                    **out,
+                )
                 break
 
         if not v:
             continue
 
         try:
-            layout = getattr(out["provisioning_config"], "{}_layout".format(field_owner))
+            layout = getattr(
+                out["provisioning_config"],
+                "{}_layout".format(field_owner),
+            )
             field = _get_layout_field(layout, f)
             if isinstance(field, C_struct):
                 field.set_value_from_bytes(v)
@@ -390,7 +416,7 @@ def parse_args(args: argparse.Namespace,
             continue
 
         try:
-            if not hasattr(v, '__len__'):
+            if not hasattr(v, "__len__"):
                 logger.debug(
                     "Not setting length for {}:{} as it has no length".format(field_owner, f))
                 continue
@@ -437,15 +463,27 @@ class Provisioning_config:
 
     @staticmethod
     def from_h_file(h_file_path, policy_h_file_path, compiler, includes, defines):
-        def make_region(x): return C_struct.from_h_file(h_file_path,
-                                                        "rse_{}_provisioning_values_t".format(
-                                                            x),
-                                                        compiler,
-                                                        includes, defines)
+        def make_region(region_name):
+            return C_struct.from_h_file(
+                h_file_path,
+                "rse_{}_provisioning_values_t".format(region_name),
+                compiler,
+                includes,
+                defines,
+            )
+
         regions = [make_region(x) for x in all_regions]
         config = C_macro.from_h_file(h_file_path, includes, defines)
 
-        create_enum = lambda x:C_enum.from_h_file(policy_h_file_path, x, compiler, includes, defines)
+        def create_enum(enum_name):
+            return C_enum.from_h_file(
+                policy_h_file_path,
+                enum_name,
+                compiler,
+                includes,
+                defines,
+            )
+
         enum_names = [
             'rse_rotpk_type',
             'rse_rotpk_policy',
