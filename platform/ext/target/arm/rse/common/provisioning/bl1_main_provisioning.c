@@ -28,6 +28,26 @@
 
 static bool provisioning_requested_from_recovery;
 
+static enum tfm_plat_err_t
+blob_pre_run_hook(const struct rse_provisioning_authentication_header_t *header)
+{
+#ifdef RSE_ENABLE_CHIP_OUTPUT_DATA
+    if (rse_provisioning_master_key_is_setup()) {
+        return TFM_PLAT_ERR_SUCCESS;
+    }
+
+    /* COD generation derives KEXPORT from the master key even when the
+     * blob does not need a provisioning key for authentication or
+     * decryption.
+     */
+    return rse_provisioning_setup_master_key(header);
+#else
+    (void)header;
+
+    return TFM_PLAT_ERR_SUCCESS;
+#endif /* RSE_ENABLE_CHIP_OUTPUT_DATA */
+}
+
 static inline bool blob_is_in_sram(const struct rse_provisioning_message_t *message, size_t size)
 {
     uintptr_t message_ptr = (uintptr_t)message;
@@ -228,7 +248,8 @@ enum tfm_plat_err_t tfm_plat_provisioning_perform(void)
     };
 
     struct default_blob_authenticated_data_handler_ctx_t ctx = {
-        .setup_aes_key = rse_provisioning_setup_aes_key,
+        .setup_blob_decryption_key = rse_provisioning_setup_blob_decryption_key,
+        .blob_pre_run_hook = blob_pre_run_hook,
 #if defined(RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES) || defined(RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES)
         .get_rotpk = provisioning_rotpk_get,
 #endif

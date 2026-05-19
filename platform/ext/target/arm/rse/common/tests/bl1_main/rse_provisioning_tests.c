@@ -82,7 +82,8 @@ int validate_and_unpack_message(const struct rse_provisioning_authentication_hea
                                 const uint8_t *code_and_data_and_secret_values, size_t msg_size,
                                 void *code_output, size_t code_output_size, void *data_output,
                                 size_t data_output_size, void *values_output,
-                                size_t values_output_size, setup_aes_key_func_t setup_aes_key,
+                                size_t values_output_size,
+                                setup_blob_decryption_key_func_t setup_blob_decryption_key,
                                 get_rotpk_func_t get_rotpk);
 
 enum tfm_plat_err_t get_asn1_from_raw_ec(const uint8_t *x, size_t x_size, const uint8_t *y,
@@ -601,9 +602,18 @@ static enum tfm_plat_err_t test_teardown(enum rse_kmu_slot_id_t key, void *test_
 }
 
 static enum tfm_plat_err_t
-setup_provisioning_aes_key(const struct rse_provisioning_authentication_header_t *header,
-                           uint32_t *key_id)
+provisioning_blob_pre_run_hook(const struct rse_provisioning_authentication_header_t *header)
 {
+    (void)header;
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
+static enum tfm_plat_err_t setup_provisioning_blob_decryption_key(
+    const struct rse_provisioning_authentication_header_t *header, uint32_t *key_id)
+{
+    (void)header;
+
     /* Key setup in setup_random_key */
     *key_id = RSE_KMU_SLOT_PROVISIONING_KEY;
 
@@ -687,12 +697,12 @@ void rse_bl1_provisioning_test_0001(struct test_result_t *ret)
             TEST_SETUP(init_test_image_sign_random_key(test_blob, &public_key_data,
                                                        signature_config[signature_idx], CODE_SIZE, DATA_SIZE, SECRET_VALUES_SIZE,
                                                        code_data_encrypted[encryption_idx], true));
-            plat_err = validate_and_unpack_message(&test_blob->header,
-                     test_blob->code_and_data_and_secret_values, get_blob_size(test_blob),
-                     (void *)blob_code_buffer, sizeof(blob_code_buffer),
-                     (void *)blob_data_buffer, sizeof(blob_data_buffer),
-                     (void *)blob_secret_values_buffer, sizeof(blob_secret_values_buffer),
-                     setup_provisioning_aes_key, get_global_public_key);
+            plat_err = validate_and_unpack_message(
+                &test_blob->header, test_blob->code_and_data_and_secret_values,
+                get_blob_size(test_blob), (void *)blob_code_buffer, sizeof(blob_code_buffer),
+                (void *)blob_data_buffer, sizeof(blob_data_buffer),
+                (void *)blob_secret_values_buffer, sizeof(blob_secret_values_buffer),
+                setup_provisioning_blob_decryption_key, get_global_public_key);
 
             TEST_ASSERT(plat_err == 0, "Signature validation failed\r\n");
 
@@ -745,15 +755,12 @@ void rse_bl1_provisioning_test_0002(struct test_result_t *ret)
                      (uintptr_t)corruption_ptrs[idx] - (uintptr_t)&test_blob, idx + 1,
                      ARRAY_SIZE(corruption_ptrs));
 
-            plat_err = validate_and_unpack_message(&test_blob->header,
-                                                   test_blob->code_and_data_and_secret_values,
-                                                   original_msg_size,
-                                                   (void *)blob_code_buffer, sizeof(blob_code_buffer),
-                                                   (void *)blob_data_buffer, sizeof(blob_data_buffer),
-                                                   (void *)blob_secret_values_buffer,
-                                                   sizeof(blob_secret_values_buffer),
-                                                   setup_provisioning_aes_key,
-                                                   get_global_public_key);
+            plat_err = validate_and_unpack_message(
+                &test_blob->header, test_blob->code_and_data_and_secret_values, original_msg_size,
+                (void *)blob_code_buffer, sizeof(blob_code_buffer), (void *)blob_data_buffer,
+                sizeof(blob_data_buffer), (void *)blob_secret_values_buffer,
+                sizeof(blob_secret_values_buffer), setup_provisioning_blob_decryption_key,
+                get_global_public_key);
 
             TEST_ASSERT(plat_err != 0,
                         "Signature validation succeeded when it should have failed\r\n");
@@ -810,14 +817,11 @@ void rse_bl1_provisioning_test_0003(struct test_result_t *ret)
         TEST_LOG(" > testing invalid key %d (%d of %d):\r\n", invalid_kmu_keys[idx], idx + 1,
                  ARRAY_SIZE(invalid_kmu_keys));
 
-        rc = validate_and_unpack_message(&test_blob->header,
-                                         test_blob->code_and_data_and_secret_values,
-                                         get_blob_size(test_blob),
-                                         (void *)blob_code_buffer, sizeof(blob_code_buffer),
-                                         (void *)blob_data_buffer, sizeof(blob_data_buffer),
-                                         (void *)blob_secret_values_buffer,
-                                         sizeof(blob_secret_values_buffer),
-                                         setup_invalid_aes_key, NULL);
+        rc = validate_and_unpack_message(
+            &test_blob->header, test_blob->code_and_data_and_secret_values,
+            get_blob_size(test_blob), (void *)blob_code_buffer, sizeof(blob_code_buffer),
+            (void *)blob_data_buffer, sizeof(blob_data_buffer), (void *)blob_secret_values_buffer,
+            sizeof(blob_secret_values_buffer), setup_invalid_aes_key, NULL);
 
         status = (psa_status_t)rc;
         TEST_ASSERT(((status == PSA_ERROR_INVALID_ARGUMENT) ||
@@ -879,12 +883,12 @@ void rse_bl1_provisioning_test_0004(struct test_result_t *ret)
     for (int idx = 0; idx < ARRAY_SIZE(invalid_keys); idx++) {
         TEST_LOG(" > testing invalid key %d (%d of %d):\r\n", invalid_keys[idx], idx + 1,
                  ARRAY_SIZE(invalid_keys));
-        plat_err = validate_and_unpack_message(&test_blob->header,
-                 test_blob->code_and_data_and_secret_values, get_blob_size(test_blob),
-                 (void *)blob_code_buffer, sizeof(blob_code_buffer),
-                 (void *)blob_data_buffer, sizeof(blob_data_buffer),
-                 (void *)blob_secret_values_buffer, sizeof(blob_secret_values_buffer),
-                 setup_provisioning_aes_key, get_invalid_public_key);
+        plat_err = validate_and_unpack_message(
+            &test_blob->header, test_blob->code_and_data_and_secret_values,
+            get_blob_size(test_blob), (void *)blob_code_buffer, sizeof(blob_code_buffer),
+            (void *)blob_data_buffer, sizeof(blob_data_buffer), (void *)blob_secret_values_buffer,
+            sizeof(blob_secret_values_buffer), setup_provisioning_blob_decryption_key,
+            get_invalid_public_key);
 
         TEST_ASSERT(plat_err != TFM_PLAT_ERR_SUCCESS,
                     "Signature check succeeded when it should have failed\r\n");
@@ -1056,7 +1060,7 @@ provision_auth_plain_data(struct rse_provisioning_message_authenticated_plain_t 
         uint8_t __data[sizeof(struct rse_provisioning_message_t) -
                        sizeof(struct rse_provisioning_message_plain_t) + AUTH_PLAIN_MAX_DATA_SIZE];
     } message_with_data;
-    struct default_blob_authenticated_data_handler_ctx_t ctx;
+    struct default_blob_authenticated_data_handler_ctx_t ctx = {0};
     struct provisioning_message_handler_config config;
     struct rse_provisioning_message_t *message = &message_with_data.message;
 
@@ -1067,7 +1071,8 @@ provision_auth_plain_data(struct rse_provisioning_message_authenticated_plain_t 
     memcpy(&message->authenticated_plain, auth_plain, auth_plain_size);
 
     ctx.message_is_chainloaded = false;
-    ctx.setup_aes_key = setup_provisioning_aes_key;
+    ctx.setup_blob_decryption_key = setup_provisioning_blob_decryption_key;
+    ctx.blob_pre_run_hook = provisioning_blob_pre_run_hook;
     ctx.get_rotpk = provisioning_rotpk_get;
 
     config.authenticated_plain_data_handler = default_authenticated_plain_data_handler;
@@ -1083,7 +1088,7 @@ static enum tfm_plat_err_t provision_blob(struct rse_provisioning_message_blob_t
         struct rse_provisioning_message_t message;
         uint8_t __data[CODE_DATA_SECRET_VALUES_SIZE];
     } message_with_data;
-    struct default_blob_authenticated_data_handler_ctx_t ctx;
+    struct default_blob_authenticated_data_handler_ctx_t ctx = {0};
     struct provisioning_message_handler_config config;
     struct rse_provisioning_message_t *message = &message_with_data.message;
 
@@ -1094,7 +1099,8 @@ static enum tfm_plat_err_t provision_blob(struct rse_provisioning_message_blob_t
     memcpy(&message->blob, blob, blob_size);
 
     ctx.message_is_chainloaded = false;
-    ctx.setup_aes_key = setup_provisioning_aes_key;
+    ctx.setup_blob_decryption_key = setup_provisioning_blob_decryption_key;
+    ctx.blob_pre_run_hook = provisioning_blob_pre_run_hook;
     ctx.get_rotpk = provisioning_rotpk_get;
 
     config.blob_handler = default_blob_handler;

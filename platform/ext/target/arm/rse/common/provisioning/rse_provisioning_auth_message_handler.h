@@ -19,13 +19,17 @@
 extern "C" {
 #endif
 
-typedef enum tfm_plat_err_t (*setup_aes_key_func_t)(const struct rse_provisioning_authentication_header_t *, uint32_t *);
+typedef enum tfm_plat_err_t (*setup_blob_decryption_key_func_t)(
+    const struct rse_provisioning_authentication_header_t *, uint32_t *);
+typedef enum tfm_plat_err_t (*blob_pre_run_hook_func_t)(
+    const struct rse_provisioning_authentication_header_t *);
 typedef enum tfm_plat_err_t (*get_rotpk_func_t)(
     const struct rse_provisioning_authentication_header_t *,
     struct rse_provisioning_public_key_t *, bool *);
 
 struct default_blob_authenticated_data_handler_ctx_t {
-    setup_aes_key_func_t setup_aes_key;
+    setup_blob_decryption_key_func_t setup_blob_decryption_key;
+    blob_pre_run_hook_func_t blob_pre_run_hook;
     get_rotpk_func_t get_rotpk;
     bool message_is_chainloaded;
 };

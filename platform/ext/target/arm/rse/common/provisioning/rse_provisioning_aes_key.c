@@ -11,6 +11,8 @@
 #include "rse_kmu_keys.h"
 #include "device_definition.h"
 
+static bool master_key_is_setup;
+
 static inline bool message_is_combined(const struct rse_provisioning_authentication_header_t *header)
 {
     return (((header->purpose >> RSE_PROVISIONING_AUTH_MSG_PURPOSE_TYPE_OFFSET) &
@@ -18,21 +20,15 @@ static inline bool message_is_combined(const struct rse_provisioning_authenticat
             RSE_PROVISIONING_AUTH_MSG_TYPE_COMBINED_LCS_PROVISIONING);
 }
 
-enum tfm_plat_err_t
-rse_provisioning_setup_aes_key(const struct rse_provisioning_authentication_header_t *header, uint32_t *key_id)
+static enum tfm_plat_err_t
+setup_master_key_for_lcs(const struct rse_provisioning_authentication_header_t *header,
+                         enum lcm_lcs_t lcs)
 {
-    enum lcm_error_t lcm_err;
-    enum tfm_plat_err_t err;
-    enum lcm_lcs_t lcs;
     uint8_t *label;
     uint8_t label_len = 0;
     uint8_t *context;
     size_t context_len = 0;
-
-    lcm_err = lcm_get_lcs(&LCM_DEV_S, &lcs);
-    if (lcm_err != LCM_ERROR_NONE) {
-        return (enum tfm_plat_err_t)lcm_err;
-    }
+    enum tfm_plat_err_t err;
 
     switch (lcs) {
 #if defined(RSE_NON_ENDORSED_DM_PROVISIONING) || \
@@ -40,7 +36,6 @@ rse_provisioning_setup_aes_key(const struct rse_provisioning_authentication_head
     defined(RSE_ROTPK_REVOCATION)
     case LCM_LCS_SE:
         /* Blob not encrypted so key not required */
-        *key_id = 0;
         return TFM_PLAT_ERR_SUCCESS;
 #endif
     case LCM_LCS_CM:
@@ -64,9 +59,28 @@ rse_provisioning_setup_aes_key(const struct rse_provisioning_authentication_head
     }
 
     err = rse_setup_master_key(label, label_len, context, context_len);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
+    if (err == TFM_PLAT_ERR_SUCCESS) {
+        master_key_is_setup = true;
     }
+
+    return err;
+}
+
+static enum tfm_plat_err_t
+setup_provisioning_key_for_lcs(const struct rse_provisioning_authentication_header_t *header,
+                               enum lcm_lcs_t lcs, uint32_t *key_id)
+{
+    uint8_t *label;
+    uint8_t label_len = 0;
+
+#if defined(RSE_NON_ENDORSED_DM_PROVISIONING) || \
+    defined(RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING) || defined(RSE_ROTPK_REVOCATION)
+    if (lcs == LCM_LCS_SE) {
+        /* Blob not encrypted so key not required */
+        *key_id = 0;
+        return TFM_PLAT_ERR_SUCCESS;
+    }
+#endif
 
     *key_id = RSE_KMU_SLOT_PROVISIONING_KEY;
 
@@ -79,4 +93,43 @@ rse_provisioning_setup_aes_key(const struct rse_provisioning_authentication_head
     }
 
     return rse_setup_provisioning_key(label, label_len, NULL, 0);
+}
+
+bool rse_provisioning_master_key_is_setup(void)
+{
+    return master_key_is_setup;
+}
+
+enum tfm_plat_err_t
+rse_provisioning_setup_master_key(const struct rse_provisioning_authentication_header_t *header)
+{
+    enum lcm_error_t lcm_err;
+    enum lcm_lcs_t lcs;
+
+    lcm_err = lcm_get_lcs(&LCM_DEV_S, &lcs);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    return setup_master_key_for_lcs(header, lcs);
+}
+
+enum tfm_plat_err_t rse_provisioning_setup_blob_decryption_key(
+    const struct rse_provisioning_authentication_header_t *header, uint32_t *key_id)
+{
+    enum lcm_error_t lcm_err;
+    enum tfm_plat_err_t err;
+    enum lcm_lcs_t lcs;
+
+    lcm_err = lcm_get_lcs(&LCM_DEV_S, &lcs);
+    if (lcm_err != LCM_ERROR_NONE) {
+        return (enum tfm_plat_err_t)lcm_err;
+    }
+
+    err = setup_master_key_for_lcs(header, lcs);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    return setup_provisioning_key_for_lcs(header, lcs, key_id);
 }

@@ -308,14 +308,11 @@ static psa_status_t decrypt_secret_values(psa_aead_operation_t *operation,
     return PSA_SUCCESS;
 }
 
-static enum tfm_plat_err_t aes_generic_message_operation(psa_algorithm_t alg,
-                                                         const struct rse_provisioning_authentication_header_t *header,
-                                                         const uint8_t *code_and_data_and_secret_values,
-                                                         uint8_t *iv, size_t iv_len,
-                                                         void *code_output, size_t code_output_size,
-                                                         void *data_output, size_t data_output_size,
-                                                         void *values_output, size_t values_output_size,
-                                                         setup_aes_key_func_t setup_aes_key)
+static enum tfm_plat_err_t aes_generic_message_operation(
+    psa_algorithm_t alg, const struct rse_provisioning_authentication_header_t *header,
+    const uint8_t *code_and_data_and_secret_values, uint8_t *iv, size_t iv_len, void *code_output,
+    size_t code_output_size, void *data_output, size_t data_output_size, void *values_output,
+    size_t values_output_size, setup_blob_decryption_key_func_t setup_blob_decryption_key)
 {
     psa_status_t status;
     enum tfm_plat_err_t err = TFM_PLAT_ERR_SUCCESS;
@@ -374,7 +371,7 @@ static enum tfm_plat_err_t aes_generic_message_operation(psa_algorithm_t alg,
     if ((alg == PSA_ALG_CCM) || (data_size_to_decrypt != 0)) {
         psa_key_id_t psa_key_id;
 
-        err = setup_aes_key(header, (uint32_t *)&kmu_slot);
+        err = setup_blob_decryption_key(header, (uint32_t *)&kmu_slot);
         if (err != TFM_PLAT_ERR_SUCCESS) {
             ERROR("Provisioning key setup failed\r\n");
             return err;
@@ -516,12 +513,12 @@ psa_abort:
 }
 
 #ifdef RSE_PROVISIONING_ENABLE_AES_SIGNATURES
-static int aes_validate_and_unpack_message(const struct rse_provisioning_authentication_header_t *header,
-                                           const uint8_t *code_and_data_and_secret_values,
-                                           void *code_output, size_t code_output_size,
-                                           void *data_output, size_t data_output_size,
-                                           void *values_output, size_t values_output_size,
-                                           setup_aes_key_func_t setup_aes_key)
+static int
+aes_validate_and_unpack_message(const struct rse_provisioning_authentication_header_t *header,
+                                const uint8_t *code_and_data_and_secret_values, void *code_output,
+                                size_t code_output_size, void *data_output, size_t data_output_size,
+                                void *values_output, size_t values_output_size,
+                                setup_blob_decryption_key_func_t setup_blob_decryption_key)
 {
     enum tfm_plat_err_t err;
 
@@ -529,25 +526,22 @@ static int aes_validate_and_unpack_message(const struct rse_provisioning_authent
 
     memcpy(iv, (uint8_t *)header->iv, sizeof(header->iv));
 
-    err = aes_generic_message_operation(PSA_ALG_CCM, header,
-                                        code_and_data_and_secret_values,
-                                        iv, 8,
-                                        code_output, code_output_size,
-                                        data_output, data_output_size,
-                                        values_output, values_output_size,
-                                        setup_aes_key);
+    err = aes_generic_message_operation(PSA_ALG_CCM, header, code_and_data_and_secret_values, iv, 8,
+                                        code_output, code_output_size, data_output,
+                                        data_output_size, values_output, values_output_size,
+                                        setup_blob_decryption_key);
 
     return err;
 }
 #endif /* RSE_PROVISIONING_ENABLE_AES_SIGNATURES */
 
 #if defined(RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES) || defined(RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES)
-static int aes_decrypt_and_unpack_message(const struct rse_provisioning_authentication_header_t *header,
-                                          const uint8_t *code_and_data_and_secret_values,
-                                          void *code_output, size_t code_output_size,
-                                          void *data_output, size_t data_output_size,
-                                          void *values_output, size_t values_output_size,
-                                          setup_aes_key_func_t setup_aes_key)
+static int
+aes_decrypt_and_unpack_message(const struct rse_provisioning_authentication_header_t *header,
+                               const uint8_t *code_and_data_and_secret_values, void *code_output,
+                               size_t code_output_size, void *data_output, size_t data_output_size,
+                               void *values_output, size_t values_output_size,
+                               setup_blob_decryption_key_func_t setup_blob_decryption_key)
 {
     enum tfm_plat_err_t err;
 
@@ -555,13 +549,10 @@ static int aes_decrypt_and_unpack_message(const struct rse_provisioning_authenti
 
     memcpy(iv, (uint8_t *)header->iv, sizeof(header->iv));
 
-    err = aes_generic_message_operation(PSA_ALG_CTR, header,
-                                        code_and_data_and_secret_values,
-                                        iv, AES_IV_LEN,
-                                        code_output, code_output_size,
-                                        data_output, data_output_size,
-                                        values_output, values_output_size,
-                                        setup_aes_key);
+    err = aes_generic_message_operation(PSA_ALG_CTR, header, code_and_data_and_secret_values, iv,
+                                        AES_IV_LEN, code_output, code_output_size, data_output,
+                                        data_output_size, values_output, values_output_size,
+                                        setup_blob_decryption_key);
 
     return err;
 }
@@ -609,13 +600,11 @@ static enum tfm_plat_err_t hash_message(const struct rse_provisioning_authentica
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-static int ecdsa_validate_and_unpack_message(const struct rse_provisioning_authentication_header_t *header,
-                                             const uint8_t *code_and_data_and_secret_values,
-                                             void *code_output, size_t code_output_size,
-                                             void *data_output, size_t data_output_size,
-                                             void *values_output, size_t values_output_size,
-                                             setup_aes_key_func_t setup_aes_key,
-                                             get_rotpk_func_t get_rotpk)
+static int ecdsa_validate_and_unpack_message(
+    const struct rse_provisioning_authentication_header_t *header,
+    const uint8_t *code_and_data_and_secret_values, void *code_output, size_t code_output_size,
+    void *data_output, size_t data_output_size, void *values_output, size_t values_output_size,
+    setup_blob_decryption_key_func_t setup_blob_decryption_key, get_rotpk_func_t get_rotpk)
 {
     int rc;
     enum tfm_plat_err_t err;
@@ -658,11 +647,9 @@ static int ecdsa_validate_and_unpack_message(const struct rse_provisioning_authe
     }
 
     /* FixMe: Check the usage of AES in the ECDSA signed blob */
-    return aes_decrypt_and_unpack_message(header, code_and_data_and_secret_values,
-                                          code_output, code_output_size,
-                                          data_output, data_output_size,
-                                          values_output, values_output_size,
-                                          setup_aes_key);
+    return aes_decrypt_and_unpack_message(
+        header, code_and_data_and_secret_values, code_output, code_output_size, data_output,
+        data_output_size, values_output, values_output_size, setup_blob_decryption_key);
 }
 #endif /* RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES */
 
@@ -703,13 +690,11 @@ static enum tfm_plat_err_t mldsa_hash_blob(
       return TFM_PLAT_ERR_SUCCESS;
 }
 
-static int mldsa_validate_and_unpack_message(const struct rse_provisioning_authentication_header_t *header,
-                                             const uint8_t *code_and_data_and_secret_values,
-                                             void *code_output, size_t code_output_size,
-                                             void *data_output, size_t data_output_size,
-                                             void *values_output, size_t values_output_size,
-                                             setup_aes_key_func_t setup_aes_key,
-                                             get_rotpk_func_t get_rotpk)
+static int mldsa_validate_and_unpack_message(
+    const struct rse_provisioning_authentication_header_t *header,
+    const uint8_t *code_and_data_and_secret_values, void *code_output, size_t code_output_size,
+    void *data_output, size_t data_output_size, void *values_output, size_t values_output_size,
+    setup_blob_decryption_key_func_t setup_blob_decryption_key, get_rotpk_func_t get_rotpk)
 {
     int rc;
     enum tfm_plat_err_t err;
@@ -752,11 +737,9 @@ static int mldsa_validate_and_unpack_message(const struct rse_provisioning_authe
     }
 
     /* FixMe: Check the usage of AES in the MLDSA signed blob */
-    return aes_decrypt_and_unpack_message(header, code_and_data_and_secret_values,
-                                          code_output, code_output_size,
-                                          data_output, data_output_size,
-                                          values_output, values_output_size,
-                                          setup_aes_key);
+    return aes_decrypt_and_unpack_message(
+        header, code_and_data_and_secret_values, code_output, code_output_size, data_output,
+        data_output_size, values_output, values_output_size, setup_blob_decryption_key);
 }
 #endif /* RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES */
 
@@ -765,7 +748,8 @@ validate_and_unpack_message(const struct rse_provisioning_authentication_header_
                             const uint8_t *code_and_data_and_secret_values, size_t msg_size,
                             void *code_output, size_t code_output_size, void *data_output,
                             size_t data_output_size, void *values_output, size_t values_output_size,
-                            setup_aes_key_func_t setup_aes_key, get_rotpk_func_t get_rotpk)
+                            setup_blob_decryption_key_func_t setup_blob_decryption_key,
+                            get_rotpk_func_t get_rotpk)
 {
     enum rse_provisioning_auth_msg_signature_config_t sig_config;
 
@@ -785,29 +769,25 @@ validate_and_unpack_message(const struct rse_provisioning_authentication_header_
     switch(sig_config) {
 #ifdef RSE_PROVISIONING_ENABLE_AES_SIGNATURES
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_KRTL_DERIVATIVE:
-        return aes_validate_and_unpack_message(header, code_and_data_and_secret_values,
-                                               code_output, code_output_size,
-                                               data_output, data_output_size,
-                                               values_output, values_output_size,
-                                               setup_aes_key);
+        return aes_validate_and_unpack_message(
+            header, code_and_data_and_secret_values, code_output, code_output_size, data_output,
+            data_output_size, values_output, values_output_size, setup_blob_decryption_key);
 #endif
 #ifdef RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_IN_ROM:
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_NOT_IN_ROM:
-        return ecdsa_validate_and_unpack_message(header, code_and_data_and_secret_values,
-                                                 code_output, code_output_size,
-                                                 data_output, data_output_size,
-                                                 values_output, values_output_size,
-                                                 setup_aes_key, get_rotpk);
+        return ecdsa_validate_and_unpack_message(
+            header, code_and_data_and_secret_values, code_output, code_output_size, data_output,
+            data_output_size, values_output, values_output_size, setup_blob_decryption_key,
+            get_rotpk);
 #endif
 #ifdef RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_IN_ROM:
     case RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_NOT_IN_ROM:
-        return mldsa_validate_and_unpack_message(header, code_and_data_and_secret_values,
-                                                 code_output, code_output_size,
-                                                 data_output, data_output_size,
-                                                 values_output, values_output_size,
-                                                 setup_aes_key, get_rotpk);
+        return mldsa_validate_and_unpack_message(
+            header, code_and_data_and_secret_values, code_output, code_output_size, data_output,
+            data_output_size, values_output, values_output_size, setup_blob_decryption_key,
+            get_rotpk);
 #endif
     default:
         FATAL_ERR(TFM_PLAT_ERR_PROVISIONING_SIGNATURE_TYPE_NOT_SUPPORTED);
@@ -999,23 +979,24 @@ enum tfm_plat_err_t default_blob_handler(const struct rse_provisioning_message_b
         return TFM_PLAT_ERR_PROVISIONING_BLOB_INVALID_DM_ROTPK_SIGNATURE;
     }
 
-    err = (enum tfm_plat_err_t)validate_and_unpack_message(&blob->header,
-                                                           blob->code_and_data_and_secret_values,
-                                                           msg_size,
-                                                           (void *)PROVISIONING_BUNDLE_CODE_START,
-                                                           PROVISIONING_BUNDLE_CODE_SIZE,
-                                                           (void *)PROVISIONING_BUNDLE_DATA_START,
-                                                           PROVISIONING_BUNDLE_DATA_SIZE,
-                                                           (void *)PROVISIONING_BUNDLE_VALUES_START,
-                                                           PROVISIONING_BUNDLE_VALUES_SIZE,
-                                                           blob_ctx->setup_aes_key,
-                                                           blob_ctx->get_rotpk);
+    err = (enum tfm_plat_err_t)validate_and_unpack_message(
+        &blob->header, blob->code_and_data_and_secret_values, msg_size,
+        (void *)PROVISIONING_BUNDLE_CODE_START, PROVISIONING_BUNDLE_CODE_SIZE,
+        (void *)PROVISIONING_BUNDLE_DATA_START, PROVISIONING_BUNDLE_DATA_SIZE,
+        (void *)PROVISIONING_BUNDLE_VALUES_START, PROVISIONING_BUNDLE_VALUES_SIZE,
+        blob_ctx->setup_blob_decryption_key, blob_ctx->get_rotpk);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         message_handling_status_report_error(PROVISIONING_REPORT_STEP_VALIDATE_BLOB, err);
         return err;
     }
 
     message_handling_status_report_continue(PROVISIONING_REPORT_STEP_VALIDATE_BLOB);
+
+    err = blob_ctx->blob_pre_run_hook(&blob->header);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        ERROR("Blob pre-run hook failed\r\n");
+        return err;
+    }
 
     err = run_blob((void *)PROVISIONING_BUNDLE_CODE_START, PROVISIONING_BUNDLE_CODE_SIZE);
     if (err != TFM_PLAT_ERR_SUCCESS) {
@@ -1069,17 +1050,10 @@ enum tfm_plat_err_t default_authenticated_plain_data_handler(const struct rse_pr
         return TFM_PLAT_ERR_PROVISIONING_AUTH_PLAIN_DATA_INVALID_NON_ROM_ROTPK;
     }
 
-    err = (enum tfm_plat_err_t)validate_and_unpack_message(&auth_plain->header,
-                                                           (uint8_t *)&auth_plain->plain_data,
-                                                           msg_size,
-                                                           NULL,
-                                                           0,
-                                                           (void *)PROVISIONING_BUNDLE_DATA_START,
-                                                           PROVISIONING_BUNDLE_DATA_SIZE,
-                                                           NULL,
-                                                           0,
-                                                           auth_plain_ctx->setup_aes_key,
-                                                           auth_plain_ctx->get_rotpk);
+    err = (enum tfm_plat_err_t)validate_and_unpack_message(
+        &auth_plain->header, (uint8_t *)&auth_plain->plain_data, msg_size, NULL, 0,
+        (void *)PROVISIONING_BUNDLE_DATA_START, PROVISIONING_BUNDLE_DATA_SIZE, NULL, 0,
+        auth_plain_ctx->setup_blob_decryption_key, auth_plain_ctx->get_rotpk);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         message_handling_status_report_error(PROVISIONING_REPORT_STEP_VALIDATE_AUTH_PLAIN_MESSAGE,
                                              err);

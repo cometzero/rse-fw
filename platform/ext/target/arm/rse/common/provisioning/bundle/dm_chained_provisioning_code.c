@@ -97,12 +97,21 @@ static enum tfm_plat_err_t get_rotpk(const struct rse_provisioning_authenticatio
 }
 
 static enum tfm_plat_err_t
-aes_setup_key(const struct rse_provisioning_authentication_header_t *header, uint32_t *key_id)
+setup_blob_decryption_key(const struct rse_provisioning_authentication_header_t *header,
+                          uint32_t *key_id)
 {
     (void)header;
 
     /* Key already setup */
     *key_id = RSE_KMU_SLOT_PROVISIONING_KEY;
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+
+static enum tfm_plat_err_t
+blob_pre_run_hook(const struct rse_provisioning_authentication_header_t *header)
+{
+    (void)header;
 
     return TFM_PLAT_ERR_SUCCESS;
 }
@@ -127,7 +136,8 @@ __attribute__((section("DO_PROVISION"))) enum tfm_plat_err_t do_provision(void) 
     };
 
     struct default_blob_authenticated_data_handler_ctx_t ctx = {
-        .setup_aes_key = aes_setup_key,
+        .setup_blob_decryption_key = setup_blob_decryption_key,
+        .blob_pre_run_hook = blob_pre_run_hook,
 #if defined(RSE_PROVISIONING_ENABLE_ECDSA_SIGNATURES) || defined(RSE_PROVISIONING_ENABLE_MLDSA_SIGNATURES)
         .get_rotpk = get_rotpk,
 #endif
