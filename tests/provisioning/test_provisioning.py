@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 import sys
 import copy
@@ -43,6 +43,7 @@ LCM_TP_MODE_CONFIG_OFFSET = 0xE0
 LCM_TP_MODE_CONFIG_ADDR = LCM_BASE_S + LCM_OTP_OFFSET + LCM_TP_MODE_CONFIG_OFFSET
 LCM_CM_CONFIG_2_SP_ENABLED_MASK = 0x800
 
+
 @dataclass
 class TestState(framework.TestState):
     fuzz_input: int | None = None
@@ -78,7 +79,8 @@ def _ensure_soc_id_fields(otp_state):
 
 
 def _get_cm_provisioning_signing_key() -> str:
-    return key_helpers.get_build_keys(framework.get_args().provisioning_cmake_cache).cm_provisioning_signing_key
+    return key_helpers.get_build_keys(
+        framework.get_args().provisioning_cmake_cache).cm_provisioning_signing_key
 
 
 def _get_cm_provisioning_encryption_key(tp_mode: framework.TP_MODE) -> bytes:
@@ -90,7 +92,8 @@ def _get_cm_provisioning_encryption_key(tp_mode: framework.TP_MODE) -> bytes:
 
 
 def _get_dm_provisioning_signing_key() -> str:
-    return key_helpers.get_build_keys(framework.get_args().provisioning_cmake_cache).cm_provisioning_signing_key
+    return key_helpers.get_build_keys(
+        framework.get_args().provisioning_cmake_cache).cm_provisioning_signing_key
 
 
 def _get_dm_provisioning_encryption_key(tp_mode: framework.TP_MODE) -> bytes:
@@ -154,9 +157,11 @@ def _get_preloaded_provisioning_state(
         staging_status = persistent_data_helpers.PROVISIONING_STAGING_STATUS_BL1_MAIN_MESSAGE
         if _dcsu_provisioning_comms_enabled(requested_state.config):
             staging_status = persistent_data_helpers.PROVISIONING_STAGING_STATUS_NO_MESSAGE
-        requested_state.persistent_data_state = persistent_data_helpers.set_provisioning_staging_status(
-            requested_state.persistent_data_state,
-            staging_status,
+        requested_state.persistent_data_state = (
+            persistent_data_helpers.set_provisioning_staging_status(
+                requested_state.persistent_data_state,
+                staging_status,
+            )
         )
 
     if blob is None:
@@ -244,7 +249,8 @@ def validate_tp_mode_unchanged_only(
     test_state: TestState,
     after_state: framework.AfterState,
 ):
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
 
     actual_tp_mode = after_state.otp_state.header.lcm_hardware_area.tp_mode_config.get_value()
     expected_tp_mode = otp_helpers.lcm_tp_mode_register_value(test_state.before_state_tp_mode)
@@ -261,7 +267,8 @@ def validate_sp_mode_enabled_only(
     test_state: TestState,
     after_state: framework.AfterState,
 ):
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
 
     actual_tp_mode = after_state.otp_state.header.lcm_hardware_area.tp_mode_config.get_value()
     expected_tp_mode = otp_helpers.lcm_tp_mode_register_value(test_state.before_state_tp_mode)
@@ -285,7 +292,8 @@ def validate_sp_mode_disabled_only(
     test_state: TestState,
     after_state: framework.AfterState,
 ):
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
 
     actual_tp_mode = after_state.otp_state.header.lcm_hardware_area.tp_mode_config.get_value()
     expected_tp_mode = otp_helpers.lcm_tp_mode_register_value(test_state.before_state_tp_mode)
@@ -316,11 +324,13 @@ def validate_cm_provisioning(
     _validate_cod_from_persistent_data(after_state, test_state, "CM provisioning")
     return test_passed()
 
+
 def validate_cm_provisioning_without_cod(
     test_state: TestState,
     after_state: framework.AfterState,
 ):
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
     errors = otp_helpers.get_otp_state_validation_errors(
         after_state.otp_state,
         framework.LCS.LCM_LCS_DM,
@@ -346,7 +356,8 @@ def validate_sp_mode_disabled_only(
     test_state: TestState,
     after_state: framework.AfterState,
 ):
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
 
     actual_tp_mode = after_state.otp_state.header.lcm_hardware_area.tp_mode_config.get_value()
     expected_tp_mode = otp_helpers.lcm_tp_mode_register_value(test_state.before_state_tp_mode)
@@ -385,6 +396,7 @@ def _make_test_state(
     test_state.before_state_lcs = state.lcs
     test_state.before_state_tp_mode = state.tp_mode
     return test_state
+
 
 def _setup_tp_mode_test(target_tp_mode: framework.TP_MODE):
     def _setup(state: framework.BeforeState):
@@ -502,13 +514,15 @@ def _setup_provisioning_tp_mode_transition_test(target_tp_mode: framework.TP_MOD
             target_lcs_state=framework.LCSState(requested_state.lcs, target_tp_mode),
         )
         test_state.otp_state = requested_state.otp_state
-        test_state.soc_uid = provisioning_test_helpers.get_soc_uid_from_otp_state(requested_state.otp_state)
+        test_state.soc_uid = provisioning_test_helpers.get_soc_uid_from_otp_state(
+            requested_state.otp_state)
         test_state.target_tp_mode = target_tp_mode
         test_state.before_state_lcs = requested_state.lcs
         test_state.before_state_tp_mode = requested_state.tp_mode
         return requested_state, test_state
 
     return _setup
+
 
 def _setup_provisioning_with_soc_uid_test(state: framework.BeforeState):
     if (
@@ -521,7 +535,8 @@ def _setup_provisioning_with_soc_uid_test(state: framework.BeforeState):
 
         test_state = _make_test_state(requested_state)
         test_state.otp_state = requested_state.otp_state
-        test_state.soc_uid = provisioning_test_helpers.get_soc_uid_from_otp_state(requested_state.otp_state)
+        test_state.soc_uid = provisioning_test_helpers.get_soc_uid_from_otp_state(
+            requested_state.otp_state)
         test_state.before_state_lcs = requested_state.lcs
         test_state.before_state_tp_mode = requested_state.tp_mode
         return requested_state, test_state
@@ -541,12 +556,16 @@ def setup_provisioning_suite():
     test_assert(status == 0, "Provisioning TP-mode initial IMPORT_READY failed")
     return test_passed()
 
+
 def setup_provisioning_dcsu_suite():
     framework.release_target_execution()
     status = dcsu_protocol.import_ready()
     test_assert(status == 0, "Provisioning initial IMPORT_READY failed")
     return test_passed()
-def _submit_blob_with_tp_mode_transition(blob, expected_report: dcsu_protocol.provisioning_message_report):
+
+
+def _submit_blob_with_tp_mode_transition(
+        blob, expected_report: dcsu_protocol.provisioning_message_report):
     status = import_ready()
     test_assert(status == 0, "Provisioning TP-mode transition IMPORT_READY failed")
 
@@ -570,18 +589,27 @@ def _submit_blob_with_tp_mode_transition(blob, expected_report: dcsu_protocol.pr
 
         if command == dcsu_protocol.dcsu_rx_command.DCSU_RX_COMMAND_REPORT_STATUS:
             data = dcsu_protocol.rx_command_receive(command)
-            test_assert(data is not None, "Provisioning TP-mode transition returned an empty status report")
+            test_assert(
+                data is not None,
+                "Provisioning TP-mode transition returned an empty status report")
 
-            provisioning_status = dcsu_protocol.provisioning_message_status(int.from_bytes(data[0:4], "little"))
+            provisioning_status = dcsu_protocol.provisioning_message_status(
+                int.from_bytes(data[0:4], "little"))
             report = dcsu_protocol.provisioning_message_report(int.from_bytes(data[4:8], "little"))
 
-            if provisioning_status == dcsu_protocol.provisioning_message_status.PROVISIONING_STATUS_ERROR:
+            if (
+                provisioning_status
+                == dcsu_protocol.provisioning_message_status.PROVISIONING_STATUS_ERROR
+            ):
                 return int.from_bytes(data[8:12], "little")
 
             if report == expected_report:
                 saw_expected_report = True
 
-            if provisioning_status == dcsu_protocol.provisioning_message_status.PROVISIONING_STATUS_SUCCESS_COMPLETE:
+            if (
+                provisioning_status
+                == dcsu_protocol.provisioning_message_status.PROVISIONING_STATUS_SUCCESS_COMPLETE
+            ):
                 return dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS
 
             continue
@@ -594,7 +622,10 @@ def _submit_blob_with_tp_mode_transition(blob, expected_report: dcsu_protocol.pr
             )
             return dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS
 
-        test_assert(False, f"Unexpected DCSU command {command.name} during provisioning TP-mode transition")
+        test_assert(
+            False, f"Unexpected DCSU command {
+                command.name} during provisioning TP-mode transition")
+
 
 def _get_fuzz_input(test_state: TestState, stage_name: str) -> int:
     test_assert(test_state.fuzz_input is not None, f"{stage_name} fuzz input was not configured")
@@ -740,26 +771,31 @@ def run_fuzzed_invalid_top_level_message_type_is_rejected(test_state: TestState)
 
 def test_blob_transitions_tp_mode_automatically(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
     test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
     test_assert(test_state.target_tp_mode is not None, "Target TP mode was not configured")
     test_assert(
         test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
-        f"Provisioning comms TP-mode transition requires CM start state, got {test_state.before_state_lcs.name}",
+        "Provisioning comms TP-mode transition requires CM start state, got "
+        f"{test_state.before_state_lcs.name}",
     )
     test_assert(
         test_state.before_state_tp_mode == framework.TP_MODE.LCM_TP_MODE_VIRGIN,
         "Provisioning comms TP-mode transition requires VIRGIN TP mode, got "
         f"{test_state.before_state_tp_mode.name}",
     )
-    test_assert(test_state.soc_uid is not None and any(test_state.soc_uid), "Provisioning comms TP-mode transition setup did not provide a SoC UID")
+    test_assert(test_state.soc_uid is not None and any(test_state.soc_uid),
+                "Provisioning comms TP-mode transition setup did not provide a SoC UID")
 
     axf_helpers.resolve_symbol("bl1_main", "main")
     blob = provisioning_test_helpers.get_cm_provisioning_blob(test_state.target_tp_mode)
 
     expected_report = {
-        framework.TP_MODE.LCM_TP_MODE_PCI: dcsu_protocol.provisioning_message_report.PROVISIONING_REPORT_SET_TP_MODE_PCI,
-        framework.TP_MODE.LCM_TP_MODE_TCI: dcsu_protocol.provisioning_message_report.PROVISIONING_REPORT_SET_TP_MODE_TCI,
+        framework.TP_MODE.LCM_TP_MODE_PCI:
+            dcsu_protocol.provisioning_message_report.PROVISIONING_REPORT_SET_TP_MODE_PCI,
+        framework.TP_MODE.LCM_TP_MODE_TCI:
+            dcsu_protocol.provisioning_message_report.PROVISIONING_REPORT_SET_TP_MODE_TCI,
     }[test_state.target_tp_mode]
 
     status = _submit_blob_with_tp_mode_transition(
@@ -776,19 +812,22 @@ def test_blob_transitions_tp_mode_automatically(test_state: TestState):
 
 def test_blob_with_invalid_tp_mode_is_rejected(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
     test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
     test_assert(test_state.target_tp_mode is not None, "Target TP mode was not configured")
     test_assert(
         test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
-        f"Provisioning comms invalid TP mode requires CM start state, got {test_state.before_state_lcs.name}",
+        f"Provisioning comms invalid TP mode requires CM start state, got {
+            test_state.before_state_lcs.name}",
     )
     test_assert(
         test_state.before_state_tp_mode == framework.TP_MODE.LCM_TP_MODE_VIRGIN,
         "Provisioning comms invalid TP mode requires VIRGIN TP mode, got "
         f"{test_state.before_state_tp_mode.name}",
     )
-    test_assert(test_state.soc_uid is not None and any(test_state.soc_uid), "Provisioning comms invalid TP mode setup did not provide a SoC UID")
+    test_assert(test_state.soc_uid is not None and any(test_state.soc_uid),
+                "Provisioning comms invalid TP mode setup did not provide a SoC UID")
 
     axf_helpers.resolve_symbol("bl1_main", "main")
     blob = provisioning_test_helpers.get_cm_provisioning_blob(test_state.target_tp_mode)
@@ -805,7 +844,8 @@ def test_blob_with_invalid_tp_mode_is_rejected(test_state: TestState):
         test_assert(
             error_code_name == "TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_TP_MODE",
             "Blob with invalid TP mode 0b11 failed with "
-            f"{_format_status(status)} instead of TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_TP_MODE",
+            f"{_format_status(status)} instead of "
+            "TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_TP_MODE",
         )
 
     return test_passed()
@@ -813,19 +853,22 @@ def test_blob_with_invalid_tp_mode_is_rejected(test_state: TestState):
 
 def test_blob_without_tp_mode_transition_does_not_change_tp_mode(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
     test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
     test_assert(test_state.target_tp_mode is not None, "Target TP mode was not configured")
     test_assert(
         test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
-        f"Provisioning comms TP mode unset requires CM start state, got {test_state.before_state_lcs.name}",
+        f"Provisioning comms TP mode unset requires CM start state, got {
+            test_state.before_state_lcs.name}",
     )
     test_assert(
         test_state.before_state_tp_mode == framework.TP_MODE.LCM_TP_MODE_VIRGIN,
         "Provisioning comms TP mode unset requires VIRGIN TP mode, got "
         f"{test_state.before_state_tp_mode.name}",
     )
-    test_assert(test_state.soc_uid is not None and any(test_state.soc_uid), "Provisioning comms TP mode unset setup did not provide a SoC UID")
+    test_assert(test_state.soc_uid is not None and any(test_state.soc_uid),
+                "Provisioning comms TP mode unset setup did not provide a SoC UID")
 
     axf_helpers.resolve_symbol("bl1_main", "main")
     blob = provisioning_test_helpers.get_cm_provisioning_blob(test_state.target_tp_mode)
@@ -842,12 +885,14 @@ def test_blob_without_tp_mode_transition_does_not_change_tp_mode(test_state: Tes
 
 def test_blob_with_tp_mode_transition_is_rejected_outside_virgin(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
     test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
     test_assert(test_state.target_tp_mode is not None, "Target TP mode was not configured")
     test_assert(
         test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
-        f"Provisioning comms non-VIRGIN TP-mode transition requires CM start state, got {test_state.before_state_lcs.name}",
+        f"Provisioning comms non-VIRGIN TP-mode transition requires CM start state, got {
+            test_state.before_state_lcs.name}",
     )
     test_assert(
         test_state.before_state_tp_mode == framework.TP_MODE.LCM_TP_MODE_TCI,
@@ -886,12 +931,14 @@ def test_blob_with_tp_mode_transition_is_rejected_outside_virgin(test_state: Tes
 
 def test_blob_with_non_matching_tp_mode_but_correct_key_is_rejected(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
     test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
     test_assert(test_state.target_tp_mode is not None, "Target TP mode was not configured")
     test_assert(
         test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
-        f"Provisioning comms TP-mode mismatch requires CM start state, got {test_state.before_state_lcs.name}",
+        "Provisioning comms TP-mode mismatch requires CM start state, got "
+        f"{test_state.before_state_lcs.name}",
     )
     test_assert(
         test_state.before_state_tp_mode == framework.TP_MODE.LCM_TP_MODE_TCI,
@@ -939,12 +986,14 @@ def test_blob_with_non_matching_tp_mode_but_correct_key_is_rejected(test_state: 
 
 def test_blob_with_non_matching_tp_mode_and_key_is_rejected(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
     test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
     test_assert(test_state.target_tp_mode is not None, "Target TP mode was not configured")
     test_assert(
         test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
-        f"Provisioning comms TP-mode/key mismatch requires CM start state, got {test_state.before_state_lcs.name}",
+        "Provisioning comms TP-mode/key mismatch requires CM start state, got "
+        f"{test_state.before_state_lcs.name}",
     )
     test_assert(
         test_state.before_state_tp_mode == framework.TP_MODE.LCM_TP_MODE_TCI,
@@ -986,11 +1035,13 @@ def test_blob_with_non_matching_tp_mode_and_key_is_rejected(test_state: TestStat
 
 def test_blob_with_non_matching_lcs_is_rejected(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
     test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
     test_assert(
         test_state.before_state_lcs == framework.LCS.LCM_LCS_DM,
-        f"Provisioning comms LCS mismatch requires DM start state, got {test_state.before_state_lcs.name}",
+        f"Provisioning comms LCS mismatch requires DM start state, got {
+            test_state.before_state_lcs.name}",
     )
     test_assert(
         test_state.before_state_tp_mode == framework.TP_MODE.LCM_TP_MODE_TCI,
@@ -1016,7 +1067,8 @@ def test_blob_with_non_matching_lcs_is_rejected(test_state: TestState):
         test_assert(
             error_code_name == "TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_PURPOSE",
             "CM provisioning blob with non-matching LCS failed with "
-            f"{_format_status(status)} instead of TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_PURPOSE",
+            f"{_format_status(status)} instead of "
+            "TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_PURPOSE",
         )
 
     return test_passed()
@@ -1024,11 +1076,13 @@ def test_blob_with_non_matching_lcs_is_rejected(test_state: TestState):
 
 def test_blob_sp_bit_enters_sp_mode(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
     test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
     test_assert(
         test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
-        f"Provisioning comms SP-mode entry requires CM start state, got {test_state.before_state_lcs.name}",
+        "Provisioning comms SP-mode entry requires CM start state, got "
+        f"{test_state.before_state_lcs.name}",
     )
     test_assert(
         test_state.before_state_tp_mode == framework.TP_MODE.LCM_TP_MODE_TCI,
@@ -1040,7 +1094,10 @@ def test_blob_sp_bit_enters_sp_mode(test_state: TestState):
         "Provisioning comms SP-mode entry setup did not provide a SoC UID",
     )
     test_assert(
-        (test_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value() & LCM_CM_CONFIG_2_SP_ENABLED_MASK) == 0,
+        (
+            test_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value()
+            & LCM_CM_CONFIG_2_SP_ENABLED_MASK
+        ) == 0,
         "Provisioning comms SP-mode entry test requires SP mode to start disabled",
     )
 
@@ -1061,11 +1118,13 @@ def test_blob_sp_bit_enters_sp_mode(test_state: TestState):
 
 def test_blob_sp_mode_when_tp_mode_does_not_allow_it(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
     test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
     test_assert(
         test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
-        f"Provisioning comms SP-mode negative test requires CM start state, got {test_state.before_state_lcs.name}",
+        "Provisioning comms SP-mode negative test requires CM start state, got "
+        f"{test_state.before_state_lcs.name}",
     )
     test_assert(
         test_state.before_state_tp_mode == framework.TP_MODE.LCM_TP_MODE_VIRGIN,
@@ -1077,7 +1136,10 @@ def test_blob_sp_mode_when_tp_mode_does_not_allow_it(test_state: TestState):
         "Provisioning comms SP-mode negative setup did not provide a SoC UID",
     )
     test_assert(
-        (test_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value() & LCM_CM_CONFIG_2_SP_ENABLED_MASK) == 0,
+        (
+            test_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value()
+            & LCM_CM_CONFIG_2_SP_ENABLED_MASK
+        ) == 0,
         "Provisioning comms SP-mode negative test requires SP mode to start disabled",
     )
 
@@ -1109,11 +1171,13 @@ def test_blob_sp_mode_when_tp_mode_does_not_allow_it(test_state: TestState):
 
 def test_blob_with_valid_signature_is_accepted(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
     test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
     test_assert(
         test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
-        f"Provisioning comms valid signature requires CM start state, got {test_state.before_state_lcs.name}",
+        f"Provisioning comms valid signature requires CM start state, got {
+            test_state.before_state_lcs.name}",
     )
     test_assert(
         test_state.before_state_tp_mode in {
@@ -1138,18 +1202,23 @@ def test_blob_with_valid_signature_is_accepted(test_state: TestState):
     )
 
     status = dcsu_protocol.import_ready()
-    test_assert(status == 0, "Provisioning comms valid signature post-completion IMPORT_READY failed")
+    test_assert(
+        status == 0,
+        "Provisioning comms valid signature post-completion IMPORT_READY failed",
+    )
 
     return test_passed()
 
 
 def test_blob_with_invalid_signature_is_rejected(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
     test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
     test_assert(
         test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
-        f"Provisioning comms invalid signature requires CM start state, got {test_state.before_state_lcs.name}",
+        "Provisioning comms invalid signature requires CM start state, got "
+        f"{test_state.before_state_lcs.name}",
     )
     test_assert(
         test_state.before_state_tp_mode in {
@@ -1164,7 +1233,10 @@ def test_blob_with_invalid_signature_is_rejected(test_state: TestState):
         "Provisioning comms invalid signature setup did not provide a SoC UID",
     )
     test_assert(
-        (test_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value() & LCM_CM_CONFIG_2_SP_ENABLED_MASK) == 0,
+        (
+            test_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value()
+            & LCM_CM_CONFIG_2_SP_ENABLED_MASK
+        ) == 0,
         "Provisioning comms invalid signature test requires SP mode to start disabled",
     )
 
@@ -1196,11 +1268,13 @@ def test_blob_with_invalid_signature_is_rejected(test_state: TestState):
 
 def test_blob_with_zero_code_size_is_rejected(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
     test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
     test_assert(
         test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
-        f"Provisioning comms zero code_size requires CM start state, got {test_state.before_state_lcs.name}",
+        f"Provisioning comms zero code_size requires CM start state, got {
+            test_state.before_state_lcs.name}",
     )
     test_assert(
         test_state.before_state_tp_mode in {
@@ -1215,7 +1289,10 @@ def test_blob_with_zero_code_size_is_rejected(test_state: TestState):
         "Provisioning comms zero code_size setup did not provide a SoC UID",
     )
     test_assert(
-        (test_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value() & LCM_CM_CONFIG_2_SP_ENABLED_MASK) == 0,
+        (
+            test_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value()
+            & LCM_CM_CONFIG_2_SP_ENABLED_MASK
+        ) == 0,
         "Provisioning comms zero code_size test requires SP mode to start disabled",
     )
 
@@ -1243,13 +1320,17 @@ def test_blob_with_zero_code_size_is_rejected(test_state: TestState):
         )
 
     return test_passed()
+
+
 def test_blob_with_overflowing_combined_sizes_is_rejected(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
     test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
     test_assert(
         test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
-        f"Provisioning comms overflowing combined sizes requires CM start state, got {test_state.before_state_lcs.name}",
+        f"Provisioning comms overflowing combined sizes requires CM start state, got {
+            test_state.before_state_lcs.name}",
     )
     test_assert(
         test_state.before_state_tp_mode in {
@@ -1264,7 +1345,10 @@ def test_blob_with_overflowing_combined_sizes_is_rejected(test_state: TestState)
         "Provisioning comms overflowing combined sizes setup did not provide a SoC UID",
     )
     test_assert(
-        (test_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value() & LCM_CM_CONFIG_2_SP_ENABLED_MASK) == 0,
+        (
+            test_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value()
+            & LCM_CM_CONFIG_2_SP_ENABLED_MASK
+        ) == 0,
         "Provisioning comms overflowing combined sizes test requires SP mode to start disabled",
     )
 
@@ -1305,12 +1389,15 @@ def test_blob_with_overflowing_combined_sizes_is_rejected(test_state: TestState)
         )
 
     return test_passed()
+
+
 def run_dm_provisioning(test_state: TestState):
     _complete_preloaded_dcsu_provisioning_if_needed(test_state, "DM provisioning")
 
     execution_helpers.run_until_idle_state()
 
     return test_passed()
+
 
 def _set_message_type(blob, message_type_name: str):
     message_type = getattr(
@@ -1320,13 +1407,16 @@ def _set_message_type(blob, message_type_name: str):
     blob.header.type.set_value(message_type.get_value())
     return blob
 
+
 def _get_expected_error_code(error_name: str):
     error_code = error_codes.get_error_code_value(error_name)
     test_assert(error_code is not None, f"Failed to resolve error code {error_name}")
     return error_code
 
+
 def _get_expected_error_codes(*error_names: str):
     return [_get_expected_error_code(error_name) for error_name in error_names]
+
 
 def _run_invalid_provisioning_message(
     test_state: TestState,
@@ -1346,6 +1436,7 @@ def _run_invalid_provisioning_message(
     )
     return test_passed()
 
+
 def run_authenticated_plain_data_type_rejected(test_state: TestState):
     return _run_invalid_provisioning_message(
         test_state,
@@ -1355,6 +1446,7 @@ def run_authenticated_plain_data_type_rejected(test_state: TestState):
             "TFM_PLAT_ERR_PROVISIONING_MESSAGE_NO_AUTH_PLAIN_DATA_HANDLER",
         ),
     )
+
 
 def run_plain_data_type_rejected(test_state: TestState):
     return _run_invalid_provisioning_message(
@@ -1366,6 +1458,7 @@ def run_plain_data_type_rejected(test_state: TestState):
         ),
     )
 
+
 def run_certificate_type_rejected(test_state: TestState):
     return _run_invalid_provisioning_message(
         test_state,
@@ -1375,6 +1468,8 @@ def run_certificate_type_rejected(test_state: TestState):
             "TFM_PLAT_ERR_PROVISIONING_MESSAGE_NO_CERT_HANDLER",
         ),
     )
+
+
 def run_blob_size_less_than_header_is_rejected(test_state: TestState):
     return _run_invalid_provisioning_message(
         test_state,
@@ -1396,11 +1491,13 @@ def run_blob_signature_size_exceeds_max_is_rejected(test_state: TestState):
 
 def test_blob_with_chained_blob_sequencing_is_rejected(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
-    test_assert(test_state.before_state_tp_mode is not None, "Before-state TP mode was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
     test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
     test_assert(
         test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
-        f"Provisioning comms chained sequencing requires CM start state, got {test_state.before_state_lcs.name}",
+        f"Provisioning comms chained sequencing requires CM start state, got {
+            test_state.before_state_lcs.name}",
     )
     test_assert(
         test_state.before_state_tp_mode == framework.TP_MODE.LCM_TP_MODE_TCI,
@@ -1412,7 +1509,10 @@ def test_blob_with_chained_blob_sequencing_is_rejected(test_state: TestState):
         "Provisioning comms chained sequencing setup did not provide a SoC UID",
     )
     test_assert(
-        (test_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value() & LCM_CM_CONFIG_2_SP_ENABLED_MASK) == 0,
+        (
+            test_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value()
+            & LCM_CM_CONFIG_2_SP_ENABLED_MASK
+        ) == 0,
         "Provisioning comms chained sequencing requires SP mode to start disabled",
     )
 
@@ -1422,7 +1522,8 @@ def test_blob_with_chained_blob_sequencing_is_rejected(test_state: TestState):
         chained=True,
     )
     test_assert(
-        provisioning_test_helpers.get_blob_sequencing(blob).name == "RSE_PROVISIONING_AUTH_MSG_CHAINED",
+        provisioning_test_helpers.get_blob_sequencing(blob).name
+        == "RSE_PROVISIONING_AUTH_MSG_CHAINED",
         "Provisioning comms chained sequencing test did not submit a chained blob",
     )
 
@@ -1474,9 +1575,8 @@ def _setup_plain_data_type_rejected_test():
 
 
 def _setup_authenticated_plain_data_type_rejected_test():
-    return _setup_cm_provisioning_comms_test(
-        lambda blob: _set_message_type(blob, "RSE_PROVISIONING_MESSAGE_TYPE_AUTHENTICATED_PLAIN_DATA")
-    )
+    return _setup_cm_provisioning_comms_test(lambda blob: _set_message_type(
+        blob, "RSE_PROVISIONING_MESSAGE_TYPE_AUTHENTICATED_PLAIN_DATA"))
 
 
 def _setup_certificate_type_rejected_test():
@@ -1524,6 +1624,7 @@ def _dm_provisioning_known_issue(state: framework.BeforeState) -> tuple[bool, st
         )
 
     return False, ""
+
 
 PROVISIONING_TESTS = [
     framework.Test(
@@ -1837,7 +1938,10 @@ PROVISIONING_COMMS_TESTS = [
     ),
     framework.Test(
         id="RSE_TEST_PROVISIONING_COMMS_043",
-        name="Test blob with code size + data size + secret size + pubkey_size overflow is rejected",
+        name=(
+            "Test blob with code size + data size + secret size + pubkey_size "
+            "overflow is rejected"
+        ),
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=_setup_provisioning_with_soc_uid_test,
         companion_function=test_blob_with_overflowing_combined_sizes_is_rejected,
@@ -1870,7 +1974,8 @@ def get_suites(test_names: list[str] | None = None):
     }
 
     if not test_names:
-        return [replace(test_suite, tests=list(test_suite.tests)) for test_suite in PROVISIONING_SUITES]
+        return [replace(test_suite, tests=list(test_suite.tests))
+                for test_suite in PROVISIONING_SUITES]
 
     unknown_tests = set(test_names) - available_tests
     if unknown_tests:

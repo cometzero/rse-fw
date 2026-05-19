@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 import copy
 import os
@@ -83,7 +83,13 @@ def _first_existing_path(*candidates: str) -> str:
 
 
 def _get_source_dir() -> str:
-    return os.path.realpath(os.environ.get("SOURCE_DIR", os.path.join(os.path.dirname(__file__), "..", "..")))
+    return os.path.realpath(
+        os.environ.get(
+            "SOURCE_DIR",
+            os.path.join(
+                os.path.dirname(__file__),
+                "..",
+                "..")))
 
 
 def _get_build_dir() -> str:
@@ -123,12 +129,21 @@ def _stage_signing_key(sign_key: str, sign_alg: str, temp_dir: str) -> str:
     return staged_key
 
 
-def _get_bl1_main_signing_command_args(soc_uid: bytes, image_output_file: str, temp_dir: str) -> list[str]:
+def _get_bl1_main_signing_command_args(
+        soc_uid: bytes,
+        image_output_file: str,
+        temp_dir: str) -> list[str]:
     cmake_cache = framework.get_args().provisioning_cmake_cache
     source_dir = _get_source_dir()
     build_dir = _get_build_dir()
     config_file = _first_existing_path(
-        os.path.join(build_dir, "build-spe", "bl1", "bl1_main", "config", "bl1_main_load_image_config.pickle"),
+        os.path.join(
+            build_dir,
+            "build-spe",
+            "bl1",
+            "bl1_main",
+            "config",
+            "bl1_main_load_image_config.pickle"),
     )
     bl2_bin = _first_existing_path(
         os.path.join(build_dir, "build-spe", "bin", "bl2.bin"),
@@ -138,7 +153,12 @@ def _get_bl1_main_signing_command_args(soc_uid: bytes, image_output_file: str, t
         os.path.join(build_dir, "venv", "bin", "python3"),
         sys.executable,
     )
-    script_path = os.path.join(source_dir, "bl1", "bl1_main", "scripts", "create_bl1_main_load_img.py")
+    script_path = os.path.join(
+        source_dir,
+        "bl1",
+        "bl1_main",
+        "scripts",
+        "create_bl1_main_load_img.py")
 
     args = [
         _resolve_build_path(python_bin),
@@ -170,7 +190,10 @@ def _get_bl1_main_signing_command_args(soc_uid: bytes, image_output_file: str, t
             ]
         )
 
-    if cmake_cache.get("TFM_BL1_MAIN_IMAGE_ENCRYPTION") == "ON" and "TFM_BL2_ENCRYPTION_KEY_PATH" in cmake_cache:
+    if (
+        cmake_cache.get("TFM_BL1_MAIN_IMAGE_ENCRYPTION") == "ON"
+        and "TFM_BL2_ENCRYPTION_KEY_PATH" in cmake_cache
+    ):
         args.extend(
             [
                 "--encrypt_key", _resolve_build_path(cmake_cache["TFM_BL2_ENCRYPTION_KEY_PATH"]),
@@ -217,9 +240,9 @@ def build_personalized_flash_image(base_flash_image: bytes, soc_uid: bytes) -> b
     flash_image = bytearray(base_flash_image)
     for offset in (0x0, 0x20000):
         end_offset = offset + len(personalized_bl2_image)
-        assert end_offset <= len(flash_image), (
-            f"Flash image size {len(flash_image)} was too small for BL2 image at offset 0x{offset:x}"
-        )
+        assert end_offset <= len(flash_image), (f"Flash image size {
+            len(flash_image)} was too small for BL2 image at offset 0x{
+            offset:x}")
         flash_image[offset:end_offset] = personalized_bl2_image
 
     return bytes(flash_image)
@@ -282,7 +305,8 @@ def _set_blob_sp_mode(blob, sp_required: bool):
 
 
 def get_cm_provisioning_signing_key() -> str:
-    return key_helpers.get_build_keys(framework.get_args().provisioning_cmake_cache).cm_provisioning_signing_key
+    return key_helpers.get_build_keys(
+        framework.get_args().provisioning_cmake_cache).cm_provisioning_signing_key
 
 
 def get_cm_provisioning_encryption_key(tp_mode: framework.TP_MODE) -> bytes:
@@ -294,7 +318,8 @@ def get_cm_provisioning_encryption_key(tp_mode: framework.TP_MODE) -> bytes:
 
 
 def get_dm_provisioning_signing_key() -> str:
-    return key_helpers.get_build_keys(framework.get_args().provisioning_cmake_cache).cm_provisioning_signing_key
+    return key_helpers.get_build_keys(
+        framework.get_args().provisioning_cmake_cache).cm_provisioning_signing_key
 
 
 def get_dm_provisioning_encryption_key(tp_mode: framework.TP_MODE) -> bytes:
@@ -305,7 +330,13 @@ def get_dm_provisioning_encryption_key(tp_mode: framework.TP_MODE) -> bytes:
     )
 
 
-def _get_retargeted_provisioning_blob(blob, target_tp_mode: framework.TP_MODE, signing_key: str, encryption_key: bytes, key_owner: str, sp_required: bool = False):
+def _get_retargeted_provisioning_blob(
+        blob,
+        target_tp_mode: framework.TP_MODE,
+        signing_key: str,
+        encryption_key: bytes,
+        key_owner: str,
+        sp_required: bool = False):
     blob = _set_blob_tp_mode(copy.deepcopy(blob), target_tp_mode)
     if sp_required:
         blob = _set_blob_sp_mode(blob, True)
