@@ -139,6 +139,61 @@ struct tl_small_s {
     uint8_t len;
 };
 
+struct oid_8_bytes_s {
+    struct tl_small_s tag_length;
+    uint8_t data[8];
+};
+
+struct oid_7_bytes_s {
+    struct tl_small_s tag_length;
+    uint8_t data[7];
+};
+
+struct oid_5_bytes_s {
+    struct tl_small_s tag_length;
+    uint8_t data[5];
+};
+
+struct subject_ecdsa384_public_key_info_alg_s {
+    struct tl_small_s tag_length;
+    struct oid_7_bytes_s algorithm;
+    struct oid_5_bytes_s parameters;
+};
+
+struct subject_ecdsa256_public_key_info_alg_s {
+    struct tl_small_s tag_length;
+    struct oid_7_bytes_s algorithm;
+    struct oid_8_bytes_s parameters;
+};
+
+struct subject_ecdsa384_public_key_info_s {
+    struct tl_small_s tag_length;
+    struct subject_ecdsa384_public_key_info_alg_s key_info;
+    struct tl_small_s key_tag_length;
+    uint8_t bit_string_unused_bits;
+    /* 0x04 | X | Y */
+    uint8_t key[1 + ECDSA_384_PUBLIC_KEY_X_SIZE + ECDSA_384_PUBLIC_KEY_Y_SIZE];
+};
+
+struct subject_ecdsa256_public_key_info_s {
+    struct tl_small_s tag_length;
+    struct subject_ecdsa256_public_key_info_alg_s key_info;
+    struct tl_small_s key_tag_length;
+    uint8_t bit_string_unused_bits;
+    /* 0x04 | X | Y */
+    uint8_t key[1 + ECDSA_256_PUBLIC_KEY_X_SIZE + ECDSA_256_PUBLIC_KEY_Y_SIZE];
+};
+
+#ifdef RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING
+struct oid_3_bytes_s {
+    struct tl_small_s tag_length;
+    uint8_t data[3];
+};
+
+struct null_s {
+    struct tl_small_s tag_length;
+};
+
 /* Tag-length for lengths > 127 and < 256 - __ind_char = 0x81 */
 struct tl_mid_s {
     uint8_t tag;
@@ -172,30 +227,6 @@ struct serial_number_s {
 struct hex_encoded_serial_number_s {
     struct tl_small_s tag_length;
     uint8_t data[SERIAL_NUMBER_HEX_ENCODED_LENGTH];
-};
-
-struct oid_8_bytes_s {
-    struct tl_small_s tag_length;
-    uint8_t data[8];
-};
-
-struct oid_7_bytes_s {
-    struct tl_small_s tag_length;
-    uint8_t data[7];
-};
-
-struct oid_5_bytes_s {
-    struct tl_small_s tag_length;
-    uint8_t data[5];
-};
-
-struct oid_3_bytes_s {
-    struct tl_small_s tag_length;
-    uint8_t data[3];
-};
-
-struct null_s {
-    struct tl_small_s tag_length;
 };
 
 struct signature_algorithm_identifier_s {
@@ -280,36 +311,6 @@ struct subject_s {
     struct tl_small_s tag_length;
     struct hex_encoded_serial_number_set_s hex_encoded_serial_number;
     struct root_attestation_cert_s root_attestation_cert;
-};
-
-struct subject_ecdsa384_public_key_info_alg_s {
-    struct tl_small_s tag_length;
-    struct oid_7_bytes_s algorithm;
-    struct oid_5_bytes_s parameters;
-};
-
-struct subject_ecdsa256_public_key_info_alg_s {
-    struct tl_small_s tag_length;
-    struct oid_7_bytes_s algorithm;
-    struct oid_8_bytes_s parameters;
-};
-
-struct subject_ecdsa384_public_key_info_s {
-    struct tl_small_s tag_length;
-    struct subject_ecdsa384_public_key_info_alg_s key_info;
-    struct tl_small_s key_tag_length;
-    uint8_t bit_string_unused_bits;
-    /* 0x04 | X | Y */
-    uint8_t key[1 + ECDSA_384_PUBLIC_KEY_X_SIZE + ECDSA_384_PUBLIC_KEY_Y_SIZE];
-};
-
-struct subject_ecdsa256_public_key_info_s {
-    struct tl_small_s tag_length;
-    struct subject_ecdsa256_public_key_info_alg_s key_info;
-    struct tl_small_s key_tag_length;
-    uint8_t bit_string_unused_bits;
-    /* 0x04 | X | Y */
-    uint8_t key[1 + ECDSA_256_PUBLIC_KEY_X_SIZE + ECDSA_256_PUBLIC_KEY_Y_SIZE];
 };
 
 struct extension_data_bool_s {
@@ -888,6 +889,7 @@ enum tfm_plat_err_t rse_asn1_iak_endorsement_cert_get_public_key(
 
     return TFM_PLAT_ERR_SUCCESS;
 }
+#endif /* RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING */
 
 static void copy_key_to_buf(uint8_t *buf, struct rse_asn1_pk_s *public_key)
 {

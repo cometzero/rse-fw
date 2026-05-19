@@ -38,8 +38,10 @@ enum tfm_plat_err_t rse_blob_generate_random_key(uint8_t *key_buf, size_t key_si
 
 enum tfm_plat_err_t rse_blob_erase_buffer_with_lfsr_random(uint8_t *buf, size_t buf_size);
 
+#ifdef RSE_ENABLE_CHIP_OUTPUT_DATA
 enum tfm_plat_err_t rse_blob_generate_cod(struct rse_non_secret_cm_provisioning_values_t *values,
                                           uint32_t *huk_buf, size_t huk_size);
+#endif /* RSE_ENABLE_CHIP_OUTPUT_DATA */
 
 enum tfm_plat_err_t rse_blob_aes_ctr_encrypt(const uint8_t *input, size_t input_size,
                                              const uint32_t *key, size_t key_size,

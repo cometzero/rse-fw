@@ -21,6 +21,7 @@ extern "C" {
  */
 #define ENDORSEMENT_CERT_SKI_LENGTH (20)
 
+#ifdef RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING
 /**
  * \struct rse_asn1_iak_endorsement_cert_dynamic_params_s
  * \brief Dynamic platform-specific parameters used during certificate generation.
@@ -77,6 +78,7 @@ struct rse_asn1_iak_endorsement_cert_provisioned_params_s {
      */
     size_t signature_size;
 };
+#endif /* RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING */
 
 /**
  * \struct rse_asn1_pk_s
@@ -104,6 +106,7 @@ struct rse_asn1_pk_s {
     size_t public_key_y_size;
 };
 
+#ifdef RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING
 /**
  * \brief Generates the IAK endorsement certificate using dynamic and provisioned parameters.
  *
@@ -148,6 +151,7 @@ enum tfm_plat_err_t rse_asn1_iak_endorsement_cert_get(const uint8_t **cert, size
 enum tfm_plat_err_t rse_asn1_iak_endorsement_cert_get_public_key(
     const uint8_t *cert_ptr, size_t cert_size, const uint8_t **public_key,
     size_t *public_key_size);
+#endif /* RSE_ENDORSEMENT_CERTIFICATE_PROVISIONING */
 
 /**
  * \enum rse_asn1_ecdsa_public_key_curve

@@ -154,6 +154,7 @@ enum tfm_plat_err_t rse_blob_erase_buffer_with_lfsr_random(uint8_t *buf, size_t 
     return (enum tfm_plat_err_t)rse_bl1_random_generate_fast(buf, buf_size);
 }
 
+#ifdef RSE_ENABLE_CHIP_OUTPUT_DATA
 enum tfm_plat_err_t rse_blob_generate_cod(struct rse_non_secret_cm_provisioning_values_t *values,
                                           uint32_t *huk_buf, size_t huk_size)
 {
@@ -237,6 +238,7 @@ out:
 #endif
     return err;
 }
+#endif /* RSE_ENABLE_CHIP_OUTPUT_DATA */
 
 enum tfm_plat_err_t rse_blob_aes_ctr_encrypt(const uint8_t *input, size_t input_size,
                                              const uint32_t *key, size_t key_size,

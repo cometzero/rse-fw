@@ -226,12 +226,14 @@ enum tfm_plat_err_t rse_setup_dm_authentication_key(void);
  *
  * \return                    TFM_PLAT_ERR_SUCCESS on success, non-zero on error.
  */
+#ifdef RSE_OTP_AREA_AUTHENTICATION
 enum tfm_plat_err_t rse_setup_otp_area_authentication_key_from_seed(
     enum rse_kmu_slot_id_t output_slot,
     const uint8_t *key_label,
     size_t key_label_len,
     const uint32_t *seed_buf,
     size_t seed_buf_len);
+#endif /* RSE_OTP_AREA_AUTHENTICATION */
 
 /**
  * \brief                     Setup the CM OTP area authentication key, and

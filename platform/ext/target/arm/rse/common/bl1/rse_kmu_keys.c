@@ -944,6 +944,7 @@ static enum tfm_plat_err_t setup_authentication_key(
     return TFM_PLAT_ERR_SUCCESS;
 }
 
+#ifdef RSE_OTP_AREA_AUTHENTICATION
 enum tfm_plat_err_t rse_setup_otp_area_authentication_key_from_seed(
     enum rse_kmu_slot_id_t output_slot,
     const uint8_t *key_label,
@@ -976,6 +977,7 @@ enum tfm_plat_err_t rse_setup_otp_area_authentication_key_from_seed(
 
     return TFM_PLAT_ERR_SUCCESS;
 }
+#endif /* RSE_OTP_AREA_AUTHENTICATION */
 
 enum tfm_plat_err_t rse_setup_cm_authentication_key(void)
 {
