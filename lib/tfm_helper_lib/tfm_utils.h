@@ -8,6 +8,7 @@
 #ifndef _TFM_UTILS_H_
 #define _TFM_UTILS_H_
 
+#include <stddef.h>
 #include <stdint.h>
 
 #ifndef ARRAY_SIZE
@@ -25,6 +26,19 @@
 #ifndef ALIGN_DOWN
 #define ALIGN_DOWN(num, align)  ((num) - ((num) % (align)))
 #endif /* ALIGN_DOWN */
+
+#ifndef NUM_OF_DIGITS
+#define NUM_OF_DIGITS(max) \
+    ((max) < 10ULL ? 1 : \
+     (max) < 100ULL ? 2 : \
+     (max) < 1000ULL ? 3 : \
+     (max) < 10000ULL ? 4 : \
+     (max) < 100000ULL ? 5 : \
+     (max) < 1000000ULL ? 6 : \
+     (max) < 10000000ULL ? 7 : \
+     (max) < 100000000ULL ? 8 : \
+     (max) < 1000000000ULL ? 9 : 10)
+#endif /* NUM_OF_DIGITS */
 
 #endif /*_TFM_UTILS_H_*/
 

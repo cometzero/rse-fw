@@ -8,10 +8,11 @@
 
 #include <psa/crypto.h>
 #include <stddef.h>
-#include "psa/crypto_sizes.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <stddef.h>
+
+#include "psa/crypto_sizes.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -44,6 +45,9 @@ struct rse_boot_measurement_version {
     uint16_t revision;
     uint32_t build_num;
 };
+
+/* UINT8_MAX UINT8_MAX UINT16_MAX UINT32_MAX */
+#define MAX_RSE_BOOT_MEASUREMENT_VERSION_STR_LEN (size_t) 3 + 3 + 5 + 10
 
 struct rse_boot_measurement_signer_t {
     uint8_t signer_id[SIGNER_ID_MAX_SIZE];

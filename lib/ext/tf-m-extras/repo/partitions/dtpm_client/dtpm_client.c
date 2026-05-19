@@ -36,6 +36,36 @@ do {                                                                           \
     index += str_len;                                                          \
 } while (0)
 
+static int int_to_str(uint32_t val, uint8_t *buf,
+                      size_t buf_size, size_t *str_len)
+{
+    uint32_t scratch_val = val;
+    size_t num_of_digits = NUM_OF_DIGITS(val);
+    size_t index = num_of_digits;
+
+    if (num_of_digits > buf_size) {
+        return 1;
+    }
+
+    buf[index--] = 0;
+
+
+    while (scratch_val != 0) {
+        buf[index--] = (scratch_val % 10) + '0';
+
+        scratch_val = scratch_val / 10;
+    }
+
+    if (val == 0) {
+        buf[0] = '0';
+    }
+
+    *str_len = num_of_digits;
+
+    return 0;
+}
+
+
 static uint8_t event_log_buf[EVENT_LOG_BUFFER_SIZE] = {0};
 static struct security_config *security_config_arr;
 
@@ -284,29 +314,73 @@ static psa_status_t hash_platform_config_data(const uint8_t *serialized_config_d
 }
 
 static psa_status_t form_event_log_name(struct rse_boot_measurement_t *measurement,
-                                        char *event_name,
-                                        size_t event_name_size)
+                                        char *event_name, size_t event_name_size)
 {
+    int status;
+    uint8_t int_str[NUM_OF_DIGITS(UINT32_MAX) + 1];
+
     size_t index = 0;
+    size_t int_str_len = 0;
 
-    if (measurement->metadata.sw_type_size > 0) {
-        if (measurement->metadata.sw_type_size + strlen("-v") +  sizeof(measurement->metadata.version)
-                + 1 > event_name_size) {
-            return PSA_ERROR_BUFFER_TOO_SMALL;
-        }
-
-        APPEND_TO_EVENT_NAME(event_name, measurement->metadata.sw_type,
-                            measurement->metadata.sw_type_size, index);
-
-        APPEND_TO_EVENT_NAME(event_name, "-v", strlen("-v"), index);
-
-        APPEND_TO_EVENT_NAME(event_name, &measurement->metadata.version,
-                            sizeof(measurement->metadata.version), index);
-
-        event_name[index] = 0;
-    } else {
+    if (measurement->metadata.sw_type_size == 0) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
+
+    if (measurement->metadata.sw_type_size + strlen("-v") +
+            MAX_RSE_BOOT_MEASUREMENT_VERSION_STR_LEN + 3 + 1 >
+        event_name_size) {
+        return PSA_ERROR_BUFFER_TOO_SMALL;
+    }
+
+    APPEND_TO_EVENT_NAME(event_name, measurement->metadata.sw_type,
+                         measurement->metadata.sw_type_size, index);
+
+    if (measurement->metadata.version.major == 0 &&
+        measurement->metadata.version.minor == 0 &&
+        measurement->metadata.version.revision == 0 &&
+        measurement->metadata.version.build_num == 0) {
+        goto end;
+    }
+
+    APPEND_TO_EVENT_NAME(event_name, "-v", strlen("-v"), index);
+
+    status = int_to_str(measurement->metadata.version.major, int_str, ARRAY_SIZE(int_str),
+                        &int_str_len);
+    if (status) {
+        return PSA_ERROR_GENERIC_ERROR;
+    }
+
+    APPEND_TO_EVENT_NAME(event_name, int_str, int_str_len, index);
+    APPEND_TO_EVENT_NAME(event_name, ".", strlen("."), index);
+
+    status = int_to_str(measurement->metadata.version.minor, int_str, ARRAY_SIZE(int_str),
+                        &int_str_len);
+    if (status) {
+        return PSA_ERROR_GENERIC_ERROR;
+    }
+
+    APPEND_TO_EVENT_NAME(event_name, int_str, int_str_len, index);
+    APPEND_TO_EVENT_NAME(event_name, ".", strlen("."), index);
+
+    status = int_to_str(measurement->metadata.version.revision, int_str, ARRAY_SIZE(int_str),
+                        &int_str_len);
+    if (status) {
+        return PSA_ERROR_GENERIC_ERROR;
+    }
+
+    APPEND_TO_EVENT_NAME(event_name, int_str, int_str_len, index);
+    APPEND_TO_EVENT_NAME(event_name, ".", strlen("."), index);
+
+    status = int_to_str(measurement->metadata.version.build_num, int_str, ARRAY_SIZE(int_str),
+                        &int_str_len);
+    if (status) {
+        return PSA_ERROR_GENERIC_ERROR;
+    }
+
+    APPEND_TO_EVENT_NAME(event_name, int_str, int_str_len, index);
+
+end:
+    event_name[index] = 0;
 
     return PSA_SUCCESS;
 }
@@ -413,8 +487,10 @@ psa_status_t tfm_dtpm_client_init(void)
     size_t security_config_len, serialized_security_config_len;
     uint16_t supported_algs[1];
 
-    /* <SW_TYPE_STR>-v<VERSION_STR>\0 */
-    char event_name[SW_TYPE_MAX_SIZE + sizeof(struct rse_boot_measurement_version) + 3] = {0};
+    /* <SW_TYPE_STR>-v<VERSION_STR>\0
+     * VERSION_STR = major.minor.revision.buildnum
+     */
+    char event_name[SW_TYPE_MAX_SIZE + MAX_RSE_BOOT_MEASUREMENT_VERSION_STR_LEN + 6] = {0};
     uint8_t security_config_digest_buf[MAX_DIGEST_SIZE] = {0};
     uint8_t serialized_security_config_data_buf[sizeof(struct security_config_data)] = {0};
     static const char dtpm_startup_err[] = "dTPM hardware error during startup";
