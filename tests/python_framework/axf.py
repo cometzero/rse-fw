@@ -1,19 +1,21 @@
 #!/usr/bin/python3
 
-#-------------------------------------------------------------------------------
+# -----------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -----------------------------------------------------------------------------
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from functools import lru_cache
 import os
 import re
 import subprocess
-from functools import lru_cache
 
 _NS_ADDRESS_ALIAS_OFFSET = 0x10000000
 _axf_paths: dict[str, str] = {}
+
 
 def _normalize_axf_name(axf_name: str) -> str:
     return axf_name.removesuffix(".axf")
@@ -32,6 +34,11 @@ def configure_axf_paths(args):
     }
 
 
+def configure_axf_path(axf_name: str, axf_path: str):
+    """Configure one AXF path used for symbol lookup."""
+    _axf_paths[_normalize_axf_name(axf_name)] = axf_path
+
+
 def get_axf_path(axf_name: str) -> str:
     normalized_name = _normalize_axf_name(axf_name)
     try:
@@ -40,8 +47,16 @@ def get_axf_path(axf_name: str) -> str:
         raise ValueError(f"AXF path for '{axf_name}' has not been configured") from exc
 
 
+@dataclass(frozen=True)
+class SymbolInfo:
+    address: int
+    size: int | None
+
+
 @lru_cache(maxsize=None)
-def _load_symbols(axf_path: str) -> tuple[dict[str, int], list[tuple[int, int, str]]]:
+def _load_symbols(
+    axf_path: str,
+) -> tuple[dict[str, SymbolInfo], list[tuple[int, int, str]]]:
     from elftools.elf.elffile import ELFFile
 
     with open(axf_path, "rb") as axf_file:
@@ -57,28 +72,39 @@ def _load_symbols(axf_path: str) -> tuple[dict[str, int], list[tuple[int, int, s
                 continue
 
             symbol_value = int(symbol["st_value"])
+            symbol_size = int(symbol["st_size"])
             if symbol["st_info"]["type"] == "STT_FUNC":
                 symbol_value &= ~1
-            symbols_by_name.setdefault(symbol.name, symbol_value)
+            symbols_by_name.setdefault(
+                symbol.name,
+                SymbolInfo(
+                    address=symbol_value,
+                    size=symbol_size if symbol_size > 0 else None,
+                ),
+            )
 
-            if symbol["st_info"]["type"] != "STT_FUNC" or int(symbol["st_size"]) <= 0:
+            if symbol["st_info"]["type"] != "STT_FUNC" or symbol_size <= 0:
                 continue
 
             function_ranges.append(
-                (symbol_value, symbol_value + int(symbol["st_size"]), symbol.name)
+                (symbol_value, symbol_value + symbol_size, symbol.name)
             )
 
     function_ranges.sort()
     return symbols_by_name, function_ranges
 
 
-def resolve_symbol(axf_name: str, symbol_name: str) -> int:
+def resolve_symbol_info(axf_name: str, symbol_name: str) -> SymbolInfo:
     axf_path = get_axf_path(axf_name)
     symbols_by_name, _ = _load_symbols(axf_path)
     try:
         return symbols_by_name[symbol_name]
     except KeyError as exc:
         raise ValueError(f"Symbol {symbol_name} was not found in {axf_path}") from exc
+
+
+def resolve_symbol(axf_name: str, symbol_name: str) -> int:
+    return resolve_symbol_info(axf_name, symbol_name).address
 
 
 def resolve_function_final_instruction(axf_name: str, function_name: str) -> int:
@@ -117,6 +143,7 @@ def resolve_function_final_instruction(axf_name: str, function_name: str) -> int
 
     return last_instruction_addr
 
+
 def resolve_function_name_for_address_any_axf(address: int) -> str | None:
     resolved = []
     for axf in _axf_paths.keys():
@@ -124,6 +151,7 @@ def resolve_function_name_for_address_any_axf(address: int) -> str | None:
         if function_name:
             resolved.append(axf + ":" + function_name)
     return " or ".join(resolved) or None
+
 
 def resolve_function_name_for_address(axf_name: str, address: int) -> str | None:
     axf_path = get_axf_path(axf_name)
@@ -133,7 +161,10 @@ def resolve_function_name_for_address(axf_name: str, address: int) -> str | None
     _, function_ranges = _load_symbols(axf_path)
     normalized_addresses = [address & ~1]
 
-    if _normalize_axf_name(axf_name) == "tfm_ns" and normalized_addresses[0] >= _NS_ADDRESS_ALIAS_OFFSET:
+    if (
+        _normalize_axf_name(axf_name) == "tfm_ns"
+        and normalized_addresses[0] >= _NS_ADDRESS_ALIAS_OFFSET
+    ):
         normalized_addresses.append(normalized_addresses[0] - _NS_ADDRESS_ALIAS_OFFSET)
 
     for normalized_address in normalized_addresses:
