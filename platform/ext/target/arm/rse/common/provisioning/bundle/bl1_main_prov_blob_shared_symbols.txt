@@ -1,7 +1,4 @@
-KMU_DEV_S
-kmu_set_key_locked
 tfm_log
-tfm_vprintf
 rse_permanently_disable_device
 lcm_get_lcs
 lcm_otp_read
@@ -28,6 +25,5 @@ rse_asn1_iak_endorsement_cert_verify
 soc_area_info
 lcm_set_lcs
 rse_zc_region_write_zero_count
-rse_provisioning_get_message
 rse_blob_encrypt_area
 __assert_func
