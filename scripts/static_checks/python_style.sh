@@ -66,4 +66,18 @@ if ! command -v pycodestyle >/dev/null 2>&1; then
     exit 1
 fi
 
-pycodestyle --max-line-length "${MAX_LINE_LENGTH}" "${changed_python_files[@]}"
+tmp_output=$(mktemp)
+trap 'rm -f "${tmp_output}"' EXIT
+
+if pycodestyle --max-line-length "${MAX_LINE_LENGTH}" "${changed_python_files[@]}" \
+    >"${tmp_output}" 2>&1; then
+    exit 0
+fi
+
+cat "${tmp_output}"
+
+finding_count=$(grep -cve '^[[:space:]]*$' "${tmp_output}" || true)
+echo
+echo "Python style summary: ${finding_count} finding(s)"
+
+exit 1
