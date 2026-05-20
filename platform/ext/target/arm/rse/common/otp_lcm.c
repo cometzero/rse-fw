@@ -13,7 +13,7 @@
 #include "tfm_plat_otp.h"
 #include "tfm_hal_platform.h"
 #include "fatal_error.h"
-#include "rse_permanently_disable_device.h"
+#include "rse_device_status.h"
 #include "rse_zero_count.h"
 #include "rse_zero_count_regions.h"
 #include "rse_kmu_slot_ids.h"
@@ -397,7 +397,7 @@ static enum tfm_plat_err_t load_area_info(enum lcm_lcs_t lcs)
     }
     if (zero_count != P_RSE_OTP_HEADER->cm_area_info_zero_count) {
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_CM_ZERO_COUNT_ERR);
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_OTP_INTEGRITY_CHECK_FAILURE);
         return TFM_PLAT_ERR_OTP_INIT_CM_ZERO_COUNT_ERR;
     }
 
@@ -409,7 +409,7 @@ static enum tfm_plat_err_t load_area_info(enum lcm_lcs_t lcs)
     }
     if (zero_count != P_RSE_OTP_HEADER->bl1_patch_area_info_zero_count) {
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_BL1_PATCH_ZERO_COUNT_ERR);
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_OTP_INTEGRITY_CHECK_FAILURE);
         return TFM_PLAT_ERR_OTP_INIT_BL1_PATCH_ZERO_COUNT_ERR;
     }
 
@@ -420,7 +420,7 @@ static enum tfm_plat_err_t load_area_info(enum lcm_lcs_t lcs)
     }
     if (zero_count != P_RSE_OTP_HEADER->soc_area_info_zero_count) {
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_SOC_ZERO_COUNT_ERR);
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_OTP_INTEGRITY_CHECK_FAILURE);
         return TFM_PLAT_ERR_OTP_INIT_SOC_ZERO_COUNT_ERR;
     }
 #endif /* RSE_OTP_HAS_SOC_AREA */
@@ -442,7 +442,7 @@ static enum tfm_plat_err_t load_area_info(enum lcm_lcs_t lcs)
     }
     if (zero_count != P_RSE_OTP_HEADER->dm_area_info_zero_count) {
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_DM_ZERO_COUNT_ERR);
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_OTP_INTEGRITY_CHECK_FAILURE);
         return TFM_PLAT_ERR_OTP_INIT_DM_ZERO_COUNT_ERR;
     }
 
@@ -455,7 +455,7 @@ static enum tfm_plat_err_t load_area_info(enum lcm_lcs_t lcs)
     }
     if (zero_count != P_RSE_OTP_HEADER->dynamic_area_info_zero_count) {
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_DYNAMIC_ZERO_COUNT_ERR);
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_OTP_INTEGRITY_CHECK_FAILURE);
         return TFM_PLAT_ERR_OTP_INIT_DYNAMIC_ZERO_COUNT_ERR;
     }
 #endif /* RSE_OTP_HAS_DYNAMIC_AREA */
@@ -499,7 +499,7 @@ static enum tfm_plat_err_t setup_rotpk_info(enum lcm_lcs_t lcs) {
 
     if (cm_rotpk_area_index >= RSE_OTP_CM_ROTPK_MAX_REVOCATIONS + 1) {
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_CM_ROTPK_REPROVISIONING_COUNTER_EXCEEDED);
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_ROTPK_REVOCATIONS_EXCEEDED);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_ROTPK_REVOCATIONS_EXCEEDED);
         return TFM_PLAT_ERR_OTP_INIT_CM_ROTPK_REPROVISIONING_COUNTER_EXCEEDED;
     }
 
@@ -533,7 +533,7 @@ static enum tfm_plat_err_t setup_rotpk_info(enum lcm_lcs_t lcs) {
 
     if (dm_rotpk_area_index >= RSE_OTP_DM_ROTPK_MAX_REVOCATIONS + 1) {
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_DM_ROTPK_REPROVISIONING_COUNTER_EXCEEDED);
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_ROTPK_REVOCATIONS_EXCEEDED);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_ROTPK_REVOCATIONS_EXCEEDED);
         return TFM_PLAT_ERR_OTP_INIT_DM_ROTPK_REPROVISIONING_COUNTER_EXCEEDED;
     }
 
@@ -598,14 +598,14 @@ static enum tfm_plat_err_t check_areas_for_tampering(enum lcm_lcs_t lcs)
 #if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
     err = rse_zc_region_check_zero_count(ZC_OTP_SOC_AREA_UID, true);
     if (err != TFM_PLAT_ERR_SUCCESS) {
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_OTP_INTEGRITY_CHECK_FAILURE);
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_SOC_ZERO_COUNT_ERR);
         return TFM_PLAT_ERR_OTP_INIT_SOC_ZERO_COUNT_ERR;
     }
 
     err = rse_zc_region_check_zero_count(ZC_OTP_SOC_AREA_IDS, true);
     if (err != TFM_PLAT_ERR_SUCCESS) {
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_OTP_INTEGRITY_CHECK_FAILURE);
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_SOC_ZERO_COUNT_ERR);
         return TFM_PLAT_ERR_OTP_INIT_SOC_ZERO_COUNT_ERR;
     }
@@ -614,7 +614,7 @@ static enum tfm_plat_err_t check_areas_for_tampering(enum lcm_lcs_t lcs)
 #ifdef RSE_OTP_HAS_SOC_AREA
     err = rse_zc_region_check_zero_count(ZC_OTP_SOC_CFG_DATA, true);
     if (err != TFM_PLAT_ERR_SUCCESS) {
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_OTP_INTEGRITY_CHECK_FAILURE);
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_SOC_ZERO_COUNT_ERR);
         return TFM_PLAT_ERR_OTP_INIT_SOC_ZERO_COUNT_ERR;
     }
@@ -626,7 +626,7 @@ static enum tfm_plat_err_t check_areas_for_tampering(enum lcm_lcs_t lcs)
 
     err = rse_zc_region_check_zero_count(ZC_OTP_CM_AREA, false);
     if (err != TFM_PLAT_ERR_SUCCESS) {
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_OTP_INTEGRITY_CHECK_FAILURE);
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_CM_ZERO_COUNT_ERR);
         return TFM_PLAT_ERR_OTP_INIT_CM_ZERO_COUNT_ERR;
     }
@@ -634,7 +634,7 @@ static enum tfm_plat_err_t check_areas_for_tampering(enum lcm_lcs_t lcs)
 #ifdef RSE_OTP_HAS_CM_SECURITY_CHARACTERIZATION
     err = rse_zc_region_check_zero_count(ZC_OTP_CM_SECURITY_CHARACTERIZATION, true);
     if (err != TFM_PLAT_ERR_SUCCESS) {
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_OTP_INTEGRITY_CHECK_FAILURE);
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_CM_SECURITY_CHARACTERIZATION_ZERO_COUNT_ERR);
         return TFM_PLAT_ERR_OTP_INIT_CM_SECURITY_CHARACTERIZATION_ZERO_COUNT_ERR;
     }
@@ -642,7 +642,7 @@ static enum tfm_plat_err_t check_areas_for_tampering(enum lcm_lcs_t lcs)
 
     err = rse_zc_region_check_zero_count(ZC_OTP_BL1_PATCH_AREA, false);
     if (err != TFM_PLAT_ERR_SUCCESS) {
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_OTP_INTEGRITY_CHECK_FAILURE);
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_BL1_PATCH_ZERO_COUNT_ERR);
         return TFM_PLAT_ERR_OTP_INIT_BL1_PATCH_ZERO_COUNT_ERR;
     }
@@ -654,7 +654,7 @@ static enum tfm_plat_err_t check_areas_for_tampering(enum lcm_lcs_t lcs)
 
     err = rse_zc_region_check_zero_count(ZC_OTP_DM_AREA, true);
     if (err != TFM_PLAT_ERR_SUCCESS) {
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_OTP_INTEGRITY_CHECK_FAILURE);
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_DM_ZERO_COUNT_ERR);
         return TFM_PLAT_ERR_OTP_INIT_DM_ZERO_COUNT_ERR;
     }
@@ -720,7 +720,7 @@ static enum tfm_plat_err_t check_lft_counter(void)
 
     if (counter_value > RSE_OTP_LFT_COUNTER_MAX_VALUE) {
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_LFT_COUNTER_EXCEEDED);
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_LFT_COUNTER_LIMIT_EXCEEDED);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_LFT_COUNTER_LIMIT_EXCEEDED);
         return TFM_PLAT_ERR_OTP_INIT_LFT_COUNTER_EXCEEDED;
     }
 
@@ -789,13 +789,13 @@ enum tfm_plat_err_t tfm_plat_otp_mini_init(void)
     }
     if (zero_count != P_RSE_OTP_HEADER->bl1_patch_area_info_zero_count) {
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_BL1_PATCH_ZERO_COUNT_ERR);
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_OTP_INTEGRITY_CHECK_FAILURE);
         return TFM_PLAT_ERR_OTP_INIT_BL1_PATCH_ZERO_COUNT_ERR;
     }
 
     err = rse_zc_region_check_zero_count(ZC_OTP_BL1_PATCH_AREA, false);
     if (err != TFM_PLAT_ERR_SUCCESS) {
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_INTEGRITY_CHECK_FAILURE);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_OTP_INTEGRITY_CHECK_FAILURE);
         FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_BL1_PATCH_ZERO_COUNT_ERR);
         return err;
     }

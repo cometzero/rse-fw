@@ -20,7 +20,7 @@
 
 #include "rse_nv_counter_mapping.h"
 #include "rse_otp_layout.h"
-#include "rse_permanently_disable_device.h"
+#include "rse_device_status.h"
 #include "rse_zero_count.h"
 
 #include <limits.h>
@@ -214,7 +214,7 @@ static enum tfm_plat_err_t set_otp_counter(enum tfm_otp_element_id_t id,
                                                        : counter_size;
 
     if (val > counter_size * 8) {
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_SECURITY_COUNTER_EXCEEDED);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_SECURITY_COUNTER_EXCEEDED);
         FATAL_ERR(TFM_PLAT_ERR_SET_OTP_COUNTER_BIT_COUNT_MAX_VALUE);
         return TFM_PLAT_ERR_SET_OTP_COUNTER_BIT_COUNT_MAX_VALUE;
     }
@@ -250,7 +250,7 @@ static enum tfm_plat_err_t set_otp_counter(enum tfm_otp_element_id_t id,
                                                        : counter_size;
 
     if (val > (counter_size / sizeof(uint32_t))) {
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_SECURITY_COUNTER_EXCEEDED);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_SECURITY_COUNTER_EXCEEDED);
         FATAL_ERR(TFM_PLAT_ERR_SET_OTP_COUNTER_WORD_COUNT_MAX_VALUE);
         return TFM_PLAT_ERR_SET_OTP_COUNTER_WORD_COUNT_MAX_VALUE;
     }

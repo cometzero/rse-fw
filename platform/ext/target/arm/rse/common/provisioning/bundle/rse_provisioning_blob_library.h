@@ -13,7 +13,7 @@
 
 #include "lcm_drv.h"
 #include "rse_otp_layout.h"
-#include "rse_permanently_disable_device.h"
+#include "rse_device_status.h"
 #include "rse_provisioning_values.h"
 #include "tfm_plat_defs.h"
 #include "tfm_plat_nv_counters.h"

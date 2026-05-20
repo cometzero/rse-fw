@@ -1,5 +1,6 @@
 tfm_log
-rse_permanently_disable_device
+tfm_vprintf
+rse_update_device_status
 lcm_get_lcs
 lcm_otp_read
 lcm_otp_batch_write

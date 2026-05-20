@@ -7,7 +7,7 @@
 #include "device_definition.h"
 #include "rse_kmu_keys.h"
 #include "rse_otp_dev.h"
-#include "rse_permanently_disable_device.h"
+#include "rse_device_status.h"
 #include "rse_provisioning_blob_library.h"
 #include "rse_provisioning_message_handler.h"
 #include "rse_provisioning_values.h"
@@ -64,7 +64,7 @@ enum tfm_plat_err_t do_cm_provision(void) {
     uint32_t krtl_usage_counter;
 
     if (P_RSE_OTP_HEADER->device_status != 0) {
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_MODIFIED_BEFORE_CM_PROVISIONING);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_OTP_MODIFIED_BEFORE_CM_PROVISIONING);
         return TFM_PLAT_ERR_PROVISIONING_DEVICE_STATUS_TAMPERING_DETECTED;
     }
 
@@ -72,7 +72,7 @@ enum tfm_plat_err_t do_cm_provision(void) {
         (uint8_t *)(OTP_BASE_S + OTP_AREA_OFFSET_FROM_VALUES(values, cm)),
         OTP_AREA_SIZE_FROM_VALUES(values, cm));
     if (err != TFM_PLAT_ERR_SUCCESS) {
-        rse_permanently_disable_device(RSE_PERMANENT_ERROR_OTP_MODIFIED_BEFORE_CM_PROVISIONING);
+        rse_update_device_status(RSE_CAN_NEVER_BOOT_DUE_TO_OTP_MODIFIED_BEFORE_CM_PROVISIONING);
         return TFM_PLAT_ERR_PROVISIONING_CM_TAMPERING_DETECTED;
     }
 

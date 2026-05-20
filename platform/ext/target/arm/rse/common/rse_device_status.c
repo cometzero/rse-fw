@@ -5,7 +5,7 @@
  *
  */
 
-#include "rse_permanently_disable_device.h"
+#include "rse_device_status.h"
 
 #include "tfm_plat_otp.h"
 
@@ -14,8 +14,8 @@
 /* If the function fails to permanently disable the device it will just spin and
  * avoid returning so that callers do not have to handle the exceptional behaviour
  */
-enum tfm_plat_err_t rse_permanently_disable_device(
-                    enum rse_permanently_disable_device_error_code fatal_error)
+enum tfm_plat_err_t rse_update_device_status(
+                    enum rse_device_status_code fatal_error)
 {
     uint32_t device_status, read_back_status;
     enum tfm_plat_err_t err;

@@ -416,7 +416,7 @@ target_sources(platform_s
         runtime_shared_data.c
         $<$<BOOL:${PLATFORM_PSA_ADAC_SECURE_DEBUG}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_debug.c>
         soft_crc/soft_crc.c
-        ./rse_permanently_disable_device.c
+        ./rse_device_status.c
         ./rse_zero_count.c
         ./rse_zero_count_regions.c
         ./rse_persistent_data.c
@@ -632,7 +632,7 @@ if (BL2)
             ./rse_attack_tracking_counter.c
             $<$<BOOL:${RSE_BL2_ENABLE_IMAGE_STAGING}>:${CMAKE_CURRENT_SOURCE_DIR}/bl2/staged_boot.c>
             $<$<BOOL:${RSE_BL2_ENABLE_IMAGE_STAGING}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_Flash_memcpy.c>
-            ./rse_permanently_disable_device.c
+            ./rse_device_status.c
             ./rse_zero_count.c
             ./rse_zero_count_regions.c
             ./cc3xx/cc3xx_aes_external_key_loader.c
@@ -776,7 +776,7 @@ set(RSE_BL1_PLATFORM_COMMON_SOURCES
     soft_crc/soft_crc.c
     ${PLATFORM_DIR}/ext/target/arm/drivers/watchdog/arm_watchdog_drv.c
     ${PLATFORM_DIR}/ext/target/arm/drivers/mpu/armv8m/mpu_armv8m_drv.c
-    ./rse_permanently_disable_device.c
+    ./rse_device_status.c
     ./rse_zero_count.c
     ./rse_zero_count_regions.c
     ./rse_persistent_data.c
