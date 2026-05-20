@@ -664,6 +664,15 @@ def _set_blob_raw_tp_mode(blob, raw_tp_mode: int):
     return blob
 
 
+def _get_blob_signature_config(blob):
+    return provisioning_helpers._extract_blob_details_field(
+        framework.get_args().provisioning_message_config,
+        blob.blob.header.metadata.get_value(),
+        "RSE_PROVISIONING_AUTH_MSG_DETAILS_SIGNATURE",
+        "rse_provisioning_auth_msg_signature_config_t",
+    )
+
+
 def run_cm_provisioning_until_dm(test_state: TestState):
     _complete_preloaded_dcsu_provisioning_if_needed(test_state, "CM provisioning")
     execution_helpers.run_until_lcs_state(_target_lcs_state(test_state))
@@ -1732,6 +1741,54 @@ def test_personalized_blob_with_non_matching_uid_is_rejected(test_state: TestSta
     return test_passed()
 
 
+def test_cm_validates_blob_signed_by_key_in_rom(test_state: TestState):
+    test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
+    test_assert(
+        test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
+        f"Provisioning comms ROM-key blob requires CM start state, got {
+            test_state.before_state_lcs.name}",
+    )
+    test_assert(
+        test_state.before_state_tp_mode in {
+            framework.TP_MODE.LCM_TP_MODE_TCI,
+            framework.TP_MODE.LCM_TP_MODE_PCI,
+        },
+        "Provisioning comms ROM-key blob requires TCI or PCI TP mode, got "
+        f"{test_state.before_state_tp_mode.name}",
+    )
+    test_assert(
+        test_state.provisioning_message is not None,
+        "Provisioning comms ROM-key blob setup did not provide a provisioning message",
+    )
+
+    signature_config = _get_blob_signature_config(test_state.provisioning_message)
+    test_assert(
+        signature_config.name == "RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_IN_ROM",
+        "Provisioning comms ROM-key blob did not use the expected ROM signing configuration: "
+        f"got {signature_config.name}",
+    )
+
+    status = _submit_preloaded_dcsu_provisioning_if_needed(
+        test_state,
+        "Provisioning comms ROM-key blob",
+    )
+    test_assert(
+        status == dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        "Provisioning comms ROM-key blob submit failed with "
+        f"{_format_status(status)}",
+    )
+
+    status = dcsu_protocol.import_ready()
+    test_assert(
+        status == 0,
+        "Provisioning comms ROM-key blob post-completion IMPORT_READY failed",
+    )
+
+    return test_passed()
+
+
 def test_blob_with_invalid_signature_is_rejected(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
     test_assert(test_state.before_state_tp_mode is not None,
@@ -2404,6 +2461,20 @@ PROVISIONING_COMMS_TESTS = [
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_013",
+        name="Test CM validates blob signed by key in ROM",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        state_setup=lambda state: _setup_provisioning_shared_test(
+            state,
+            return_test_state=True,
+        ),
+        companion_function=test_cm_validates_blob_signed_by_key_in_rom,
+        validate_final_state=validate_cm_provisioning_without_cod,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=90),
     ),
     framework.Test(
         id="RSE_TEST_PROVISIONING_COMMS_028",
