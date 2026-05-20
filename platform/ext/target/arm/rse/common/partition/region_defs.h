@@ -295,9 +295,19 @@
 #error "PROVISIONING_BUNDLE_DATA_SIZE + RSE_OTP_EMULATION_SRAM_SIZE + PERSISTENT_DATA_SIZE + RSE_PROVISIONING_MESSAGE_MAX_SIZE > VM1_SIZE"
 #endif
 
-#if defined(TFM_BL1_MAIN_ENABLE_MLDSA) && \
+#if defined(TFM_BL1_MAIN_ENABLE_MLDSA) && defined(BL2) && \
+    ((BL2_IMAGE_START + FLASH_BL2_PARTITION_SIZE) > MLDSA_DATA_START)
+#error "BL2 image load region overlaps BL1 main MLDSA data"
+#endif
+
+#if defined(TFM_BL1_MAIN_ENABLE_MLDSA) && !defined(BL2) && \
     ((S_IMAGE_LOAD_ADDRESS + FLASH_S_PARTITION_SIZE) > MLDSA_DATA_START)
 #error "S image load region overlaps BL1 main MLDSA data"
+#endif
+
+#if !defined(RSE_XIP) && defined(BL2) && \
+    (S_IMAGE_LOAD_ADDRESS < (BL2_IMAGE_START + FLASH_BL2_PARTITION_SIZE))
+#error "S image load region overlaps BL2 image load region"
 #endif
 
 #if BL2_IMAGE_START < BL1_MAIN_CODE_START + BL1_MAIN_CODE_SIZE
