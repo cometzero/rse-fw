@@ -1867,6 +1867,17 @@ def run_blob_signature_size_exceeds_max_is_rejected(test_state: TestState):
     )
 
 
+def run_blob_signature_size_at_least_blob_size_is_rejected(test_state: TestState):
+    return _run_invalid_provisioning_message(
+        test_state,
+        "Provisioning signature size >= blob size",
+        _get_expected_error_codes(
+            "TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_SIZE",
+            "CC3XX_ERR_ECDSA_SIGNATURE_INVALID",
+        ),
+    )
+
+
 def test_blob_with_chained_blob_sequencing_is_rejected(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
     test_assert(test_state.before_state_tp_mode is not None,
@@ -1985,6 +1996,19 @@ def _setup_blob_size_less_than_header_test():
 def _setup_blob_signature_size_exceeds_max_test():
     def _transform(blob):
         blob.blob.header.signature_size.set_value(blob.blob.header.signature.get_size() + 1)
+        return blob
+
+    return _setup_cm_provisioning_comms_test(_transform)
+
+
+def _setup_blob_signature_size_at_least_blob_size_test():
+    def _transform(blob):
+        blob_size = blob.header.data_length.get_value()
+        test_assert(
+            blob_size <= blob.blob.header.signature.get_size(),
+            "Provisioning COMMS_007 requires blob size to fit within the signature field",
+        )
+        blob.blob.header.signature_size.set_value(blob_size)
         return blob
 
     return _setup_cm_provisioning_comms_test(_transform)
@@ -2146,6 +2170,16 @@ PROVISIONING_COMMS_TESTS = [
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=_setup_blob_signature_size_exceeds_max_test(),
         companion_function=run_blob_signature_size_exceeds_max_is_rejected,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_007",
+        name="Test blob signature size >= blob size is rejected",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        state_setup=_setup_blob_signature_size_at_least_blob_size_test(),
+        companion_function=run_blob_signature_size_at_least_blob_size_is_rejected,
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=30),
