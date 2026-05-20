@@ -566,10 +566,12 @@ def read_program_counter() -> int | None:
 
 error_functions = [
     FunctionDefinition("bl1_loader", "bl1_loader_panic"),
+    FunctionDefinition("bl1_loader", "exception_handler"),
 
     FunctionDefinition("bl1_main", "rse_bl1_main_error_state"),
     FunctionDefinition("bl1_main", "boot_platform_error_state"),
     FunctionDefinition("bl1_main", "bl1_panic"),
+    FunctionDefinition("bl1_main", "exception_handler"),
 
     FunctionDefinition("bl2", "boot_platform_error_state"),
 ]
