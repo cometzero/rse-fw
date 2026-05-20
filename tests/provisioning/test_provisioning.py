@@ -551,6 +551,20 @@ def _setup_provisioning_with_soc_uid_test(state: framework.BeforeState):
     return state, test_state
 
 
+def _setup_personalized_blob_with_matching_uid_test(state: framework.BeforeState):
+    state, test_state = _setup_provisioning_shared_test(
+        state,
+        bind_soc_uid=True,
+        return_test_state=True,
+    )
+    state.otp_state = _ensure_soc_id_fields(state.otp_state)
+    test_state.otp_state = state.otp_state
+    test_state.soc_uid = provisioning_test_helpers.get_soc_uid_from_otp_state(state.otp_state)
+    test_state.before_state_lcs = state.lcs
+    test_state.before_state_tp_mode = state.tp_mode
+    return state, test_state
+
+
 def setup_provisioning_suite():
     framework.release_target_execution()
     status = dcsu_protocol.import_ready()
@@ -1625,6 +1639,53 @@ def test_static_blob_is_accepted(test_state: TestState):
     return test_passed()
 
 
+def test_personalized_blob_with_matching_uid_is_accepted(test_state: TestState):
+    test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
+    test_assert(test_state.soc_uid is not None and any(test_state.soc_uid),
+                "Provisioning comms personalized blob setup did not provide a SoC UID")
+    test_assert(
+        test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
+        f"Provisioning comms personalized blob requires CM start state, got {
+            test_state.before_state_lcs.name}",
+    )
+    test_assert(
+        test_state.before_state_tp_mode in {
+            framework.TP_MODE.LCM_TP_MODE_TCI,
+            framework.TP_MODE.LCM_TP_MODE_PCI,
+        },
+        "Provisioning comms personalized blob requires TCI or PCI TP mode, got "
+        f"{test_state.before_state_tp_mode.name}",
+    )
+    test_assert(
+        test_state.provisioning_message is not None,
+        "Provisioning comms personalized blob setup did not provide a provisioning message",
+    )
+    test_assert(
+        test_state.provisioning_message.blob.header.soc_uid.to_bytes() == test_state.soc_uid,
+        "Provisioning comms personalized blob did not match the test SoC UID",
+    )
+
+    status = _submit_preloaded_dcsu_provisioning_if_needed(
+        test_state,
+        "Provisioning comms personalized blob",
+    )
+    test_assert(
+        status == dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        "Provisioning comms personalized blob submit failed with "
+        f"{_format_status(status)}",
+    )
+
+    status = dcsu_protocol.import_ready()
+    test_assert(
+        status == 0,
+        "Provisioning comms personalized blob post-completion IMPORT_READY failed",
+    )
+
+    return test_passed()
+
+
 def test_blob_with_invalid_signature_is_rejected(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
     test_assert(test_state.before_state_tp_mode is not None,
@@ -2271,6 +2332,17 @@ PROVISIONING_COMMS_TESTS = [
             return_test_state=True,
         ),
         companion_function=test_static_blob_is_accepted,
+        validate_final_state=validate_cm_provisioning_without_cod,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=90),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_010",
+        name="Test personalized blob with matching UID is accepted",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        state_setup=_setup_personalized_blob_with_matching_uid_test,
+        companion_function=test_personalized_blob_with_matching_uid_is_accepted,
         validate_final_state=validate_cm_provisioning_without_cod,
         reset_on_success=True,
         reset_on_failure=True,
