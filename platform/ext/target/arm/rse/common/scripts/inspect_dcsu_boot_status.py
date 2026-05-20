@@ -60,6 +60,15 @@ KNOWN_ENUM_VALUES = {
     "RSE_POSTCODE_VALUE_INVALID": 0xFF,
 }
 
+DEVICE_STATUS_FUNCTIONAL_STATUS_OFFSET = 16
+DEVICE_STATUS_FUNCTIONAL_STATUS_MASK = 0x1
+DEVICE_STATUS_FATAL_ERROR_OFFSET = 17
+DEVICE_STATUS_FATAL_ERROR_MASK = 0x7FFF
+DEVICE_STATUS_FUNCTIONAL_STATUS_NAMES = {
+    0x0: "DEVICE_FUNCTIONAL",
+    0x1: "DEVICE_FUNCTIONAL_AND_DEBUGGED",
+}
+
 WATCH_INTERVAL_S = 0.01
 CONNECTION_TIMEOUT_S = 60
 
@@ -98,6 +107,7 @@ class BootSnapshot:
 @dataclass(frozen=True)
 class DecodedStatus:
     snapshot: BootSnapshot
+    device_status_summary: str
     major_postcode: int
     major_name: str
     minor_postcode: int
@@ -369,6 +379,44 @@ def load_error_codes(error_codes_csv: Path) -> dict[int, str]:
     return mapping
 
 
+def normalize_platform_error_name(name: str) -> str:
+    return name.removeprefix("TFM_PLAT_ERR_")
+
+
+def decode_device_status(
+    device_status: int,
+    error_names: dict[int, str],
+) -> str:
+    functional_status = (
+        device_status >> DEVICE_STATUS_FUNCTIONAL_STATUS_OFFSET
+    ) & DEVICE_STATUS_FUNCTIONAL_STATUS_MASK
+    fatal_error = (
+        device_status >> DEVICE_STATUS_FATAL_ERROR_OFFSET
+    ) & DEVICE_STATUS_FATAL_ERROR_MASK
+
+    functional_status_name = DEVICE_STATUS_FUNCTIONAL_STATUS_NAMES.get(
+        functional_status,
+        f"UNKNOWN_FUNCTIONAL_STATUS_{functional_status:#x}",
+    )
+
+    if fatal_error == 0:
+        fatal_error_summary = "fatal_error=none"
+    else:
+        fatal_error_name = error_names.get(fatal_error)
+        if fatal_error_name is None:
+            fatal_error_summary = f"fatal_error=0x{fatal_error:04x}(unknown)"
+        else:
+            fatal_error_summary = (
+                f"fatal_error=0x{fatal_error:04x}"
+                f"({normalize_platform_error_name(fatal_error_name)})"
+            )
+
+    return (
+        f"functional_status={functional_status_name} "
+        f"{fatal_error_summary}"
+    )
+
+
 def validate_existing_file(path: Path, description: str) -> Path:
     resolved_path = path.resolve()
     if not resolved_path.is_file():
@@ -415,6 +463,10 @@ def decode_status(
 
     return DecodedStatus(
         snapshot=snapshot,
+        device_status_summary=decode_device_status(
+            snapshot.device_status,
+            error_names,
+        ),
         major_postcode=major_postcode,
         major_name=postcode_config.major_names.get(
             major_postcode,
@@ -452,7 +504,8 @@ def format_status(
         f"{prefix}"
         f"SOC_FAMILY_ID=0x{decoded.snapshot.soc_family_id:08x} "
         f"BOOT_INFO=0x{decoded.snapshot.boot_info:08x} "
-        f"DEVICE_STATUS=0x{decoded.snapshot.device_status:08x} "
+        f"DEVICE_STATUS=0x{decoded.snapshot.device_status:08x}"
+        f"({decoded.device_status_summary}) "
         f"major=0x{decoded.major_postcode:02x}({decoded.major_name}) "
         f"minor=0x{decoded.minor_postcode:06x}({decoded.minor_name}) "
         f"SW_DEFINED1=0x{decoded.snapshot.error_code:08x}{error_suffix}"
