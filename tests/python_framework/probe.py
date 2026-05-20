@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
+from enum import Enum
+from enum import IntEnum, Enum
+from typing import Protocol
 import argparse
 import os
 import sys
@@ -13,8 +16,6 @@ import logging
 from datetime import timedelta
 logger = logging.getLogger(__name__)
 
-from typing import Protocol
-from enum import IntEnum,Enum
 
 _probe = None
 
@@ -100,24 +101,26 @@ class RSEInterrupt(IntEnum):
     IRQ112_OTPW = 112
     IRQ113_DCSU = 113
 
-from enum import Enum
 
 class ResetType(Enum):
-    POR  = "por"
+    POR = "por"
     COLD = "cold"
     WARM = "warm"
+
 
 class Breakpoint(Protocol):
     address: int
 
     def __eq__(): ...
 
+
 class Probe(Protocol):
     setup_time: timedelta
 
     def setup_from_args(self, args: argparse.Namespace, initialize_cpus: bool = True): ...
     def disconnect(self, release_model: bool = True): ...
-    def get_env(self, start_paused : bool, args: argparse.Namespace | None = None) -> dict[str, str]: ...
+    def get_env(self, start_paused: bool, args: argparse.Namespace |
+                None = None) -> dict[str, str]: ...
 
     def read_register(self, component: str, register: str) -> int: ...
     def write_register(self, component: str, register: str, value: int): ...
@@ -130,13 +133,17 @@ class Probe(Protocol):
     def trigger_reset(self, reset_type: ResetType): ...
 
     def breakpoint(self, pc_addr: int) -> Breakpoint: ...
-    def register_watchpoint(self, component: str, register: str, on_read : bool, on_write : bool) -> Breakpoint: ...
-    def memory_watchpoint(self, address: int, size: int, on_read : bool, on_write : bool) -> Breakpoint: ...
+
+    def register_watchpoint(self, component: str, register: str,
+                            on_read: bool, on_write: bool) -> Breakpoint: ...
+    def memory_watchpoint(self, address: int, size: int, on_read: bool,
+                          on_write: bool) -> Breakpoint: ...
+
     def remove_breakpoint(self, break_point: Breakpoint): ...
 
     def halt_execution(self): ...
     def is_executing(self) -> bool: ...
-    def continue_execution(self, block_until_breakpoint : bool) -> object: ...
+    def continue_execution(self, block_until_breakpoint: bool) -> object: ...
     def finish_current_function(self): ...
 
 
@@ -148,7 +155,8 @@ def set_probe(probe: Probe | None):
 def get_probe() -> Probe:
     return _probe
 
-def probe_from_argument_parser(parser : argparse.ArgumentParser) -> Probe:
+
+def probe_from_argument_parser(parser: argparse.ArgumentParser) -> Probe:
     backend_dir = os.path.join(os.path.dirname(os.path.realpath(__file__)), "backends")
     backends = os.listdir(backend_dir)
     backends = [
@@ -160,7 +168,7 @@ def probe_from_argument_parser(parser : argparse.ArgumentParser) -> Probe:
 
     for p in [pre_arg_parser, parser]:
         p.add_argument("--backend", help="Backend to use for DCSU communication", choices=backends,
-                       required=False, default = "iris" if "iris" in backends else backends[0])
+                       required=False, default="iris" if "iris" in backends else backends[0])
 
     parsed, _ = pre_arg_parser.parse_known_args()
     sys.path.append(backend_dir)

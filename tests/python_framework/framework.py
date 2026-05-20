@@ -1,9 +1,9 @@
 #!/usr/bin/python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 import logging
 import os
@@ -23,15 +23,28 @@ import test_framework.axf as axf_helpers
 import test_framework.probe as probe_module
 import test_framework.execution as execution
 from . import synthetic_states
-from enum import Enum,IntEnum
+from enum import Enum, IntEnum
 from tfm_tools import c_include
 from tfm_tools.c_macro import C_macro
-from tfm_tools.arg_utils import arg_type_bool, arg_type_bytes, arg_type_elf_section, arg_type_input_filepath
+from tfm_tools.arg_utils import (
+    arg_type_bool,
+    arg_type_bytes,
+    arg_type_elf_section,
+    arg_type_input_filepath,
+)
 from datetime import timedelta, datetime
 import time
 import test_framework.helpers.execution as execution_helpers
-from test_framework.helpers import ansi_colors, error_codes as error_code_helpers, known_issues as known_issue_helpers, otp as otp_helpers, persistent_data as persistent_data_helpers, provisioning as provisioning_helpers
+from test_framework.helpers import (
+    ansi_colors,
+    error_codes as error_code_helpers,
+    known_issues as known_issue_helpers,
+    otp as otp_helpers,
+    persistent_data as persistent_data_helpers,
+    provisioning as provisioning_helpers,
+)
 from test_framework.lcs import LCSState, LCS, TP_MODE, invalid_lcs_states
+
 
 def _first_existing_path(*candidates: str) -> str:
     for candidate in candidates:
@@ -75,6 +88,7 @@ def _default_provisioning_axf_path(build_dir: str, axf_name: str) -> str:
         ),
     )
 
+
 class Result(Enum):
     TEST_PASSED = "Passed"
     TEST_FAILED = "Failed"
@@ -82,13 +96,15 @@ class Result(Enum):
     TEST_KNOWN_ISSUE = "Known Issue"
     TEST_KNOWN_ISSUE_NOT_OBSERVED = "Known Issue Not Observed"
 
+
 BeforeState = execution.BeforeState
 AfterState = execution.AfterState
 
+
 @dataclass
 class TestResult:
-    result : Result
-    message : str
+    result: Result
+    message: str
 
 
 TestStateT = TypeVar("TestStateT", bound="TestState")
@@ -113,19 +129,23 @@ class TestState:
             **kwargs,
         )
 
+
 class TestAssertionError(AssertionError):
     def __init__(self, result: TestResult):
         super().__init__(result.message)
         self.result = result
 
+
 class TestTimeoutError(TimeoutError):
     pass
+
 
 LCSStatePredicate = Callable[[LCSState], bool]
 TestEnabledPredicate = Callable[[BeforeState], tuple[bool, str]]
 KnownIssuePredicate = Callable[[BeforeState], tuple[bool, str]]
 StateSetupFunction = Callable[[BeforeState], BeforeState | tuple[BeforeState, TestState]]
-FuzzStateSetupFunction = Callable[[BeforeState, object], BeforeState | tuple[BeforeState, TestState]]
+FuzzStateSetupFunction = Callable[[BeforeState, object],
+                                  BeforeState | tuple[BeforeState, TestState]]
 CompanionFunction = Callable[[TestState], TestResult]
 ValidateFinalStateFunction = Callable[[TestState, AfterState], TestResult]
 SuiteExecutionSetupFunction = Callable[[execution.ExecutionContext], TestResult | None]
@@ -192,7 +212,8 @@ def arg_type_timedelta(arg: str) -> timedelta:
 def _resolve_timeout(timeout: timedelta | Callable[[], timedelta]) -> timedelta:
     resolved_timeout = timeout() if callable(timeout) else timeout
     if not isinstance(resolved_timeout, timedelta):
-        raise TypeError(f"Expected timeout to resolve to timedelta, got {type(resolved_timeout).__name__}")
+        raise TypeError(
+            f"Expected timeout to resolve to timedelta, got {type(resolved_timeout).__name__}")
     return resolved_timeout
 
 
@@ -251,6 +272,7 @@ def default_validate_final_state(test_state: TestState, after_state: AfterState)
 
     return TestResult(Result.TEST_PASSED, "")
 
+
 @dataclass
 class Test:
     id: str | None = None
@@ -264,21 +286,25 @@ class Test:
     validate_final_state: ValidateFinalStateFunction | None = default_validate_final_state
     reset_on_success: bool = False
     reset_on_failure: bool = True
-    timeout: timedelta | Callable[[], timedelta] = field(default_factory=lambda: timedelta(seconds=5))
+    timeout: timedelta | Callable[[], timedelta] = field(
+        default_factory=lambda: timedelta(seconds=5))
     generated_test_id_prefixes: tuple[str, ...] = ()
 
 
 def _default_fuzz_state_setup(state: BeforeState, _drbg: object) -> BeforeState:
     return state
 
-def _default_suite_execution_setup(execution_state : execution.ExecutionContext) -> TestResult:
+
+def _default_suite_execution_setup(execution_state: execution.ExecutionContext) -> TestResult:
     execution_helpers.resume_execution()
     return TestResult(Result.TEST_PASSED, "")
+
 
 @dataclass
 class FuzzTest(Test):
     state_setup: FuzzStateSetupFunction = _default_fuzz_state_setup
     drbg_factory: DrbgFactory = Sha256CounterDrbg
+
 
 @dataclass
 class TestSuite:
@@ -293,6 +319,7 @@ class TestSuite:
 default_test_suite = TestSuite(name="Default")
 testsuites: list[TestSuite] = [default_test_suite]
 current_test_suite: TestSuite | None = None
+
 
 def add_tests_to_suite(*tests: Test):
     default_test_suite.tests.extend(tests)
@@ -326,14 +353,20 @@ def _validate_test_ids():
     for test_suite in testsuites:
         for test in test_suite.tests:
             if test.id is None:
-                raise ValueError(f"Test '{_get_test_name(test)}' in suite '{test_suite.name}' has no test ID")
+                raise ValueError(
+                    f"Test '{_get_test_name(test)}' in suite '{test_suite.name}' has no test ID")
 
             previous_suite = seen_ids.get(test.id)
             if previous_suite is not None:
                 raise ValueError(
-                    f"Duplicate test ID '{test.id}' in suites '{previous_suite}' and '{test_suite.name}'"
+                    "Duplicate test ID '{}' in suites '{}' and '{}'".format(
+                        test.id,
+                        previous_suite,
+                        test_suite.name,
+                    )
                 )
             seen_ids[test.id] = test_suite.name
+
 
 def get_probe():
     return probe_module.get_probe()
@@ -343,7 +376,7 @@ def get_args():
     return parsed_args
 
 
-start_states : dict[LCSState, BeforeState] = {
+start_states: dict[LCSState, BeforeState] = {
 }
 parsed_args = None
 
@@ -351,6 +384,7 @@ script_description = """
 """
 
 _test_timeout_tick_interval = timedelta(seconds=2)
+
 
 def has_companion_function(test: Test) -> bool:
     return test.companion_function is not None
@@ -377,6 +411,7 @@ def _transform_known_issue_result(
         return TestResult(Result.TEST_KNOWN_ISSUE, message)
 
     return result
+
 
 def _arm_test_timeout(timeout: timedelta, track_probe_execution: bool = True):
     previous_handler = signal.getsignal(signal.SIGALRM)
@@ -419,11 +454,13 @@ def _arm_test_timeout(timeout: timedelta, track_probe_execution: bool = True):
     )
     return previous_handler, previous_timer
 
+
 def _disarm_test_timeout(previous_handler, previous_timer):
     signal.setitimer(signal.ITIMER_REAL, 0)
     signal.signal(signal.SIGALRM, previous_handler)
     if previous_timer != (0.0, 0.0):
         signal.setitimer(signal.ITIMER_REAL, previous_timer[0], previous_timer[1])
+
 
 def _timeout_test_result(test: Test) -> TestResult:
     return TestResult(Result.TEST_FAILED, f"Timed out after {_resolve_timeout(test.timeout)}")
@@ -441,7 +478,10 @@ def _combine_test_results(companion_result: TestResult, validate_result: TestRes
             messages.append(f"Final-state validation: {validate_result.message}")
         return TestResult(Result.TEST_FAILED, "; ".join(messages))
 
-    if companion_result.result == Result.TEST_SKIPPED or validate_result.result == Result.TEST_SKIPPED:
+    if (
+        companion_result.result == Result.TEST_SKIPPED
+        or validate_result.result == Result.TEST_SKIPPED
+    ):
         messages = []
         if companion_result.message:
             messages.append(f"Companion phase: {companion_result.message}")
@@ -449,7 +489,10 @@ def _combine_test_results(companion_result: TestResult, validate_result: TestRes
             messages.append(f"Final-state validation: {validate_result.message}")
         return TestResult(Result.TEST_SKIPPED, "; ".join(messages))
 
-    if companion_result.result == Result.TEST_KNOWN_ISSUE or validate_result.result == Result.TEST_KNOWN_ISSUE:
+    if (
+        companion_result.result == Result.TEST_KNOWN_ISSUE
+        or validate_result.result == Result.TEST_KNOWN_ISSUE
+    ):
         messages = []
         if companion_result.message:
             messages.append(f"Companion phase: {companion_result.message}")
@@ -459,8 +502,15 @@ def _combine_test_results(companion_result: TestResult, validate_result: TestRes
 
     return validate_result if validate_result.message else companion_result
 
-def _run_test_with_timeout(test: Test, func, timeout: timedelta, track_probe_execution: bool = True):
-    previous_handler, previous_timer = _arm_test_timeout(timeout, track_probe_execution=track_probe_execution)
+
+def _run_test_with_timeout(
+    test: Test,
+    func,
+    timeout: timedelta,
+    track_probe_execution: bool = True,
+):
+    previous_handler, previous_timer = _arm_test_timeout(
+        timeout, track_probe_execution=track_probe_execution)
     try:
         return func()
     finally:
@@ -495,7 +545,8 @@ def _split_state_setup_result(
             raise TypeError("state_setup() must return a TestState as its second tuple element")
 
         if not expects_test_state:
-            raise ValueError("state_setup() must not return TestState when companion_function is not set")
+            raise ValueError(
+                "state_setup() must not return TestState when companion_function is not set")
 
         return state_setup_result
 
@@ -574,8 +625,10 @@ def _run_suite_teardown(test_suite: TestSuite) -> TestResult:
 
     return TestResult(Result.TEST_FAILED, message)
 
+
 def _get_test_name(test: Test) -> str:
     return getattr(test, "name", test.__class__.__name__)
+
 
 def _get_test_description(test: Test) -> str | None:
     return getattr(test, "desc", None)
@@ -619,7 +672,8 @@ def _halt_on_assert(args, current_probe, phase: str):
             print(ansi_colors.yellow(f"  GDB server: 127.0.0.1:{gdb_port}"))
             print(ansi_colors.yellow(f"  Inside gdb: target extended-remote 127.0.0.1:{gdb_port}"))
         else:
-            print(ansi_colors.yellow("  GDB mode is enabled. Use the GDB port printed by scripts/gdb.sh."))
+            print(ansi_colors.yellow(
+                "  GDB mode is enabled. Use the GDB port printed by scripts/gdb.sh."))
 
     if hasattr(args, "iris_host") and hasattr(args, "iris_port"):
         print(ansi_colors.yellow(f"  IRIS server: {args.iris_host}:{args.iris_port}"))
@@ -659,7 +713,10 @@ def _disabled_test_result(base_state: BeforeState, reason: str) -> TestResult:
     if base_state.lcs is None or base_state.tp_mode is None:
         return TestResult(Result.TEST_SKIPPED, "Disabled for this before state")
 
-    return TestResult(Result.TEST_SKIPPED, f"Disabled for before state {base_state.lcs.name}/{base_state.tp_mode.name}")
+    return TestResult(
+        Result.TEST_SKIPPED,
+        f"Disabled for before state {base_state.lcs.name}/{base_state.tp_mode.name}",
+    )
 
 
 def _test_matches_requested_id(test: Test, requested_test_id: str | None) -> bool:
@@ -670,6 +727,7 @@ def _test_matches_requested_id(test: Test, requested_test_id: str | None) -> boo
         return True
 
     return any(requested_test_id.startswith(prefix) for prefix in test.generated_test_id_prefixes)
+
 
 def _format_elapsed_time(elapsed_seconds: float) -> str:
     return f"{elapsed_seconds:.2f}s"
@@ -722,8 +780,10 @@ def _log_summary(context: str, total_tests: int, executed_tests: int, passed_tes
         f"{total_tests} Tests, "
         f"{executed_tests} Executed, "
         f"{ansi_colors.green(f'{passed_tests} Passed')}, "
-        f"{_color_summary_field(f'{skipped_tests} Skipped', ansi_colors.yellow, skipped_tests != 0)}, "
-        f"{_color_summary_field(f'{known_issue_tests} Known Issue', ansi_colors.cyan, known_issue_tests != 0)}, "
+        f"{_color_summary_field(f'{skipped_tests} Skipped',
+                                ansi_colors.yellow, skipped_tests != 0)}, "
+        f"{_color_summary_field(f'{known_issue_tests} Known Issue',
+                                ansi_colors.cyan, known_issue_tests != 0)}, "
         f"{_color_summary_field(f'{failed_tests} Failed', ansi_colors.red, failed_tests != 0)}."
     )
 
@@ -752,7 +812,11 @@ def _load_otp_config(args) -> OTP_config:
 
 
 def _load_region_defines_config(args) -> C_macro:
-    return C_macro.from_h_file(args.region_defs_config_h_file, args.compile_includes, args.compile_defines)
+    return C_macro.from_h_file(
+        args.region_defs_config_h_file,
+        args.compile_includes,
+        args.compile_defines,
+    )
 
 
 def _load_provisioning_configs(args) -> tuple[Provisioning_message_config, Provisioning_config]:
@@ -839,6 +903,7 @@ def _filter_start_states(
         if (args.lcs is None or lcs_state.lcs.name == args.lcs)
         and (args.tp_mode is None or lcs_state.tp_mode.name == args.tp_mode)
     }
+
 
 def run_test(
     test: Test,
@@ -940,7 +1005,10 @@ def run_test(
             execution_restarted = True
         pending_reset = False
 
-    if (suite_execution_setup_pending or execution_restarted) and test_suite.suite_execution_setup is not None:
+    if (
+        (suite_execution_setup_pending or execution_restarted)
+        and test_suite.suite_execution_setup is not None
+    ):
         setup_result = _run_suite_execution_setup(test_suite, execution_context)
         if setup_result.result != Result.TEST_PASSED:
             if execution_context is not None and current_probe is None:
@@ -969,7 +1037,8 @@ def run_test(
             try:
                 validate_result = _run_test_with_timeout(
                     test,
-                    lambda: _run_validate_final_state(test.validate_final_state, test_state, after_state),
+                    lambda: _run_validate_final_state(
+                        test.validate_final_state, test_state, after_state),
                     timeout,
                 )
             except TestAssertionError as e:
@@ -990,7 +1059,8 @@ def run_test(
             timed_out = True
         else:
             try:
-                result = _run_validate_final_state(test.validate_final_state, test_state, after_state)
+                result = _run_validate_final_state(
+                    test.validate_final_state, test_state, after_state)
             except TestAssertionError as e:
                 result = e.result
                 _halt_on_assert(args, current_probe, "final-state validation")
@@ -1078,7 +1148,10 @@ def run_fuzz_test(
     return (
         TestResult(
             Result.TEST_PASSED,
-            f"Completed {completed_iterations} fuzz iterations (time budget exhausted, seed {drbg_seed.hex()})",
+            "Completed {} fuzz iterations (time budget exhausted, seed {})".format(
+                completed_iterations,
+                drbg_seed.hex(),
+            ),
         ),
         execution_context,
         running_state,
@@ -1086,7 +1159,8 @@ def run_fuzz_test(
         suite_execution_setup_pending,
     )
 
-def main(requires_probe : bool = False):
+
+def main(requires_probe: bool = False):
     import argparse
     global current_test_suite, parsed_args
 
@@ -1098,7 +1172,7 @@ def main(requires_probe : bool = False):
                                                                      "build")))
 
     default_run_dir = os.path.realpath(os.environ.get("RUN_DIR", os.path.join(default_build_dir,
-                                                                     "run")))
+                                                                              "run")))
     default_compile_commands = _first_existing_path(
         os.path.join(default_build_dir, "build-spe", "compile_commands.json"),
     )
@@ -1109,14 +1183,38 @@ def main(requires_probe : bool = False):
         os.path.join(default_build_dir, "build-spe", "platform", "config", "otp_config.pickle"),
     )
     default_error_code_csv_file = _first_existing_path(
-        os.path.join(default_build_dir, "build-spe", "platform", "target", "common", "config",
-                     "error_codes_mapping.csv"),
-        os.path.join(default_build_dir, "build-spe", "platform", "target", "common", "common", "config",
-                     "error_codes_mapping.csv"),
+        os.path.join(
+            default_build_dir,
+            "build-spe",
+            "platform",
+            "target",
+            "common",
+            "config",
+            "error_codes_mapping.csv",
+        ),
+        os.path.join(
+            default_build_dir,
+            "build-spe",
+            "platform",
+            "target",
+            "common",
+            "common",
+            "config",
+            "error_codes_mapping.csv",
+        ),
     )
     default_provisioning_bundle_bin = _first_existing_path(
-        os.path.join(default_build_dir, "build-spe", "platform", "target", "common", "common",
-                     "provisioning", "bundle", "bin"),
+        os.path.join(
+            default_build_dir,
+            "build-spe",
+            "platform",
+            "target",
+            "common",
+            "common",
+            "provisioning",
+            "bundle",
+            "bin",
+        ),
         os.path.join(default_build_dir, "build-spe", "platform", "target", "common",
                      "provisioning", "bundle", "bin"),
         os.path.join(default_source_dir, "build", "build-spe", "platform", "target", "common",
@@ -1134,7 +1232,8 @@ def main(requires_probe : bool = False):
     parser = argparse.ArgumentParser(allow_abbrev=False,
                                      formatter_class=argparse.ArgumentDefaultsHelpFormatter,
                                      description=script_description)
-    parser.add_argument("--log_level", help="log level", required=False, default="WARNING", choices=logging._levelToName.values())
+    parser.add_argument("--log_level", help="log level", required=False,
+                        default="WARNING", choices=logging._levelToName.values())
     parser.add_argument("--lcs", required=False, choices=[lcs.name for lcs in LCS],
                         help="Only run tests for the selected LCS")
     parser.add_argument("--tp_mode", required=False, choices=[tp_mode.name for tp_mode in TP_MODE],
@@ -1144,7 +1243,8 @@ def main(requires_probe : bool = False):
     parser.add_argument("--gdb", action="store_true",
                         help="Use scripts/gdb.sh and always show FVP output")
     parser.add_argument("--halt_on_assert", action="store_true",
-                        help="Halt the target on test_assert() failure and keep the run alive until Ctrl-C")
+                        help="Halt the target on test_assert() failure and keep the run alive "
+                             "until Ctrl-C")
     parser.add_argument("--stop_at_fmc", action="store_true",
                         default="STOP_AT_FMC" in os.environ,
                         help="Treat BL2 Reset_Handler as an idle-state breakpoint")
@@ -1240,13 +1340,16 @@ def main(requires_probe : bool = False):
                         default=_default_axf_path(default_build_dir, "bl1_loader"))
     parser.add_argument("--cm_provisioning_axf_file",
                         required=False,
-                        default=_default_provisioning_axf_path(default_build_dir, "cm_provisioning_code"))
+                        default=_default_provisioning_axf_path(
+                            default_build_dir, "cm_provisioning_code"))
     parser.add_argument("--dm_provisioning_axf_file",
                         required=False,
-                        default=_default_provisioning_axf_path(default_build_dir, "dm_provisioning_code"))
+                        default=_default_provisioning_axf_path(
+                            default_build_dir, "dm_provisioning_code"))
     parser.add_argument(
         "--coverage-xml-dir",
-        default=os.path.dirname(os.environ.get("CODE_COVERAGE_XML_FILE") or os.path.join(default_run_dir, "coverage", "coverage.xml")),
+        default=os.path.dirname(os.environ.get("CODE_COVERAGE_XML_FILE")
+                                or os.path.join(default_run_dir, "coverage", "coverage.xml")),
         help="Cobertura XML output file written directly by the capture process.",
     )
 
@@ -1276,7 +1379,8 @@ def main(requires_probe : bool = False):
     show_subprocess_output = args.gdb or logging.getLogger().isEnabledFor(logging.INFO)
     execution.set_show_fvp_output(show_subprocess_output)
     flash_image_helpers.set_show_package_output(show_subprocess_output)
-    args.compile_compiler, args.compile_includes, args.compile_defines = _load_compile_metadata(args)
+    args.compile_compiler, args.compile_includes, args.compile_defines = _load_compile_metadata(
+        args)
     args.flash_state = flash_image_helpers.load_flash_state(args)
     otp_config = _load_otp_config(args)
     execution.set_otp_config_template(otp_config)
@@ -1318,7 +1422,6 @@ def main(requires_probe : bool = False):
             args,
         )
     )
-
 
     failed_tests = 0
     executed_tests = 0
@@ -1389,7 +1492,13 @@ def main(requires_probe : bool = False):
                         ran_enabled_test = True
                         started_at = time.monotonic()
                         if isinstance(t, FuzzTest):
-                            result, execution_context, running_state, pending_reset, suite_execution_setup_pending = run_fuzz_test(
+                            (
+                                result,
+                                execution_context,
+                                running_state,
+                                pending_reset,
+                                suite_execution_setup_pending,
+                            ) = run_fuzz_test(
                                 t,
                                 test_suite,
                                 base_state,
@@ -1455,7 +1564,7 @@ def main(requires_probe : bool = False):
             except Exception as e:
                 if execution_context is not None:
                     execution.terminate_execution(execution_context, AfterState)
-                raise(e)
+                raise (e)
             finally:
                 current_test_suite = None
                 if execution_context is not None:
@@ -1486,6 +1595,7 @@ def main(requires_probe : bool = False):
     )
 
     return 1 if failed_tests else 0
+
 
 if __name__ == "__main__":
     exit(main(True))

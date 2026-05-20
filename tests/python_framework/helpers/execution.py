@@ -1,9 +1,9 @@
 #!/usr/bin/python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 from __future__ import annotations
 
@@ -98,20 +98,24 @@ class _FrameDescriptionEntry:
 class _RegisterContext:
     regs: dict[int, int]
 
+
 @dataclass(frozen=True)
 class FunctionDefinition:
-    axf : str
-    function_name : str
+    axf: str
+    function_name: str
+
 
 def _state_matches(probe, lcs_state: LCSState) -> bool:
     lcs = probe.read_register("lcm", "LCS_VALUE")
     tp_mode = probe.read_register("lcm", "TP_MODE")
     return lcs == lcs_state.lcs and tp_mode == lcs_state.tp_mode
 
+
 def resume_execution(block_until_breakpoint: bool = False):
     return execution.resume_execution(block_until_breakpoint)
 
-def add_breakpoint_from_func_name(f : FunctionDefinition):
+
+def add_breakpoint_from_func_name(f: FunctionDefinition):
     probe = probe_module.get_probe()
     try:
         bp = add_breakpoint(axf_helpers.resolve_symbol(f.axf, f.function_name))
@@ -120,13 +124,16 @@ def add_breakpoint_from_func_name(f : FunctionDefinition):
         bp = None
     return bp
 
-def add_breakpoint(breakpoint_addr : int):
+
+def add_breakpoint(breakpoint_addr: int):
     probe = probe_module.get_probe()
     return probe.breakpoint(breakpoint_addr)
 
-def trigger_reset(reset_type : probe_module.reset_type):
+
+def trigger_reset(reset_type: probe_module.reset_type):
     probe = probe_module.get_probe()
     return probe.trigger_reset(reset_type)
+
 
 def run_until_lcs_state(lcs_state: LCSState, timeout: timedelta = timedelta(seconds=30)):
     probe = probe_module.get_probe()
@@ -142,6 +149,7 @@ def run_until_lcs_state(lcs_state: LCSState, timeout: timedelta = timedelta(seco
         time.sleep(0.05)
 
     raise TimeoutError(f"Timed out waiting for {lcs_state.lcs.name}/{lcs_state.tp_mode.name}")
+
 
 def finish_current_function():
     probe = probe_module.get_probe()
@@ -265,7 +273,8 @@ def _load_dwarf_frame_descriptions(axf_path: str) -> tuple[_FrameDescriptionEntr
             try:
                 state = cies[cie_offset].clone()
             except KeyError as exc:
-                raise ValueError(f"Could not find CIE {cie_offset} while parsing {axf_path}") from exc
+                raise ValueError(
+                    f"Could not find CIE {cie_offset} while parsing {axf_path}") from exc
 
             state_stack: list[_DwarfState] = []
             current_pc = start
@@ -273,7 +282,11 @@ def _load_dwarf_frame_descriptions(axf_path: str) -> tuple[_FrameDescriptionEntr
             rows = [_state_row_from_state(current_pc, state)]
 
             line_index += 1
-            while line_index < len(lines) and not _DWARF_CIE_RE.match(lines[line_index]) and not _DWARF_FDE_RE.match(lines[line_index]):
+            while (
+                line_index < len(lines)
+                and not _DWARF_CIE_RE.match(lines[line_index])
+                and not _DWARF_FDE_RE.match(lines[line_index])
+            ):
                 current_line = lines[line_index]
                 if not current_line.strip():
                     line_index += 1
@@ -564,6 +577,7 @@ def read_program_counter() -> int | None:
 
     return None
 
+
 error_functions = [
     FunctionDefinition("bl1_loader", "bl1_loader_panic"),
     FunctionDefinition("bl1_loader", "exception_handler"),
@@ -584,6 +598,7 @@ idle_functions = [
     FunctionDefinition("tfm_ns.axf", "osRtxIdleThread"),
 ]
 
+
 def run_until_idle_state():
     args = framework.get_args()
 
@@ -593,9 +608,19 @@ def run_until_idle_state():
 
     run_until_functions(idle_functions + extra_functions)
 
+
 def print_bp_list(bps: list[probe_module.Breakpoint]) -> str:
-    return ", ".join(["{} ({})".format(bp.address,
-                                       axf_helpers.resolve_function_name_for_address_any_axf(bp.address)) for bp in bps if bp])
+    return ", ".join(
+        [
+            "{} ({})".format(
+                bp.address,
+                axf_helpers.resolve_function_name_for_address_any_axf(bp.address),
+            )
+            for bp in bps
+            if bp
+        ]
+    )
+
 
 def run_until_error_state():
 
@@ -607,23 +632,28 @@ def run_until_error_state():
 
     run_until_functions(error_functions + extra_functions, idle_functions)
 
-def run_until_breakpoint(bp : probe_module.Breakpoint):
+
+def run_until_breakpoint(bp: probe_module.Breakpoint):
     return run_until_breakpoints([bp])
 
-def run_until_breakpoints(bps : list[probe_module.Breakpoint]):
+
+def run_until_breakpoints(bps: list[probe_module.Breakpoint]):
     probe = probe_module.get_probe()
 
     hit_breakpoints = []
     try:
-        hit_breakpoints : list[probe_module.Breakpoint] = resume_execution(block_until_breakpoint=True)
+        hit_breakpoints: list[probe_module.Breakpoint] = resume_execution(
+            block_until_breakpoint=True)
     finally:
         for bp in bps:
             probe.remove_breakpoint(bp)
 
-    test_assert(hit_breakpoints and set(hit_breakpoints) & set(bps), "Execution did not halt at any Breakpoint of {}".format(print_bp_list(bps)))
+    test_assert(hit_breakpoints and set(hit_breakpoints) & set(bps),
+                "Execution did not halt at any Breakpoint of {}".format(print_bp_list(bps)))
+
 
 def run_until_functions(fs: list[FunctionDefinition],
-                       error_functions : list[FunctionDefinition] = error_functions):
+                        error_functions: list[FunctionDefinition] = error_functions):
     probe = probe_module.get_probe()
     was_running = probe.is_executing()
     if was_running:
@@ -650,13 +680,18 @@ def run_until_functions(fs: list[FunctionDefinition],
         test_assert(not _function_in_backtrace(error_functions),
                     _format_invalid_backtrace_message(error_functions))
 
-        logger.error("PC {} is within function(s) {}".format(hex(pc),
-                                                             axf_helpers.resolve_function_name_for_address_any_axf(pc)))
+        logger.error(
+            "PC {} is within function(s) {}".format(
+                hex(pc),
+                axf_helpers.resolve_function_name_for_address_any_axf(pc),
+            )
+        )
         raise e
     finally:
         for ebp in error_bps:
             probe.remove_breakpoint(ebp)
 
+
 def run_until_function(f: FunctionDefinition,
-                       error_functions : list[FunctionDefinition] = error_functions):
+                       error_functions: list[FunctionDefinition] = error_functions):
     return run_until_functions([f], error_functions)

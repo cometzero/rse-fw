@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 import logging
 import socket
@@ -11,7 +11,7 @@ import sys
 import threading
 import time
 from datetime import timedelta
-from enum import IntEnum,Enum
+from enum import IntEnum, Enum
 
 import iris.debug
 logger = logging.getLogger(__name__)
@@ -39,6 +39,7 @@ def _get_unused_port() -> int:
         sock.bind(("127.0.0.1", 0))
         return sock.getsockname()[1]
 
+
 class Backend:
     name = "iris"
     setup_time = timedelta(minutes=1)
@@ -49,7 +50,7 @@ class Backend:
         self._iris_lock = threading.Lock()
         self._cached_is_running = False
 
-    def get_env(self, start_paused : bool, args = None) -> dict[str, str]:
+    def get_env(self, start_paused: bool, args=None) -> dict[str, str]:
         env = {"IRIS": "1"}
         if start_paused:
             env["IRIS_START_PAUSED"] = "1"
@@ -58,20 +59,32 @@ class Backend:
         return env
 
     def add_args_to_parser(self, parser):
-        parser.add_argument("--iris_port", dest="iris_port", help="port to connect to IRIS on", type=int,
-                            default=_get_unused_port())
-        parser.add_argument("--iris_host", dest="iris_host", help="host to connect to IRIS on", default= "localhost")
-        parser.add_argument("--iris_rse_component_string", dest="iris_rse_component_string", help="component string of RSE to target if multiple exist in the system")
+        parser.add_argument(
+            "--iris_port",
+            dest="iris_port",
+            help="port to connect to IRIS on",
+            type=int,
+            default=_get_unused_port(),
+        )
+        parser.add_argument("--iris_host", dest="iris_host",
+                            help="host to connect to IRIS on", default="localhost")
+        parser.add_argument(
+            "--iris_rse_component_string",
+            dest="iris_rse_component_string",
+            help="component string of RSE to target if multiple exist in the system",
+        )
 
     def setup_from_args(self, args, initialize_cpus: bool = True):
-        while(True):
+        while (True):
             try:
-                self.model: iris.debug.Model = iris.debug.NetworkModel(args.iris_host, args.iris_port)
+                self.model: iris.debug.Model = iris.debug.NetworkModel(
+                    args.iris_host, args.iris_port)
                 logger.info("Connected to IRIS at %s:%s", args.iris_host, args.iris_port)
                 break
             except iris.error.IrisError:
                 pass
-        rse_targets = [m.instance_name[:-4] for m in self.model.get_target_info() if m.instance_name[-7:] == "rse.cpu"]
+        rse_targets = [m.instance_name[:-4]
+                       for m in self.model.get_target_info() if m.instance_name[-7:] == "rse.cpu"]
 
         assert (len(rse_targets) > 0), "Model does not contain an RSE"
 
@@ -80,7 +93,11 @@ class Backend:
 
         if len(rse_targets) > 1:
             rse_target = sorted(rse_targets)
-            logger.warn("Multiple RSE targets detected, using {} (override using --iris_rse_component_string=<{}>".format(rse_targets[0], rse_targets))
+            logger.warn(
+                "Multiple RSE targets detected, using {} "
+                "(override using --iris_rse_component_string=<{}>".format(
+                    rse_targets[0], rse_targets)
+            )
 
         self.rse_target_name = rse_targets[0]
         if not initialize_cpus:
@@ -89,7 +106,7 @@ class Backend:
         # AsyncModel.run(False) waits for _run_event, which is set from the
         # simulation-time callback after iterating self.get_cpus(). Populate the
         # CPU cache now to avoid re-entering IRIS from the receive thread.
-        #self.model.get_cpus()
+        # self.model.get_cpus()
 
         self.rse_target = self.model.get_target(self.rse_target_name + ".cpu")
         self._program_memory_space = self._get_program_memory_space(self.rse_target)
@@ -120,7 +137,7 @@ class Backend:
     def _get_component_target(self, component: str) -> iris.debug.Target:
         component_target_override = {
             "dcsu": self.rse_target_name.replace(".rse", ".dcsu"),
-            "" : self.rse_target_name,
+            "": self.rse_target_name,
         }
         if component in component_target_override:
             target_name = component_target_override[component]
@@ -133,7 +150,11 @@ class Backend:
         component_reg_prefix = {
             "atu": "RegisterOffset::"
         }
-        return (component_reg_prefix[component] if component in component_reg_prefix else "") + register
+        return (
+            component_reg_prefix[component]
+            if component in component_reg_prefix
+            else ""
+        ) + register
 
     def _read_register_unlocked(self, component: str, register: str) -> int:
         component_target = self._get_component_target(component)
@@ -167,8 +188,10 @@ class Backend:
         component_target.write_register(self._prefix_register(component, register), value)
         if verify_readback:
             new_value = self._read_register_unlocked(component, register)
-            if (new_value != value) and (component, register) not in IGNORED_REGISTER_WRITEBACK_WARNINGS:
-                logger.warning("Value of {} is {}, not {} as expected (write ignored?)".format(register, hex(new_value), hex(value)))
+            if ((new_value != value) and
+                    (component, register) not in IGNORED_REGISTER_WRITEBACK_WARNINGS):
+                logger.warning("Value of {} is {}, not {} as expected (write ignored?)".format(
+                    register, hex(new_value), hex(value)))
         if was_running:
             self.model.run(False)
             self._cached_is_running = True
@@ -216,10 +239,10 @@ class Backend:
         for _, a, s, c in self._aligned_iterator(bytes(size), address):
             memory_target, target_address = self._memory_target_and_address(a)
             memory_space = self._memory_space_for_target(memory_target)
-            value += memory_target.read_memory(target_address, memory_space=memory_space, size=s, count=c);
+            value += memory_target.read_memory(target_address,
+                                               memory_space=memory_space, size=s, count=c)
         logger.debug("Read {} bytes from {} : {}".format(size, address, value.hex()))
         return value
-
 
     def read_memory(self, address: int, size: int) -> bytes:
         with self._iris_lock:
@@ -232,11 +255,14 @@ class Backend:
         for b, a, s, c in self._aligned_iterator(value, address):
             memory_target, target_address = self._memory_target_and_address(a)
             memory_space = self._memory_space_for_target(memory_target)
-            memory_target.write_memory(target_address, bytearray(b), memory_space=memory_space, size=s, count=c);
+            memory_target.write_memory(target_address, bytearray(
+                b), memory_space=memory_space, size=s, count=c)
             if verify_readback:
-                new_b = memory_target.read_memory(target_address, memory_space=memory_space, size=s, count=c)
+                new_b = memory_target.read_memory(
+                    target_address, memory_space=memory_space, size=s, count=c)
                 if new_b != b:
-                    logger.warning("Value of {} is {}, not {} as expected (write ignored?)".format(a, new_b.hex(), b.hex()))
+                    logger.warning("Value of {} is {}, not {} as expected (write ignored?)".format(
+                        a, new_b.hex(), b.hex()))
         if was_running:
             self.model.run(False)
             self._cached_is_running = True
@@ -303,15 +329,33 @@ class Backend:
                 self._program_memory_space,
             )
             if hasattr(self.rse_target, "add_bpt_prog"):
-                return self.rse_target.add_bpt_prog(pc_addr, memory_space=self._program_memory_space)
+                return self.rse_target.add_bpt_prog(
+                    pc_addr,
+                    memory_space=self._program_memory_space,
+                )
             return self.rse_target.add_bpt_program(pc_addr)
 
-    def register_watchpoint(self, component: str, register: str, on_read : bool = True, on_write : bool = True):
+    def register_watchpoint(
+        self,
+        component: str,
+        register: str,
+        on_read: bool = True,
+        on_write: bool = True,
+    ):
         with self._iris_lock:
-            return self._get_component_target(component).add_bpt_reg(self._prefix_register(component, register),
-                                                                     on_read=on_read, on_write=on_write)
+            return self._get_component_target(component).add_bpt_reg(
+                self._prefix_register(component, register),
+                on_read=on_read,
+                on_write=on_write,
+            )
 
-    def memory_watchpoint(self, address: int, size: int, on_read : bool = True, on_write : bool = True):
+    def memory_watchpoint(
+        self,
+        address: int,
+        size: int,
+        on_read: bool = True,
+        on_write: bool = True,
+    ):
         with self._iris_lock:
             return self.rse_target.add_bpt_mem(address, on_read=on_read, on_write=on_write)
 
@@ -332,7 +376,7 @@ class Backend:
         finally:
             self._iris_lock.release()
 
-    def continue_execution(self, block_until_breakpoint : bool):
+    def continue_execution(self, block_until_breakpoint: bool):
         with self._iris_lock:
             if not self._is_executing_unlocked():
                 self.model.run(False)
