@@ -27,6 +27,22 @@ import re
 
 
 REGISTER_CANDIDATES = {
+    "soc_unique_id_lo": (
+        "SOC_UNIQUE_ID0",
+        "SOC_UNIQUE_ID[0]",
+        "soc_unique_id0",
+        "soc_unique_id[0]",
+        "DCSU_Diagnostics_Registers.SOC_UNIQUE_ID0",
+        "DCSU_Diagnostics_Registers.SOC_UNIQUE_ID[0]",
+    ),
+    "soc_unique_id_hi": (
+        "SOC_UNIQUE_ID1",
+        "SOC_UNIQUE_ID[1]",
+        "soc_unique_id1",
+        "soc_unique_id[1]",
+        "DCSU_Diagnostics_Registers.SOC_UNIQUE_ID1",
+        "DCSU_Diagnostics_Registers.SOC_UNIQUE_ID[1]",
+    ),
     "soc_family_id": (
         "SOC_FAMILY_ID",
         "SOC_FAMILY_ID0",
@@ -34,6 +50,22 @@ REGISTER_CANDIDATES = {
         "soc_family_id[0]",
         "DCSU_Diagnostics_Registers.SOC_FAMILY_ID",
         "DCSU_Diagnostics_Registers.SOC_FAMILY_ID0",
+    ),
+    "soc_serial_number_lo": (
+        "SOC_SERIAL_NUMBER0",
+        "SOC_SERIAL_NUMBER[0]",
+        "soc_serial_number0",
+        "soc_serial_number[0]",
+        "DCSU_Diagnostics_Registers.SOC_SERIAL_NUMBER0",
+        "DCSU_Diagnostics_Registers.SOC_SERIAL_NUMBER[0]",
+    ),
+    "soc_serial_number_hi": (
+        "SOC_SERIAL_NUMBER1",
+        "SOC_SERIAL_NUMBER[1]",
+        "soc_serial_number1",
+        "soc_serial_number[1]",
+        "DCSU_Diagnostics_Registers.SOC_SERIAL_NUMBER1",
+        "DCSU_Diagnostics_Registers.SOC_SERIAL_NUMBER[1]",
     ),
     "boot_info": (
         "BOOT_INFO",
@@ -98,7 +130,9 @@ except ModuleNotFoundError as exc:
 
 @dataclass(frozen=True)
 class BootSnapshot:
+    soc_unique_id: int
     soc_family_id: int
+    soc_serial_number: int
     boot_info: int
     device_status: int
     error_code: int
@@ -428,9 +462,29 @@ def read_named_register(probe: test_probe.Probe, register_kind: str) -> int:
     ) from last_error
 
 
+def read_register_pair(
+    probe: test_probe.Probe,
+    low_register_kind: str,
+    high_register_kind: str,
+) -> int:
+    low_word = read_named_register(probe, low_register_kind)
+    high_word = read_named_register(probe, high_register_kind)
+    return low_word | (high_word << 32)
+
+
 def read_snapshot(probe: test_probe.Probe) -> BootSnapshot:
     return BootSnapshot(
+        soc_unique_id=read_register_pair(
+            probe,
+            "soc_unique_id_lo",
+            "soc_unique_id_hi",
+        ),
         soc_family_id=read_named_register(probe, "soc_family_id"),
+        soc_serial_number=read_register_pair(
+            probe,
+            "soc_serial_number_lo",
+            "soc_serial_number_hi",
+        ),
         boot_info=read_named_register(probe, "boot_info"),
         device_status=read_named_register(probe, "device_status"),
         error_code=read_named_register(probe, "sw_defined1"),
@@ -504,7 +558,13 @@ def format_status(
 
     lines.extend(
         (
+            f"  SoC UID         : 0x"
+            f"{decoded.snapshot.soc_unique_id >> 32:08x}_"
+            f"{decoded.snapshot.soc_unique_id & 0xFFFFFFFF:08x}",
             f"  SoC family ID   : 0x{decoded.snapshot.soc_family_id:08x}",
+            f"  IEEE ECID       : 0x"
+            f"{decoded.snapshot.soc_serial_number >> 32:08x}_"
+            f"{decoded.snapshot.soc_serial_number & 0xFFFFFFFF:08x}",
             f"  Boot info       : 0x{decoded.snapshot.boot_info:08x}",
             f"    major         : 0x{decoded.major_postcode:02x} "
             f"({decoded.major_name})",
