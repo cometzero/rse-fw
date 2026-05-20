@@ -113,6 +113,17 @@ def _bind_provisioning_blob_to_soc_uid(
 ):
     blob = copy.deepcopy(blob)
     blob.blob.header.soc_uid.set_value_from_bytes(soc_uid)
+    blob = _set_blob_personalization_config(blob, personalized=True)
+
+    return _sign_provisioning_blob_for_key_owner(blob, tp_mode, key_owner)
+
+
+def _sign_provisioning_blob_for_key_owner(
+    blob,
+    tp_mode: framework.TP_MODE,
+    key_owner: str,
+):
+    blob = copy.deepcopy(blob)
 
     if key_owner == "CM":
         return provisioning_helpers.sign_blob(
@@ -499,6 +510,7 @@ def _setup_provisioning_shared_test(
         target_lcs_state=target_lcs_state,
         fuzz_input=fuzz_input,
     )
+    provisioning_test_state.provisioning_message = requested_state.provisioning_message
     if return_test_state:
         return requested_state, provisioning_test_state
     return requested_state
@@ -662,6 +674,113 @@ def _set_blob_raw_tp_mode(blob, raw_tp_mode: int):
     purpose |= (raw_tp_mode & tp_mode_mask) << tp_mode_offset
     blob.blob.header.purpose.set_value(purpose)
     return blob
+
+
+def _set_blob_raw_signature_type(blob, raw_signature_type: int):
+    args = framework.get_args()
+    metadata = blob.blob.header.metadata.get_value()
+    signature_offset = int(
+        args.provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_DETAILS_SIGNATURE_OFFSET,
+        0,
+    )
+    signature_mask = int(
+        args.provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_DETAILS_SIGNATURE_MASK,
+        0,
+    )
+    metadata &= ~(signature_mask << signature_offset)
+    metadata |= (raw_signature_type & signature_mask) << signature_offset
+    blob.blob.header.metadata.set_value(metadata)
+    return blob
+
+
+def _set_blob_signature_config(blob, signature_config_name: str):
+    args = framework.get_args()
+    metadata = blob.blob.header.metadata.get_value()
+    signature_offset = int(
+        args.provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_DETAILS_SIGNATURE_OFFSET,
+        0,
+    )
+    signature_mask = int(
+        args.provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_DETAILS_SIGNATURE_MASK,
+        0,
+    )
+    signature_config = args.provisioning_message_config.enums[
+        "rse_provisioning_auth_msg_signature_config_t"
+    ].dict[signature_config_name]
+    metadata &= ~(signature_mask << signature_offset)
+    metadata |= (signature_config.get_value() & signature_mask) << signature_offset
+    blob.blob.header.metadata.set_value(metadata)
+    return blob
+
+
+def _set_blob_non_rom_pk_config(blob, non_rom_pk_config_name: str):
+    args = framework.get_args()
+    metadata = blob.blob.header.metadata.get_value()
+    non_rom_pk_offset = int(
+        args.provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_DETAILS_NON_ROM_PK_TYPE_OFFSET,
+        0,
+    )
+    non_rom_pk_mask = int(
+        args.provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_DETAILS_NON_ROM_PK_TYPE_MASK,
+        0,
+    )
+    non_rom_pk_config = args.provisioning_message_config.enums[
+        "rse_provisioning_auth_msg_non_rom_pk_type_config_t"
+    ].dict[non_rom_pk_config_name]
+    metadata &= ~(non_rom_pk_mask << non_rom_pk_offset)
+    metadata |= (non_rom_pk_config.get_value() & non_rom_pk_mask) << non_rom_pk_offset
+    blob.blob.header.metadata.set_value(metadata)
+    return blob
+
+
+def _set_blob_personalization_config(blob, personalized: bool):
+    args = framework.get_args()
+    metadata = blob.blob.header.metadata.get_value()
+    personalization_offset = int(
+        args.provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_DETAILS_PERSONALIZATION_OFFSET,
+        0,
+    )
+    personalization_mask = int(
+        args.provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_DETAILS_PERSONALIZATION_MASK,
+        0,
+    )
+    personalization_name = "RSE_PROVISIONING_AUTH_MSG_TYPE_STATIC"
+    if personalized:
+        personalization_name = "RSE_PROVISIONING_AUTH_MSG_TYPE_PERSONALIZED"
+    personalization_config = args.provisioning_message_config.enums[
+        "rse_provisioning_auth_msg_personalization_config_t"
+    ].dict[personalization_name]
+    metadata &= ~(personalization_mask << personalization_offset)
+    metadata |= (
+        personalization_config.get_value() & personalization_mask
+    ) << personalization_offset
+    blob.blob.header.metadata.set_value(metadata)
+    return blob
+
+
+def _get_cm_non_rom_rotpk_provisioning_blob(tp_mode: framework.TP_MODE):
+    blob = provisioning_test_helpers.get_cm_provisioning_blob(tp_mode)
+    blob.blob.header.soc_uid.set_value_from_bytes(bytes(len(blob.blob.header.soc_uid.to_bytes())))
+    blob = _set_blob_personalization_config(blob, personalized=False)
+    blob = _set_blob_signature_config(
+        blob,
+        "RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_NOT_IN_ROM",
+    )
+    blob = _set_blob_non_rom_pk_config(
+        blob,
+        "RSE_PROVISIONING_AUTH_MSG_DETAILS_NON_ROM_PK_TYPE_CM_ROTPK",
+    )
+    source_encryption_key = key_helpers.derive_provisioning_key(
+        framework.get_args().provisioning_cmake_cache,
+        "CM",
+        key_helpers.get_source_tp_mode_name(framework.get_args().provisioning_cmake_cache),
+    )
+    return provisioning_helpers.sign_blob(
+        blob,
+        _get_cm_provisioning_signing_key(),
+        _get_cm_provisioning_encryption_key(tp_mode),
+        source_encryption_key=source_encryption_key,
+    )
 
 
 def _get_blob_signature_config(blob):
@@ -1685,10 +1804,8 @@ def test_personalized_blob_with_matching_uid_is_accepted(test_state: TestState):
         "Provisioning comms personalized blob did not match the test SoC UID",
     )
 
-    status = _submit_preloaded_dcsu_provisioning_if_needed(
-        test_state,
-        "Provisioning comms personalized blob",
-    )
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    status = dcsu_test_helpers.submit_blob(test_state.provisioning_message)
     test_assert(
         status == dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
         "Provisioning comms personalized blob submit failed with "
@@ -1729,18 +1846,22 @@ def test_personalized_blob_with_non_matching_uid_is_rejected(test_state: TestSta
         "provisioning message",
     )
 
-    blob_soc_uid = bytearray(test_state.provisioning_message.blob.header.soc_uid.to_bytes())
+    blob = copy.deepcopy(test_state.provisioning_message)
+    blob_soc_uid = bytearray(blob.blob.header.soc_uid.to_bytes())
     blob_soc_uid[0] ^= 0x01
-    test_state.provisioning_message.blob.header.soc_uid.set_value_from_bytes(bytes(blob_soc_uid))
+    blob.blob.header.soc_uid.set_value_from_bytes(bytes(blob_soc_uid))
+    blob = _sign_provisioning_blob_for_key_owner(
+        blob,
+        test_state.before_state_tp_mode,
+        "CM",
+    )
     test_assert(
-        test_state.provisioning_message.blob.header.soc_uid.to_bytes() != test_state.soc_uid,
+        blob.blob.header.soc_uid.to_bytes() != test_state.soc_uid,
         "Provisioning comms personalized blob mismatch setup did not change the blob SoC UID",
     )
 
-    status = _submit_preloaded_dcsu_provisioning_if_needed(
-        test_state,
-        "Provisioning comms personalized blob mismatch",
-    )
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    status = dcsu_test_helpers.submit_blob(blob)
     test_assert(
         status == _get_expected_error_code(
             "TFM_PLAT_ERR_PROVISIONING_INVALID_BLOB_PERSONALIZATION"
@@ -1820,9 +1941,7 @@ def test_cm_rejects_blob_signed_by_public_key_not_in_rom(test_state: TestState):
     )
 
     axf_helpers.resolve_symbol("bl1_main", "main")
-    blob = provisioning_test_helpers.get_cm_non_rom_rotpk_provisioning_blob(
-        test_state.before_state_tp_mode,
-    )
+    blob = _get_cm_non_rom_rotpk_provisioning_blob(test_state.before_state_tp_mode)
 
     signature_config = _get_blob_signature_config(blob)
     test_assert(
@@ -1845,6 +1964,55 @@ def test_cm_rejects_blob_signed_by_public_key_not_in_rom(test_state: TestState):
         "Provisioning comms CM non-ROM-key blob failed with "
         f"{_format_status(status)} instead of "
         "TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_CM_ROTPK_LCS",
+    )
+
+    return test_passed()
+
+
+def test_blob_with_signature_type_0b00_is_rejected(test_state: TestState):
+    test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
+    test_assert(test_state.otp_state is not None, "Before-state OTP was not captured")
+    test_assert(
+        test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
+        f"Provisioning comms invalid signature type requires CM start state, got {
+            test_state.before_state_lcs.name}",
+    )
+    test_assert(
+        test_state.before_state_tp_mode in {
+            framework.TP_MODE.LCM_TP_MODE_TCI,
+            framework.TP_MODE.LCM_TP_MODE_PCI,
+        },
+        "Provisioning comms invalid signature type requires TCI or PCI TP mode, got "
+        f"{test_state.before_state_tp_mode.name}",
+    )
+    test_assert(
+        test_state.soc_uid is not None and any(test_state.soc_uid),
+        "Provisioning comms invalid signature type setup did not provide a SoC UID",
+    )
+    test_assert(
+        (
+            test_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value()
+            & LCM_CM_CONFIG_2_SP_ENABLED_MASK
+        ) == 0,
+        "Provisioning comms invalid signature type test requires SP mode disabled",
+    )
+
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+        test_state.before_state_tp_mode,
+    )
+    blob = _set_blob_raw_signature_type(blob, 0b00)
+
+    status = dcsu_test_helpers.submit_blob(blob)
+    test_assert(
+        status == _get_expected_error_code(
+            "TFM_PLAT_ERR_PROVISIONING_SIGNATURE_TYPE_NOT_SUPPORTED"
+        ),
+        "Blob with signature type 0b00 failed with "
+        f"{_format_status(status)} instead of "
+        "TFM_PLAT_ERR_PROVISIONING_SIGNATURE_TYPE_NOT_SUPPORTED",
     )
 
     return test_passed()
@@ -2275,11 +2443,8 @@ def _setup_blob_signature_size_exceeds_max_test():
 
 def _setup_blob_signature_size_at_least_blob_size_test():
     def _transform(blob):
-        blob_size = blob.header.data_length.get_value()
-        test_assert(
-            blob_size <= blob.blob.header.signature.get_size(),
-            "Provisioning COMMS_007 requires blob size to fit within the signature field",
-        )
+        blob_size = blob.blob.header.signature_size.get_value()
+        blob.header.data_length.set_value(blob_size)
         blob.blob.header.signature_size.set_value(blob_size)
         return blob
 
@@ -2546,6 +2711,17 @@ PROVISIONING_COMMS_TESTS = [
             return_test_state=True,
         ),
         companion_function=test_cm_rejects_blob_signed_by_public_key_not_in_rom,
+        validate_final_state=validate_sp_mode_disabled_only,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_015",
+        name="Test blob with signature type 0b00 is rejected",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        state_setup=_setup_provisioning_with_soc_uid_test,
+        companion_function=test_blob_with_signature_type_0b00_is_rejected,
         validate_final_state=validate_sp_mode_disabled_only,
         reset_on_success=True,
         reset_on_failure=True,
