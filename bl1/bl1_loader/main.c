@@ -15,6 +15,7 @@
 #include "fatal_error.h"
 #include "platform_base_address.h"
 #include "platform_regs.h"
+#include "rse_device_status.h"
 #include "rse_otp_dev.h"
 #include "rse_persistent_data.h"
 #include "rse_postcodes.h"
@@ -40,9 +41,6 @@
 #include "region_defs.h"
 #endif
 
-/* device_status[31:17] contains permanent disable error code */
-#define RSE_OTP_DEVICE_STATUS_ERROR_SHIFT 17
-#define RSE_OTP_DEVICE_STATUS_ERROR_MASK (0x7FFFu << RSE_OTP_DEVICE_STATUS_ERROR_SHIFT)
 #define CMSDK_SECRESPCFG_BUS_ERR_MASK   (1UL)
 
 #define REG32(addr) (*(volatile uint32_t *)(addr))

@@ -16,6 +16,13 @@
 extern "C" {
 #endif
 
+#define RSE_DEVICE_STATUS_CODE_SHIFT 17u
+#define RSE_DEVICE_STATUS_CODE_MASK (0x7FFFu << RSE_DEVICE_STATUS_CODE_SHIFT)
+#define RSE_DEVICE_STATUS_CODE_ENCODE(status_code) \
+    (((uint32_t)(status_code) & 0x7FFFu) << RSE_DEVICE_STATUS_CODE_SHIFT)
+#define RSE_DEVICE_STATUS_CODE_DECODE(device_status) \
+    (((device_status) & RSE_DEVICE_STATUS_CODE_MASK) >> RSE_DEVICE_STATUS_CODE_SHIFT)
+
 enum rse_device_status_code {
     RSE_DEBUG_HAS_BEEN_OPENED_AT_LEAST_ONCE = 0x1,
     RSE_CAN_NEVER_BOOT_DUE_TO_OTP_INTEGRITY_CHECK_FAILURE = 0x2,
@@ -27,7 +34,7 @@ enum rse_device_status_code {
 };
 
 enum tfm_plat_err_t rse_update_device_status(
-                    enum rse_device_status_code fatal_error);
+                    enum rse_device_status_code device_status_code);
 
 #ifdef __cplusplus
 }

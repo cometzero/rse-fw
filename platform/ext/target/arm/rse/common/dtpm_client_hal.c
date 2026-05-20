@@ -14,6 +14,7 @@
 #include "measured_boot_api.h"
 #include "dtpm_client_partition_hal.h"
 #include "device_definition.h"
+#include "rse_device_status.h"
 #include "tfm_plat_defs.h"
 #include "tfm_boot_measurement.h"
 #include "boot_hal.h"
@@ -69,7 +70,7 @@ static enum tfm_plat_err_t get_tcg_insecure_lifecycle(struct security_config *se
     enum lcm_lcs_t lcs;
     enum lcm_tp_mode_t mode;
     uint32_t device_status;
-    uint16_t functional_status;
+    uint32_t device_status_code;
 
     bool tcg_insecure_lifecycle = true;
     const char tcg_insecure_lifecycle_name[] = "TCG_INSECURE_LIFECYCLE";
@@ -98,10 +99,10 @@ static enum tfm_plat_err_t get_tcg_insecure_lifecycle(struct security_config *se
         return err;
     }
 
-    functional_status = device_status >> DEVICE_STATUS_FUNCTIONAL_STATUS_OFFSET;
+    device_status_code = RSE_DEVICE_STATUS_CODE_DECODE(device_status);
 
     if ((lcs == LCM_LCS_SE) && (mode == LCM_TP_MODE_PCI) &&
-        (functional_status == DEVICE_STATUS_FUNCTIONAL_STATUS_DEVICE_FUNCTIONAL)) {
+        (device_status_code == 0u)) {
         tcg_insecure_lifecycle = false;
     }
 

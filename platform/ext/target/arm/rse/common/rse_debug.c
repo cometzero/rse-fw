@@ -10,8 +10,9 @@
 #include "lcm_drv.h"
 #include "rse_persistent_data.h"
 #include "rse_debug_config.h"
+#include "rse_device_status.h"
 #include "rse_otp_dev.h"
-#include "kmu_drv.h"
+#include "rse_security_state.h"
 #include "tfm_log.h"
 #include "tfm_hal_platform.h"
 #include "fatal_error.h"
@@ -278,28 +279,12 @@ static enum tfm_plat_err_t get_default_debug_vector(uint32_t *debug_vector)
 
 static enum tfm_plat_err_t record_rse_debug_opened(void)
 {
-    uint32_t original_device_status;
-    uint32_t device_status;
-    enum lcm_error_t err;
-
-    original_device_status = P_RSE_OTP_HEADER->device_status;
-
-    device_status = original_device_status;
-    device_status |= DEVICE_STATUS_FUNCTIONAL_STATUS_DEVICE_FUNCTIONAL_AND_DEBUGGED_MASK;
-
-    if (device_status == original_device_status) {
+    if (RSE_DEVICE_STATUS_CODE_DECODE(P_RSE_OTP_HEADER->device_status) ==
+        RSE_DEBUG_HAS_BEEN_OPENED_AT_LEAST_ONCE) {
         return TFM_PLAT_ERR_SUCCESS;
     }
 
-    err = lcm_otp_write(&LCM_DEV_S,
-                        offsetof(struct rse_otp_header_area_t, device_status),
-                        sizeof(device_status),
-                        (uint8_t *)&device_status);
-    if (err != LCM_ERROR_NONE) {
-        return (enum tfm_plat_err_t)err;
-    }
-
-    return TFM_PLAT_ERR_SUCCESS;
+    return rse_update_device_status(RSE_DEBUG_HAS_BEEN_OPENED_AT_LEAST_ONCE);
 }
 
 static enum tfm_plat_err_t set_debug_vector(uint32_t *debug_vector)
@@ -322,7 +307,6 @@ enum tfm_plat_err_t handle_early_rse_debug_req(void)
 #endif /* RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION */
     uint32_t debug_vector[LCM_DCU_WIDTH_IN_WORDS] = {0};
     uint32_t default_debug_vector[LCM_DCU_WIDTH_IN_WORDS] = {0};
-    enum kmu_error_t kmu_err;
     enum tfm_plat_err_t err;
     bool skip_handling = false;
 
@@ -378,9 +362,18 @@ enum tfm_plat_err_t handle_early_rse_debug_req(void)
     }
 #endif /* RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION */
 
-    kmu_err = kmu_invalidate_hardware_keys(&KMU_DEV_S);
-    if (kmu_err != KMU_ERROR_NONE) {
-        return (enum tfm_plat_err_t)kmu_err;
+    err = rse_enter_insecure_state();
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
+    if (pending_debug_req &&
+        request_opens_new_rse_debug(requested_debug_vector,
+                                    default_debug_vector)) {
+        err = record_rse_debug_opened();
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            return err;
+        }
     }
 
 #ifdef RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION
@@ -401,18 +394,10 @@ enum tfm_plat_err_t handle_early_rse_debug_req(void)
     }
 
     combine_debug_vectors((const uint32_t *)default_debug_vector, debug_vector);
+
     err = set_debug_vector(debug_vector);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
-    }
-
-    if (pending_debug_req &&
-        request_opens_new_rse_debug(requested_debug_vector,
-                                    default_debug_vector)) {
-        err = record_rse_debug_opened();
-        if (err != TFM_PLAT_ERR_SUCCESS) {
-            return err;
-        }
     }
 
     clear_debug_request();

@@ -36,16 +36,9 @@ extern "C" {
 
 /*
  * DEVICE_STATUS layout:
- * - bit 16 records "functional and debugged"
- * - bits [31:17] are reserved for fatal error / bricked-device status
+ * - bits [31:17] contain the latched device status code
+ * - bits [16:0] are reserved
  */
-#define DEVICE_STATUS_FUNCTIONAL_STATUS_OFFSET 16u
-#define DEVICE_STATUS_FUNCTIONAL_STATUS_DEVICE_FUNCTIONAL 0x0u
-#define DEVICE_STATUS_FUNCTIONAL_STATUS_DEVICE_FUNCTIONAL_AND_DEBUGGED 0x1u
-#define DEVICE_STATUS_FUNCTIONAL_STATUS_DEVICE_FUNCTIONAL_AND_DEBUGGED_MASK \
-    (DEVICE_STATUS_FUNCTIONAL_STATUS_DEVICE_FUNCTIONAL_AND_DEBUGGED << \
-     DEVICE_STATUS_FUNCTIONAL_STATUS_OFFSET)
-
 __PACKED_STRUCT rse_otp_area_info_t {
     __PACKED_UNION {
         __PACKED_STRUCT {

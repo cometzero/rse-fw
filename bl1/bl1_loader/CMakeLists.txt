@@ -110,6 +110,7 @@ target_sources(bl1_loader
         startup_bl1_loader.c
         ${RSE_COMMON_DIR}/sam_interrupts.c
         $<$<BOOL:${PLATFORM_PSA_ADAC_SECURE_DEBUG}>:${RSE_COMMON_DIR}/rse_debug.c>
+        $<$<BOOL:${PLATFORM_PSA_ADAC_SECURE_DEBUG}>:${RSE_COMMON_DIR}/rse_device_status.c>
         ${RSE_COMMON_DIR}/rse_attack_tracking_counter.c
         ${RSE_COMMON_DIR}/rse_persistent_data.c
         ${RSE_COMMON_DIR}/rse_sam_config.c

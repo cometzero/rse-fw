@@ -19,6 +19,7 @@
 #include "tfm_attest_iat_defs.h"
 #include "qcbor/qcbor.h"
 #include "device_definition.h"
+#include "rse_device_status.h"
 #include "rse_otp_dev.h"
 #include "lcm_drv.h"
 #include "rse_get_soc_info_reg.h"
@@ -80,7 +81,7 @@ enum tfm_security_lifecycle_t tfm_attest_hal_get_security_lifecycle(void)
     enum lcm_lcs_t lcs;
     enum lcm_tp_mode_t mode;
     uint32_t device_status;
-    uint16_t functional_status;
+    uint32_t device_status_code;
     uint32_t dcu_state[LCM_DCU_WIDTH_IN_BYTES / sizeof(uint32_t)];
 
     lcm_err = lcm_get_lcs(&LCM_DEV_S, &lcs);
@@ -113,10 +114,10 @@ enum tfm_security_lifecycle_t tfm_attest_hal_get_security_lifecycle(void)
 
     /* Check exceptions for case where LCM LCS is SE */
     if (lcs == LCM_LCS_SE) {
-        functional_status = device_status >> DEVICE_STATUS_FUNCTIONAL_STATUS_OFFSET;
+        device_status_code = RSE_DEVICE_STATUS_CODE_DECODE(device_status);
 
         /* Check if RSE Debug open is recorded in Device Status */
-        if (functional_status == DEVICE_STATUS_FUNCTIONAL_STATUS_DEVICE_FUNCTIONAL_AND_DEBUGGED) {
+        if (device_status_code == RSE_DEBUG_HAS_BEEN_OPENED_AT_LEAST_ONCE) {
             return TFM_SLC_RECOVERABLE_PSA_ROT_DEBUG;
         }
 
