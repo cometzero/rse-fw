@@ -473,18 +473,12 @@ static enum tfm_plat_err_t bl1_loader_platform_init(void)
     lfsr_delay_seed((const uint8_t *)&delay_seed, sizeof(delay_seed));
     RSE_PERSISTENT_DATA->bl1_data.bl1_main_patch_version = 0;
 
-    /* Initialize LCM and verify permanent disable status. */
+    /* Initialize LCM */
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_LCM_INIT);
     lcm_err = lcm_init(&LCM_DEV_S);
     if (lcm_err != LCM_ERROR_NONE) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_LCM_INIT_FAILED);
         return TFM_PLAT_ERR_BL1_LOADER_LCM_INIT_FAILED;
-    }
-
-    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_LOADER_DEVICE_STATUS_CHECK);
-    if ((P_RSE_OTP_HEADER->device_status & RSE_OTP_DEVICE_STATUS_ERROR_MASK) != 0) {
-        FATAL_ERR(TFM_PLAT_ERR_BL1_LOADER_DEVICE_STATUS_INVALID);
-        return TFM_PLAT_ERR_BL1_LOADER_DEVICE_STATUS_INVALID;
     }
 
 #ifdef PLATFORM_PSA_ADAC_SECURE_DEBUG

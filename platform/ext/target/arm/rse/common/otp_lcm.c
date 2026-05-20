@@ -749,17 +749,6 @@ static enum tfm_plat_err_t check_krtl_counter(void)
 }
 #endif /* RSE_OTP_HAS_KRTL_USAGE_COUNTER */
 
-static enum tfm_plat_err_t check_device_status(void)
-{
-    /* device_status[31:17] if non-zero describes a bricked device */
-    if ((P_RSE_OTP_HEADER->device_status >> 17) != 0) {
-        FATAL_ERR(TFM_PLAT_ERR_OTP_INIT_INVALID_DEVICE_STATUS);
-        return TFM_PLAT_ERR_OTP_INIT_INVALID_DEVICE_STATUS;
-    }
-
-    return TFM_PLAT_ERR_SUCCESS;
-}
-
 enum tfm_plat_err_t tfm_plat_otp_mini_init(void)
 {
     enum tfm_plat_err_t err;
@@ -823,11 +812,6 @@ enum tfm_plat_err_t tfm_plat_otp_mini_init(void)
     }
 #endif /* RSE_OTP_HAS_KRTL_USAGE_COUNTER */
 
-    err = check_device_status();
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
-    }
-
     return TFM_PLAT_ERR_SUCCESS;
 }
 
@@ -885,11 +869,6 @@ enum tfm_plat_err_t tfm_plat_otp_init(void)
         return err;
     }
 #endif /* RSE_OTP_HAS_KRTL_USAGE_COUNTER */
-
-    err = check_device_status();
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
-    }
 
     return TFM_PLAT_ERR_SUCCESS;
 }
