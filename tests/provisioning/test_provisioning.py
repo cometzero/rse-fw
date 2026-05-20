@@ -1588,6 +1588,43 @@ def test_blob_with_valid_signature_is_accepted(test_state: TestState):
     return test_passed()
 
 
+def test_static_blob_is_accepted(test_state: TestState):
+    test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
+    test_assert(
+        test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
+        f"Provisioning comms static blob requires CM start state, got {
+            test_state.before_state_lcs.name}",
+    )
+    test_assert(
+        test_state.before_state_tp_mode in {
+            framework.TP_MODE.LCM_TP_MODE_TCI,
+            framework.TP_MODE.LCM_TP_MODE_PCI,
+        },
+        "Provisioning comms static blob requires TCI or PCI TP mode, got "
+        f"{test_state.before_state_tp_mode.name}",
+    )
+
+    status = _submit_preloaded_dcsu_provisioning_if_needed(
+        test_state,
+        "Provisioning comms static blob",
+    )
+    test_assert(
+        status == dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+        "Provisioning comms static blob submit failed with "
+        f"{_format_status(status)}",
+    )
+
+    status = dcsu_protocol.import_ready()
+    test_assert(
+        status == 0,
+        "Provisioning comms static blob post-completion IMPORT_READY failed",
+    )
+
+    return test_passed()
+
+
 def test_blob_with_invalid_signature_is_rejected(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
     test_assert(test_state.before_state_tp_mode is not None,
@@ -2224,6 +2261,20 @@ PROVISIONING_COMMS_TESTS = [
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_009",
+        name="Test static blob is accepted",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        state_setup=lambda state: _setup_provisioning_shared_test(
+            state,
+            return_test_state=True,
+        ),
+        companion_function=test_static_blob_is_accepted,
+        validate_final_state=validate_cm_provisioning_without_cod,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=90),
     ),
     framework.Test(
         id="RSE_TEST_PROVISIONING_COMMS_028",
