@@ -673,6 +673,15 @@ def _get_blob_signature_config(blob):
     )
 
 
+def _get_blob_non_rom_pk_config(blob):
+    return provisioning_helpers._extract_blob_details_field(
+        framework.get_args().provisioning_message_config,
+        blob.blob.header.metadata.get_value(),
+        "RSE_PROVISIONING_AUTH_MSG_DETAILS_NON_ROM_PK_TYPE",
+        "rse_provisioning_auth_msg_non_rom_pk_type_config_t",
+    )
+
+
 def run_cm_provisioning_until_dm(test_state: TestState):
     _complete_preloaded_dcsu_provisioning_if_needed(test_state, "CM provisioning")
     execution_helpers.run_until_lcs_state(_target_lcs_state(test_state))
@@ -1716,7 +1725,8 @@ def test_personalized_blob_with_non_matching_uid_is_rejected(test_state: TestSta
     )
     test_assert(
         test_state.provisioning_message is not None,
-        "Provisioning comms personalized blob mismatch setup did not provide a provisioning message",
+        "Provisioning comms personalized blob mismatch setup did not provide a "
+        "provisioning message",
     )
 
     blob_soc_uid = bytearray(test_state.provisioning_message.blob.header.soc_uid.to_bytes())
@@ -1732,7 +1742,9 @@ def test_personalized_blob_with_non_matching_uid_is_rejected(test_state: TestSta
         "Provisioning comms personalized blob mismatch",
     )
     test_assert(
-        status == _get_expected_error_code("TFM_PLAT_ERR_PROVISIONING_INVALID_BLOB_PERSONALIZATION"),
+        status == _get_expected_error_code(
+            "TFM_PLAT_ERR_PROVISIONING_INVALID_BLOB_PERSONALIZATION"
+        ),
         "Provisioning comms personalized blob mismatch failed with "
         f"{_format_status(status)} instead of "
         "TFM_PLAT_ERR_PROVISIONING_INVALID_BLOB_PERSONALIZATION",
@@ -1784,6 +1796,55 @@ def test_cm_validates_blob_signed_by_key_in_rom(test_state: TestState):
     test_assert(
         status == 0,
         "Provisioning comms ROM-key blob post-completion IMPORT_READY failed",
+    )
+
+    return test_passed()
+
+
+def test_cm_rejects_blob_signed_by_public_key_not_in_rom(test_state: TestState):
+    test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
+    test_assert(
+        test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
+        f"Provisioning comms CM non-ROM-key blob requires CM start state, got {
+            test_state.before_state_lcs.name}",
+    )
+    test_assert(
+        test_state.before_state_tp_mode in {
+            framework.TP_MODE.LCM_TP_MODE_TCI,
+            framework.TP_MODE.LCM_TP_MODE_PCI,
+        },
+        "Provisioning comms CM non-ROM-key blob requires TCI or PCI TP mode, got "
+        f"{test_state.before_state_tp_mode.name}",
+    )
+
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    blob = provisioning_test_helpers.get_cm_non_rom_rotpk_provisioning_blob(
+        test_state.before_state_tp_mode,
+    )
+
+    signature_config = _get_blob_signature_config(blob)
+    test_assert(
+        signature_config.name == "RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_NOT_IN_ROM",
+        "Provisioning comms CM non-ROM-key blob did not use the expected non-ROM signing "
+        f"configuration: got {signature_config.name}",
+    )
+    non_rom_pk_config = _get_blob_non_rom_pk_config(blob)
+    test_assert(
+        non_rom_pk_config.name == "RSE_PROVISIONING_AUTH_MSG_DETAILS_NON_ROM_PK_TYPE_CM_ROTPK",
+        "Provisioning comms CM non-ROM-key blob did not use the expected CM non-ROM key type: "
+        f"got {non_rom_pk_config.name}",
+    )
+
+    status = dcsu_test_helpers.submit_blob(blob)
+    test_assert(
+        status == _get_expected_error_code(
+            "TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_CM_ROTPK_LCS"
+        ),
+        "Provisioning comms CM non-ROM-key blob failed with "
+        f"{_format_status(status)} instead of "
+        "TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_CM_ROTPK_LCS",
     )
 
     return test_passed()
@@ -2475,6 +2536,20 @@ PROVISIONING_COMMS_TESTS = [
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=90),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_014",
+        name="Test CM rejects blob signed by public key not in ROM",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        state_setup=lambda state: _setup_provisioning_shared_test(
+            state,
+            return_test_state=True,
+        ),
+        companion_function=test_cm_rejects_blob_signed_by_public_key_not_in_rom,
+        validate_final_state=validate_sp_mode_disabled_only,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
     ),
     framework.Test(
         id="RSE_TEST_PROVISIONING_COMMS_028",

@@ -65,6 +65,27 @@ def _set_blob_chained_metadata(blob):
     return blob
 
 
+def _set_blob_non_rom_cm_rotpk_metadata(blob):
+    args = framework.get_args()
+    metadata = blob.blob.header.metadata.get_value()
+    metadata = _set_blob_details_enum_field(
+        metadata,
+        "RSE_PROVISIONING_AUTH_MSG_DETAILS_SIGNATURE",
+        args.provisioning_message_config.enums[
+            "rse_provisioning_auth_msg_signature_config_t"
+        ].dict["RSE_PROVISIONING_AUTH_MSG_SIGNATURE_ROTPK_NOT_IN_ROM"],
+    )
+    metadata = _set_blob_details_enum_field(
+        metadata,
+        "RSE_PROVISIONING_AUTH_MSG_DETAILS_NON_ROM_PK_TYPE",
+        args.provisioning_message_config.enums[
+            "rse_provisioning_auth_msg_non_rom_pk_type_config_t"
+        ].dict["RSE_PROVISIONING_AUTH_MSG_DETAILS_NON_ROM_PK_TYPE_CM_ROTPK"],
+    )
+    blob.blob.header.metadata.set_value(metadata)
+    return blob
+
+
 def _soc_id_area(otp_state):
     if hasattr(otp_state.header, "soc_id_area"):
         return otp_state.header.soc_id_area
@@ -361,6 +382,28 @@ def get_cm_provisioning_blob(
     base_blob = framework.get_args().cm_provisioning_blob
     if chained:
         base_blob = _set_blob_chained_metadata(copy.deepcopy(base_blob))
+    encryption_tp_mode = (
+        framework.TP_MODE.LCM_TP_MODE_TCI
+        if tp_mode == framework.TP_MODE.LCM_TP_MODE_VIRGIN
+        else tp_mode
+    )
+    return _get_retargeted_provisioning_blob(
+        base_blob,
+        tp_mode,
+        get_cm_provisioning_signing_key(),
+        get_cm_provisioning_encryption_key(encryption_tp_mode),
+        "CM",
+        sp_required=sp_required,
+    )
+
+
+def get_cm_non_rom_rotpk_provisioning_blob(
+    tp_mode: framework.TP_MODE,
+    sp_required: bool = False,
+):
+    base_blob = _set_blob_non_rom_cm_rotpk_metadata(
+        copy.deepcopy(framework.get_args().cm_provisioning_blob)
+    )
     encryption_tp_mode = (
         framework.TP_MODE.LCM_TP_MODE_TCI
         if tp_mode == framework.TP_MODE.LCM_TP_MODE_VIRGIN
