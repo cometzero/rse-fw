@@ -44,13 +44,21 @@ target_include_directories(bl1_main_tests
         interface
 )
 
+target_compile_definitions(bl1_main_tests
+    PRIVATE
+        $<$<BOOL:${TEST_BL1_MAIN_CRYPTO}>:TEST_BL1_MAIN_CRYPTO>
+        $<$<BOOL:${TEST_BL1_MAIN_RANDOM}>:TEST_BL1_MAIN_RANDOM>
+        $<$<BOOL:${TEST_BL1_MAIN_INTEGRATION}>:TEST_BL1_MAIN_INTEGRATION>
+        $<$<BOOL:${TEST_BL1_MAIN_EXTRA}>:TEST_BL1_MAIN_EXTRA>
+)
+
 target_link_libraries(bl1_main_tests
     PRIVATE
         tfm_test_framework_common
         bl1_main_shared_lib_interface
         platform_bl1_main_interface
-        bl1_main_test_suite_crypto
-        bl1_main_test_suite_random
-        bl1_main_test_suite_integration
+        $<$<BOOL:${TEST_BL1_MAIN_CRYPTO}>:bl1_main_test_suite_crypto>
+        $<$<BOOL:${TEST_BL1_MAIN_RANDOM}>:bl1_main_test_suite_random>
+        $<$<BOOL:${TEST_BL1_MAIN_INTEGRATION}>:bl1_main_test_suite_integration>
         ${BL1_MAIN_PLATFORM_SPECIFIC_LINK_LIBRARIES}
 )

@@ -10,10 +10,14 @@ cmake_policy(SET CMP0079 NEW)
 target_sources(tfm_test_suite_extra_bl1_main
     PRIVATE
         ./bl1_main_test.c
+        $<$<BOOL:${TEST_BL1_MAIN_CAVP}>:${CMAKE_CURRENT_SOURCE_DIR}/test_cavp_target_shim.c>
         ./rse_provisioning_tests.c
         ./rse_provisioning_test_keys.c
         ./test_state_transitions.c
         ./test_bl1_rse_kmu_keys.c
+        $<$<BOOL:${TEST_BL1_MAIN_CAVP}>:${CMAKE_SOURCE_DIR}/lib/ext/cavp/repo/target/src/cavp_target_shim.c>
+        $<$<BOOL:${TEST_BL1_MAIN_CAVP}>:${CMAKE_SOURCE_DIR}/lib/ext/cavp/repo/target/src/cavp_target_tests.c>
+        $<$<BOOL:${TEST_BL1_MAIN_CAVP}>:${CMAKE_SOURCE_DIR}/lib/ext/cavp/repo/serialization/src/serialization.c>
         $<$<OR:$<BOOL:${RSE_SKU_ENABLED}>,$<BOOL:${RSE_HAS_SE_DEV_SOFT_LCS}>>:${CMAKE_CURRENT_SOURCE_DIR}/test_bl1_rse_sku_se_dev.c>
         ../rse_test_common.c
 )
@@ -23,6 +27,9 @@ target_include_directories(tfm_test_suite_extra_bl1_main
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/..
         ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/rse/common/provisioning
+        $<$<BOOL:${TEST_BL1_MAIN_CAVP}>:${CMAKE_SOURCE_DIR}/lib/ext/cavp/repo/target/src>
+        $<$<BOOL:${TEST_BL1_MAIN_CAVP}>:${CMAKE_SOURCE_DIR}/lib/ext/cavp/repo/target/include>
+        $<$<BOOL:${TEST_BL1_MAIN_CAVP}>:${CMAKE_SOURCE_DIR}/lib/ext/cavp/repo/serialization/include>
 )
 
 target_link_libraries(tfm_test_suite_extra_bl1_main
@@ -56,6 +63,17 @@ endif()
 target_compile_definitions(tfm_test_suite_extra_bl1_main
     PRIVATE
         ${PLAT_RSE_SKU_SE_DEV_DEFS}
+        $<$<BOOL:${TEST_BL1_MAIN_CAVP}>:TEST_BL1_MAIN_CAVP>
+)
+
+target_compile_definitions(bl1_main_tests
+    PRIVATE
+        $<$<BOOL:${TEST_BL1_MAIN_CAVP}>:TEST_BL1_MAIN_CAVP>
+)
+
+target_include_directories(bl1_main_tests
+    PRIVATE
+        $<$<BOOL:${TEST_BL1_MAIN_CAVP}>:${CMAKE_CURRENT_SOURCE_DIR}>
 )
 
 add_subdirectory(

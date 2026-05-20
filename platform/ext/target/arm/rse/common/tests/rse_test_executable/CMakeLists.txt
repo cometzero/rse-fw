@@ -78,10 +78,10 @@ if (TEST_BL1_MAIN)
     target_link_libraries(rse_bl1_tests
         PRIVATE
             bl1_main_tests
-            tfm_test_suite_extra_bl1_main
-            bl1_main_test_suite_crypto
-            bl1_main_test_suite_random
-            bl1_main_test_suite_integration
+            $<$<OR:$<BOOL:${TEST_BL1_MAIN_EXTRA}>,$<BOOL:${TEST_BL1_MAIN_CAVP}>>:tfm_test_suite_extra_bl1_main>
+            $<$<BOOL:${TEST_BL1_MAIN_CRYPTO}>:bl1_main_test_suite_crypto>
+            $<$<BOOL:${TEST_BL1_MAIN_RANDOM}>:bl1_main_test_suite_random>
+            $<$<BOOL:${TEST_BL1_MAIN_INTEGRATION}>:bl1_main_test_suite_integration>
             gcc
     )
 endif()

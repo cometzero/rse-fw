@@ -403,6 +403,19 @@ if (TEST_BL1_MAIN OR TEST_BL1_LOADER)
     set(RSE_BL1_TEST_BINARY                 ON         CACHE BOOL "Create and run a separate BL1 test binary")
 endif()
 
+set(TEST_BL1_MAIN_CAVP                     OFF        CACHE BOOL "Build the CAVP target shim as a BL1 main test suite")
+
+if (TEST_BL1_MAIN_CAVP AND NOT TEST_BL1_MAIN)
+    message(FATAL_ERROR "TEST_BL1_MAIN_CAVP requires TEST_BL1_MAIN")
+endif()
+
+if (TEST_BL1_MAIN)
+    set(TEST_BL1_MAIN_CRYPTO               ON         CACHE BOOL "Build the BL1 main crypto test suite")
+    set(TEST_BL1_MAIN_RANDOM               ON         CACHE BOOL "Build the BL1 main random generation test suite")
+    set(TEST_BL1_MAIN_INTEGRATION          ON         CACHE BOOL "Build the BL1 main integration test suite")
+    set(TEST_BL1_MAIN_EXTRA                ON         CACHE BOOL "Build the platform BL1 main extra test suite")
+endif()
+
 if (RSE_BL1_TEST_BINARY)
     set(PLATFORM_DEFAULT_BL1_MAIN_TESTS    OFF        CACHE BOOL "Whether to use platform-specific BL1 main testsuite")
     set(BL1_LOADER_PLATFORM_SPECIFIC_LINK_LIBRARIES rse_bl1_tests_platform)
@@ -416,7 +429,7 @@ else()
 endif()
 set(BL1_MAIN_SHARED_SYMBOLS_PATH ${SHARED_SYMBOLS_FILE_PATH} CACHE FILEPATH "Path to list of BL1 main symbols that may be referenced externally" FORCE)
 
-if (TEST_BL1_MAIN)
+if (TEST_BL1_MAIN AND (TEST_BL1_MAIN_EXTRA OR TEST_BL1_MAIN_CAVP))
     set(EXTRA_BL1_MAIN_TEST_SUITE_PATH "${CMAKE_CURRENT_LIST_DIR}/tests/bl1_main" CACHE STRING "path to extra BL1 main testsuite")
 endif()
 # TODO remove this conditional once we have some extra secure, else this causes an error

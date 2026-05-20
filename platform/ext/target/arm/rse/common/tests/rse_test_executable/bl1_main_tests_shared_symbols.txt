@@ -113,7 +113,12 @@ psa_cipher_set_iv
 psa_cipher_update
 psa_destroy_key
 psa_generate_random
+psa_crypto_init
+psa_hash_abort
 psa_hash_compute
+psa_hash_finish
+psa_hash_setup
+psa_hash_update
 psa_import_key
 default_plain_data_handler
 SAM_DEV_S
