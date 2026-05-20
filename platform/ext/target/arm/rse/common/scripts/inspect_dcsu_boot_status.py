@@ -107,7 +107,9 @@ class BootSnapshot:
 @dataclass(frozen=True)
 class DecodedStatus:
     snapshot: BootSnapshot
-    device_status_summary: str
+    functional_status_name: str
+    fatal_error_code: int
+    fatal_error_name: str | None
     major_postcode: int
     major_name: str
     minor_postcode: int
@@ -386,11 +388,11 @@ def normalize_platform_error_name(name: str) -> str:
 def decode_device_status(
     device_status: int,
     error_names: dict[int, str],
-) -> str:
+) -> tuple[str, int, str | None]:
     functional_status = (
         device_status >> DEVICE_STATUS_FUNCTIONAL_STATUS_OFFSET
     ) & DEVICE_STATUS_FUNCTIONAL_STATUS_MASK
-    fatal_error = (
+    fatal_error_code = (
         device_status >> DEVICE_STATUS_FATAL_ERROR_OFFSET
     ) & DEVICE_STATUS_FATAL_ERROR_MASK
 
@@ -398,23 +400,9 @@ def decode_device_status(
         functional_status,
         f"UNKNOWN_FUNCTIONAL_STATUS_{functional_status:#x}",
     )
+    fatal_error_name = error_names.get(fatal_error_code)
 
-    if fatal_error == 0:
-        fatal_error_summary = "fatal_error=none"
-    else:
-        fatal_error_name = error_names.get(fatal_error)
-        if fatal_error_name is None:
-            fatal_error_summary = f"fatal_error=0x{fatal_error:04x}(unknown)"
-        else:
-            fatal_error_summary = (
-                f"fatal_error=0x{fatal_error:04x}"
-                f"({normalize_platform_error_name(fatal_error_name)})"
-            )
-
-    return (
-        f"functional_status={functional_status_name} "
-        f"{fatal_error_summary}"
-    )
+    return functional_status_name, fatal_error_code, fatal_error_name
 
 
 def validate_existing_file(path: Path, description: str) -> Path:
@@ -454,6 +442,11 @@ def decode_status(
     postcode_config: PostcodeConfig,
     error_names: dict[int, str],
 ) -> DecodedStatus:
+    (
+        functional_status_name,
+        fatal_error_code,
+        fatal_error_name,
+    ) = decode_device_status(snapshot.device_status, error_names)
     major_postcode = (
         snapshot.boot_info >> postcode_config.major_offset
     ) & postcode_config.major_mask
@@ -463,10 +456,9 @@ def decode_status(
 
     return DecodedStatus(
         snapshot=snapshot,
-        device_status_summary=decode_device_status(
-            snapshot.device_status,
-            error_names,
-        ),
+        functional_status_name=functional_status_name,
+        fatal_error_code=fatal_error_code,
+        fatal_error_name=fatal_error_name,
         major_postcode=major_postcode,
         major_name=postcode_config.major_names.get(
             major_postcode,
@@ -485,12 +477,12 @@ def format_status(
     decoded: DecodedStatus,
     include_timestamp: bool,
 ) -> str:
-    prefix = ""
+    lines = []
     if include_timestamp:
         timestamp = datetime.now(timezone.utc).astimezone().isoformat(
             timespec="seconds"
         )
-        prefix = f"[{timestamp}] "
+        lines.append(f"[{timestamp}] DCSU status")
 
     error_suffix = ""
     if decoded.snapshot.error_code == 0:
@@ -500,16 +492,32 @@ def format_status(
     else:
         error_suffix = " (unknown code)"
 
-    return (
-        f"{prefix}"
-        f"SOC_FAMILY_ID=0x{decoded.snapshot.soc_family_id:08x} "
-        f"BOOT_INFO=0x{decoded.snapshot.boot_info:08x} "
-        f"DEVICE_STATUS=0x{decoded.snapshot.device_status:08x}"
-        f"({decoded.device_status_summary}) "
-        f"major=0x{decoded.major_postcode:02x}({decoded.major_name}) "
-        f"minor=0x{decoded.minor_postcode:06x}({decoded.minor_name}) "
-        f"SW_DEFINED1=0x{decoded.snapshot.error_code:08x}{error_suffix}"
+    fatal_error_summary = "none"
+    if decoded.fatal_error_code != 0:
+        fatal_error_summary = f"0x{decoded.fatal_error_code:04x}"
+        if decoded.fatal_error_name is None:
+            fatal_error_summary += " (unknown)"
+        else:
+            fatal_error_summary += (
+                f" ({normalize_platform_error_name(decoded.fatal_error_name)})"
+            )
+
+    lines.extend(
+        (
+            f"  SoC family ID   : 0x{decoded.snapshot.soc_family_id:08x}",
+            f"  Boot info       : 0x{decoded.snapshot.boot_info:08x}",
+            f"    major         : 0x{decoded.major_postcode:02x} "
+            f"({decoded.major_name})",
+            f"    minor         : 0x{decoded.minor_postcode:06x} "
+            f"({decoded.minor_name})",
+            f"  Device status   : 0x{decoded.snapshot.device_status:08x}",
+            f"    functional    : {decoded.functional_status_name}",
+            f"    fatal error   : {fatal_error_summary}",
+            f"  SW defined1     : 0x{decoded.snapshot.error_code:08x}{error_suffix}",
+        )
     )
+
+    return "\n".join(lines)
 
 
 def print_snapshot(
