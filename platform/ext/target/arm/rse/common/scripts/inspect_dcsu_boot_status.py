@@ -7,11 +7,11 @@
 
 """Inspect RSE boot progress and key DCSU diagnostic registers via IRIS.
 
-The script attaches to a running FVP IRIS server, reads the DCSU BOOT_INFO,
-DEVICE_STATUS, and SW_DEFINED1 registers, decodes the major postcode from an
-explicit
-rse_postcode_values.h input, decodes the minor postcode from rse_postcodes.h,
-and decodes the error value from an explicit error_codes_mapping.csv input.
+The script attaches to a running FVP IRIS server, reads DCSU identity fields
+(SoC UID, SoC family ID, IEEE ECID), BOOT_INFO, DEVICE_STATUS, and
+SW_DEFINED1, decodes BOOT_INFO using explicit postcode header inputs, decodes
+DEVICE_STATUS using an explicit rse_device_status.h input, and decodes
+SW_DEFINED1 using an explicit error_codes_mapping.csv input.
 """
 
 import argparse
@@ -92,15 +92,6 @@ KNOWN_ENUM_VALUES = {
     "RSE_POSTCODE_VALUE_INVALID": 0xFF,
 }
 
-DEVICE_STATUS_FUNCTIONAL_STATUS_OFFSET = 16
-DEVICE_STATUS_FUNCTIONAL_STATUS_MASK = 0x1
-DEVICE_STATUS_FATAL_ERROR_OFFSET = 17
-DEVICE_STATUS_FATAL_ERROR_MASK = 0x7FFF
-DEVICE_STATUS_FUNCTIONAL_STATUS_NAMES = {
-    0x0: "DEVICE_FUNCTIONAL",
-    0x1: "DEVICE_FUNCTIONAL_AND_DEBUGGED",
-}
-
 WATCH_INTERVAL_S = 0.01
 CONNECTION_TIMEOUT_S = 60
 
@@ -141,9 +132,8 @@ class BootSnapshot:
 @dataclass(frozen=True)
 class DecodedStatus:
     snapshot: BootSnapshot
-    functional_status_name: str
-    fatal_error_code: int
-    fatal_error_name: str | None
+    device_status_code: int
+    device_status_name: str | None
     major_postcode: int
     major_name: str
     minor_postcode: int
@@ -159,6 +149,13 @@ class PostcodeConfig:
     minor_mask: int
     major_names: dict[int, str]
     minor_names: dict[int, str]
+
+
+@dataclass(frozen=True)
+class DeviceStatusConfig:
+    code_shift: int
+    code_mask: int
+    code_names: dict[int, str]
 
 
 class ConnectionTimeoutError(Exception):
@@ -201,9 +198,20 @@ def parse_args() -> tuple[test_probe.Probe, argparse.Namespace]:
         ),
     )
     parser.add_argument(
+        "--device-status-header",
+        type=Path,
+        required=True,
+        help="Path to rse_device_status.h used to decode DEVICE_STATUS.",
+    )
+    parser.add_argument(
         "--watch",
         action="store_true",
         help="Poll continuously and print when BOOT_INFO or SW_DEFINED1 change",
+    )
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Print the decode input file paths after the status dump.",
     )
     return probe, parser.parse_args()
 
@@ -265,7 +273,32 @@ def parse_macro_value(value_expr: str, macros: dict[str, str]) -> int:
         return KNOWN_ENUM_VALUES[value_expr]
     if value_expr in macros:
         return parse_macro_value(macros[value_expr], macros)
-    return int(value_expr, 0)
+
+    value_expr = re.sub(
+        r"\b(0[xX][0-9A-Fa-f]+|\d+)([uUlL]+)\b",
+        r"\1",
+        value_expr,
+    )
+
+    identifiers = set(re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", value_expr))
+    for identifier in identifiers:
+        if identifier in KNOWN_ENUM_VALUES:
+            replacement = str(KNOWN_ENUM_VALUES[identifier])
+        elif identifier in macros:
+            replacement = str(parse_macro_value(macros[identifier], macros))
+        else:
+            continue
+
+        value_expr = re.sub(
+            rf"\b{re.escape(identifier)}\b",
+            f"({replacement})",
+            value_expr,
+        )
+
+    if not re.fullmatch(r"[0-9A-Fa-fxX()<>&|+\-*/%~ \t]+", value_expr):
+        raise ValueError(f"Unsupported macro expression: {value_expr}")
+
+    return int(eval(value_expr, {"__builtins__": None}, {}))
 
 
 def parse_rse_major_postcodes(header_path: Path) -> dict[int, str]:
@@ -312,6 +345,47 @@ def parse_enum_value(value_expr: str, macros: dict[str, str] | None = None) -> i
     if macros is not None and value_expr in macros:
         return parse_macro_value(macros[value_expr], macros)
     return int(value_expr, 0)
+
+
+def parse_named_enum(
+    header_path: Path,
+    enum_name: str,
+    macros: dict[str, str] | None = None,
+) -> dict[int, str]:
+    text = read_header_with_includes(header_path)
+    text = remove_c_comments(text)
+    match = re.search(
+        rf"enum\s+{re.escape(enum_name)}\s*\{{(?P<body>.*?)\}};",
+        text,
+        re.DOTALL,
+    )
+    if match is None:
+        raise RuntimeError(f"Failed to find {enum_name} in {header_path}")
+
+    current_value = -1
+    result = {}
+
+    for raw_line in match.group("body").splitlines():
+        line = raw_line.strip().rstrip(",")
+        if not line:
+            continue
+
+        name, separator, value_expr = line.partition("=")
+        name = name.strip()
+        value_expr = value_expr.strip()
+
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+            continue
+
+        if separator:
+            current_value = parse_enum_value(value_expr, macros)
+        else:
+            current_value += 1
+
+        if not name.startswith("_"):
+            result[current_value] = name
+
+    return result
 
 
 def parse_rse_minor_postcodes(header_path: Path) -> dict[int, str]:
@@ -397,6 +471,23 @@ def parse_postcode_config(
     )
 
 
+def parse_device_status_config(header_path: Path) -> DeviceStatusConfig:
+    macros = parse_macros(header_path)
+    code_shift = parse_macro_value("RSE_DEVICE_STATUS_CODE_SHIFT", macros)
+    code_mask = parse_macro_value("RSE_DEVICE_STATUS_CODE_MASK", macros)
+    code_names = parse_named_enum(
+        header_path,
+        "rse_device_status_code",
+        macros=macros,
+    )
+
+    return DeviceStatusConfig(
+        code_shift=code_shift,
+        code_mask=code_mask,
+        code_names=code_names,
+    )
+
+
 def load_error_codes(error_codes_csv: Path) -> dict[int, str]:
     mapping = {}
     with error_codes_csv.open(newline="", encoding="utf-8") as csv_file:
@@ -421,22 +512,14 @@ def normalize_platform_error_name(name: str) -> str:
 
 def decode_device_status(
     device_status: int,
-    error_names: dict[int, str],
-) -> tuple[str, int, str | None]:
-    functional_status = (
-        device_status >> DEVICE_STATUS_FUNCTIONAL_STATUS_OFFSET
-    ) & DEVICE_STATUS_FUNCTIONAL_STATUS_MASK
-    fatal_error_code = (
-        device_status >> DEVICE_STATUS_FATAL_ERROR_OFFSET
-    ) & DEVICE_STATUS_FATAL_ERROR_MASK
-
-    functional_status_name = DEVICE_STATUS_FUNCTIONAL_STATUS_NAMES.get(
-        functional_status,
-        f"UNKNOWN_FUNCTIONAL_STATUS_{functional_status:#x}",
+    device_status_config: DeviceStatusConfig,
+) -> tuple[int, str | None]:
+    device_status_code = (
+        (device_status & device_status_config.code_mask)
+        >> device_status_config.code_shift
     )
-    fatal_error_name = error_names.get(fatal_error_code)
-
-    return functional_status_name, fatal_error_code, fatal_error_name
+    device_status_name = device_status_config.code_names.get(device_status_code)
+    return device_status_code, device_status_name
 
 
 def validate_existing_file(path: Path, description: str) -> Path:
@@ -494,13 +577,13 @@ def read_snapshot(probe: test_probe.Probe) -> BootSnapshot:
 def decode_status(
     snapshot: BootSnapshot,
     postcode_config: PostcodeConfig,
+    device_status_config: DeviceStatusConfig,
     error_names: dict[int, str],
 ) -> DecodedStatus:
     (
-        functional_status_name,
-        fatal_error_code,
-        fatal_error_name,
-    ) = decode_device_status(snapshot.device_status, error_names)
+        device_status_code,
+        device_status_name,
+    ) = decode_device_status(snapshot.device_status, device_status_config)
     major_postcode = (
         snapshot.boot_info >> postcode_config.major_offset
     ) & postcode_config.major_mask
@@ -510,9 +593,8 @@ def decode_status(
 
     return DecodedStatus(
         snapshot=snapshot,
-        functional_status_name=functional_status_name,
-        fatal_error_code=fatal_error_code,
-        fatal_error_name=fatal_error_name,
+        device_status_code=device_status_code,
+        device_status_name=device_status_name,
         major_postcode=major_postcode,
         major_name=postcode_config.major_names.get(
             major_postcode,
@@ -532,11 +614,19 @@ def format_status(
     include_timestamp: bool,
 ) -> str:
     lines = []
+    title = "DCSU status"
     if include_timestamp:
         timestamp = datetime.now(timezone.utc).astimezone().isoformat(
             timespec="seconds"
         )
-        lines.append(f"[{timestamp}] DCSU status")
+        title = f"DCSU status @ {timestamp}"
+
+    lines.extend(
+        (
+            title,
+            "=" * len(title),
+        )
+    )
 
     error_suffix = ""
     if decoded.snapshot.error_code == 0:
@@ -546,15 +636,13 @@ def format_status(
     else:
         error_suffix = " (unknown code)"
 
-    fatal_error_summary = "none"
-    if decoded.fatal_error_code != 0:
-        fatal_error_summary = f"0x{decoded.fatal_error_code:04x}"
-        if decoded.fatal_error_name is None:
-            fatal_error_summary += " (unknown)"
-        else:
-            fatal_error_summary += (
-                f" ({normalize_platform_error_name(decoded.fatal_error_name)})"
-            )
+    device_status_summary = f"0x{decoded.device_status_code:04x}"
+    if decoded.device_status_code == 0:
+        device_status_summary += " (no status recorded)"
+    elif decoded.device_status_name is None:
+        device_status_summary += " (unknown)"
+    else:
+        device_status_summary += f" ({decoded.device_status_name})"
 
     lines.extend(
         (
@@ -571,8 +659,7 @@ def format_status(
             f"    minor         : 0x{decoded.minor_postcode:06x} "
             f"({decoded.minor_name})",
             f"  Device status   : 0x{decoded.snapshot.device_status:08x}",
-            f"    functional    : {decoded.functional_status_name}",
-            f"    fatal error   : {fatal_error_summary}",
+            f"    code          : {device_status_summary}",
             f"  SW defined1     : 0x{decoded.snapshot.error_code:08x}{error_suffix}",
         )
     )
@@ -583,14 +670,22 @@ def format_status(
 def print_snapshot(
     snapshot: BootSnapshot,
     postcode_config: PostcodeConfig,
+    device_status_config: DeviceStatusConfig,
     error_names: dict[int, str],
 ) -> None:
-    decoded = decode_status(snapshot, postcode_config, error_names)
+    decoded = decode_status(
+        snapshot,
+        postcode_config,
+        device_status_config,
+        error_names,
+    )
     print(
         format_status(
             decoded,
             include_timestamp=True,
-        ),
+        )
+        + "\n",
+        end="",
         flush=True,
     )
 
@@ -650,15 +745,22 @@ def setup_probe(probe: test_probe.Probe, args: argparse.Namespace) -> int:
 def watch_snapshots(
     probe: test_probe.Probe,
     postcode_config: PostcodeConfig,
+    device_status_config: DeviceStatusConfig,
     error_names: dict[int, str],
 ) -> int:
     last_snapshot = read_snapshot(probe)
-    print_snapshot(last_snapshot, postcode_config, error_names)
+    print_snapshot(
+        last_snapshot,
+        postcode_config,
+        device_status_config,
+        error_names,
+    )
 
     release_model_execution(probe)
     return poll_snapshots(
         probe,
         postcode_config,
+        device_status_config,
         error_names,
         last_snapshot,
     )
@@ -667,6 +769,7 @@ def watch_snapshots(
 def poll_snapshots(
     probe: test_probe.Probe,
     postcode_config: PostcodeConfig,
+    device_status_config: DeviceStatusConfig,
     error_names: dict[int, str],
     last_snapshot: BootSnapshot | None = None,
 ) -> int:
@@ -679,7 +782,12 @@ def poll_snapshots(
             raise
 
         if snapshot != last_snapshot:
-            print_snapshot(snapshot, postcode_config, error_names)
+            print_snapshot(
+                snapshot,
+                postcode_config,
+                device_status_config,
+                error_names,
+            )
             last_snapshot = snapshot
 
         time.sleep(WATCH_INTERVAL_S)
@@ -701,7 +809,12 @@ def main() -> int:
             args.postcode_values_header,
             "rse_postcode_values.h",
         )
+    device_status_header = validate_existing_file(
+        args.device_status_header,
+        "rse_device_status.h",
+    )
     postcode_config = parse_postcode_config(postcode_header, postcode_values_header)
+    device_status_config = parse_device_status_config(device_status_header)
     error_names = load_error_codes(error_codes_csv)
 
     try:
@@ -710,20 +823,32 @@ def main() -> int:
             return setup_status
 
         if args.watch:
-            return watch_snapshots(probe, postcode_config, error_names)
+            return watch_snapshots(
+                probe,
+                postcode_config,
+                device_status_config,
+                error_names,
+            )
 
         snapshot = read_snapshot(probe)
-        decoded = decode_status(snapshot, postcode_config, error_names)
+        decoded = decode_status(
+            snapshot,
+            postcode_config,
+            device_status_config,
+            error_names,
+        )
         print(
             format_status(
                 decoded,
-                include_timestamp=False,
+                include_timestamp=True,
             )
         )
-        print(f"error_codes_mapping.csv: {error_codes_csv}")
-        print(f"rse_postcodes.h: {postcode_header}")
-        if postcode_values_header is not None:
-            print(f"rse_postcode_values.h: {postcode_values_header}")
+        if args.verbose:
+            print(f"error_codes_mapping.csv: {error_codes_csv}")
+            print(f"rse_postcodes.h: {postcode_header}")
+            if postcode_values_header is not None:
+                print(f"rse_postcode_values.h: {postcode_values_header}")
+            print(f"rse_device_status.h: {device_status_header}")
     except KeyboardInterrupt:
         return 130
     finally:
