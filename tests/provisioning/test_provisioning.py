@@ -1686,6 +1686,52 @@ def test_personalized_blob_with_matching_uid_is_accepted(test_state: TestState):
     return test_passed()
 
 
+def test_personalized_blob_with_non_matching_uid_is_rejected(test_state: TestState):
+    test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
+    test_assert(test_state.soc_uid is not None and any(test_state.soc_uid),
+                "Provisioning comms personalized blob setup did not provide a SoC UID")
+    test_assert(
+        test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
+        f"Provisioning comms personalized blob mismatch requires CM start state, got {
+            test_state.before_state_lcs.name}",
+    )
+    test_assert(
+        test_state.before_state_tp_mode in {
+            framework.TP_MODE.LCM_TP_MODE_TCI,
+            framework.TP_MODE.LCM_TP_MODE_PCI,
+        },
+        "Provisioning comms personalized blob mismatch requires TCI or PCI TP mode, got "
+        f"{test_state.before_state_tp_mode.name}",
+    )
+    test_assert(
+        test_state.provisioning_message is not None,
+        "Provisioning comms personalized blob mismatch setup did not provide a provisioning message",
+    )
+
+    blob_soc_uid = bytearray(test_state.provisioning_message.blob.header.soc_uid.to_bytes())
+    blob_soc_uid[0] ^= 0x01
+    test_state.provisioning_message.blob.header.soc_uid.set_value_from_bytes(bytes(blob_soc_uid))
+    test_assert(
+        test_state.provisioning_message.blob.header.soc_uid.to_bytes() != test_state.soc_uid,
+        "Provisioning comms personalized blob mismatch setup did not change the blob SoC UID",
+    )
+
+    status = _submit_preloaded_dcsu_provisioning_if_needed(
+        test_state,
+        "Provisioning comms personalized blob mismatch",
+    )
+    test_assert(
+        status == _get_expected_error_code("TFM_PLAT_ERR_PROVISIONING_INVALID_BLOB_PERSONALIZATION"),
+        "Provisioning comms personalized blob mismatch failed with "
+        f"{_format_status(status)} instead of "
+        "TFM_PLAT_ERR_PROVISIONING_INVALID_BLOB_PERSONALIZATION",
+    )
+
+    return test_passed()
+
+
 def test_blob_with_invalid_signature_is_rejected(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
     test_assert(test_state.before_state_tp_mode is not None,
@@ -2347,6 +2393,17 @@ PROVISIONING_COMMS_TESTS = [
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=90),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_011",
+        name="Test personalized blob with non-matching UID is rejected",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        state_setup=_setup_personalized_blob_with_matching_uid_test,
+        companion_function=test_personalized_blob_with_non_matching_uid_is_rejected,
+        validate_final_state=validate_sp_mode_disabled_only,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
     ),
     framework.Test(
         id="RSE_TEST_PROVISIONING_COMMS_028",
