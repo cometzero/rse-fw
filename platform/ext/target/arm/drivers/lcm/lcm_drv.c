@@ -218,7 +218,9 @@ enum lcm_error_t lcm_init(struct lcm_dev_t *dev)
 
     err = lcm_get_lcs(dev, &lcs);
     if (err != LCM_ERROR_NONE) {
-        lcm_set_fatal_error(&LCM_DEV_S);
+        if (err != LCM_ERROR_GET_LCS_FATAL_ERROR) {
+            lcm_set_fatal_error(&LCM_DEV_S);
+        }
         return err;
     }
 
