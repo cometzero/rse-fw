@@ -27,6 +27,14 @@ import re
 
 
 REGISTER_CANDIDATES = {
+    "soc_family_id": (
+        "SOC_FAMILY_ID",
+        "SOC_FAMILY_ID0",
+        "soc_family_id",
+        "soc_family_id[0]",
+        "DCSU_Diagnostics_Registers.SOC_FAMILY_ID",
+        "DCSU_Diagnostics_Registers.SOC_FAMILY_ID0",
+    ),
     "boot_info": (
         "BOOT_INFO",
         "boot_info",
@@ -81,6 +89,7 @@ except ModuleNotFoundError as exc:
 
 @dataclass(frozen=True)
 class BootSnapshot:
+    soc_family_id: int
     boot_info: int
     device_status: int
     error_code: int
@@ -385,6 +394,7 @@ def read_named_register(probe: test_probe.Probe, register_kind: str) -> int:
 
 def read_snapshot(probe: test_probe.Probe) -> BootSnapshot:
     return BootSnapshot(
+        soc_family_id=read_named_register(probe, "soc_family_id"),
         boot_info=read_named_register(probe, "boot_info"),
         device_status=read_named_register(probe, "device_status"),
         error_code=read_named_register(probe, "sw_defined1"),
@@ -440,6 +450,7 @@ def format_status(
 
     return (
         f"{prefix}"
+        f"SOC_FAMILY_ID=0x{decoded.snapshot.soc_family_id:08x} "
         f"BOOT_INFO=0x{decoded.snapshot.boot_info:08x} "
         f"DEVICE_STATUS=0x{decoded.snapshot.device_status:08x} "
         f"major=0x{decoded.major_postcode:02x}({decoded.major_name}) "
