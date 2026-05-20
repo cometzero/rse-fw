@@ -335,20 +335,6 @@ class Backend:
                 )
             return self.rse_target.add_bpt_program(pc_addr)
 
-    def register_watchpoint(
-        self,
-        component: str,
-        register: str,
-        on_read: bool = True,
-        on_write: bool = True,
-    ):
-        with self._iris_lock:
-            return self._get_component_target(component).add_bpt_reg(
-                self._prefix_register(component, register),
-                on_read=on_read,
-                on_write=on_write,
-            )
-
     def memory_watchpoint(
         self,
         address: int,
