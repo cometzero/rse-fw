@@ -1922,6 +1922,81 @@ def test_cm_validates_blob_signed_by_key_in_rom(test_state: TestState):
     return test_passed()
 
 
+def test_all_invalid_blob_types_are_rejected(test_state: TestState):
+    test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
+    test_assert(test_state.before_state_tp_mode is not None,
+                "Before-state TP mode was not configured")
+    test_assert(
+        test_state.before_state_lcs == framework.LCS.LCM_LCS_CM,
+        f"Provisioning comms invalid blob types require CM start state, got {
+            test_state.before_state_lcs.name}",
+    )
+    test_assert(
+        test_state.before_state_tp_mode in {
+            framework.TP_MODE.LCM_TP_MODE_TCI,
+            framework.TP_MODE.LCM_TP_MODE_PCI,
+        },
+        "Provisioning comms invalid blob types require TCI or PCI TP mode, got "
+        f"{test_state.before_state_tp_mode.name}",
+    )
+    test_assert(
+        test_state.provisioning_message is not None,
+        "Provisioning comms invalid blob types setup did not provide a provisioning message",
+    )
+
+    invalid_blob_type_cases = [
+        (
+            "plain data",
+            "RSE_PROVISIONING_MESSAGE_TYPE_PLAIN_DATA",
+            _get_expected_error_codes(
+                "TFM_PLAT_ERR_PROVISIONING_MESSAGE_INVALID_TYPE",
+                "TFM_PLAT_ERR_PROVISIONING_MESSAGE_NO_PLAIN_DATA_HANDLER",
+            ),
+        ),
+        (
+            "authenticated plain data",
+            "RSE_PROVISIONING_MESSAGE_TYPE_AUTHENTICATED_PLAIN_DATA",
+            _get_expected_error_codes(
+                "TFM_PLAT_ERR_PROVISIONING_MESSAGE_INVALID_TYPE",
+                "TFM_PLAT_ERR_PROVISIONING_MESSAGE_NO_AUTH_PLAIN_DATA_HANDLER",
+            ),
+        ),
+        (
+            "certificate",
+            "RSE_PROVISIONING_MESSAGE_TYPE_CERTIFICATE",
+            _get_expected_error_codes(
+                "TFM_PLAT_ERR_PROVISIONING_MESSAGE_INVALID_TYPE",
+                "TFM_PLAT_ERR_PROVISIONING_MESSAGE_NO_CERT_HANDLER",
+            ),
+        ),
+    ]
+
+    axf_helpers.resolve_symbol("bl1_main", "main")
+    initial_lcs_state = framework.LCSState(
+        test_state.before_state_lcs,
+        test_state.before_state_tp_mode,
+    )
+
+    for case_index, (case_name, message_type_name, expected_statuses) in enumerate(
+        invalid_blob_type_cases
+    ):
+        if case_index != 0:
+            execution_helpers.trigger_reset(probe_module.ResetType.COLD)
+            execution_helpers.run_until_lcs_state(initial_lcs_state)
+
+        blob = _set_message_type(copy.deepcopy(test_state.provisioning_message), message_type_name)
+        status = dcsu_test_helpers.submit_blob(blob)
+        test_assert(
+            status in expected_statuses,
+            "Provisioning comms invalid blob type "
+            f"{case_name} failed with {_format_status(status)} instead of one of "
+            + ", ".join(error_codes.get_error_code_name(code) or hex(code)
+                        for code in expected_statuses),
+        )
+
+    return test_passed()
+
+
 def test_cm_rejects_blob_signed_by_public_key_not_in_rom(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
     test_assert(test_state.before_state_tp_mode is not None,
@@ -2687,6 +2762,20 @@ PROVISIONING_COMMS_TESTS = [
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_012",
+        name="Test all invalid blob types are rejected",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        state_setup=lambda state: _setup_provisioning_shared_test(
+            state,
+            return_test_state=True,
+        ),
+        companion_function=test_all_invalid_blob_types_are_rejected,
+        validate_final_state=validate_sp_mode_disabled_only,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(minutes=3),
     ),
     framework.Test(
         id="RSE_TEST_PROVISIONING_COMMS_013",
