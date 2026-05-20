@@ -1,0 +1,482 @@
+#!/usr/bin/env python3
+
+#-------------------------------------------------------------------------------
+# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+#-------------------------------------------------------------------------------
+
+from __future__ import annotations
+
+import sys
+
+from dataclasses import dataclass, replace
+from datetime import timedelta
+
+import test_framework.framework as framework
+import test_framework.helpers.execution as execution_helpers
+from test_framework.helpers.output_helpers import test_passed
+
+LCM_LCS_INVALID = 0xDEADBEEF
+LCM_FATAL_ERROR_MAGIC = 0xFA7A1EEE
+LCM_BASE_S = 0x500A0000
+LCM_LCS_VALUE_OFFSET = 0x000
+LCM_KEY_ERR_OFFSET = 0x004
+LCM_FATAL_ERR_OFFSET = 0x00C
+
+GENERATED_TEST_ID_PREFIX = "RSE_TEST_HW_FAILURE_GENERATED_"
+DISCOVERY_TEST_ID = "RSE_TEST_HW_FAILURE_0001"
+GENERATED_TEST_TIMEOUT = timedelta(minutes=2)
+ROM_EXIT_FUNCTION = execution_helpers.FunctionDefinition(
+    "bl1_main",
+    "boot_jump_to_next_image",
+)
+ROM_AXF_NAMES = (
+    "bl1_loader",
+    "bl1_main",
+)
+
+# IRIS memory read watchpoints report the PC after the watched Thumb load has
+# executed. The current ROM LCM accesses are 16-bit loads, so replay from the
+# previous halfword to inject before the access that was discovered.
+READ_WATCHPOINT_PC_ADVANCE_BYTES = 2
+
+
+@dataclass(frozen=True)
+class HardwareFailureTarget:
+    name: str
+    component: str
+    register: str
+    address: int
+    on_read: bool
+    on_write: bool
+    inject_value: int
+    rationale: str
+
+
+@dataclass
+class HardwareFailureHit:
+    target: HardwareFailureTarget
+    hit_index: int
+    access_pc: int | None = None
+    access_occurrence: int | None = None
+    backtrace: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class HardwareFailureHitRecord:
+    access_pc: int | None
+    access_occurrence: int | None
+    is_rom_hit: bool
+    backtrace: tuple[str, ...]
+
+
+HW_FAILURE_TARGETS = [
+    HardwareFailureTarget(
+        name="LCM_FATAL_ERR",
+        component="lcm",
+        register="FATAL_ERR",
+        address=LCM_BASE_S + LCM_FATAL_ERR_OFFSET,
+        on_read=True,
+        on_write=False,
+        inject_value=LCM_FATAL_ERROR_MAGIC,
+        rationale=(
+            "lcm_get_lcs() treats the LCM fatal error state as fatal; "
+            "0xFA7A1EEE is the documented write magic used by lcm_set_fatal_error()."
+        ),
+    ),
+    HardwareFailureTarget(
+        name="LCM_KEY_ERR",
+        component="lcm",
+        register="KEY_ERR",
+        address=LCM_BASE_S + LCM_KEY_ERR_OFFSET,
+        on_read=True,
+        on_write=False,
+        inject_value=1,
+        rationale="lcm_init() fails in SE lifecycle if the LCM key_err register is non-zero.",
+    ),
+    HardwareFailureTarget(
+        name="LCM_LCS_VALUE_INVALID",
+        component="lcm",
+        register="LCS_VALUE",
+        address=LCM_BASE_S + LCM_LCS_VALUE_OFFSET,
+        on_read=True,
+        on_write=False,
+        inject_value=LCM_LCS_INVALID,
+        rationale="lcm_get_lcs() treats LCM_LCS_INVALID, 0xDEADBEEF, as a fatal invalid lifecycle.",
+    ),
+]
+
+_generated_tests_added = False
+
+
+def _is_hw_failure_lcs(lcs_state: framework.LCSState) -> bool:
+    return (
+        lcs_state.lcs == framework.LCS.LCM_LCS_SE
+        and lcs_state.tp_mode == framework.TP_MODE.LCM_TP_MODE_TCI
+    )
+
+
+def _suite_execution_setup(_execution_context):
+    return test_passed()
+
+
+def _breakpoint_matches(hit_breakpoint, expected_breakpoint) -> bool:
+    if hit_breakpoint is expected_breakpoint:
+        return True
+
+    for attr in ("number", "id", "bpt_id"):
+        if not hasattr(hit_breakpoint, attr) or not hasattr(expected_breakpoint, attr):
+            continue
+        if getattr(hit_breakpoint, attr) == getattr(expected_breakpoint, attr):
+            return True
+
+    if hasattr(hit_breakpoint, "address") and hasattr(expected_breakpoint, "address"):
+        return hit_breakpoint.address == expected_breakpoint.address
+
+    return hit_breakpoint == expected_breakpoint
+
+
+def _any_breakpoint_matches(hit_breakpoints, expected_breakpoint) -> bool:
+    return any(_breakpoint_matches(hit, expected_breakpoint) for hit in hit_breakpoints)
+
+
+def _remove_breakpoints(probe, breakpoints):
+    for breakpoint in breakpoints:
+        if breakpoint is None:
+            continue
+        try:
+            probe.remove_breakpoint(breakpoint)
+        except Exception:
+            pass
+
+
+def _add_terminal_breakpoints():
+    terminal_functions = (
+        execution_helpers.idle_functions
+        + execution_helpers.error_functions
+        + [
+            execution_helpers.FunctionDefinition(
+                "bl1_main",
+                "rse_bl1_main_initiate_recovery_mode",
+            ),
+        ]
+    )
+
+    return [
+        execution_helpers.add_breakpoint_from_func_name(function)
+        for function in terminal_functions
+    ]
+
+
+def _add_rom_exit_breakpoint():
+    return execution_helpers.add_breakpoint_from_func_name(ROM_EXIT_FUNCTION)
+
+
+def _register_watchpoint(probe, target: HardwareFailureTarget):
+    return probe.memory_watchpoint(
+        target.address,
+        4,
+        on_read=target.on_read,
+        on_write=target.on_write,
+    )
+
+
+def _is_pre_access_replay_supported(target: HardwareFailureTarget):
+    return target.on_read and not target.on_write
+
+
+def _record_access_pc(target: HardwareFailureTarget, hit_pc: int | None):
+    if hit_pc is None or not _is_pre_access_replay_supported(target):
+        return None
+
+    return hit_pc - READ_WATCHPOINT_PC_ADVANCE_BYTES
+
+
+def _format_short_backtrace(backtrace: tuple[str, ...]) -> str:
+    if not backtrace:
+        return "Hit path: unavailable"
+
+    return "Hit path: " + " <- ".join(
+        _select_backtrace_frame(frame) for frame in backtrace
+    )
+
+
+def _select_backtrace_frame(frame: str) -> str:
+    candidates = frame.split(" or ")
+    for preferred_axf in ROM_AXF_NAMES:
+        for candidate in candidates:
+            if candidate.startswith(f"{preferred_axf}:"):
+                return candidate
+
+    return candidates[0]
+
+
+def _discover_hw_failure_hits(_test_state: framework.TestState):
+    global _generated_tests_added
+
+    if _generated_tests_added:
+        return test_passed("Hardware failure tests were already generated")
+
+    probe = framework.get_probe()
+    watchpoints = {}
+    skipped_targets = []
+    terminal_breakpoints = []
+    rom_exit_breakpoint = None
+
+    for target in HW_FAILURE_TARGETS:
+        try:
+            watchpoints[target] = _register_watchpoint(probe, target)
+        except Exception as exc:
+            skipped_targets.append(f"{target.name}: watchpoint unsupported ({exc})")
+
+    if not watchpoints:
+        return framework.TestResult(
+            framework.Result.TEST_SKIPPED,
+            "No hardware failure watchpoints could be installed: "
+            + "; ".join(skipped_targets),
+        )
+
+    hit_records = {target: [] for target in watchpoints}
+    terminal_breakpoints = _add_terminal_breakpoints()
+    rom_exit_breakpoint = _add_rom_exit_breakpoint()
+    rom_exited = rom_exit_breakpoint is None
+
+    try:
+        while True:
+            hit_breakpoints = execution_helpers.resume_execution(block_until_breakpoint=True)
+
+            for target, watchpoint in watchpoints.items():
+                if _any_breakpoint_matches(hit_breakpoints, watchpoint):
+                    access_pc = None
+                    access_occurrence = None
+                    hit_pc = execution_helpers.read_program_counter()
+                    backtrace = tuple(
+                        frame for frame in execution_helpers.backtrace()
+                        if frame is not None
+                    )
+                    access_pc = _record_access_pc(target, hit_pc)
+                    if access_pc is not None:
+                        access_occurrence = (
+                            sum(
+                                1 for record in hit_records[target]
+                                if record.access_pc == access_pc
+                            )
+                            + 1
+                        )
+                    hit_records[target].append(
+                        HardwareFailureHitRecord(
+                            access_pc=access_pc,
+                            access_occurrence=access_occurrence,
+                            is_rom_hit=not rom_exited,
+                            backtrace=backtrace,
+                        )
+                    )
+
+            if (
+                rom_exit_breakpoint is not None
+                and _any_breakpoint_matches(hit_breakpoints, rom_exit_breakpoint)
+            ):
+                rom_exited = True
+
+            if any(
+                breakpoint is not None
+                and _any_breakpoint_matches(hit_breakpoints, breakpoint)
+                for breakpoint in terminal_breakpoints
+            ):
+                break
+    finally:
+        _remove_breakpoints(
+            probe,
+            list(watchpoints.values())
+            + terminal_breakpoints
+            + [rom_exit_breakpoint],
+        )
+
+    generated_tests = []
+    for target in HW_FAILURE_TARGETS:
+        target_records = hit_records.get(target, [])
+        for hit_index, record in enumerate(target_records, start=1):
+            if not record.is_rom_hit:
+                continue
+            generated_tests.append(
+                _make_generated_test(
+                    target,
+                    hit_index,
+                    record.access_pc,
+                    record.access_occurrence,
+                    record.backtrace,
+                )
+            )
+
+    if generated_tests:
+        framework.add_tests_to_current_suite(*generated_tests)
+        _generated_tests_added = True
+
+    hit_counts = {target: len(records) for target, records in hit_records.items()}
+    message = (
+        f"Generated {len(generated_tests)} hardware failure tests from "
+        f"{sum(hit_counts.values())} watched register hits"
+    )
+    if hit_counts:
+        message += "; observed hits: " + ", ".join(
+            f"{target.name}={hit_counts[target]}" for target in HW_FAILURE_TARGETS
+            if target in hit_counts
+        )
+        message += "; ROM hits: " + ", ".join(
+            f"{target.name}={sum(1 for record in hit_records[target] if record.is_rom_hit)}"
+            for target in HW_FAILURE_TARGETS
+            if target in hit_records
+        )
+    if skipped_targets:
+        message += "; skipped targets: " + "; ".join(skipped_targets)
+
+    return test_passed(message)
+
+
+def _advance_to_pre_access_hit(probe, hit: HardwareFailureHit):
+    if hit.access_pc is None or hit.access_occurrence is None:
+        return framework.TestResult(
+            framework.Result.TEST_SKIPPED,
+            f"{hit.target.name}: no access PC recorded for hit {hit.hit_index}",
+        )
+
+    breakpoint = None
+    observed_hits = 0
+    try:
+        breakpoint = probe.breakpoint(hit.access_pc)
+        while observed_hits < hit.access_occurrence:
+            hit_breakpoints = execution_helpers.resume_execution(block_until_breakpoint=True)
+            if _any_breakpoint_matches(hit_breakpoints, breakpoint):
+                observed_hits += 1
+    finally:
+        _remove_breakpoints(probe, [breakpoint])
+
+    return None
+
+
+def _advance_to_post_access_hit(probe, hit: HardwareFailureHit):
+    watchpoint = None
+
+    try:
+        watchpoint = _register_watchpoint(probe, hit.target)
+    except Exception as exc:
+        return framework.TestResult(
+            framework.Result.TEST_SKIPPED,
+            f"{hit.target.name}: watchpoint unsupported ({exc})",
+        )
+
+    observed_hits = 0
+    try:
+        while observed_hits < hit.hit_index:
+            hit_breakpoints = execution_helpers.resume_execution(block_until_breakpoint=True)
+            if _any_breakpoint_matches(hit_breakpoints, watchpoint):
+                observed_hits += 1
+    finally:
+        _remove_breakpoints(probe, [watchpoint])
+
+    return None
+
+
+def _inject_hw_failure(hit: HardwareFailureHit):
+    probe = framework.get_probe()
+
+    if _is_pre_access_replay_supported(hit.target):
+        result = _advance_to_pre_access_hit(probe, hit)
+    else:
+        result = _advance_to_post_access_hit(probe, hit)
+    if result is not None:
+        return result
+
+    try:
+        probe.write_register_no_verify(
+            hit.target.component,
+            hit.target.register,
+            hit.target.inject_value,
+        )
+    except Exception as exc:
+        return framework.TestResult(
+            framework.Result.TEST_SKIPPED,
+            f"{hit.target.name}: injection unsupported ({exc})",
+        )
+
+    execution_helpers.run_until_error_state()
+    return test_passed(
+        f"Injected {hit.target.name} hit {hit.hit_index}: {hit.target.rationale}"
+    )
+
+
+def _make_generated_test(
+    target: HardwareFailureTarget,
+    hit_index: int,
+    access_pc: int | None,
+    access_occurrence: int | None,
+    backtrace: tuple[str, ...],
+) -> framework.Test:
+    hit = HardwareFailureHit(target, hit_index, access_pc, access_occurrence, backtrace)
+
+    return framework.Test(
+        id=f"{GENERATED_TEST_ID_PREFIX}{target.name}_{hit_index:04d}",
+        name=f"Inject {target.name} hardware failure at hit {hit_index}",
+        desc=f"{target.rationale} {_format_short_backtrace(backtrace)}",
+        is_lcs_state_valid=_is_hw_failure_lcs,
+        companion_function=lambda _test_state, hit=hit: _inject_hw_failure(hit),
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=GENERATED_TEST_TIMEOUT,
+    )
+
+
+HW_FAILURE_TESTS = [
+    framework.Test(
+        id=DISCOVERY_TEST_ID,
+        name="Discover hardware failure injection points",
+        is_lcs_state_valid=_is_hw_failure_lcs,
+        companion_function=_discover_hw_failure_hits,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=60),
+        generated_test_id_prefixes=(GENERATED_TEST_ID_PREFIX,),
+    ),
+]
+
+
+HW_FAILURE_SUITES = [
+    framework.TestSuite(
+        name="Hardware Failure",
+        tests=HW_FAILURE_TESTS,
+        suite_execution_setup=_suite_execution_setup,
+    ),
+]
+
+
+def get_suites(test_names: list[str] | None = None):
+    available_tests = {test.id for test in HW_FAILURE_TESTS}
+
+    if not test_names:
+        return [
+            replace(test_suite, tests=list(test_suite.tests))
+            for test_suite in HW_FAILURE_SUITES
+        ]
+
+    unknown_tests = set(test_names) - available_tests
+    if unknown_tests:
+        raise ValueError(f"Unknown hardware failure tests: {', '.join(sorted(unknown_tests))}")
+
+    return [
+        replace(
+            test_suite,
+            tests=[test for test in test_suite.tests if test.id in test_names],
+        )
+        for test_suite in HW_FAILURE_SUITES
+        if any(test.id in test_names for test in test_suite.tests)
+    ]
+
+
+def add_tests_to_suite():
+    for test_suite in get_suites():
+        framework.add_test_suite(test_suite)
+
+
+if __name__ == "__main__":
+    add_tests_to_suite()
+    sys.exit(framework.main(True))

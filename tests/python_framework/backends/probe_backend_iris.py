@@ -153,19 +153,33 @@ class Backend:
         with self._iris_lock:
             return self._read_register_unlocked(component, register)
 
-    def write_register(self, component: str, register: str, value: int):
-        with self._iris_lock:
-            component_target = self._get_component_target(component)
-            logger.debug("Writing {} to register {}".format(hex(value), register))
-            was_running = self._is_executing_unlocked()
-            self._halt_execution_unlocked()
-            component_target.write_register(self._prefix_register(component, register), value)
+    def _write_register_unlocked(
+        self,
+        component: str,
+        register: str,
+        value: int,
+        verify_readback: bool = True,
+    ):
+        component_target = self._get_component_target(component)
+        logger.debug("Writing {} to register {}".format(hex(value), register))
+        was_running = self._is_executing_unlocked()
+        self._halt_execution_unlocked()
+        component_target.write_register(self._prefix_register(component, register), value)
+        if verify_readback:
             new_value = self._read_register_unlocked(component, register)
             if (new_value != value) and (component, register) not in IGNORED_REGISTER_WRITEBACK_WARNINGS:
                 logger.warning("Value of {} is {}, not {} as expected (write ignored?)".format(register, hex(new_value), hex(value)))
-            if was_running:
-                self.model.run(False)
-                self._cached_is_running = True
+        if was_running:
+            self.model.run(False)
+            self._cached_is_running = True
+
+    def write_register(self, component: str, register: str, value: int):
+        with self._iris_lock:
+            self._write_register_unlocked(component, register, value)
+
+    def write_register_no_verify(self, component: str, register: str, value: int):
+        with self._iris_lock:
+            self._write_register_unlocked(component, register, value, verify_readback=False)
 
     def _aligned_iterator(self, b: bytes, addr: int, allowed_alignments=(4, 2, 1)):
         i = 0

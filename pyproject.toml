@@ -87,6 +87,7 @@ packages = [
     "tests.boot",
     "tests.dcsu",
     "tests.debug",
+    "tests.hw_failure",
     "tests.provisioning",
     "tests.otp",
     "tfm_tools",

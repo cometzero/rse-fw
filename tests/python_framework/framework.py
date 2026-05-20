@@ -265,6 +265,7 @@ class Test:
     reset_on_success: bool = False
     reset_on_failure: bool = True
     timeout: timedelta | Callable[[], timedelta] = field(default_factory=lambda: timedelta(seconds=5))
+    generated_test_id_prefixes: tuple[str, ...] = ()
 
 
 def _default_fuzz_state_setup(state: BeforeState, _drbg: object) -> BeforeState:
@@ -291,6 +292,7 @@ class TestSuite:
 
 default_test_suite = TestSuite(name="Default")
 testsuites: list[TestSuite] = [default_test_suite]
+current_test_suite: TestSuite | None = None
 
 def add_tests_to_suite(*tests: Test):
     default_test_suite.tests.extend(tests)
@@ -298,6 +300,13 @@ def add_tests_to_suite(*tests: Test):
 
 def add_test_suite(test_suite: TestSuite):
     testsuites.append(test_suite)
+
+
+def add_tests_to_current_suite(*tests: Test):
+    if current_test_suite is None:
+        raise RuntimeError("No test suite is currently executing")
+
+    current_test_suite.tests.extend(tests)
 
 
 def _suite_id_component(name: str) -> str:
@@ -651,6 +660,16 @@ def _disabled_test_result(base_state: BeforeState, reason: str) -> TestResult:
         return TestResult(Result.TEST_SKIPPED, "Disabled for this before state")
 
     return TestResult(Result.TEST_SKIPPED, f"Disabled for before state {base_state.lcs.name}/{base_state.tp_mode.name}")
+
+
+def _test_matches_requested_id(test: Test, requested_test_id: str | None) -> bool:
+    if requested_test_id is None:
+        return True
+
+    if test.id == requested_test_id:
+        return True
+
+    return any(requested_test_id.startswith(prefix) for prefix in test.generated_test_id_prefixes)
 
 def _format_elapsed_time(elapsed_seconds: float) -> str:
     return f"{elapsed_seconds:.2f}s"
@@ -1069,17 +1088,10 @@ def run_fuzz_test(
 
 def main(requires_probe : bool = False):
     import argparse
-    global parsed_args
+    global current_test_suite, parsed_args
 
     _assign_test_ids()
     _validate_test_ids()
-    available_test_ids = [
-        test.id
-        for test_suite in testsuites
-        for test in test_suite.tests
-        if test.id is not None
-    ]
-
     default_source_dir = os.path.realpath(os.environ.get("SOURCE_DIR", "/workspace"))
     default_build_dir = os.path.realpath(os.environ.get("BUILD_DIR",
                                                         os.path.join(default_source_dir,
@@ -1127,7 +1139,7 @@ def main(requires_probe : bool = False):
                         help="Only run tests for the selected LCS")
     parser.add_argument("--tp_mode", required=False, choices=[tp_mode.name for tp_mode in TP_MODE],
                         help="Only run tests for the selected TP mode")
-    parser.add_argument("--test_id", required=False, choices=available_test_ids,
+    parser.add_argument("--test_id", required=False,
                         help="Only run the selected test case ID")
     parser.add_argument("--gdb", action="store_true",
                         help="Use scripts/gdb.sh and always show FVP output")
@@ -1316,12 +1328,11 @@ def main(requires_probe : bool = False):
 
     for lcs_state in start_states.keys():
         for test_suite in testsuites:
-            suite_tests = [
-                test for test in test_suite.tests
-                if test.is_lcs_state_valid(lcs_state)
-                and (args.test_id is None or test.id == args.test_id)
-            ]
-            if not suite_tests:
+            if not any(
+                test.is_lcs_state_valid(lcs_state)
+                and _test_matches_requested_id(test, args.test_id)
+                for test in test_suite.tests
+            ):
                 continue
 
             suite_executed_tests = 0
@@ -1348,7 +1359,18 @@ def main(requires_probe : bool = False):
             ran_enabled_test = False
 
             try:
-                for t in suite_tests:
+                current_test_suite = test_suite
+                test_index = 0
+                while test_index < len(test_suite.tests):
+                    t = test_suite.tests[test_index]
+                    test_index += 1
+
+                    if (
+                        not t.is_lcs_state_valid(lcs_state)
+                        or not _test_matches_requested_id(t, args.test_id)
+                    ):
+                        continue
+
                     executed_tests += 1
                     suite_executed_tests += 1
                     _log_test_start(t)
@@ -1435,12 +1457,13 @@ def main(requires_probe : bool = False):
                     execution.terminate_execution(execution_context, AfterState)
                 raise(e)
             finally:
+                current_test_suite = None
                 if execution_context is not None:
                     execution.terminate_execution(execution_context, AfterState)
 
             _log_summary(
                 context=f"Test suite '{test_suite.name}' complete",
-                total_tests=len(suite_tests),
+                total_tests=len(test_suite.tests),
                 executed_tests=suite_executed_tests,
                 passed_tests=suite_passed_tests,
                 skipped_tests=suite_skipped_tests,
