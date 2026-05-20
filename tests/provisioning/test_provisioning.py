@@ -1878,6 +1878,16 @@ def run_blob_signature_size_at_least_blob_size_is_rejected(test_state: TestState
     )
 
 
+def run_blob_size_at_least_buffer_size_is_rejected(test_state: TestState):
+    return _run_invalid_provisioning_message(
+        test_state,
+        "Provisioning blob size >= buffer size",
+        _get_expected_error_codes(
+            "TFM_PLAT_ERR_PROVISIONING_MESSAGE_DATA_LENGTH_EXCEEDS_MESSAGE",
+        ),
+    )
+
+
 def test_blob_with_chained_blob_sequencing_is_rejected(test_state: TestState):
     test_assert(test_state.before_state_lcs is not None, "Before-state LCS was not configured")
     test_assert(test_state.before_state_tp_mode is not None,
@@ -2012,6 +2022,27 @@ def _setup_blob_signature_size_at_least_blob_size_test():
         return blob
 
     return _setup_cm_provisioning_comms_test(_transform)
+
+
+def _setup_blob_size_at_least_buffer_size_test():
+    def _setup(state: framework.BeforeState):
+        test_assert(state.config is not None, "Config macros were not configured for COMMS_008")
+        message_buffer_size = _config_value(state.config, "RSE_PROVISIONING_MESSAGE_MAX_SIZE")
+        test_assert(
+            message_buffer_size is not None,
+            "RSE_PROVISIONING_MESSAGE_MAX_SIZE was not configured for COMMS_008",
+        )
+
+        requested_state, test_state = _setup_provisioning_shared_test(
+            state,
+            return_test_state=True,
+        )
+        requested_state.provisioning_message.header.data_length.set_value(
+            int(message_buffer_size, 0)
+        )
+        return requested_state, test_state
+
+    return _setup
 
 
 def _dm_provisioning_known_issue(state: framework.BeforeState) -> tuple[bool, str]:
@@ -2180,6 +2211,16 @@ PROVISIONING_COMMS_TESTS = [
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=_setup_blob_signature_size_at_least_blob_size_test(),
         companion_function=run_blob_signature_size_at_least_blob_size_is_rejected,
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(seconds=30),
+    ),
+    framework.Test(
+        id="RSE_TEST_PROVISIONING_COMMS_008",
+        name="Test blob size >= buffer size is rejected",
+        is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
+        state_setup=_setup_blob_size_at_least_buffer_size_test(),
+        companion_function=run_blob_size_at_least_buffer_size_is_rejected,
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=30),
