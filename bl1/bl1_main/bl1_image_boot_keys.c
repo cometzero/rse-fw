@@ -81,7 +81,6 @@ int bl1_setup_initial_keys(void)
 {
     enum tfm_plat_err_t plat_err;
     bool secure_state;
-    bool invalidate_keys;
     enum kmu_error_t kmu_err;
 #ifdef RSE_OTP_AREA_AUTHENTICATION
     bool use_test_rotpks;
@@ -89,7 +88,9 @@ int bl1_setup_initial_keys(void)
 #endif /* RSE_OTP_AREA_AUTHENTICATION */
 
     plat_err = rse_is_in_secure_state(&secure_state);
-    invalidate_keys = (plat_err != TFM_PLAT_ERR_SUCCESS) || !secure_state;
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
 
 #ifdef RSE_OTP_AREA_AUTHENTICATION
     plat_err = rse_should_use_test_rotpks(&use_test_rotpks);
@@ -122,7 +123,7 @@ int bl1_setup_initial_keys(void)
     }
 #endif /* RSE_OTP_AREA_AUTHENTICATION */
 
-    if (invalidate_keys) {
+    if (!secure_state) {
         kmu_err = kmu_invalidate_hardware_keys(&KMU_DEV_S);
         if ((kmu_err != KMU_ERROR_NONE) && (kmu_err != KMU_ERROR_SLOT_INVALIDATED)) {
             return (int)kmu_err;
