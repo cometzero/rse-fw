@@ -5,10 +5,11 @@
 # SPDX-License-Identifier: BSD-3-Clause
 #
 
-"""Inspect RSE boot progress and the last logged error via the DCSU IRIS target.
+"""Inspect RSE boot progress and key DCSU diagnostic registers via IRIS.
 
-The script attaches to a running FVP IRIS server, reads the DCSU BOOT_INFO and
-SW_DEFINED1 registers, decodes the major postcode from an explicit
+The script attaches to a running FVP IRIS server, reads the DCSU BOOT_INFO,
+DEVICE_STATUS, and SW_DEFINED1 registers, decodes the major postcode from an
+explicit
 rse_postcode_values.h input, decodes the minor postcode from rse_postcodes.h,
 and decodes the error value from an explicit error_codes_mapping.csv input.
 """
@@ -30,6 +31,11 @@ REGISTER_CANDIDATES = {
         "BOOT_INFO",
         "boot_info",
         "DCSU_Diagnostics_Registers.BOOT_INFO",
+    ),
+    "device_status": (
+        "DEVICE_STATUS",
+        "device_status",
+        "DCSU_Diagnostics_Registers.DEVICE_STATUS",
     ),
     "sw_defined1": (
         "SW_DEFINED1",
@@ -76,6 +82,7 @@ except ModuleNotFoundError as exc:
 @dataclass(frozen=True)
 class BootSnapshot:
     boot_info: int
+    device_status: int
     error_code: int
 
 
@@ -379,6 +386,7 @@ def read_named_register(probe: test_probe.Probe, register_kind: str) -> int:
 def read_snapshot(probe: test_probe.Probe) -> BootSnapshot:
     return BootSnapshot(
         boot_info=read_named_register(probe, "boot_info"),
+        device_status=read_named_register(probe, "device_status"),
         error_code=read_named_register(probe, "sw_defined1"),
     )
 
@@ -433,6 +441,7 @@ def format_status(
     return (
         f"{prefix}"
         f"BOOT_INFO=0x{decoded.snapshot.boot_info:08x} "
+        f"DEVICE_STATUS=0x{decoded.snapshot.device_status:08x} "
         f"major=0x{decoded.major_postcode:02x}({decoded.major_name}) "
         f"minor=0x{decoded.minor_postcode:06x}({decoded.minor_name}) "
         f"SW_DEFINED1=0x{decoded.snapshot.error_code:08x}{error_suffix}"
