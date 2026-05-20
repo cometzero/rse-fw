@@ -202,12 +202,12 @@ static psa_status_t serialize_security_config_data(const struct security_config_
     memcpy(serialized_data_buf, &(config_data->name_length), sizeof(uint64_t));
     offset += sizeof(uint64_t);
 
-    memcpy(serialized_data_buf + offset, &(config_data->config_data_length), sizeof(uint64_t));
-    offset += sizeof(uint64_t);
-
     memcpy(serialized_data_buf + offset,
            &(config_data->name), config_data->name_length);
     offset += config_data->name_length;
+
+    memcpy(serialized_data_buf + offset, &(config_data->config_data_length), sizeof(uint64_t));
+    offset += sizeof(uint64_t);
 
     memcpy(serialized_data_buf + offset, &(config_data->config_data),
            config_data->config_data_length);
