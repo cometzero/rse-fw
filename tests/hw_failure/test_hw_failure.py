@@ -14,14 +14,11 @@ from datetime import timedelta
 
 import test_framework.framework as framework
 import test_framework.helpers.execution as execution_helpers
+import test_framework.registers as registers
 from test_framework.helpers.output_helpers import test_passed
 
 LCM_LCS_INVALID = 0xDEADBEEF
 LCM_FATAL_ERROR_MAGIC = 0xFA7A1EEE
-LCM_BASE_S = 0x500A0000
-LCM_LCS_VALUE_OFFSET = 0x000
-LCM_KEY_ERR_OFFSET = 0x004
-LCM_FATAL_ERR_OFFSET = 0x00C
 
 GENERATED_TEST_ID_PREFIX = "RSE_TEST_HW_FAILURE_GENERATED_"
 DISCOVERY_TEST_ID = "RSE_TEST_HW_FAILURE_0001"
@@ -43,9 +40,7 @@ READ_WATCHPOINT_PC_ADVANCE_BYTES = 2
 @dataclass(frozen=True)
 class HardwareFailureTarget:
     name: str
-    component: str
-    register: str
-    address: int
+    register_info: registers.RegisterInfo
     on_read: bool
     on_write: bool
     inject_value: int
@@ -72,9 +67,7 @@ class HardwareFailureHitRecord:
 HW_FAILURE_TARGETS = [
     HardwareFailureTarget(
         name="LCM_FATAL_ERR",
-        component="lcm",
-        register="FATAL_ERR",
-        address=LCM_BASE_S + LCM_FATAL_ERR_OFFSET,
+        register_info=registers.LCM_FATAL_ERR,
         on_read=True,
         on_write=False,
         inject_value=LCM_FATAL_ERROR_MAGIC,
@@ -85,9 +78,7 @@ HW_FAILURE_TARGETS = [
     ),
     HardwareFailureTarget(
         name="LCM_KEY_ERR",
-        component="lcm",
-        register="KEY_ERR",
-        address=LCM_BASE_S + LCM_KEY_ERR_OFFSET,
+        register_info=registers.LCM_KEY_ERR,
         on_read=True,
         on_write=False,
         inject_value=1,
@@ -95,9 +86,7 @@ HW_FAILURE_TARGETS = [
     ),
     HardwareFailureTarget(
         name="LCM_LCS_VALUE_INVALID",
-        component="lcm",
-        register="LCS_VALUE",
-        address=LCM_BASE_S + LCM_LCS_VALUE_OFFSET,
+        register_info=registers.LCM_LCS_VALUE,
         on_read=True,
         on_write=False,
         inject_value=LCM_LCS_INVALID,
@@ -173,7 +162,7 @@ def _add_rom_exit_breakpoint():
 
 def _register_watchpoint(probe, target: HardwareFailureTarget):
     return probe.memory_watchpoint(
-        target.address,
+        target.register_info.address,
         4,
         on_read=target.on_read,
         on_write=target.on_write,
@@ -394,8 +383,8 @@ def _inject_hw_failure(hit: HardwareFailureHit):
 
     try:
         probe.write_register_no_verify(
-            hit.target.component,
-            hit.target.register,
+            hit.target.register_info.component,
+            hit.target.register_info.name,
             hit.target.inject_value,
         )
     except Exception as exc:

@@ -14,20 +14,8 @@ from datetime import timedelta
 from enum import IntEnum, Enum
 
 import iris.debug
+import test_framework.registers as registers
 logger = logging.getLogger(__name__)
-
-LCM_BASE_S = 0x500A0000
-OTP_BASE_S = LCM_BASE_S + 0x1000
-OTP_SIZE = 63 * 1024
-OTP_LIMIT_S = OTP_BASE_S + OTP_SIZE - 1
-
-RSE_SYSCTRL_BASE_S = 0x58021000
-SYSCTRL_RESET_MASK_OFFSET = 0x104
-SYSCTRL_SWRESET_OFFSET = 0x108
-SYSCTRL_SWRESET_SWRESETREQ_MASK = 1 << 5
-SYSCTRL_SWRESET_SWSYN_MASK = 0xFF << 24
-PERSISTENT_DATA_INITIALIZED_RESET_SYNDROME_MASK = 1 << 31
-ENABLE_CPU0_SYSTEM_RESET_REQUEST = 1 << 8
 
 IGNORED_REGISTER_WRITEBACK_WARNINGS = {
     ("dcsu", "DIAG_TX_COMMAND"),
@@ -233,8 +221,11 @@ class Backend:
             i += size
 
     def _memory_target_and_address(self, address: int) -> tuple[iris.debug.Target, int]:
-        if OTP_BASE_S <= address <= OTP_LIMIT_S:
-            return self._get_component_target("lcm_nvm"), address - OTP_BASE_S
+        if registers.OTP.contains(address):
+            return (
+                self._get_component_target(registers.OTP.component),
+                registers.OTP.offset_of(address),
+            )
 
         return self.rse_target, address
 
@@ -300,11 +291,11 @@ class Backend:
                 # syndrome bits directly to the sysctrl SWRESET register. This
                 # register self-clears when reset fires, so readback is not useful.
                 swreset_value = (
-                    SYSCTRL_SWRESET_SWRESETREQ_MASK
-                    | PERSISTENT_DATA_INITIALIZED_RESET_SYNDROME_MASK
+                    registers.SYSCTRL_SWRESET_SWRESETREQ_MASK
+                    | registers.PERSISTENT_DATA_INITIALIZED_RESET_SYNDROME_MASK
                 )
                 self._write_memory_unlocked(
-                    RSE_SYSCTRL_BASE_S + SYSCTRL_SWRESET_OFFSET,
+                    registers.SYSCTRL_SWRESET.address,
                     swreset_value.to_bytes(4, "little"),
                     verify_readback=False,
                 )

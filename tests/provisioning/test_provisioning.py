@@ -22,6 +22,7 @@ from test_framework.helpers import keys as key_helpers, known_issues as known_is
 import test_framework.helpers.otp as otp_helpers
 from test_framework.helpers import persistent_data as persistent_data_helpers
 import test_framework.helpers.provisioning as provisioning_helpers
+import test_framework.registers as registers
 from test_framework.helpers.output_helpers import test_assert, test_passed
 from tests.dcsu import dcsu_test_helpers
 from tests.dcsu import dcsu_protocol
@@ -41,11 +42,8 @@ VALID_CM_PROVISIONING_STATES = [
                        framework.TP_MODE.LCM_TP_MODE_PCI),
 ]
 
-LCM_BASE_S = 0x500A0000
 LCM_SP_ENABLE_ENABLED_VALUE = 0xFFFFFFFF
-LCM_OTP_OFFSET = 0x1000
-LCM_TP_MODE_CONFIG_OFFSET = 0xE0
-LCM_TP_MODE_CONFIG_ADDR = LCM_BASE_S + LCM_OTP_OFFSET + LCM_TP_MODE_CONFIG_OFFSET
+LCM_CM_CONFIG_2_SP_ENABLED_MASK = 0x800
 
 
 def _get_cod_reply_from_persistent_data(after_state: framework.AfterState) -> bytes | None:
@@ -76,7 +74,7 @@ def provisioning_tp_mode_run(test_state: framework.TestState):
     # E_error_writing_resource, so program the backing OTP field directly
     # until the model supports the register write path.
     probe.write_memory(
-        LCM_TP_MODE_CONFIG_ADDR,
+        registers.LCM_TP_MODE_CONFIG_ADDR,
         otp_helpers.lcm_tp_mode_register_value(
             target_lcs_state.tp_mode).to_bytes(4, "little"),
     )

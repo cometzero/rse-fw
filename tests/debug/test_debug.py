@@ -14,14 +14,10 @@ from datetime import timedelta
 import test_framework.axf as axf_helpers
 import test_framework.framework as framework
 import test_framework.helpers.execution as execution_helpers
+import test_framework.registers as registers
 from test_framework.helpers.output_helpers import test_assert, test_passed
 
 RSE_DEBUG_REQUEST_COOKIE = 0xD3B09C00
-
-LCM_BASE_S = 0x500A0000
-LCM_DCU_EN_OFFSET = 0x100
-LCM_DCU_LOCK_OFFSET = 0x110
-LCM_DCU_WORD_COUNT = 4
 
 DEBUG_REQUEST_VECTOR = (0x00000000, 0x00000001, 0x00000000, 0x00000000)
 EXPECTED_DCU_LOCK = (
@@ -44,8 +40,8 @@ def _is_debug_test_enabled(state: framework.BeforeState) -> tuple[bool, str]:
     return True, ""
 
 
-def _read_words(probe, address: int) -> tuple[int, int, int, int]:
-    return struct.unpack("<4I", probe.read_memory(address, 4 * LCM_DCU_WORD_COUNT))
+def _read_register_array(probe, register_array: registers.RegisterArrayInfo) -> tuple[int, ...]:
+    return struct.unpack("<4I", probe.read_memory(register_array.address, register_array.size))
 
 
 def _decode_dcu_enabled(raw_words: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
@@ -102,18 +98,17 @@ def setup_debug_test(state: framework.BeforeState):
 
 
 def test_certified_debug_request_programs_dcu_registers(test_state: TestState):
-    initial_enabled_raw = _read_words(probe, LCM_BASE_S + LCM_DCU_EN_OFFSET)
+    initial_enabled_raw = _read_register_array(probe, registers.LCM_DCU_EN)
 
     execution_helpers.run_until_idle()
 
-    final_enabled_raw = _read_words(probe, LCM_BASE_S + LCM_DCU_EN_OFFSET)
-    final_lock = _read_words(probe, LCM_BASE_S + LCM_DCU_LOCK_OFFSET)
+    final_enabled_raw = _read_register_array(probe, registers.LCM_DCU_EN)
+    final_lock = _read_register_array(probe, registers.LCM_DCU_LOCK)
 
     initial_enabled = _decode_dcu_enabled(initial_enabled_raw)
     expected_enabled_raw = tuple(
-        _encode_dcu_word(initial_enabled[idx]
-                         | test_state.request_vector[idx], idx)
-        for idx in range(LCM_DCU_WORD_COUNT)
+        _encode_dcu_word(initial_enabled[idx] | test_state.request_vector[idx], idx)
+        for idx in range(registers.LCM_DCU_EN.word_count)
     )
 
     test_assert(
