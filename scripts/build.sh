@@ -46,8 +46,7 @@ then
     CCACHE_ARGS="-DCMAKE_C_COMPILER_LAUNCHER=ccache"
 fi
 
-setup_python_venv ${BUILD_DIR}/venv
-python3 -m uv pip install --force-reinstall ${SOURCE_DIR} || true
+setup_python_venv ${BUILD_DIR}/venv "${SOURCE_DIR}"
 
 if test "${TFM_GENERATE_CORIM_REFERENCE_VALUES}" == "ON"
 then
