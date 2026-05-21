@@ -840,6 +840,39 @@ def _test_matches_requested_id(test: Test, requested_test_ids: list[str] | None)
     )
 
 
+def _list_available_tests(args) -> int:
+    test_entries: dict[str, dict[str, object]] = {}
+
+    for test_suite in testsuites:
+        for test in test_suite.tests:
+            if not _test_matches_requested_id(test, args.test_id):
+                continue
+
+            test_entries[_get_test_id(test)] = {
+                "suite_name": test_suite.name,
+                "test_name": _get_test_name(test),
+                "generated_prefixes": test.generated_test_id_prefixes,
+            }
+
+    print(ansi_colors.yellow("Available tests defined by the current test script:"))
+
+    if not test_entries:
+        print(ansi_colors.red("  No matching tests found."))
+        return 1
+
+    for test_id, info in test_entries.items():
+        print(ansi_colors.normal(f"  {test_id}: {info['test_name']}"))
+        print(ansi_colors.normal(f"    suite: {info['suite_name']}"))
+
+        generated_prefixes = info["generated_prefixes"]
+        if generated_prefixes:
+            prefixes = ", ".join(generated_prefixes)
+            print(ansi_colors.normal(f"    generated prefixes: {prefixes}"))
+
+    print(ansi_colors.green(f"Total unique test IDs: {len(test_entries)}"))
+    return 0
+
+
 def _format_elapsed_time(elapsed_seconds: float) -> str:
     return f"{elapsed_seconds:.2f}s"
 
@@ -1402,6 +1435,8 @@ def main(requires_probe: bool = False):
                         choices=available_test_ids,
                         help="Only run the selected test case ID(s). May be supplied "
                              "more than once")
+    parser.add_argument("--list-all-tests", action="store_true",
+                        help="List test IDs available for the current configuration and exit")
     parser.add_argument("--gdb", action="store_true",
                         help="Use scripts/gdb.sh and always show FVP output")
     parser.add_argument("--halt_on_assert", action="store_true",
@@ -1538,6 +1573,8 @@ def main(requires_probe: bool = False):
         args.test_id = [test_id for test_ids in args.test_id for test_id in test_ids]
     if args.fuzz_budget <= timedelta():
         parser.error("--fuzz_budget must be greater than zero")
+    if args.list_all_tests:
+        return _list_available_tests(args)
     generated_fuzz_seed = args.fuzz_seed is None
     if args.fuzz_seed is None:
         args.fuzz_seed = secrets.token_bytes(32)
