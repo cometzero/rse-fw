@@ -32,6 +32,10 @@ all_regions = ['rotpk_revocation_cm', 'rotpk_revocation_dm', 'non_secret_cm',
                'secret_cm', 'non_secret_dm', 'secret_dm']
 
 
+def _arg_type_int_auto_base(value: str) -> int:
+    return int(value, 0)
+
+
 def _get_rotpk_area_index(f: str):
     try:
         _, f = f.rsplit("rotpk_areas_", 1)
@@ -178,7 +182,7 @@ def add_arguments(parser: argparse.ArgumentParser,
             if isinstance(_get_layout_field(layout, f), C_array):
                 arg_type = arg_utils.arg_type_bytes
             else:
-                arg_type = int
+                arg_type = _arg_type_int_auto_base
 
             for handler_prefix, handler in arg_add_handlers.items():
                 if handler_prefix in f:

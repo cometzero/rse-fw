@@ -19,6 +19,10 @@ import logging
 logger = logging.getLogger("TF-M.{}".format(__name__))
 
 
+def arg_type_int_auto_base(value: str) -> int:
+    return int(value, 0)
+
+
 def add_arguments(parser: argparse.ArgumentParser,
                   prefix: str = "",
                   required: bool = True,
@@ -56,7 +60,7 @@ def add_field_args(otp_config: OTP_config, parser):
             if isinstance(r.get_field(f), C_array):
                 arg_type = arg_utils.arg_type_bytes
             else:
-                arg_type = int
+                arg_type = arg_type_int_auto_base
 
             arg_utils.add_prefixed_argument(parser, "{}".format(f_name), "",
                                             help="value to set {} to".format(
