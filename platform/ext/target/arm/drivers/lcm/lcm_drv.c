@@ -255,6 +255,11 @@ enum lcm_error_t lcm_get_tp_mode(struct lcm_dev_t *dev, enum lcm_tp_mode_t *mode
         return LCM_ERROR_GET_TP_MODE_CORRUPTION_DETECTED;
     }
 
+    if (*mode == LCM_TP_MODE_INVALID) {
+        FATAL_ERR(LCM_ERROR_GET_TP_MODE_INVALID_TP_MODE);
+        return LCM_ERROR_GET_TP_MODE_INVALID_TP_MODE;
+    }
+
     return LCM_ERROR_NONE;
 }
 
