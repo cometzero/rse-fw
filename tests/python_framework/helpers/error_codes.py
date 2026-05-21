@@ -27,11 +27,17 @@ def validate_boot_fails(allowable_errors: list[str] = [], allowable_stages: list
     error_string = get_dcsu_error_string()
     boot_stage = get_boot_stage()
 
-    test_assert(not allowable_stages or boot_stage in allowable_stages,
-                f"DCSU reported boot stage {error_string} not in acceptable stages {allowable_stages}")
+    test_assert(
+        not allowable_stages or boot_stage in allowable_stages,
+        f"DCSU reported boot stage {error_string} not in acceptable stages "
+        f"{allowable_stages}",
+    )
 
-    test_assert(not allowable_errors or error_string in allowable_errors,
-                f"DCSU reported boot failure error code {error_string} not in acceptable errors {allowable_errors}")
+    test_assert(
+        not allowable_errors or error_string in allowable_errors,
+        f"DCSU reported boot failure error code {error_string} not in "
+        f"acceptable errors {allowable_errors}",
+    )
 
     test_assert(error_string != "TFM_PLAT_ERR_SUCCESS",
                 f"DCSU reported boot success")
@@ -98,7 +104,10 @@ def _load_error_code_names():
                 _error_code_values[name] = parsed_value
             except ValueError:
                 logger.debug(
-                    "Skipping malformed error code row in %s: %s", _error_code_csv_file, row)
+                    "Skipping malformed error code row in %s: %s",
+                    _error_code_csv_file,
+                    row,
+                )
 
     if not _error_code_values:
         raise RuntimeError(f"No error codes were loaded from CSV: {
@@ -133,7 +142,10 @@ def _read_optional_dcsu_register(register_name: str) -> int | None:
         return probe.read_register("dcsu", register_name)
     except ValueError as exc:
         logger.debug(
-            "DCSU component is unavailable while reading %s: %s", register_name, exc)
+            "DCSU component is unavailable while reading %s: %s",
+            register_name,
+            exc,
+        )
         return None
     except Exception:
         logger.debug("Failed to read DCSU register %s",

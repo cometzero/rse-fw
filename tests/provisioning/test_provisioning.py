@@ -459,7 +459,10 @@ def _chip_output_data_enabled(config: object | None) -> bool:
     return normalized in {"1", "ON", "TRUE", "YES"}
 
 
-def _complete_preloaded_dcsu_provisioning_if_needed(test_state: framework.TestState, stage_name: str):
+def _complete_preloaded_dcsu_provisioning_if_needed(
+    test_state: framework.TestState,
+    stage_name: str,
+):
     if (
         not hasattr(test_state.config, "RSE_ENABLE_DCSU_PROVISIONING_COMMS")
     ):

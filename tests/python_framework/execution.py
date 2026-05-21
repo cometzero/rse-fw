@@ -58,7 +58,8 @@ class ExecutionState:
             )
             and self.otp_state.to_bytes() == other.otp_state.to_bytes()
             and self.persistent_data_state == other.persistent_data_state
-            and _provisioning_message_to_bytes(self.provisioning_message) == _provisioning_message_to_bytes(other.provisioning_message)
+            and _provisioning_message_to_bytes(self.provisioning_message)
+            == _provisioning_message_to_bytes(other.provisioning_message)
         )
 
 
@@ -154,7 +155,9 @@ def resume_execution(block_until_breakpoint: bool = False):
     return continue_execution(block_until_breakpoint)
 
 
-def _give_terminal_to_child_process_group(process: subprocess.Popen) -> tuple[int | None, int | None]:
+def _give_terminal_to_child_process_group(
+    process: subprocess.Popen,
+) -> tuple[int | None, int | None]:
     if not use_gdb_script:
         return None, None
 
@@ -350,7 +353,9 @@ def start_execution(test_name: str,
                                      config=copy.deepcopy(state.config),
                                      timeout_remaining=timeout,
                                      last_timeout_update=datetime.now(),
-                                     was_executing_on_last_timeout_tick=None if probe is None else probe.is_executing())
+                                     was_executing_on_last_timeout_tick=(
+                                         None if probe is None else probe.is_executing()
+                                     ))
     return execution_ctx
 
 

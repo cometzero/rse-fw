@@ -27,10 +27,15 @@ def _setup_cm_zero_count_negative(state: framework.BeforeState) -> framework.Bef
 
 def _companion_cm_zero_count_negative(test_state: framework.TestState):
     execution_helpers.run_until_error_state()
-    return error_code_helpers.validate_boot_fails(["TFM_PLAT_ERR_OTP_INIT_CM_ZERO_COUNT_ERR"])
+    return error_code_helpers.validate_boot_fails([
+        "TFM_PLAT_ERR_OTP_INIT_CM_ZERO_COUNT_ERR",
+    ])
 
 
-def _negative_validate_otp_state(test_state: framework.TestState, after_state: framework.AfterState) -> framework.TestResult:
+def _negative_validate_otp_state(
+    test_state: framework.TestState,
+    after_state: framework.AfterState,
+) -> framework.TestResult:
     test_assert(not otp_helpers.is_otp_valid_for_state(after_state.otp_state,
                                                        test_state.after_state_lcs,
                                                        test_state.after_state_tp_mode,

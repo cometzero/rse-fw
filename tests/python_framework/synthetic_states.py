@@ -227,7 +227,10 @@ def build_start_states(
     build_keys = key_helpers.get_build_keys(args.provisioning_cmake_cache)
 
     _provisioning_blobs = {
-        LCSState(LCS.LCM_LCS_CM, TP_MODE.LCM_TP_MODE_TCI): provisioning_helpers.retarget_provisioning_blob(
+        LCSState(
+            LCS.LCM_LCS_CM,
+            TP_MODE.LCM_TP_MODE_TCI,
+        ): provisioning_helpers.retarget_provisioning_blob(
             args.cm_provisioning_blob,
             TP_MODE.LCM_TP_MODE_TCI,
             build_keys.cm_provisioning_signing_key,
@@ -238,7 +241,10 @@ def build_start_states(
             ),
             "CM",
         ),
-        LCSState(LCS.LCM_LCS_CM, TP_MODE.LCM_TP_MODE_PCI): provisioning_helpers.retarget_provisioning_blob(
+        LCSState(
+            LCS.LCM_LCS_CM,
+            TP_MODE.LCM_TP_MODE_PCI,
+        ): provisioning_helpers.retarget_provisioning_blob(
             args.cm_provisioning_blob,
             TP_MODE.LCM_TP_MODE_PCI,
             build_keys.cm_provisioning_signing_key,
@@ -249,7 +255,10 @@ def build_start_states(
             ),
             "CM",
         ),
-        LCSState(LCS.LCM_LCS_DM, TP_MODE.LCM_TP_MODE_TCI): provisioning_helpers.retarget_provisioning_blob(
+        LCSState(
+            LCS.LCM_LCS_DM,
+            TP_MODE.LCM_TP_MODE_TCI,
+        ): provisioning_helpers.retarget_provisioning_blob(
             args.dm_provisioning_blob,
             TP_MODE.LCM_TP_MODE_TCI,
             build_keys.cm_provisioning_signing_key,
@@ -260,7 +269,10 @@ def build_start_states(
             ),
             "DM",
         ),
-        LCSState(LCS.LCM_LCS_DM, TP_MODE.LCM_TP_MODE_PCI): provisioning_helpers.retarget_provisioning_blob(
+        LCSState(
+            LCS.LCM_LCS_DM,
+            TP_MODE.LCM_TP_MODE_PCI,
+        ): provisioning_helpers.retarget_provisioning_blob(
             args.dm_provisioning_blob,
             TP_MODE.LCM_TP_MODE_PCI,
             build_keys.cm_provisioning_signing_key,

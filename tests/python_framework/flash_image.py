@@ -147,12 +147,18 @@ def _require_flash_image_context() -> FlashImageContext:
     return _flash_image_context
 
 
-def _read_gpt_partition_location(flash_state: bytes, partition_name: str) -> ImageLocation | None:
+def _read_gpt_partition_location(
+    flash_state: bytes,
+    partition_name: str,
+) -> ImageLocation | None:
     if len(flash_state) < (_GPT_LBA_SIZE * 2):
         return None
 
     header_offset = _GPT_LBA_SIZE
-    if flash_state[header_offset:header_offset + len(_GPT_HEADER_SIGNATURE)] != _GPT_HEADER_SIGNATURE:
+    if (
+        flash_state[header_offset:header_offset + len(_GPT_HEADER_SIGNATURE)]
+        != _GPT_HEADER_SIGNATURE
+    ):
         return None
 
     list_lba, list_num, list_entry_size = struct.unpack_from(
@@ -202,7 +208,11 @@ def _is_fip_image(flash_state: bytes, flash_offset: int) -> bool:
     return toc_header_name == _FIP_TOC_HEADER_NAME
 
 
-def _read_fip_entry_location(flash_state: bytes, fip_offset: int, image_uuid: bytes) -> ImageLocation:
+def _read_fip_entry_location(
+    flash_state: bytes,
+    fip_offset: int,
+    image_uuid: bytes,
+) -> ImageLocation:
     toc_offset = fip_offset + _FIP_TOC_HEADER_STRUCT.size
     null_uuid = bytes(16)
 

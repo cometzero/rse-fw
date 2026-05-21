@@ -133,9 +133,12 @@ class MCUBootImage:
             _tfm_flash_offset=self._tfm_flash_offset,
             _tfm_flash_size=self._tfm_flash_size,
             _tfm_mcuboot_layout=self._tfm_mcuboot_layout,
-            _tfm_protected_tlv_info=None if self._tfm_protected_tlv_info is None else _clone_struct_from_bytes(
-                self._tfm_mcuboot_layout.image_tlv_info,
-                self._tfm_protected_tlv_info.to_bytes(),
+            _tfm_protected_tlv_info=(
+                None if self._tfm_protected_tlv_info is None
+                else _clone_struct_from_bytes(
+                    self._tfm_mcuboot_layout.image_tlv_info,
+                    self._tfm_protected_tlv_info.to_bytes(),
+                )
             ),
             _tfm_tlv_info=_clone_struct_from_bytes(
                 self._tfm_mcuboot_layout.image_tlv_info,
@@ -148,7 +151,12 @@ class MCUBootImage:
         return copied
 
 
-def extract_mcuboot_image(flash_state: bytes, flash_offset: int, image_size: int, layout: MCUBootImageLayout):
+def extract_mcuboot_image(
+    flash_state: bytes,
+    flash_offset: int,
+    image_size: int,
+    layout: MCUBootImageLayout,
+):
     flash_end = flash_offset + image_size
     if flash_end > len(flash_state):
         raise ValueError(

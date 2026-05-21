@@ -42,7 +42,11 @@ def _coalesce_diff_sequences(actual: bytes, expected: bytes) -> list[tuple[int, 
     return sequences
 
 
-def describe_binary_mismatch(actual: bytes, expected: bytes, max_sequences_to_print: int = 10) -> str:
+def describe_binary_mismatch(
+    actual: bytes,
+    expected: bytes,
+    max_sequences_to_print: int = 10,
+) -> str:
     if actual == expected:
         return "binaries match"
 

@@ -17,7 +17,12 @@ import test_framework.framework as framework
 import test_framework.helpers.execution as execution_helpers
 import test_framework.probe as probe_module
 from tests.dcsu import dcsu_protocol, dcsu_test_helpers
-from test_framework.helpers import error_codes, known_issues as known_issue_helpers, otp as otp_helpers, provisioning as provisioning_helpers
+from test_framework.helpers import (
+    error_codes,
+    known_issues as known_issue_helpers,
+    otp as otp_helpers,
+    provisioning as provisioning_helpers,
+)
 from test_framework.helpers.output_helpers import test_assert, test_passed
 from tests.provisioning import provisioning_test_helpers
 
@@ -525,7 +530,10 @@ def get_suites(test_names: list[str] | None = None):
     available_tests = {test.id for test in DCSU_TESTS}
 
     if not test_names:
-        return [replace(test_suite, tests=list(test_suite.tests)) for test_suite in DCSU_SUITES]
+        return [
+            replace(test_suite, tests=list(test_suite.tests))
+            for test_suite in DCSU_SUITES
+        ]
 
     unknown_tests = set(test_names) - available_tests
     if unknown_tests:

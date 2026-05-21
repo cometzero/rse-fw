@@ -128,7 +128,8 @@ def setup_boot_with_invalid_runtime_signature(state: framework.BeforeState):
 
 
 def _derive_bl1_binding_key(state: framework.BeforeState) -> bytes:
-    return key_helpers.derive_bl1_image_binding_key(state.otp_state.header.lcm_hardware_area.huk.to_bytes())
+    return key_helpers.derive_bl1_image_binding_key(
+        state.otp_state.header.lcm_hardware_area.huk.to_bytes())
 
 
 def setup_boot_writes_binding_tag(state: framework.BeforeState):
@@ -262,7 +263,10 @@ def validate_boot_writes_binding_tag(test_state: BootTestState, after_state: fra
     return test_passed()
 
 
-def validate_boot_validates_synthetic_binding_tag(test_state: BootTestState, after_state: framework.AfterState):
+def validate_boot_validates_synthetic_binding_tag(
+    test_state: BootTestState,
+    after_state: framework.AfterState,
+):
     result = framework.default_validate_final_state(test_state, after_state)
     if result.result != framework.Result.TEST_PASSED:
         return result

@@ -92,12 +92,20 @@ def derive_master_key(cmake_cache: dict[str, str], key_owner: str, tp_mode_name:
     )
 
 
-def derive_provisioning_key(cmake_cache: dict[str, str], key_owner: str, tp_mode_name: str) -> bytes:
+def derive_provisioning_key(
+    cmake_cache: dict[str, str],
+    key_owner: str,
+    tp_mode_name: str,
+) -> bytes:
     kmaster = derive_master_key(cmake_cache, key_owner, tp_mode_name)
     return derive_symmetric_key(kmaster, bytes(), f"KPROV_{key_owner}", 32)
 
 
-def derive_export_key(cmake_cache: dict[str, str], tp_mode_name: str, soc_family_id: bytes) -> bytes:
+def derive_export_key(
+    cmake_cache: dict[str, str],
+    tp_mode_name: str,
+    soc_family_id: bytes,
+) -> bytes:
     kmaster = derive_master_key(cmake_cache, "CM", tp_mode_name)
     return derive_symmetric_key(kmaster, soc_family_id, "KEXPORT_CM", 32)
 

@@ -147,7 +147,11 @@ def chip_output_data_reply_size(otp_state) -> int:
     return sum(_cod_layout(otp_state).values())
 
 
-def _expected_chip_output_data(otp_state, cmake_cache: dict[str, str], tp_mode_name: str) -> ChipOutputData:
+def _expected_chip_output_data(
+    otp_state,
+    cmake_cache: dict[str, str],
+    tp_mode_name: str,
+) -> ChipOutputData:
     soc_id_area = _soc_id_area(otp_state)
     rak_algorithm = key_helpers.get_rak_algorithm(cmake_cache)
     rak_pub = key_helpers.derive_rak_public_key(
@@ -289,13 +293,22 @@ def _extract_blob_purpose_field(provisioning_message_config: Provisioning_messag
     return _enum_from_value(provisioning_message_config.enums[enum_name], value)
 
 
-def _extract_blob_valid_lcses(provisioning_message_config: Provisioning_message_config, purpose: int):
+def _extract_blob_valid_lcses(
+    provisioning_message_config: Provisioning_message_config,
+    purpose: int,
+):
     offset = int(
-        provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_PURPOSE_LCS_MASK_OFFSET, 0)
+        provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_PURPOSE_LCS_MASK_OFFSET,
+        0,
+    )
     mask = int(
-        provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_PURPOSE_LCS_MASK_MASK, 0)
+        provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_PURPOSE_LCS_MASK_MASK,
+        0,
+    )
     valid_lcs_mask = (purpose >> offset) & mask
-    enum = provisioning_message_config.enums["rse_provisioning_auth_msg_valid_lcs_mask_t"]
+    enum = provisioning_message_config.enums[
+        "rse_provisioning_auth_msg_valid_lcs_mask_t"
+    ]
     valid_lcses = []
 
     for enum_value in enum.dict.values():
@@ -325,15 +338,32 @@ def _extract_sign_key_cm_rotpk_idx(provisioning_message_config: Provisioning_mes
     return (metadata >> offset) & mask
 
 
-def _extract_details(metadata: int, provisioning_message_config: Provisioning_message_config) -> tuple[int, int]:
+def _extract_details(
+    metadata: int,
+    provisioning_message_config: Provisioning_message_config,
+) -> tuple[int, int]:
+    code_data_decryption_offset = (
+        provisioning_message_config
+        .RSE_PROVISIONING_AUTH_MSG_DETAILS_CODE_DATA_DECRYPTION_OFFSET
+    )
+    code_data_decryption_mask = (
+        provisioning_message_config
+        .RSE_PROVISIONING_AUTH_MSG_DETAILS_CODE_DATA_DECRYPTION_MASK
+    )
+    secret_values_decryption_offset = (
+        provisioning_message_config
+        .RSE_PROVISIONING_AUTH_MSG_DETAILS_SECRET_VALUES_DECRYPTION_OFFSET
+    )
+    secret_values_decryption_mask = (
+        provisioning_message_config
+        .RSE_PROVISIONING_AUTH_MSG_DETAILS_SECRET_VALUES_DECRYPTION_MASK
+    )
     code_data_decryption = (
-        metadata >> int(
-            provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_DETAILS_CODE_DATA_DECRYPTION_OFFSET, 0)
-    ) & int(provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_DETAILS_CODE_DATA_DECRYPTION_MASK, 0)
+        metadata >> int(code_data_decryption_offset, 0)
+    ) & int(code_data_decryption_mask, 0)
     secret_values_decryption = (
-        metadata >> int(
-            provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_DETAILS_SECRET_VALUES_DECRYPTION_OFFSET, 0)
-    ) & int(provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_DETAILS_SECRET_VALUES_DECRYPTION_MASK, 0)
+        metadata >> int(secret_values_decryption_offset, 0)
+    ) & int(secret_values_decryption_mask, 0)
     return code_data_decryption, secret_values_decryption
 
 
@@ -350,15 +380,25 @@ def extract_provisioning_message(
     metadata = blob_header.metadata.get_value()
     code_data_decryption, secret_values_decryption = _extract_details(
         metadata, provisioning_message_config)
+    aes_code_data_decryption = (
+        provisioning_message_config
+        .RSE_PROVISIONING_AUTH_MSG_CODE_DATA_DECRYPTION_AES
+        .get_value()
+    )
+    aes_secret_values_decryption = (
+        provisioning_message_config
+        .RSE_PROVISIONING_AUTH_MSG_SECRET_VALUES_DECRYPTION_AES
+        .get_value()
+    )
     code, data, secret_values = _split_blob_payload(blob, blob_header)
 
-    if code_data_decryption == provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_CODE_DATA_DECRYPTION_AES.get_value():
+    if code_data_decryption == aes_code_data_decryption:
         plaintext = _decrypt_aes_ctr(
             code + data, encryption_key, blob_header.iv.to_bytes())
         code = plaintext[:len(code)]
         data = plaintext[len(code):]
 
-    if secret_values_decryption == provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_SECRET_VALUES_DECRYPTION_AES.get_value():
+    if secret_values_decryption == aes_secret_values_decryption:
         secret_values = _decrypt_aes_ctr(
             secret_values, encryption_key, blob_header.iv.to_bytes())
 
@@ -425,7 +465,11 @@ def load_cmake_cache(cmake_cache_file: str) -> dict[str, str]:
     return config
 
 
-def derive_provisioning_key(cmake_cache: dict[str, str], key_owner: str, tp_mode_name: str) -> bytes:
+def derive_provisioning_key(
+    cmake_cache: dict[str, str],
+    key_owner: str,
+    tp_mode_name: str,
+) -> bytes:
     return key_helpers.derive_provisioning_key(cmake_cache, key_owner, tp_mode_name)
 
 
@@ -439,7 +483,11 @@ def _tp_mode_enum(provisioning_message_config: Provisioning_message_config, targ
     ].dict[tp_mode_enum_name]
 
 
-def set_blob_tp_mode(blob, target_tp_mode, provisioning_message_config: Provisioning_message_config):
+def set_blob_tp_mode(
+    blob,
+    target_tp_mode,
+    provisioning_message_config: Provisioning_message_config,
+):
     blob = copy.deepcopy(blob)
     purpose = blob.blob.header.purpose.get_value()
     tp_mode_offset = int(
@@ -530,8 +578,18 @@ def sign_blob(
         encryption_key,
         sign_key=signing_key,
     )
+    aes_code_data_decryption = (
+        provisioning_message_config
+        .RSE_PROVISIONING_AUTH_MSG_CODE_DATA_DECRYPTION_AES
+        .get_value()
+    )
+    aes_secret_values_decryption = (
+        provisioning_message_config
+        .RSE_PROVISIONING_AUTH_MSG_SECRET_VALUES_DECRYPTION_AES
+        .get_value()
+    )
 
-    if code_data_decryption == provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_CODE_DATA_DECRYPTION_AES.get_value():
+    if code_data_decryption == aes_code_data_decryption:
         if decrypt_key is None:
             raise ValueError(
                 "An encryption key is required to re-sign an encrypted provisioning blob")
@@ -540,7 +598,7 @@ def sign_blob(
         code = plaintext[:len(code)]
         data = plaintext[len(code):]
 
-    if secret_values_decryption == provisioning_message_config.RSE_PROVISIONING_AUTH_MSG_SECRET_VALUES_DECRYPTION_AES.get_value():
+    if secret_values_decryption == aes_secret_values_decryption:
         if decrypt_key is None:
             raise ValueError(
                 "An encryption key is required to re-sign an encrypted provisioning blob")

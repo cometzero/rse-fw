@@ -43,7 +43,10 @@ def _get_define_int(defines: list[str], define_name: str, default: int) -> int:
 
 
 def _has_define(defines: list[str], define_name: str) -> bool:
-    return define_name in defines or _find_define(defines, define_name) is not None
+    return (
+        define_name in defines
+        or _find_define(defines, define_name) is not None
+    )
 
 
 def _with_extra_includes(args, *extra_includes: str) -> list[str]:
@@ -204,7 +207,9 @@ def _import_sign_data_module():
     return sign_data_module
 
 
-def _default_signer_settings(image) -> tuple[list[str], list[str], type[hashes.HashAlgorithm] | None]:
+def _default_signer_settings(
+    image,
+) -> tuple[list[str], list[str], type[hashes.HashAlgorithm] | None]:
     from .. import framework
 
     args = framework.get_args()
@@ -225,13 +230,20 @@ def _default_signer_settings(image) -> tuple[list[str], list[str], type[hashes.H
 
     measurement_hash_alg_name = cmake_cache.get(
         "TFM_BL1_MAIN_MEASUREMENT_HASH_ALG")
-    measurement_hash_alg = None if measurement_hash_alg_name is None else getattr(
-        hashes, measurement_hash_alg_name)
+    measurement_hash_alg = (
+        None if measurement_hash_alg_name is None
+        else getattr(hashes, measurement_hash_alg_name)
+    )
 
     return signer_paths, signer_algs, measurement_hash_alg
 
 
-def extract_bl1_image(flash_state: bytes, flash_offset: int, image_size: int, layout: Bl1ImageLayout):
+def extract_bl1_image(
+    flash_state: bytes,
+    flash_offset: int,
+    image_size: int,
+    layout: Bl1ImageLayout,
+):
     flash_end = flash_offset + image_size
     if flash_end > len(flash_state):
         raise ValueError(
@@ -341,8 +353,13 @@ def _ecdsa_raw_sig_to_asn1(signature: bytes, curve: ec.EllipticCurve) -> bytes:
     return utils.encode_dss_signature(r, s)
 
 
-def _signature_verifies(protected_values: bytes, signature: bytes, signing_key_path: str, signing_alg: str,
-                        measurement_hash_alg: type[hashes.HashAlgorithm] | None) -> bool:
+def _signature_verifies(
+    protected_values: bytes,
+    signature: bytes,
+    signing_key_path: str,
+    signing_alg: str,
+    measurement_hash_alg: type[hashes.HashAlgorithm] | None,
+) -> bool:
     if not signature:
         return False
 
@@ -393,8 +410,11 @@ def resign(
 ):
     layout = image._tfm_bl1_layout
     if signing_key_paths is None or signing_algs is None or measurement_hash_alg is None:
-        default_signing_key_paths, default_signing_algs, default_measurement_hash_alg = _default_signer_settings(
-            image)
+        (
+            default_signing_key_paths,
+            default_signing_algs,
+            default_measurement_hash_alg,
+        ) = _default_signer_settings(image)
         if signing_key_paths is None:
             signing_key_paths = default_signing_key_paths
         if signing_algs is None:
@@ -402,7 +422,10 @@ def resign(
         if measurement_hash_alg is None:
             measurement_hash_alg = default_measurement_hash_alg
 
-    if len(signing_key_paths) != layout.signer_count or len(signing_algs) != layout.signer_count:
+    if (
+        len(signing_key_paths) != layout.signer_count
+        or len(signing_algs) != layout.signer_count
+    ):
         raise ValueError(
             "Signing inputs did not match the BL1 image signer count")
 
@@ -412,20 +435,30 @@ def resign(
     protected_values = get_protected_values(image)
 
     all_signatures_valid = True
-    for signer_index, (signing_key_path, signing_alg) in enumerate(zip(signing_key_paths, signing_algs)):
+    for signer_index, (signing_key_path, signing_alg) in enumerate(
+        zip(signing_key_paths, signing_algs)
+    ):
         signer_offset = layout.signature_offset + signer_index * signature_size
         signer_end = signer_offset + signature_size
         signer = copy.deepcopy(layout.signature_struct)
         signer.set_value_from_bytes(header_bytes[signer_offset:signer_end])
         signature = signer.sig.to_bytes()[:signer.sig_len.get_value()]
-        if not _signature_verifies(protected_values, signature, signing_key_path, signing_alg, measurement_hash_alg):
+        if not _signature_verifies(
+            protected_values,
+            signature,
+            signing_key_path,
+            signing_alg,
+            measurement_hash_alg,
+        ):
             all_signatures_valid = False
             break
 
     if all_signatures_valid:
         return
 
-    for signer_index, (signing_key_path, signing_alg) in enumerate(zip(signing_key_paths, signing_algs)):
+    for signer_index, (signing_key_path, signing_alg) in enumerate(
+        zip(signing_key_paths, signing_algs)
+    ):
         signer_offset = layout.signature_offset + signer_index * signature_size
         signer_end = signer_offset + signature_size
         signer = copy.deepcopy(layout.signature_struct)

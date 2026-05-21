@@ -169,7 +169,8 @@ def resolve_function_name_for_address(axf_name: str, address: int) -> str | None
         _normalize_axf_name(axf_name) == "tfm_ns"
         and normalized_addresses[0] >= _NS_ADDRESS_ALIAS_OFFSET
     ):
-        normalized_addresses.append(normalized_addresses[0] - _NS_ADDRESS_ALIAS_OFFSET)
+        normalized_addresses.append(
+            normalized_addresses[0] - _NS_ADDRESS_ALIAS_OFFSET)
 
     for normalized_address in normalized_addresses:
         for function_start, function_end, function_name in function_ranges:

@@ -519,8 +519,12 @@ def dcsu_command(command, **kwargs):
         dcsu_tx_command.DCSU_TX_COMMAND_WRITE_SOC_CONFIG_DATA: write_soc_cfg_data,
         dcsu_tx_command.DCSU_TX_COMMAND_COMPUTE_ZC_SOC_CFG: compute_zc_soc_cfg,
         dcsu_tx_command.DCSU_TX_COMMAND_READ_SOC_CONFIG_DATA: read_soc_cfg_data,
-        dcsu_tx_command.DCSU_TX_COMMAND_IMPORT_DATA_NO_CHECKSUM: lambda **k: import_data(checksum=False, **k),
-        dcsu_tx_command.DCSU_TX_COMMAND_IMPORT_DATA_CHECKSUM: lambda **k: import_data(checksum=True, **k),
+        dcsu_tx_command.DCSU_TX_COMMAND_IMPORT_DATA_NO_CHECKSUM: (
+            lambda **k: import_data(checksum=False, **k)
+        ),
+        dcsu_tx_command.DCSU_TX_COMMAND_IMPORT_DATA_CHECKSUM: (
+            lambda **k: import_data(checksum=True, **k)
+        ),
         dcsu_tx_command.DCSU_TX_COMMAND_COMPLETE_IMPORT_DATA: complete_import,
         dcsu_tx_command.DCSU_TX_COMMAND_CANCEL_IMPORT_DATA_WITH_CHECKSUM: cancel_import,
         dcsu_tx_command.DCSU_TX_COMMAND_READ_COD_DATA: read_cod_data,

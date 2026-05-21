@@ -330,7 +330,12 @@ def _secret_keys_iv(area_offset: int, area_struct) -> bytes:
     return iv0.to_bytes(4, "little") + bytes(12)
 
 
-def _encrypt_secret_keys(plaintext: bytes, key: bytes, area_offset: int, area_struct) -> bytes:
+def _encrypt_secret_keys(
+    plaintext: bytes,
+    key: bytes,
+    area_offset: int,
+    area_struct,
+) -> bytes:
     return _aes_ctr_crypt(plaintext, key, _secret_keys_iv(area_offset, area_struct))
 
 
@@ -418,7 +423,10 @@ def _source_lcs_for_validation(lcs: LCS) -> tuple[LCS, ...]:
     return (lcs,)
 
 
-def _source_reference_states_for_validation(lcs: LCS, tp_mode: TP_MODE) -> list[tuple[LCS, OTP_config]]:
+def _source_reference_states_for_validation(
+    lcs: LCS,
+    tp_mode: TP_MODE,
+) -> list[tuple[LCS, OTP_config]]:
     candidates: list[tuple[LCS, OTP_config]] = []
 
     for source_lcs in _source_lcs_for_validation(lcs):
@@ -554,7 +562,10 @@ def _cod_fields_bytes(otp_state: OTP_config, rak_pub: bytes) -> bytes:
 def _expected_cod_rak_pub(otp_state: OTP_config) -> bytes:
     cmake_cache = framework.get_args().provisioning_cmake_cache
     rak_algorithm = key_helpers.get_rak_algorithm(cmake_cache)
-    return key_helpers.derive_rak_public_key(otp_state.header.lcm_hardware_area.huk.to_bytes(), rak_algorithm)
+    return key_helpers.derive_rak_public_key(
+        otp_state.header.lcm_hardware_area.huk.to_bytes(),
+        rak_algorithm,
+    )
 
 
 def _expected_cod_cmac(otp_state: OTP_config, tp_mode_name: str) -> bytes:
@@ -741,11 +752,17 @@ def _validate_device_specific_fields_for_lcs(
                 errors.append(f"{path}: expected {
                               expected_value.hex()}, got {value.hex()}")
 
-        if hasattr(otp_state.cm, "secret_keys") and not _has_high_entropy(otp_state.cm.secret_keys.to_bytes()):
+        if (
+            hasattr(otp_state.cm, "secret_keys")
+            and not _has_high_entropy(otp_state.cm.secret_keys.to_bytes())
+        ):
             errors.append(
                 "cm.secret_keys: expected high-entropy encrypted data")
 
-        if hasattr(otp_state.dm, "secret_keys") and not _has_high_entropy(otp_state.dm.secret_keys.to_bytes()):
+        if (
+            hasattr(otp_state.dm, "secret_keys")
+            and not _has_high_entropy(otp_state.dm.secret_keys.to_bytes())
+        ):
             errors.append(
                 "dm.secret_keys: expected high-entropy encrypted data")
 
@@ -897,10 +914,16 @@ def _otp_state_validation_errors_against_reference(
 
     for path, actual_field in actual_fields.items():
         region_name = path.split(".", 1)[0]
-        if not _is_region_active(otp_state, region_name) and not _is_region_active(reference_state, region_name):
+        if (
+            not _is_region_active(otp_state, region_name)
+            and not _is_region_active(reference_state, region_name)
+        ):
             continue
 
-        if any(path == ignored_path or path.startswith(f"{ignored_path}.") for ignored_path in ignored_paths):
+        if any(
+            path == ignored_path or path.startswith(f"{ignored_path}.")
+            for ignored_path in ignored_paths
+        ):
             continue
 
         expected_field = expected_fields.get(path)
@@ -911,7 +934,10 @@ def _otp_state_validation_errors_against_reference(
         if _is_nv_counter_field_path(path):
             continue
 
-        if _is_otp_area_authenticated_zero_count_path(path) and _otp_area_authentication_enabled(otp_state):
+        if (
+            _is_otp_area_authenticated_zero_count_path(path)
+            and _otp_area_authentication_enabled(otp_state)
+        ):
             actual_zero_count = _unpack_otp_area_zero_count(
                 actual_field.get_value())
             expected_zero_count = _unpack_otp_area_zero_count(
