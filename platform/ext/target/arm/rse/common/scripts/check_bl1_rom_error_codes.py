@@ -1337,7 +1337,9 @@ def should_exclude_psa_error_occurrence(
     repo_root: Path,
 ) -> bool:
     if not should_exclude_psa_failure_check_path(
-        occurrence.source_path, repo_root):
+        occurrence.source_path,
+        repo_root,
+    ):
         return False
 
     return any(
@@ -1443,7 +1445,10 @@ def is_relevant_occurrence(
 ) -> bool:
     """Filter out irrelevant returns while keeping macro uses in scope."""
     if should_exclude_psa_error_occurrence(
-        occurrence, expression, repo_root):
+        occurrence,
+        expression,
+        repo_root,
+    ):
         return False
 
     if (
