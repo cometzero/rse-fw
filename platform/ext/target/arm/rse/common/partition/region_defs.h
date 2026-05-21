@@ -283,6 +283,8 @@
 
 //==============================================================================
 
+#define RSE_IMAGE_VECTOR_TABLE_ALIGNMENT 0x100
+
 #define _VM_RESET_RETAINED_USED RSE_OTP_EMULATION_SRAM_SIZE + \
                                 PERSISTENT_DATA_SIZE + \
                                 RSE_PROVISIONING_MESSAGE_MAX_SIZE
@@ -308,6 +310,20 @@
 #if !defined(RSE_XIP) && defined(BL2) && \
     (S_IMAGE_LOAD_ADDRESS < (BL2_IMAGE_START + FLASH_BL2_PARTITION_SIZE))
 #error "S image load region overlaps BL2 image load region"
+#endif
+
+#if defined(BL2) && \
+    ((BL2_CODE_START % RSE_IMAGE_VECTOR_TABLE_ALIGNMENT) != 0)
+#error "BL2_CODE_START must be aligned to RSE_IMAGE_VECTOR_TABLE_ALIGNMENT"
+#endif
+
+#if (S_CODE_START % RSE_IMAGE_VECTOR_TABLE_ALIGNMENT) != 0
+#error "S_CODE_START must be aligned to RSE_IMAGE_VECTOR_TABLE_ALIGNMENT"
+#endif
+
+#if defined(TFM_LOAD_NS_IMAGE) && \
+    ((NS_CODE_START % RSE_IMAGE_VECTOR_TABLE_ALIGNMENT) != 0)
+#error "NS_CODE_START must be aligned to RSE_IMAGE_VECTOR_TABLE_ALIGNMENT"
 #endif
 
 #if BL2_IMAGE_START < BL1_MAIN_CODE_START + BL1_MAIN_CODE_SIZE
