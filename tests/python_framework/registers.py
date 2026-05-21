@@ -44,11 +44,25 @@ class RegisterInfo:
     def address(self) -> int:
         return self.base_address + self.offset
 
+    @property
+    def size(self) -> int:
+        return 4
+
 
 @dataclass(frozen=True)
 class RegisterArrayInfo(RegisterInfo):
     word_count: int
     word_size: int = 4
+
+    def element(self, index: int) -> RegisterInfo:
+        if index < 0 or index >= self.word_count:
+            raise IndexError(f"{self.name} register index {index} out of range")
+
+        return RegisterInfo(
+            self.block,
+            f"{self.name}{index}",
+            self.offset + (index * self.word_size),
+        )
 
     @property
     def size(self) -> int:
@@ -77,18 +91,39 @@ LCM = RegisterBlock("lcm", LCM_BASE_S)
 
 LCM_LCS_VALUE_OFFSET = 0x000
 LCM_KEY_ERR_OFFSET = 0x004
+LCM_TP_MODE_OFFSET = 0x008
 LCM_FATAL_ERR_OFFSET = 0x00C
+LCM_SP_ENABLE_OFFSET = 0x014
 LCM_OTP_OFFSET = 0x1000
 LCM_TP_MODE_CONFIG_OFFSET = 0xE0
+LCM_OTP_SIZE_IN_BYTES_OFFSET = 0x01C
 LCM_DCU_EN_OFFSET = 0x100
 LCM_DCU_LOCK_OFFSET = 0x110
+LCM_DCU_SP_DISABLE_MASK_OFFSET = 0x120
+LCM_DCU_DISABLE_MASK_OFFSET = 0x130
 LCM_DCU_WORD_COUNT = 4
 
 LCM_LCS_VALUE = LCM.register("LCS_VALUE", LCM_LCS_VALUE_OFFSET)
 LCM_KEY_ERR = LCM.register("KEY_ERR", LCM_KEY_ERR_OFFSET)
+LCM_TP_MODE = LCM.register("TP_MODE", LCM_TP_MODE_OFFSET)
 LCM_FATAL_ERR = LCM.register("FATAL_ERR", LCM_FATAL_ERR_OFFSET)
+LCM_SP_ENABLE = LCM.register("SP_ENABLE", LCM_SP_ENABLE_OFFSET)
+LCM_OTP_SIZE_IN_BYTES = LCM.register(
+    "OTP_SIZE_IN_BYTES",
+    LCM_OTP_SIZE_IN_BYTES_OFFSET,
+)
 LCM_DCU_EN = LCM.register_array("DCU_EN", LCM_DCU_EN_OFFSET, LCM_DCU_WORD_COUNT)
 LCM_DCU_LOCK = LCM.register_array("DCU_LOCK", LCM_DCU_LOCK_OFFSET, LCM_DCU_WORD_COUNT)
+LCM_DCU_SP_DISABLE_MASK = LCM.register_array(
+    "DCU_SP_DISABLE_MASK",
+    LCM_DCU_SP_DISABLE_MASK_OFFSET,
+    LCM_DCU_WORD_COUNT,
+)
+LCM_DCU_DISABLE_MASK = LCM.register_array(
+    "DCU_DISABLE_MASK",
+    LCM_DCU_DISABLE_MASK_OFFSET,
+    LCM_DCU_WORD_COUNT,
+)
 
 OTP_BASE_S = LCM_BASE_S + LCM_OTP_OFFSET
 OTP_SIZE = 63 * 1024

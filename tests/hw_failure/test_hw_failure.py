@@ -18,6 +18,8 @@ import test_framework.registers as registers
 from test_framework.helpers.output_helpers import test_passed
 
 LCM_LCS_INVALID = 0xDEADBEEF
+LCM_TP_MODE_INVALID = 0xDEADBEEF
+LCM_OTP_SIZE_INVALID = 0
 LCM_FATAL_ERROR_MAGIC = 0xFA7A1EEE
 
 GENERATED_TEST_ID_PREFIX = "RSE_TEST_HW_FAILURE_GENERATED_"
@@ -92,6 +94,39 @@ HW_FAILURE_TARGETS = [
         inject_value=LCM_LCS_INVALID,
         rationale="lcm_get_lcs() treats LCM_LCS_INVALID, 0xDEADBEEF, as a fatal invalid lifecycle.",
     ),
+    HardwareFailureTarget(
+        name="LCM_TP_MODE_INVALID",
+        register_info=registers.LCM_TP_MODE,
+        on_read=True,
+        on_write=False,
+        inject_value=LCM_TP_MODE_INVALID,
+        rationale=(
+            "BL1 treats LCM_TP_MODE_INVALID, 0xDEADBEEF, as a fatal invalid "
+            "TP mode."
+        ),
+    ),
+    HardwareFailureTarget(
+        name="LCM_OTP_SIZE_IN_BYTES_INVALID",
+        register_info=registers.LCM_OTP_SIZE_IN_BYTES,
+        on_read=True,
+        on_write=False,
+        inject_value=LCM_OTP_SIZE_INVALID,
+        rationale="LCM OTP access fails if OTP_SIZE_IN_BYTES is too small.",
+    ),
+    *[
+        HardwareFailureTarget(
+            name=f"LCM_DCU_DISABLE_MASK{idx}",
+            register_info=registers.LCM_DCU_DISABLE_MASK.element(idx),
+            on_read=True,
+            on_write=False,
+            inject_value=0,
+            rationale=(
+                "lcm_dcu_set_enabled() treats DCU enable bits outside "
+                "DCU_DISABLE_MASK as a fatal mask mismatch."
+            ),
+        )
+        for idx in range(registers.LCM_DCU_DISABLE_MASK.word_count)
+    ],
 ]
 
 _generated_tests_added = False
@@ -163,7 +198,7 @@ def _add_rom_exit_breakpoint():
 def _register_watchpoint(probe, target: HardwareFailureTarget):
     return probe.memory_watchpoint(
         target.register_info.address,
-        4,
+        target.register_info.size,
         on_read=target.on_read,
         on_write=target.on_write,
     )
