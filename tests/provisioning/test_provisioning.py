@@ -484,10 +484,10 @@ def _get_valid_top_level_message_types():
     }
 
 
-def _next_fuzzed_invalid_top_level_message_type(drbg) -> int:
+def _next_fuzzed_invalid_top_level_message_type(rng) -> int:
     valid_types = _get_valid_top_level_message_types()
     while True:
-        candidate = drbg.rand_u32()
+        candidate = int.from_bytes(rng.randbytes(4), "little")
         if candidate not in valid_types:
             return candidate
 
@@ -498,7 +498,7 @@ def _setup_provisioning_shared_test(
     return_test_state: bool = False,
     target_lcs_state: framework.LCSState | None = None,
     provisioning_message_transform=None,
-    fuzz_drbg=None,
+    fuzz_random=None,
 ):
     global provisioning_test_state
 
@@ -516,9 +516,9 @@ def _setup_provisioning_shared_test(
         transformed_message = (
             provisioning_message_transform(
                 copy.deepcopy(requested_state.provisioning_message),
-                fuzz_drbg,
+                fuzz_random,
             )
-            if fuzz_drbg is not None
+            if fuzz_random is not None
             else provisioning_message_transform(copy.deepcopy(requested_state.provisioning_message))
         )
         if isinstance(transformed_message, tuple):
@@ -2578,11 +2578,11 @@ def _setup_cm_provisioning_comms_test(
 def _setup_fuzz_cm_provisioning_comms_test(
     provisioning_message_transform,
 ):
-    return lambda state, drbg: _setup_provisioning_shared_test(
+    return lambda state, rng: _setup_provisioning_shared_test(
         state,
         return_test_state=True,
         provisioning_message_transform=provisioning_message_transform,
-        fuzz_drbg=drbg,
+        fuzz_random=rng,
     )
 
 
@@ -2605,8 +2605,8 @@ def _setup_certificate_type_rejected_test():
     )
 
 
-def _set_fuzzed_invalid_top_level_message_type(blob, drbg):
-    invalid_type = _next_fuzzed_invalid_top_level_message_type(drbg)
+def _set_fuzzed_invalid_top_level_message_type(blob, rng):
+    invalid_type = _next_fuzzed_invalid_top_level_message_type(rng)
     logger.info(
         "Submitting fuzzed invalid provisioning message type %s", hex(invalid_type))
     blob.header.type.set_value(invalid_type)
@@ -3112,11 +3112,11 @@ PROVISIONING_COMMS_TESTS = [
         reset_on_failure=True,
         timeout=timedelta(minutes=2),
     ),
-    framework.Test(
+    framework.FuzzTest(
         id="RSE_TEST_PROVISIONING_COMMS_041",
-        name="Test with altered authenticated data is rejected (fuzz)",
+        name="Test with altered authenticated data is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
-        state_setup=_setup_provisioning_with_soc_uid_test,
+        state_setup=lambda state, _rng: _setup_provisioning_with_soc_uid_test(state),
         companion_function=test_blob_with_fuzzed_authenticated_data_is_rejected,
         validate_final_state=validate_sp_mode_disabled_only,
         reset_on_success=True,

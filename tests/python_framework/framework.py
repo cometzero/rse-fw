@@ -12,6 +12,7 @@ import re
 import copy
 import secrets
 import hashlib
+from random import Random
 
 from dataclasses import dataclass, field
 from typing import Callable, TypeVar
@@ -147,13 +148,12 @@ TestEnabledPredicate = Callable[[BeforeState], tuple[bool, str]]
 KnownIssuePredicate = Callable[[BeforeState], tuple[bool, str]]
 StateSetupFunction = Callable[[BeforeState],
                               BeforeState | tuple[BeforeState, TestState]]
-FuzzStateSetupFunction = Callable[[BeforeState, object],
+FuzzStateSetupFunction = Callable[[BeforeState, Random],
                                   BeforeState | tuple[BeforeState, TestState]]
 CompanionFunction = Callable[[TestState], TestResult]
 ValidateFinalStateFunction = Callable[[TestState, AfterState], TestResult]
 SuiteExecutionSetupFunction = Callable[[
     execution.ExecutionContext], TestResult | None]
-DrbgFactory = Callable[[bytes], object]
 
 
 def _default_is_lcs_state_valid(_: LCSState) -> bool:
@@ -174,27 +174,6 @@ def _default_has_known_issue(state: BeforeState) -> tuple[bool, str]:
 
 def _clone_before_state(state: BeforeState) -> BeforeState:
     return copy.deepcopy(state)
-
-
-class Sha256CounterDrbg:
-    def __init__(self, seed: bytes):
-        self.seed = seed
-        self.counter = 0
-        self.buffer = b""
-
-    def randbytes(self, length: int) -> bytes:
-        while len(self.buffer) < length:
-            self.buffer += hashlib.sha256(
-                self.seed + self.counter.to_bytes(8, "big")
-            ).digest()
-            self.counter += 1
-
-        output = self.buffer[:length]
-        self.buffer = self.buffer[length:]
-        return output
-
-    def rand_u32(self) -> int:
-        return int.from_bytes(self.randbytes(4), "big")
 
 
 def arg_type_timedelta(arg: str) -> timedelta:
@@ -297,7 +276,7 @@ class Test:
     generated_test_id_prefixes: tuple[str, ...] = ()
 
 
-def _default_fuzz_state_setup(state: BeforeState, _drbg: object) -> BeforeState:
+def _default_fuzz_state_setup(state: BeforeState, _rng: Random) -> BeforeState:
     return state
 
 
@@ -309,7 +288,6 @@ def _default_suite_execution_setup(execution_state: execution.ExecutionContext) 
 @dataclass
 class FuzzTest(Test):
     state_setup: FuzzStateSetupFunction = _default_fuzz_state_setup
-    drbg_factory: DrbgFactory = Sha256CounterDrbg
 
 
 @dataclass
@@ -533,14 +511,14 @@ def _run_test_with_timeout(
 def _run_state_setup(
     test: Test,
     base_state: BeforeState,
-    drbg: object | None = None,
+    rng: Random | None = None,
 ):
     cloned_state = _clone_before_state(base_state)
     if isinstance(test, FuzzTest):
-        if drbg is None:
+        if rng is None:
             raise ValueError(
-                f"Fuzz test '{_get_test_name(test)}' requires a DRBG")
-        return test.state_setup(cloned_state, drbg)
+                f"Fuzz test '{_get_test_name(test)}' requires a seeded Random")
+        return test.state_setup(cloned_state, rng)
 
     return test.state_setup(cloned_state)
 
@@ -945,7 +923,7 @@ def run_test(
     args,
     requires_probe: bool,
     current_probe,
-    drbg: object | None = None,
+    rng: Random | None = None,
 ) -> tuple[TestResult, execution.ExecutionContext | None, BeforeState, bool, bool]:
     timeout = _resolve_timeout(test.timeout)
     try:
@@ -953,7 +931,7 @@ def run_test(
             test,
             _run_test_with_timeout(
                 test,
-                lambda: _run_state_setup(test, base_state, drbg),
+                lambda: _run_state_setup(test, base_state, rng),
                 timeout,
                 track_probe_execution=False,
             ),
@@ -1137,8 +1115,8 @@ def run_fuzz_test(
     budget = args.fuzz_budget
     budget_seconds = budget.total_seconds()
     fuzz_started_at = time.monotonic()
-    drbg_seed = _derive_fuzz_test_seed(args.fuzz_seed, test)
-    drbg = test.drbg_factory(drbg_seed)
+    random_seed = _derive_fuzz_test_seed(args.fuzz_seed, test)
+    fuzz_random = Random(random_seed)
     completed_iterations = 0
     last_result = TestResult(Result.TEST_PASSED, "")
 
@@ -1160,7 +1138,7 @@ def run_fuzz_test(
             args,
             requires_probe,
             current_probe,
-            drbg=drbg,
+            rng=fuzz_random,
         )
         completed_iterations += 1
         suite_execution_setup_pending = (
@@ -1170,7 +1148,7 @@ def run_fuzz_test(
 
         if last_result.result != Result.TEST_PASSED:
             message = f"Fuzz iteration {
-                completed_iterations} failed with seed {drbg_seed.hex()}"
+                completed_iterations} failed with seed {random_seed.hex()}"
             if last_result.message:
                 message += f": {last_result.message}"
             return (
@@ -1186,7 +1164,7 @@ def run_fuzz_test(
             Result.TEST_PASSED,
             "Completed {} fuzz iterations (time budget exhausted, seed {})".format(
                 completed_iterations,
-                drbg_seed.hex(),
+                random_seed.hex(),
             ),
         ),
         execution_context,
