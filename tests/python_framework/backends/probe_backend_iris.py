@@ -79,7 +79,8 @@ class Backend:
             try:
                 self.model: iris.debug.Model = iris.debug.NetworkModel(
                     args.iris_host, args.iris_port)
-                logger.info("Connected to IRIS at %s:%s", args.iris_host, args.iris_port)
+                logger.info("Connected to IRIS at %s:%s",
+                            args.iris_host, args.iris_port)
                 break
             except iris.error.IrisError:
                 pass
@@ -89,7 +90,8 @@ class Backend:
         assert (len(rse_targets) > 0), "Model does not contain an RSE"
 
         if (len(rse_targets)) > 1 and args.iris_rse_component_string:
-            rse_targets = [d for d in rse_targets if args.iris_rse_component_string in d]
+            rse_targets = [
+                d for d in rse_targets if args.iris_rse_component_string in d]
 
         if len(rse_targets) > 1:
             rse_target = sorted(rse_targets)
@@ -109,8 +111,10 @@ class Backend:
         # self.model.get_cpus()
 
         self.rse_target = self.model.get_target(self.rse_target_name + ".cpu")
-        self._program_memory_space = self._get_program_memory_space(self.rse_target)
-        self._secure_memory_space = self._get_secure_memory_space(self.rse_target)
+        self._program_memory_space = self._get_program_memory_space(
+            self.rse_target)
+        self._secure_memory_space = self._get_secure_memory_space(
+            self.rse_target)
         self._cached_is_running = False
 
     @staticmethod
@@ -158,7 +162,8 @@ class Backend:
 
     def _read_register_unlocked(self, component: str, register: str) -> int:
         component_target = self._get_component_target(component)
-        value = component_target.read_register(self._prefix_register(component, register))
+        value = component_target.read_register(
+            self._prefix_register(component, register))
         logger.debug("Read {} from register {}".format(hex(value), register))
         return value
 
@@ -185,7 +190,8 @@ class Backend:
         logger.debug("Writing {} to register {}".format(hex(value), register))
         was_running = self._is_executing_unlocked()
         self._halt_execution_unlocked()
-        component_target.write_register(self._prefix_register(component, register), value)
+        component_target.write_register(
+            self._prefix_register(component, register), value)
         if verify_readback:
             new_value = self._read_register_unlocked(component, register)
             if ((new_value != value) and
@@ -202,7 +208,8 @@ class Backend:
 
     def write_register_no_verify(self, component: str, register: str, value: int):
         with self._iris_lock:
-            self._write_register_unlocked(component, register, value, verify_readback=False)
+            self._write_register_unlocked(
+                component, register, value, verify_readback=False)
 
     def _aligned_iterator(self, b: bytes, addr: int, allowed_alignments=(4, 2, 1)):
         i = 0
@@ -241,7 +248,8 @@ class Backend:
             memory_space = self._memory_space_for_target(memory_target)
             value += memory_target.read_memory(target_address,
                                                memory_space=memory_space, size=s, count=c)
-        logger.debug("Read {} bytes from {} : {}".format(size, address, value.hex()))
+        logger.debug("Read {} bytes from {} : {}".format(
+            size, address, value.hex()))
         return value
 
     def read_memory(self, address: int, size: int) -> bytes:
@@ -249,7 +257,8 @@ class Backend:
             return self._read_memory_unlocked(address, size)
 
     def _write_memory_unlocked(self, address: int, value: bytes, verify_readback: bool = True):
-        logger.debug("Writing {} bytes to {} : {}".format(len(value), address, value.hex()))
+        logger.debug("Writing {} bytes to {} : {}".format(
+            len(value), address, value.hex()))
         was_running = self._is_executing_unlocked()
         self._halt_execution_unlocked()
         for b, a, s, c in self._aligned_iterator(value, address):
@@ -384,13 +393,15 @@ class Backend:
             link_register = None
             for register_name in ("LR", "lr", "R14", "r14"):
                 try:
-                    link_register = self._read_register_unlocked("cpu", register_name)
+                    link_register = self._read_register_unlocked(
+                        "cpu", register_name)
                     break
                 except Exception:
                     continue
 
             if link_register is None:
-                raise ValueError("Could not read LR to determine function return address")
+                raise ValueError(
+                    "Could not read LR to determine function return address")
 
             return_addr = link_register & ~1
             if hasattr(self.rse_target, "add_bpt_prog"):
@@ -407,6 +418,7 @@ class Backend:
             try:
                 self.remove_breakpoint(break_point)
             except Exception:
-                logger.debug("Failed to remove finish_current_function breakpoint", exc_info=True)
+                logger.debug(
+                    "Failed to remove finish_current_function breakpoint", exc_info=True)
 
         return return_addr

@@ -145,7 +145,8 @@ def _stage_signing_key(sign_key: str, sign_alg: str, temp_dir: str) -> str:
     if sign_alg in ("LMS", "MLDSA") and resolved_key.endswith(".pub"):
         private_key = resolved_key[:-4] + ".prv"
         if os.path.exists(private_key):
-            shutil.copy2(private_key, os.path.join(temp_dir, os.path.basename(private_key)))
+            shutil.copy2(private_key, os.path.join(
+                temp_dir, os.path.basename(private_key)))
 
     return staged_key
 
@@ -194,7 +195,8 @@ def _get_bl1_main_signing_command_args(
 
     signer_names = ["CM", "DM"]
     signer_amount = int(cmake_cache["TFM_BL1_MAIN_SIGNER_AMOUNT"])
-    assert signer_amount <= len(signer_names), f"Unsupported BL1 main signer amount {signer_amount}"
+    assert signer_amount <= len(
+        signer_names), f"Unsupported BL1 main signer amount {signer_amount}"
     for index in range(signer_amount):
         signer_name = signer_names[index]
         sign_alg = cmake_cache[f"TFM_BL1_MAIN_{signer_name}_SIGNING_ALG"]
@@ -207,7 +209,8 @@ def _get_bl1_main_signing_command_args(
             [
                 f"--signer_{index}:sign_alg", sign_alg,
                 f"--signer_{index}:sign_key", sign_key,
-                f"--signer_{index}:sign_hash_alg", cmake_cache["TFM_BL1_MAIN_MEASUREMENT_HASH_ALG"],
+                f"--signer_{
+                    index}:sign_hash_alg", cmake_cache["TFM_BL1_MAIN_MEASUREMENT_HASH_ALG"],
             ]
         )
 
@@ -217,7 +220,8 @@ def _get_bl1_main_signing_command_args(
     ):
         args.extend(
             [
-                "--encrypt_key", _resolve_build_path(cmake_cache["TFM_BL2_ENCRYPTION_KEY_PATH"]),
+                "--encrypt_key", _resolve_build_path(
+                    cmake_cache["TFM_BL2_ENCRYPTION_KEY_PATH"]),
                 "--encrypt_alg", "AES_CTR",
                 "--kdf_alg", "sp800-108_cmac",
             ]
@@ -230,7 +234,8 @@ def build_personalized_bl2_image(soc_uid: bytes) -> bytes:
     source_dir = _get_source_dir()
     with tempfile.TemporaryDirectory() as temp_dir:
         output_file = os.path.join(temp_dir, "bl2_signed.bin")
-        command = _get_bl1_main_signing_command_args(soc_uid, output_file, temp_dir)
+        command = _get_bl1_main_signing_command_args(
+            soc_uid, output_file, temp_dir)
         env = os.environ.copy()
         tool_modules_dir = os.path.join(source_dir, "tools", "modules")
         env["PYTHONPATH"] = (
@@ -254,7 +259,8 @@ def build_personalized_flash_image(base_flash_image: bytes, soc_uid: bytes) -> b
 
     personalized_bl2_image = build_personalized_bl2_image(soc_uid)
     assert len(personalized_bl2_image) == len(original_bl2_image), (
-        f"Personalized BL2 image size {len(personalized_bl2_image)} did not match "
+        f"Personalized BL2 image size {
+            len(personalized_bl2_image)} did not match "
         f"the built BL2 image size {len(original_bl2_image)}"
     )
 
@@ -364,7 +370,8 @@ def _get_retargeted_provisioning_blob(
     source_encryption_key = key_helpers.derive_provisioning_key(
         framework.get_args().provisioning_cmake_cache,
         key_owner,
-        key_helpers.get_source_tp_mode_name(framework.get_args().provisioning_cmake_cache),
+        key_helpers.get_source_tp_mode_name(
+            framework.get_args().provisioning_cmake_cache),
     )
     return provisioning_helpers.sign_blob(
         blob,

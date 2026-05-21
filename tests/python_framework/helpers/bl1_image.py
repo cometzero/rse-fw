@@ -1,9 +1,9 @@
 #!/usr/bin/python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 from __future__ import annotations
 
@@ -64,14 +64,16 @@ def _field_offset_and_size_in_struct(struct_obj, field_name: str) -> tuple[int, 
 
         if hasattr(field, "_fields"):
             try:
-                nested_offset, nested_size = _field_offset_and_size_in_struct(field, field_name)
+                nested_offset, nested_size = _field_offset_and_size_in_struct(
+                    field, field_name)
                 return offset + nested_offset, nested_size
             except KeyError:
                 pass
 
         offset += field.get_size()
 
-    raise KeyError(f"Field {field_name} was not found in {getattr(struct_obj, 'name', type(struct_obj).__name__)}")
+    raise KeyError(f"Field {field_name} was not found in {
+                   getattr(struct_obj, 'name', type(struct_obj).__name__)}")
 
 
 def _select_structured_image_view(struct_obj):
@@ -131,15 +133,20 @@ def create_layout(args) -> Bl1ImageLayout:
     binding_tag_offset = None
     binding_tag_size = 0
     if _has_define(args.compile_defines, "TFM_BL1_MAIN_IMAGE_BINDING"):
-        binding_tag_offset, binding_tag_size = _field_offset_and_size_in_struct(image_struct, "binding_tag")
+        binding_tag_offset, binding_tag_size = _field_offset_and_size_in_struct(
+            image_struct, "binding_tag")
 
-    signature_offset = _field_offset_and_size_in_struct(image_struct, "sigs")[0]
-    protected_values_offset, protected_values_size = _field_offset_and_size_in_struct(image_struct, "protected_values")
+    signature_offset = _field_offset_and_size_in_struct(image_struct, "sigs")[
+        0]
+    protected_values_offset, protected_values_size = _field_offset_and_size_in_struct(
+        image_struct, "protected_values")
 
-    binding_encryption_enabled = _has_define(args.compile_defines, "TFM_BL1_MAIN_IMAGE_ENCRYPTION")
+    binding_encryption_enabled = _has_define(
+        args.compile_defines, "TFM_BL1_MAIN_IMAGE_ENCRYPTION")
     ctr_iv_relative_offset = None
     if binding_encryption_enabled:
-        ctr_iv_offset, _ = _field_offset_and_size_in_struct(image_struct, "ctr_iv")
+        ctr_iv_offset, _ = _field_offset_and_size_in_struct(
+            image_struct, "ctr_iv")
         ctr_iv_relative_offset = ctr_iv_offset - protected_values_offset
 
     return Bl1ImageLayout(
@@ -147,7 +154,8 @@ def create_layout(args) -> Bl1ImageLayout:
         header_struct=copy.deepcopy(image_struct.header),
         signature_struct=signature_struct,
         signature_offset=signature_offset,
-        signer_count=_get_define_int(args.compile_defines, "TFM_BL1_MAIN_SIGNER_AMOUNT", 1),
+        signer_count=_get_define_int(
+            args.compile_defines, "TFM_BL1_MAIN_SIGNER_AMOUNT", 1),
         binding_tag_offset=binding_tag_offset,
         binding_tag_size=binding_tag_size,
         protected_values_offset=protected_values_offset,
@@ -215,8 +223,10 @@ def _default_signer_settings(image) -> tuple[list[str], list[str], type[hashes.H
         signer_paths.append(build_keys.bl1_main_dm_signing_key_path)
         signer_algs.append(cmake_cache["TFM_BL1_MAIN_DM_SIGNING_ALG"])
 
-    measurement_hash_alg_name = cmake_cache.get("TFM_BL1_MAIN_MEASUREMENT_HASH_ALG")
-    measurement_hash_alg = None if measurement_hash_alg_name is None else getattr(hashes, measurement_hash_alg_name)
+    measurement_hash_alg_name = cmake_cache.get(
+        "TFM_BL1_MAIN_MEASUREMENT_HASH_ALG")
+    measurement_hash_alg = None if measurement_hash_alg_name is None else getattr(
+        hashes, measurement_hash_alg_name)
 
     return signer_paths, signer_algs, measurement_hash_alg
 
@@ -224,7 +234,8 @@ def _default_signer_settings(image) -> tuple[list[str], list[str], type[hashes.H
 def extract_bl1_image(flash_state: bytes, flash_offset: int, image_size: int, layout: Bl1ImageLayout):
     flash_end = flash_offset + image_size
     if flash_end > len(flash_state):
-        raise ValueError("BL1 image extended beyond the end of the flash image")
+        raise ValueError(
+            "BL1 image extended beyond the end of the flash image")
 
     image_bytes = bytearray(flash_state[flash_offset:flash_end])
     header_size = layout.header_struct.get_size()
@@ -232,7 +243,8 @@ def extract_bl1_image(flash_state: bytes, flash_offset: int, image_size: int, la
         raise ValueError("BL1 image was smaller than the parsed image layout")
 
     return Bl1Image(
-        header=_clone_struct_from_bytes(layout.header_struct, image_bytes[:header_size]),
+        header=_clone_struct_from_bytes(
+            layout.header_struct, image_bytes[:header_size]),
         payload=image_bytes[header_size:],
         _tfm_flash_offset=flash_offset,
         _tfm_flash_size=image_size,
@@ -305,7 +317,8 @@ def get_protected_values(image) -> bytes:
 def set_protected_values(image, protected_values: bytes):
     layout = image._tfm_bl1_layout
     if len(protected_values) != layout.protected_values_size:
-        raise ValueError("Protected-values size did not match the image layout")
+        raise ValueError(
+            "Protected-values size did not match the image layout")
 
     image.payload[:layout.protected_values_size] = protected_values
 
@@ -341,10 +354,12 @@ def _signature_verifies(protected_values: bytes, signature: bytes, signing_key_p
 
     if signing_alg == "ECDSA":
         with open(signing_key_path, "rb") as signing_key_file:
-            private_key = load_pem_private_key(signing_key_file.read(), password=None)
+            private_key = load_pem_private_key(
+                signing_key_file.read(), password=None)
 
         public_key = private_key.public_key()
-        hash_alg = _default_ecdsa_hash_alg(public_key.curve) if measurement_hash_alg is None else measurement_hash_alg
+        hash_alg = _default_ecdsa_hash_alg(
+            public_key.curve) if measurement_hash_alg is None else measurement_hash_alg
         digest = hashes.Hash(hash_alg())
         digest.update(protected_values)
         protected_values_hash = digest.finalize()
@@ -378,7 +393,8 @@ def resign(
 ):
     layout = image._tfm_bl1_layout
     if signing_key_paths is None or signing_algs is None or measurement_hash_alg is None:
-        default_signing_key_paths, default_signing_algs, default_measurement_hash_alg = _default_signer_settings(image)
+        default_signing_key_paths, default_signing_algs, default_measurement_hash_alg = _default_signer_settings(
+            image)
         if signing_key_paths is None:
             signing_key_paths = default_signing_key_paths
         if signing_algs is None:
@@ -387,7 +403,8 @@ def resign(
             measurement_hash_alg = default_measurement_hash_alg
 
     if len(signing_key_paths) != layout.signer_count or len(signing_algs) != layout.signer_count:
-        raise ValueError("Signing inputs did not match the BL1 image signer count")
+        raise ValueError(
+            "Signing inputs did not match the BL1 image signer count")
 
     sign_data_module = _import_sign_data_module()
     signature_size = layout.signature_struct.get_size()
@@ -425,7 +442,8 @@ def resign(
         signer.sig.set_value_from_bytes(signature)
         signer.sig_len.set_value(len(signature))
 
-        pub_key = sign_data_module.get_pubkey(sign_key=signing_key_path, sign_alg=signing_alg)
+        pub_key = sign_data_module.get_pubkey(
+            sign_key=signing_key_path, sign_alg=signing_alg)
         signer.rotpk.set_value_from_bytes(pub_key)
         signer.rotpk_len.set_value(len(pub_key))
         header_bytes[signer_offset:signer_end] = signer.to_bytes()
@@ -439,11 +457,14 @@ def compute_binding_tag(image, binding_key: bytes) -> bytes:
 
     if layout.binding_encryption_enabled:
         if layout.ctr_iv_relative_offset is None:
-            raise ValueError("BL1 image encryption is enabled but ctr_iv was not found")
+            raise ValueError(
+                "BL1 image encryption is enabled but ctr_iv was not found")
 
-        ctr_iv = protected_values[layout.ctr_iv_relative_offset:layout.ctr_iv_relative_offset + 16]
+        ctr_iv = protected_values[layout.ctr_iv_relative_offset:
+                                  layout.ctr_iv_relative_offset + 16]
         nonce = ctr_iv[:12]
-        ciphertext_and_tag = AESCCM(binding_key, tag_length=16).encrypt(nonce, protected_values, None)
+        ciphertext_and_tag = AESCCM(binding_key, tag_length=16).encrypt(
+            nonce, protected_values, None)
         return ciphertext_and_tag[-16:]
 
     return key_helpers.aes_cmac(binding_key, hashlib.sha256(protected_values).digest())
@@ -455,11 +476,14 @@ def apply_binding(image, binding_key: bytes):
 
     if layout.binding_encryption_enabled:
         if layout.ctr_iv_relative_offset is None:
-            raise ValueError("BL1 image encryption is enabled but ctr_iv was not found")
+            raise ValueError(
+                "BL1 image encryption is enabled but ctr_iv was not found")
 
-        ctr_iv = protected_values[layout.ctr_iv_relative_offset:layout.ctr_iv_relative_offset + 16]
+        ctr_iv = protected_values[layout.ctr_iv_relative_offset:
+                                  layout.ctr_iv_relative_offset + 16]
         nonce = ctr_iv[:12]
-        ciphertext_and_tag = AESCCM(binding_key, tag_length=16).encrypt(nonce, protected_values, None)
+        ciphertext_and_tag = AESCCM(binding_key, tag_length=16).encrypt(
+            nonce, protected_values, None)
         set_protected_values(image, ciphertext_and_tag[:-16])
         set_binding_tag(image, ciphertext_and_tag[-16:])
         return

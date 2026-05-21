@@ -1,9 +1,9 @@
 #!/usr/bin/python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from .. import framework
 import logging
 
 logger = logging.getLogger(__name__)
+
 
 def test_passed(message: str = "") -> framework.TestResult:
     logger.info("passed " + message)
@@ -23,7 +24,8 @@ def test_failed(message: str) -> framework.TestResult:
 
 
 def test_known_issue(jira_issue_id: str, message: str = "") -> framework.TestResult | None:
-    full_message = f"{message} Jira: {jira_issue_id}" if message else f"Jira: {jira_issue_id}"
+    full_message = f"{message} Jira: {
+        jira_issue_id}" if message else f"Jira: {jira_issue_id}"
 
     args = framework.get_args()
     if args is not None and not args.skip_known_issues:

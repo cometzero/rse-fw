@@ -1,9 +1,9 @@
 #!/usr/bin/python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 import csv
 import logging
@@ -20,7 +20,7 @@ _loaded_error_code_csv_file: str | None = None
 _error_code_names: dict[int, str] = {}
 _error_code_values: dict[str, int] = {}
 _DCSU_BOOT_STAGE_REGISTER = "BOOT_INFO"
-_DCSU_SW_DEFINED_1_REGISTER = "SW_DEFINDED1" # No, this isn't a typo (here)
+_DCSU_SW_DEFINED_1_REGISTER = "SW_DEFINDED1"  # No, this isn't a typo (here)
 
 
 def validate_boot_fails(allowable_errors: list[str] = [], allowable_stages: list[str] = []):
@@ -37,6 +37,7 @@ def validate_boot_fails(allowable_errors: list[str] = [], allowable_stages: list
                 f"DCSU reported boot success")
 
     return test_passed()
+
 
 def set_error_code_csv_path(error_code_csv_file: str | None):
     global _error_code_csv_file
@@ -76,7 +77,8 @@ def _load_error_code_names():
         raise RuntimeError("Error code CSV path was not configured")
 
     if not os.path.isfile(_error_code_csv_file):
-        raise FileNotFoundError(f"Error code CSV file does not exist: {_error_code_csv_file}")
+        raise FileNotFoundError(f"Error code CSV file does not exist: {
+                                _error_code_csv_file}")
 
     with open(_error_code_csv_file, newline="", encoding="utf-8") as csv_file:
         reader = csv.reader(csv_file, skipinitialspace=True)
@@ -95,10 +97,12 @@ def _load_error_code_names():
                 _error_code_names[parsed_value] = name
                 _error_code_values[name] = parsed_value
             except ValueError:
-                logger.debug("Skipping malformed error code row in %s: %s", _error_code_csv_file, row)
+                logger.debug(
+                    "Skipping malformed error code row in %s: %s", _error_code_csv_file, row)
 
     if not _error_code_values:
-        raise RuntimeError(f"No error codes were loaded from CSV: {_error_code_csv_file}")
+        raise RuntimeError(f"No error codes were loaded from CSV: {
+                           _error_code_csv_file}")
 
 
 def validate_error_code_csv():
@@ -114,6 +118,7 @@ def get_error_code_name(error_code: int | Enum) -> str | None:
     _load_error_code_names()
     return _error_code_names.get(error_code_value)
 
+
 def get_error_code_value(error_code_name: str) -> int | None:
     _load_error_code_names()
     return _error_code_values.get(error_code_name)
@@ -127,10 +132,12 @@ def _read_optional_dcsu_register(register_name: str) -> int | None:
     try:
         return probe.read_register("dcsu", register_name)
     except ValueError as exc:
-        logger.debug("DCSU component is unavailable while reading %s: %s", register_name, exc)
+        logger.debug(
+            "DCSU component is unavailable while reading %s: %s", register_name, exc)
         return None
     except Exception:
-        logger.debug("Failed to read DCSU register %s", register_name, exc_info=True)
+        logger.debug("Failed to read DCSU register %s",
+                     register_name, exc_info=True)
         return None
 
 

@@ -226,7 +226,8 @@ def _discover_hw_failure_hits(_test_state: framework.TestState):
         try:
             watchpoints[target] = _register_watchpoint(probe, target)
         except Exception as exc:
-            skipped_targets.append(f"{target.name}: watchpoint unsupported ({exc})")
+            skipped_targets.append(
+                f"{target.name}: watchpoint unsupported ({exc})")
 
     if not watchpoints:
         return framework.TestResult(
@@ -242,7 +243,8 @@ def _discover_hw_failure_hits(_test_state: framework.TestState):
 
     try:
         while True:
-            hit_breakpoints = execution_helpers.resume_execution(block_until_breakpoint=True)
+            hit_breakpoints = execution_helpers.resume_execution(
+                block_until_breakpoint=True)
 
             for target, watchpoint in watchpoints.items():
                 if _any_breakpoint_matches(hit_breakpoints, watchpoint):
@@ -311,7 +313,8 @@ def _discover_hw_failure_hits(_test_state: framework.TestState):
         framework.add_tests_to_current_suite(*generated_tests)
         _generated_tests_added = True
 
-    hit_counts = {target: len(records) for target, records in hit_records.items()}
+    hit_counts = {target: len(records)
+                  for target, records in hit_records.items()}
     message = (
         f"Generated {len(generated_tests)} hardware failure tests from "
         f"{sum(hit_counts.values())} watched register hits"
@@ -322,7 +325,8 @@ def _discover_hw_failure_hits(_test_state: framework.TestState):
             if target in hit_counts
         )
         message += "; ROM hits: " + ", ".join(
-            f"{target.name}={sum(1 for record in hit_records[target] if record.is_rom_hit)}"
+            f"{target.name}={
+                sum(1 for record in hit_records[target] if record.is_rom_hit)}"
             for target in HW_FAILURE_TARGETS
             if target in hit_records
         )
@@ -344,7 +348,8 @@ def _advance_to_pre_access_hit(probe, hit: HardwareFailureHit):
     try:
         breakpoint = probe.breakpoint(hit.access_pc)
         while observed_hits < hit.access_occurrence:
-            hit_breakpoints = execution_helpers.resume_execution(block_until_breakpoint=True)
+            hit_breakpoints = execution_helpers.resume_execution(
+                block_until_breakpoint=True)
             if _any_breakpoint_matches(hit_breakpoints, breakpoint):
                 observed_hits += 1
     finally:
@@ -367,7 +372,8 @@ def _advance_to_post_access_hit(probe, hit: HardwareFailureHit):
     observed_hits = 0
     try:
         while observed_hits < hit.hit_index:
-            hit_breakpoints = execution_helpers.resume_execution(block_until_breakpoint=True)
+            hit_breakpoints = execution_helpers.resume_execution(
+                block_until_breakpoint=True)
             if _any_breakpoint_matches(hit_breakpoints, watchpoint):
                 observed_hits += 1
     finally:
@@ -400,7 +406,8 @@ def _inject_hw_failure(hit: HardwareFailureHit):
 
     execution_helpers.run_until_error_state()
     return test_passed(
-        f"Injected {hit.target.name} hit {hit.hit_index}: {hit.target.rationale}"
+        f"Injected {hit.target.name} hit {
+            hit.hit_index}: {hit.target.rationale}"
     )
 
 
@@ -411,14 +418,16 @@ def _make_generated_test(
     access_occurrence: int | None,
     backtrace: tuple[str, ...],
 ) -> framework.Test:
-    hit = HardwareFailureHit(target, hit_index, access_pc, access_occurrence, backtrace)
+    hit = HardwareFailureHit(target, hit_index, access_pc,
+                             access_occurrence, backtrace)
 
     return framework.Test(
         id=f"{GENERATED_TEST_ID_PREFIX}{target.name}_{hit_index:04d}",
         name=f"Inject {target.name} hardware failure at hit {hit_index}",
         desc=f"{target.rationale} {_format_short_backtrace(backtrace)}",
         is_lcs_state_valid=_is_hw_failure_lcs,
-        companion_function=lambda _test_state, hit=hit: _inject_hw_failure(hit),
+        companion_function=lambda _test_state, hit=hit: _inject_hw_failure(
+            hit),
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(minutes=4),
@@ -459,7 +468,8 @@ def get_suites(test_names: list[str] | None = None):
 
     unknown_tests = set(test_names) - available_tests
     if unknown_tests:
-        raise ValueError(f"Unknown hardware failure tests: {', '.join(sorted(unknown_tests))}")
+        raise ValueError(f"Unknown hardware failure tests: {
+                         ', '.join(sorted(unknown_tests))}")
 
     return [
         replace(

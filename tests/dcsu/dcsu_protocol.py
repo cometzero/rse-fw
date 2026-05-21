@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
+import test_framework.probe as probe_module
 import argparse
 import importlib
 import logging
@@ -19,7 +20,6 @@ PYTHON_FRAMEWORK_DIR = os.path.realpath(
 )
 sys.path.append(PYTHON_FRAMEWORK_DIR)
 
-import test_framework.probe as probe_module
 
 logger = logging.getLogger("DCSU")
 
@@ -64,7 +64,8 @@ def _checksum_data(data: bytes, extra_words: list[int] | None = None) -> int:
 
 
 def _read_import_data(data: bytes | None = None, data_file: str | None = None) -> bytes:
-    assert (data is None) != (data_file is None), "Exactly one of data or data_file must be set"
+    assert (data is None) != (
+        data_file is None), "Exactly one of data or data_file must be set"
 
     if data_file is not None:
         with open(data_file, "rb") as f:
@@ -374,19 +375,24 @@ def complete_import():
         return res
 
     while True:
-        data = rx_command_receive(dcsu_rx_command.DCSU_RX_COMMAND_REPORT_STATUS)
-        status = provisioning_message_status(int.from_bytes(data[0:4], "little"))
+        data = rx_command_receive(
+            dcsu_rx_command.DCSU_RX_COMMAND_REPORT_STATUS)
+        status = provisioning_message_status(
+            int.from_bytes(data[0:4], "little"))
 
         match status:
             case provisioning_message_status.PROVISIONING_STATUS_SUCCESS_CONTINUE:
-                report = provisioning_message_report(int.from_bytes(data[4:8], "little"))
+                report = provisioning_message_report(
+                    int.from_bytes(data[4:8], "little"))
                 logger.info("Status Report %s...", report)
             case provisioning_message_status.PROVISIONING_STATUS_SUCCESS_COMPLETE:
-                report = provisioning_message_report(int.from_bytes(data[4:8], "little"))
+                report = provisioning_message_report(
+                    int.from_bytes(data[4:8], "little"))
                 logger.info("Final Status Report %s", report)
                 return res
             case provisioning_message_status.PROVISIONING_STATUS_ERROR:
-                report = provisioning_message_report(int.from_bytes(data[4:8], "little"))
+                report = provisioning_message_report(
+                    int.from_bytes(data[4:8], "little"))
                 err = int.from_bytes(data[8:12], "little")
                 logger.error("Error Report %s: %s", report, hex(err))
                 return err
@@ -439,15 +445,18 @@ def report_status():
 
     match status:
         case provisioning_message_status.PROVISIONING_STATUS_SUCCESS_CONTINUE:
-            report = provisioning_message_report(int.from_bytes(data[4:8], "little"))
+            report = provisioning_message_report(
+                int.from_bytes(data[4:8], "little"))
             logger.info("Status Report %s...", report)
             return 0
         case provisioning_message_status.PROVISIONING_STATUS_SUCCESS_COMPLETE:
-            report = provisioning_message_report(int.from_bytes(data[4:8], "little"))
+            report = provisioning_message_report(
+                int.from_bytes(data[4:8], "little"))
             logger.info("Final Status Report %s", report)
             return 0
         case provisioning_message_status.PROVISIONING_STATUS_ERROR:
-            report = provisioning_message_report(int.from_bytes(data[4:8], "little"))
+            report = provisioning_message_report(
+                int.from_bytes(data[4:8], "little"))
             err = int.from_bytes(data[8:12], "little")
             logger.error("Error Report %s: %s", report, hex(err))
             return err
@@ -493,7 +502,8 @@ def set_se_dev(value: int):
 
 def set_feature_control(value: bytes, byte_order: str = "little"):
     probe = _get_probe()
-    encoded_value = int.from_bytes(_normalize_data(value), byteorder=byte_order)
+    encoded_value = int.from_bytes(
+        _normalize_data(value), byteorder=byte_order)
     _write_register(probe, "DIAG_RX_LARGE_PARAM", encoded_value)
     return tx_command_send(dcsu_tx_command.DCSU_TX_COMMAND_SET_FEATURE_CTRL), None
 
@@ -590,12 +600,14 @@ def _make_command_match():
                                            byte_order=args.byte_order),
         dcsu_tx_command.DCSU_TX_COMMAND_IMPORT_DATA_NO_CHECKSUM.name:
             lambda args: import_data(data=args.data,
-                                     data_file=getattr(args, "data_file", None),
+                                     data_file=getattr(
+                                         args, "data_file", None),
                                      offset=args.offset,
                                      byte_order=args.byte_order, checksum=False),
         dcsu_tx_command.DCSU_TX_COMMAND_IMPORT_DATA_CHECKSUM.name:
             lambda args: import_data(data=args.data,
-                                     data_file=getattr(args, "data_file", None),
+                                     data_file=getattr(
+                                         args, "data_file", None),
                                      offset=args.offset,
                                      byte_order=args.byte_order, checksum=True),
         dcsu_tx_command.DCSU_TX_COMMAND_COMPLETE_IMPORT_DATA.name:
@@ -636,7 +648,8 @@ def main():
         allow_abbrev=False,
         description="Interact with the DCSU communications protocol over probe.py backends.",
     )
-    subparsers = parser.add_subparsers(help="Which action to perform", dest="command")
+    subparsers = parser.add_subparsers(
+        help="Which action to perform", dest="command")
     parsers = {
         command: subparsers.add_parser(
             command,
@@ -681,23 +694,27 @@ def main():
         dcsu_tx_command.DCSU_TX_COMMAND_READ_COD_DATA.name,
         dcsu_tx_command.DCSU_TX_COMMAND_READ_EC_PARAMS.name,
     ]:
-        parsers[command].add_argument("--offset", type=lambda x: int(x, 0), required=True)
+        parsers[command].add_argument(
+            "--offset", type=lambda x: int(x, 0), required=True)
 
     for command in [
         dcsu_tx_command.DCSU_TX_COMMAND_READ_SOC_CONFIG_DATA.name,
         dcsu_tx_command.DCSU_TX_COMMAND_READ_COD_DATA.name,
         dcsu_tx_command.DCSU_TX_COMMAND_READ_EC_PARAMS.name,
     ]:
-        parsers[command].add_argument("--size", type=lambda x: int(x, 0), required=True)
+        parsers[command].add_argument(
+            "--size", type=lambda x: int(x, 0), required=True)
 
     for command in [
         dcsu_tx_command.DCSU_TX_COMMAND_SET_SE_DEV.name,
         dcsu_tx_command.DCSU_TX_COMMAND_SET_PS_FC.name,
     ]:
-        parsers[command].add_argument("--value", type=lambda x: int(x, 0), required=True)
+        parsers[command].add_argument(
+            "--value", type=lambda x: int(x, 0), required=True)
 
     for command in [dcsu_tx_command.DCSU_TX_COMMAND_SET_PS_FC.name]:
-        parsers[command].add_argument("--number", type=lambda x: int(x, 0), required=True)
+        parsers[command].add_argument(
+            "--number", type=lambda x: int(x, 0), required=True)
 
     args = parser.parse_args()
 

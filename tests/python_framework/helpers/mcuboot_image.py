@@ -1,9 +1,9 @@
 #!/usr/bin/python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 from __future__ import annotations
 
@@ -38,7 +38,8 @@ def _first_existing_path(*candidates: str) -> str:
 
 def _default_mcuboot_config_include() -> str:
     source_dir = os.path.realpath(os.environ.get("SOURCE_DIR", "/workspace"))
-    build_dir = os.path.realpath(os.environ.get("BUILD_DIR", os.path.join(source_dir, "build")))
+    build_dir = os.path.realpath(os.environ.get(
+        "BUILD_DIR", os.path.join(source_dir, "build")))
     return _first_existing_path(
         os.path.join(build_dir, "build-spe", "bl2", "ext", "mcuboot"),
         os.path.join(build_dir, "bl2", "ext", "mcuboot"),
@@ -73,7 +74,8 @@ def create_layout(args) -> MCUBootImageLayout:
         "include",
     )
     image_h = os.path.join(mcuboot_include_dir, "bootutil", "image.h")
-    includes = _with_extra_includes(args, mcuboot_include_dir, _default_mcuboot_config_include())
+    includes = _with_extra_includes(
+        args, mcuboot_include_dir, _default_mcuboot_config_include())
 
     return MCUBootImageLayout(
         image_header=c_struct.C_struct.from_h_file(
@@ -149,30 +151,35 @@ class MCUBootImage:
 def extract_mcuboot_image(flash_state: bytes, flash_offset: int, image_size: int, layout: MCUBootImageLayout):
     flash_end = flash_offset + image_size
     if flash_end > len(flash_state):
-        raise ValueError("MCUboot image extended beyond the end of the flash image")
+        raise ValueError(
+            "MCUboot image extended beyond the end of the flash image")
 
     image_bytes = bytearray(flash_state[flash_offset:flash_end])
     header_size = layout.image_header.get_size()
     if len(image_bytes) < header_size:
         raise ValueError("MCUboot image was smaller than the image header")
 
-    header = _clone_struct_from_bytes(layout.image_header, image_bytes[:header_size])
+    header = _clone_struct_from_bytes(
+        layout.image_header, image_bytes[:header_size])
     payload = image_bytes[header_size:]
 
     image_tlv_info = layout.image_tlv_info
     image_tlv = layout.image_tlv
 
-    runtime_tlv_info_offset = header.ih_hdr_size.get_value() + header.ih_img_size.get_value() - header_size
+    runtime_tlv_info_offset = header.ih_hdr_size.get_value(
+    ) + header.ih_img_size.get_value() - header_size
     protected_tlv_info = None
     current_offset = runtime_tlv_info_offset
 
     if header.ih_protect_tlv_size.get_value() != 0:
         protected_tlv_info = copy.deepcopy(image_tlv_info)
         protected_tlv_info.set_value_from_bytes(
-            payload[current_offset:current_offset + protected_tlv_info.get_size()]
+            payload[current_offset:current_offset +
+                    protected_tlv_info.get_size()]
         )
         if protected_tlv_info.it_magic.get_value() != _MCUBOOT_PROTECTED_TLV_INFO_MAGIC:
-            raise ValueError("Protected TLV info magic was invalid in runtime image")
+            raise ValueError(
+                "Protected TLV info magic was invalid in runtime image")
         current_offset += protected_tlv_info.it_tlv_tot.get_value()
 
     runtime_tlv_info = copy.deepcopy(image_tlv_info)
@@ -189,11 +196,13 @@ def extract_mcuboot_image(flash_state: bytes, flash_offset: int, image_size: int
 
     while tlv_offset < tlv_end:
         tlv = copy.deepcopy(image_tlv)
-        tlv.set_value_from_bytes(payload[tlv_offset:tlv_offset + tlv_header_size])
+        tlv.set_value_from_bytes(
+            payload[tlv_offset:tlv_offset + tlv_header_size])
         tlv_value_offset = tlv_offset + tlv_header_size
         tlv_value_end = tlv_value_offset + tlv.it_len.get_value()
         if tlv_value_end > len(payload):
-            raise ValueError("Runtime TLV extended beyond the end of the runtime image")
+            raise ValueError(
+                "Runtime TLV extended beyond the end of the runtime image")
 
         if tlv.it_type.get_value() in _MCUBOOT_SIGNATURE_TLV_TYPES:
             signature_ranges.append((tlv_value_offset, tlv.it_len.get_value()))

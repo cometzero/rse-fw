@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 import math
 import os
@@ -31,16 +31,20 @@ TEST_DATA_BYTES = b"\xAB\xCD\xEF\x10\x01\x23\x45\x67" * 128
 SOC_FAMILY_ID = b"\xDE\xAD\xBE\xEF"
 IEEE_ECID = b"\xFE\xED\xC0\xDE\xFE\xED\xC0\xDE\xFE\xED\xC0\xDE\xFE\xED\xC0\xDE"
 SOC_CONFIG_PAYLOAD = os.urandom(0x100 - WORD_SIZE)
-SOC_CONFIG_DATA = len(SOC_CONFIG_PAYLOAD).to_bytes(WORD_SIZE, "little") + SOC_CONFIG_PAYLOAD
+SOC_CONFIG_DATA = len(SOC_CONFIG_PAYLOAD).to_bytes(
+    WORD_SIZE, "little") + SOC_CONFIG_PAYLOAD
 
 VALID_LCS_STATE = framework.LCSState(
     framework.LCS.LCM_LCS_CM,
     framework.TP_MODE.LCM_TP_MODE_VIRGIN,
 )
 VALID_SOC_ID_LCS_STATES = [
-    framework.LCSState(framework.LCS.LCM_LCS_CM, framework.TP_MODE.LCM_TP_MODE_TCI),
-    framework.LCSState(framework.LCS.LCM_LCS_CM, framework.TP_MODE.LCM_TP_MODE_PCI),
+    framework.LCSState(framework.LCS.LCM_LCS_CM,
+                       framework.TP_MODE.LCM_TP_MODE_TCI),
+    framework.LCSState(framework.LCS.LCM_LCS_CM,
+                       framework.TP_MODE.LCM_TP_MODE_PCI),
 ]
+
 
 @dataclass
 class TestState(framework.TestState):
@@ -73,13 +77,15 @@ def _format_status(status):
 def _expect_status(status, expected, context: str):
     test_assert(
         status == expected,
-        f"{context}: expected {_format_status(expected)}, got {_format_status(status)}",
+        f"{context}: expected {_format_status(expected)}, got {
+            _format_status(status)}",
     )
 
 
 def test_initial_import_ready():
     status = dcsu_protocol.import_ready()
-    test_assert(status == 0, f"IMPORT_READY: expected {_format_status(0)}, got {_format_status(status)}")
+    test_assert(status == 0, f"IMPORT_READY: expected {
+                _format_status(0)}, got {_format_status(status)}")
     return test_passed()
 
 
@@ -89,7 +95,8 @@ def setup_dcsu_suite(_execution_context):
 
 
 def _soc_config_programming_known_issue(state: framework.BeforeState) -> tuple[bool, str]:
-    has_default_issue, default_issue_message = known_issue_helpers.has_known_issue(state)
+    has_default_issue, default_issue_message = known_issue_helpers.has_known_issue(
+        state)
     if has_default_issue:
         return has_default_issue, default_issue_message
 
@@ -106,6 +113,7 @@ def _soc_id_area(otp_state):
         return otp_state.header.soc_id_area
     return otp_state.soc.soc_id_area
 
+
 def test_generate_soc_uid(test_state: TestState):
     status, soc_uid = dcsu_test_helpers.generate_soc_uid()
     _expect_status(
@@ -113,7 +121,8 @@ def test_generate_soc_uid(test_state: TestState):
         dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
         "Initial generate SoC UID",
     )
-    test_assert(soc_uid is not None and any(soc_uid), "Generated SoC UID remained zero in OTP")
+    test_assert(soc_uid is not None and any(soc_uid),
+                "Generated SoC UID remained zero in OTP")
     status = dcsu_protocol.generate_soc_unique_id()
     _expect_status(
         status,
@@ -129,7 +138,8 @@ def test_generate_soc_uid(test_state: TestState):
 
 
 def test_write_soc_identity_fields(test_state: TestState):
-    status = dcsu_test_helpers.write_soc_identity_fields(SOC_FAMILY_ID, IEEE_ECID)
+    status = dcsu_test_helpers.write_soc_identity_fields(
+        SOC_FAMILY_ID, IEEE_ECID)
     _expect_status(
         status,
         dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
@@ -144,7 +154,8 @@ def test_write_soc_identity_fields(test_state: TestState):
     )
     test_assert(
         data == SOC_FAMILY_ID,
-        f"SoC family ID mismatch: expected {SOC_FAMILY_ID.hex()}, got {(data or b'').hex()}",
+        f"SoC family ID mismatch: expected {SOC_FAMILY_ID.hex()}, got {
+            (data or b'').hex()}",
     )
 
     status, data = dcsu_protocol.read_ieee_ecid()
@@ -155,16 +166,19 @@ def test_write_soc_identity_fields(test_state: TestState):
     )
     test_assert(
         data == IEEE_ECID,
-        f"IEEE ECID mismatch: expected {IEEE_ECID.hex()}, got {(data or b'').hex()}",
+        f"IEEE ECID mismatch: expected {IEEE_ECID.hex()}, got {
+            (data or b'').hex()}",
     )
 
     return test_passed()
 
 
 def test_soc_config_area_with_too_large_offset(test_state: TestState):
-    test_assert(test_state.config is not None, "Config macros were not configured for the test")
+    test_assert(test_state.config is not None,
+                "Config macros were not configured for the test")
     invalid_offset = int(test_state.config.PROVISIONING_BUNDLE_CODE_SIZE) + 4
-    status = dcsu_protocol.write_soc_cfg_data(get_random_bytes(4), invalid_offset)
+    status = dcsu_protocol.write_soc_cfg_data(
+        get_random_bytes(4), invalid_offset)
     _expect_status(
         status,
         dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_TOO_LARGE_OFFSET_PARAM,
@@ -176,7 +190,7 @@ def test_soc_config_area_with_too_large_offset(test_state: TestState):
 def write_soc_config_data(data):
     status = dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS
     for i in range(0, len(data), 16):
-        status = dcsu_protocol.write_soc_cfg_data(data[i : i + 16], i)
+        status = dcsu_protocol.write_soc_cfg_data(data[i: i + 16], i)
         if status != dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS:
             return status
     return status
@@ -222,12 +236,14 @@ def test_read_soc_config_area_values(test_state: TestState):
             f"Read SoC config area at offset 0x{i:x}",
         )
         data += tmp_data
-    test_assert(data == SOC_CONFIG_DATA, "SoC config area data did not match expected contents")
+    test_assert(data == SOC_CONFIG_DATA,
+                "SoC config area data did not match expected contents")
     return test_passed()
 
 
 def test_data_with_checksum(test_state: TestState):
-    status = dcsu_protocol.import_data(data=get_random_bytes(28), offset=0x0, checksum=True)
+    status = dcsu_protocol.import_data(
+        data=get_random_bytes(28), offset=0x0, checksum=True)
     _expect_status(
         status,
         dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
@@ -243,7 +259,8 @@ def test_data_with_checksum(test_state: TestState):
 
 
 def test_data_without_checksum(test_state: TestState):
-    status = dcsu_protocol.import_data(data=get_random_bytes(28), offset=0x0, checksum=False)
+    status = dcsu_protocol.import_data(
+        data=get_random_bytes(28), offset=0x0, checksum=False)
     _expect_status(
         status,
         dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
@@ -253,9 +270,12 @@ def test_data_without_checksum(test_state: TestState):
 
 
 def test_data_without_checksum_outside_buffer(test_state: TestState):
-    test_assert(test_state.config is not None, "Config macros were not configured for the test")
-    invalid_offset = int(test_state.config.RSE_PROVISIONING_MESSAGE_MAX_SIZE) + 4
-    status = dcsu_protocol.import_data(data=get_random_bytes(28), offset=invalid_offset, checksum=False)
+    test_assert(test_state.config is not None,
+                "Config macros were not configured for the test")
+    invalid_offset = int(
+        test_state.config.RSE_PROVISIONING_MESSAGE_MAX_SIZE) + 4
+    status = dcsu_protocol.import_data(data=get_random_bytes(
+        28), offset=invalid_offset, checksum=False)
     _expect_status(
         status,
         dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_TOO_LARGE_OFFSET_PARAM,
@@ -265,7 +285,8 @@ def test_data_without_checksum_outside_buffer(test_state: TestState):
 
 
 def test_data_without_checksum_offset_max_size(test_state: TestState):
-    status = dcsu_protocol.import_data(data=get_random_bytes(28), offset=2**32 - 1, checksum=False)
+    status = dcsu_protocol.import_data(
+        data=get_random_bytes(28), offset=2**32 - 1, checksum=False)
     _expect_status(
         status,
         dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_TOO_LARGE_OFFSET_PARAM,
@@ -275,15 +296,18 @@ def test_data_without_checksum_offset_max_size(test_state: TestState):
 
 
 def test_data_without_checksum_too_large(test_state: TestState):
-    test_assert(test_state.config is not None, "Config macros were not configured for the test")
+    test_assert(test_state.config is not None,
+                "Config macros were not configured for the test")
     invalid_size = int(test_state.config.RSE_PROVISIONING_MESSAGE_MAX_SIZE) + 4
-    status = dcsu_protocol.import_data(data=get_random_bytes(invalid_size), offset=0x0, checksum=False)
+    status = dcsu_protocol.import_data(data=get_random_bytes(
+        invalid_size), offset=0x0, checksum=False)
     _expect_status(
         status,
         dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_TOO_LARGE_OFFSET_PARAM,
         "Import oversized data without checksum",
     )
     return test_passed()
+
 
 class invalid_dcsu_rx_command(Enum):
     DCSU_RX_INVALID_COMMAND = 0xDE
@@ -292,7 +316,8 @@ class invalid_dcsu_rx_command(Enum):
 def test_invalid_command(test_state: TestState):
     probe = framework.get_probe()
     dummy_data = bytes([0xEF])
-    probe.write_register(component="dcsu", register="DIAG_RX_LARGE_PARAM", value=0x0)
+    probe.write_register(
+        component="dcsu", register="DIAG_RX_LARGE_PARAM", value=0x0)
     status = dcsu_protocol.tx_command_send(
         invalid_dcsu_rx_command.DCSU_RX_INVALID_COMMAND,
         data=dummy_data,
@@ -311,7 +336,8 @@ def test_invalid_command(test_state: TestState):
 def test_invalid_checksum(test_state: TestState):
     probe = framework.get_probe()
     data = get_random_bytes(16)
-    probe.write_register(component="dcsu", register="DIAG_RX_LARGE_PARAM", value=0x0)
+    probe.write_register(
+        component="dcsu", register="DIAG_RX_LARGE_PARAM", value=0x0)
     status = dcsu_protocol.tx_command_send(
         dcsu_protocol.dcsu_tx_command.DCSU_TX_COMMAND_IMPORT_DATA_CHECKSUM,
         sw_def=0x3EED,
@@ -338,7 +364,8 @@ def test_invalid_checksum(test_state: TestState):
 
 
 def test_specific_data_with_checksum(test_state: TestState):
-    status = dcsu_protocol.import_data(data=TEST_DATA_BYTES, offset=0x0, checksum=True)
+    status = dcsu_protocol.import_data(
+        data=TEST_DATA_BYTES, offset=0x0, checksum=True)
     _expect_status(
         status,
         dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
@@ -353,7 +380,8 @@ def test_cm_provisioning_blob_with_checksum(test_state: TestState):
         "CM provisioning blob was not configured for the test",
     )
     status = dcsu_protocol.import_data(
-        data=provisioning_helpers.provisioning_blob_to_bytes(test_state.cm_provisioning_blob),
+        data=provisioning_helpers.provisioning_blob_to_bytes(
+            test_state.cm_provisioning_blob),
         offset=0x0,
         checksum=True,
     )
@@ -363,6 +391,7 @@ def test_cm_provisioning_blob_with_checksum(test_state: TestState):
         "Import CM provisioning blob with checksum",
     )
     return test_passed()
+
 
 def test_send_completion(test_state: TestState):
     status = dcsu_protocol.complete_import()
@@ -381,7 +410,8 @@ def test_soc_id_programming_flow(test_state: TestState):
 
 
 def test_soc_config_programming_flow(test_state: TestState):
-    test_assert(test_state.otp_state is not None, "OTP state was not configured for the test")
+    test_assert(test_state.otp_state is not None,
+                "OTP state was not configured for the test")
     test_soc_config_area_with_too_large_offset(test_state)
     test_write_valid_soc_config_area(test_state)
     test_second_write_soc_config_area(test_state)
@@ -535,6 +565,7 @@ def _make_dcsu_test(
         **test_kwargs,
     )
 
+
 DCSU_TESTS = [
     _make_dcsu_test("RSE_TEST_DCSU_0001", "SoC ID programming flow", test_soc_id_programming_flow,
                     is_lcs_state_valid_fn=_is_valid_soc_id_dcsu_state),
@@ -546,8 +577,10 @@ DCSU_TESTS = [
                     timeout=timedelta(seconds=60)),
     _make_dcsu_test("RSE_TEST_DCSU_0004", "Data without checksum", test_data_without_checksum,
                     timeout=timedelta(seconds=60)),
-    _make_dcsu_test("RSE_TEST_DCSU_0005", "Data without checksum overwrite buffer", test_data_without_checksum_outside_buffer),
-    _make_dcsu_test("RSE_TEST_DCSU_0006", "Data without checksum offset UINT32_MAX", test_data_without_checksum_offset_max_size),
+    _make_dcsu_test("RSE_TEST_DCSU_0005", "Data without checksum overwrite buffer",
+                    test_data_without_checksum_outside_buffer),
+    _make_dcsu_test("RSE_TEST_DCSU_0006", "Data without checksum offset UINT32_MAX",
+                    test_data_without_checksum_offset_max_size),
     _make_dcsu_test("RSE_TEST_DCSU_0007", "Data without checksum data too large", test_data_without_checksum_too_large,
                     timeout=timedelta(seconds=60)),
     _make_dcsu_test(
@@ -564,7 +597,8 @@ DCSU_TESTS = [
         test_invalid_command,
         is_lcs_state_valid_fn=_is_valid_invalid_command_state,
     ),
-    _make_dcsu_test("RSE_TEST_DCSU_0011", "Invalid checksum", test_invalid_checksum),
+    _make_dcsu_test("RSE_TEST_DCSU_0011", "Invalid checksum",
+                    test_invalid_checksum),
 ]
 
 
@@ -586,7 +620,8 @@ def get_suites(test_names: list[str] | None = None):
 
     unknown_tests = set(test_names) - available_tests
     if unknown_tests:
-        raise ValueError(f"Unknown DCSU tests: {', '.join(sorted(unknown_tests))}")
+        raise ValueError(f"Unknown DCSU tests: {
+                         ', '.join(sorted(unknown_tests))}")
 
     return [
         replace(

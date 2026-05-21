@@ -1,9 +1,9 @@
 #!/usr/bin/python3
 
-# -----------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-# -----------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 from __future__ import annotations
 
@@ -44,7 +44,8 @@ def get_axf_path(axf_name: str) -> str:
     try:
         return _axf_paths[normalized_name]
     except KeyError as exc:
-        raise ValueError(f"AXF path for '{axf_name}' has not been configured") from exc
+        raise ValueError(f"AXF path for '{
+                         axf_name}' has not been configured") from exc
 
 
 @dataclass(frozen=True)
@@ -100,7 +101,8 @@ def resolve_symbol_info(axf_name: str, symbol_name: str) -> SymbolInfo:
     try:
         return symbols_by_name[symbol_name]
     except KeyError as exc:
-        raise ValueError(f"Symbol {symbol_name} was not found in {axf_path}") from exc
+        raise ValueError(f"Symbol {symbol_name} was not found in {
+                         axf_path}") from exc
 
 
 def resolve_symbol(axf_name: str, symbol_name: str) -> int:
@@ -118,7 +120,8 @@ def resolve_function_final_instruction(axf_name: str, function_name: str) -> int
         rf"^\s*([0-9a-fA-F]+)\s+<{re.escape(function_name)}>:\s*$"
     )
     any_function_header = re.compile(r"^\s*[0-9a-fA-F]+\s+<[^>]+>:\s*$")
-    instruction_line = re.compile(r"^\s*([0-9a-fA-F]+):\s+([0-9a-fA-F ]+)\s+([^\s]+)")
+    instruction_line = re.compile(
+        r"^\s*([0-9a-fA-F]+):\s+([0-9a-fA-F ]+)\s+([^\s]+)")
 
     in_function = False
     last_instruction_addr = None
@@ -138,7 +141,8 @@ def resolve_function_final_instruction(axf_name: str, function_name: str) -> int
 
     if last_instruction_addr is None:
         raise ValueError(
-            f"Could not resolve final instruction for function {function_name} in {axf_path}"
+            f"Could not resolve final instruction for function {
+                function_name} in {axf_path}"
         )
 
     return last_instruction_addr

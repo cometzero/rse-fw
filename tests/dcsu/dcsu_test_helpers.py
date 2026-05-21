@@ -68,7 +68,8 @@ def submit_blob(blob, wait_for_import_ready: bool = True):
 
     if blob is not None:
         if wait_for_import_ready:
-            logger.info("submit_blob: waiting for IMPORT_READY before IMPORT_DATA")
+            logger.info(
+                "submit_blob: waiting for IMPORT_READY before IMPORT_DATA")
             status = dcsu_protocol.import_ready()
             if status != 0:
                 return status

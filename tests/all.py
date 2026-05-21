@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 import importlib
 import os
@@ -13,6 +13,7 @@ import types
 
 import tests
 import test_framework.framework as framework
+
 
 def _get_test_modules():
     module_names = sorted(

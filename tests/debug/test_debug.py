@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 import struct
 import sys
@@ -36,11 +36,13 @@ EXPECTED_DCU_LOCK = (
 class TestState(framework.TestState):
     request_vector: tuple[int, int, int, int]
 
+
 def _is_debug_test_enabled(state: framework.BeforeState) -> tuple[bool, str]:
     if not hasattr(state.config, "PLATFORM_PSA_ADAC_SECURE_DEBUG"):
         return False, "PLATFORM_PSA_ADAC_SECURE_DEBUG is not enabled in this build"
 
     return True, ""
+
 
 def _read_words(probe, address: int) -> tuple[int, int, int, int]:
     return struct.unpack("<4I", probe.read_memory(address, 4 * LCM_DCU_WORD_COUNT))
@@ -69,7 +71,8 @@ def _format_words(words: tuple[int, int, int, int]) -> str:
 
 
 def _setup_persistent_debug_request(state: framework.BeforeState) -> framework.BeforeState:
-    test_assert(state.persistent_data_state is not None, "Persistent data state was not configured")
+    test_assert(state.persistent_data_state is not None,
+                "Persistent data state was not configured")
 
     debug_request = state.persistent_data_state.data.bl1_data.debug_request
     debug_request.certified_debug_vector.set_value_from_bytes(
@@ -108,7 +111,8 @@ def test_certified_debug_request_programs_dcu_registers(test_state: TestState):
 
     initial_enabled = _decode_dcu_enabled(initial_enabled_raw)
     expected_enabled_raw = tuple(
-        _encode_dcu_word(initial_enabled[idx] | test_state.request_vector[idx], idx)
+        _encode_dcu_word(initial_enabled[idx]
+                         | test_state.request_vector[idx], idx)
         for idx in range(LCM_DCU_WORD_COUNT)
     )
 
@@ -158,7 +162,8 @@ def get_suites(test_names: list[str] | None = None):
 
     unknown_tests = set(test_names) - available_tests
     if unknown_tests:
-        raise ValueError(f"Unknown debug tests: {', '.join(sorted(unknown_tests))}")
+        raise ValueError(f"Unknown debug tests: {
+                         ', '.join(sorted(unknown_tests))}")
 
     return [
         replace(

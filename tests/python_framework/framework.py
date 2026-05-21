@@ -56,8 +56,10 @@ def _first_existing_path(*candidates: str) -> str:
 def _default_provisioning_blob_path(build_dir: str, blob_kind: str) -> str:
     provisioning_dir = os.path.join(build_dir, "bin", "provisioning")
     return _first_existing_path(
-        os.path.join(provisioning_dir, f"{blob_kind}_provisioning_message.bin"),
-        os.path.join(provisioning_dir, f"{blob_kind}_provisioning_0_message.bin"),
+        os.path.join(provisioning_dir, f"{
+                     blob_kind}_provisioning_message.bin"),
+        os.path.join(provisioning_dir, f"{
+                     blob_kind}_provisioning_0_message.bin"),
     )
 
 
@@ -143,12 +145,14 @@ class TestTimeoutError(TimeoutError):
 LCSStatePredicate = Callable[[LCSState], bool]
 TestEnabledPredicate = Callable[[BeforeState], tuple[bool, str]]
 KnownIssuePredicate = Callable[[BeforeState], tuple[bool, str]]
-StateSetupFunction = Callable[[BeforeState], BeforeState | tuple[BeforeState, TestState]]
+StateSetupFunction = Callable[[BeforeState],
+                              BeforeState | tuple[BeforeState, TestState]]
 FuzzStateSetupFunction = Callable[[BeforeState, object],
                                   BeforeState | tuple[BeforeState, TestState]]
 CompanionFunction = Callable[[TestState], TestResult]
 ValidateFinalStateFunction = Callable[[TestState, AfterState], TestResult]
-SuiteExecutionSetupFunction = Callable[[execution.ExecutionContext], TestResult | None]
+SuiteExecutionSetupFunction = Callable[[
+    execution.ExecutionContext], TestResult | None]
 DrbgFactory = Callable[[bytes], object]
 
 
@@ -196,7 +200,8 @@ class Sha256CounterDrbg:
 def arg_type_timedelta(arg: str) -> timedelta:
     match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([smhdSMHD]?)\s*", arg)
     if match is None:
-        raise ValueError(f"Invalid duration '{arg}', expected formats like 30s or 1m")
+        raise ValueError(f"Invalid duration '{
+                         arg}', expected formats like 30s or 1m")
 
     value = float(match.group(1))
     unit = match.group(2).lower() or "s"
@@ -267,7 +272,8 @@ def default_validate_final_state(test_state: TestState, after_state: AfterState)
     if uart_failures:
         return TestResult(
             Result.TEST_FAILED,
-            "UART output contained failure markers:\n" + "\n".join(uart_failures),
+            "UART output contained failure markers:\n" +
+            "\n".join(uart_failures),
         )
 
     return TestResult(Result.TEST_PASSED, "")
@@ -312,8 +318,10 @@ class TestSuite:
     tests: list[Test] = field(default_factory=list)
     suite_execution_setup: SuiteExecutionSetupFunction | None = _default_suite_execution_setup
     teardown_function: Callable[[], TestResult | None] | None = None
-    suite_execution_setup_timeout: timedelta = field(default_factory=lambda: timedelta(seconds=5))
-    teardown_timeout: timedelta = field(default_factory=lambda: timedelta(seconds=5))
+    suite_execution_setup_timeout: timedelta = field(
+        default_factory=lambda: timedelta(seconds=5))
+    teardown_timeout: timedelta = field(
+        default_factory=lambda: timedelta(seconds=5))
 
 
 default_test_suite = TestSuite(name="Default")
@@ -459,7 +467,8 @@ def _disarm_test_timeout(previous_handler, previous_timer):
     signal.setitimer(signal.ITIMER_REAL, 0)
     signal.signal(signal.SIGALRM, previous_handler)
     if previous_timer != (0.0, 0.0):
-        signal.setitimer(signal.ITIMER_REAL, previous_timer[0], previous_timer[1])
+        signal.setitimer(signal.ITIMER_REAL,
+                         previous_timer[0], previous_timer[1])
 
 
 def _timeout_test_result(test: Test) -> TestResult:
@@ -468,14 +477,16 @@ def _timeout_test_result(test: Test) -> TestResult:
 
 def _combine_test_results(companion_result: TestResult, validate_result: TestResult) -> TestResult:
     if (
-        companion_result.result in (Result.TEST_FAILED, Result.TEST_KNOWN_ISSUE_NOT_OBSERVED)
+        companion_result.result in (
+            Result.TEST_FAILED, Result.TEST_KNOWN_ISSUE_NOT_OBSERVED)
         or validate_result.result in (Result.TEST_FAILED, Result.TEST_KNOWN_ISSUE_NOT_OBSERVED)
     ):
         messages = []
         if companion_result.message:
             messages.append(f"Companion phase: {companion_result.message}")
         if validate_result.message:
-            messages.append(f"Final-state validation: {validate_result.message}")
+            messages.append(
+                f"Final-state validation: {validate_result.message}")
         return TestResult(Result.TEST_FAILED, "; ".join(messages))
 
     if (
@@ -486,7 +497,8 @@ def _combine_test_results(companion_result: TestResult, validate_result: TestRes
         if companion_result.message:
             messages.append(f"Companion phase: {companion_result.message}")
         if validate_result.message:
-            messages.append(f"Final-state validation: {validate_result.message}")
+            messages.append(
+                f"Final-state validation: {validate_result.message}")
         return TestResult(Result.TEST_SKIPPED, "; ".join(messages))
 
     if (
@@ -497,7 +509,8 @@ def _combine_test_results(companion_result: TestResult, validate_result: TestRes
         if companion_result.message:
             messages.append(f"Companion phase: {companion_result.message}")
         if validate_result.message:
-            messages.append(f"Final-state validation: {validate_result.message}")
+            messages.append(
+                f"Final-state validation: {validate_result.message}")
         return TestResult(Result.TEST_KNOWN_ISSUE, "; ".join(messages))
 
     return validate_result if validate_result.message else companion_result
@@ -525,7 +538,8 @@ def _run_state_setup(
     cloned_state = _clone_before_state(base_state)
     if isinstance(test, FuzzTest):
         if drbg is None:
-            raise ValueError(f"Fuzz test '{_get_test_name(test)}' requires a DRBG")
+            raise ValueError(
+                f"Fuzz test '{_get_test_name(test)}' requires a DRBG")
         return test.state_setup(cloned_state, drbg)
 
     return test.state_setup(cloned_state)
@@ -535,14 +549,17 @@ def _split_state_setup_result(
     test: Test,
     state_setup_result: BeforeState | tuple[BeforeState, TestState],
 ) -> tuple[BeforeState, TestState | None]:
-    expects_test_state = has_companion_function(test) or test.validate_final_state is not None
+    expects_test_state = has_companion_function(
+        test) or test.validate_final_state is not None
 
     if isinstance(state_setup_result, tuple):
         if len(state_setup_result) != 2:
-            raise ValueError("state_setup() must return BeforeState or (BeforeState, TestState)")
+            raise ValueError(
+                "state_setup() must return BeforeState or (BeforeState, TestState)")
 
         if state_setup_result[1] is not None and not isinstance(state_setup_result[1], TestState):
-            raise TypeError("state_setup() must return a TestState as its second tuple element")
+            raise TypeError(
+                "state_setup() must return a TestState as its second tuple element")
 
         if not expects_test_state:
             raise ValueError(
@@ -576,14 +593,17 @@ def _run_suite_execution_setup(
         return TestResult(Result.TEST_PASSED, "")
 
     timeout = test_suite.suite_execution_setup_timeout
-    print(ansi_colors.normal(f"> Suite execution setup for '{test_suite.name}'"))
+    print(ansi_colors.normal(
+        f"> Suite execution setup for '{test_suite.name}'"))
 
     try:
-        result = _run_test_with_timeout(test_suite, lambda: hook(execution_context), timeout)
+        result = _run_test_with_timeout(
+            test_suite, lambda: hook(execution_context), timeout)
     except TestAssertionError as e:
         result = e.result
     except TestTimeoutError:
-        result = TestResult(Result.TEST_FAILED, f"Suite execution setup timed out after {timeout}")
+        result = TestResult(Result.TEST_FAILED,
+                            f"Suite execution setup timed out after {timeout}")
 
     if result is None:
         return TestResult(Result.TEST_PASSED, "")
@@ -611,7 +631,8 @@ def _run_suite_teardown(test_suite: TestSuite) -> TestResult:
     except TestAssertionError as e:
         result = e.result
     except TestTimeoutError:
-        result = TestResult(Result.TEST_FAILED, f"Test suite teardown timed out after {timeout}")
+        result = TestResult(Result.TEST_FAILED,
+                            f"Test suite teardown timed out after {timeout}")
 
     if result is None:
         return TestResult(Result.TEST_PASSED, "")
@@ -655,13 +676,15 @@ def _halt_on_assert(args, current_probe, phase: str):
         return
 
     if current_probe is None:
-        logging.warning("Cannot halt on assert during %s without a probe backend", phase)
+        logging.warning(
+            "Cannot halt on assert during %s without a probe backend", phase)
         return
 
     try:
         current_probe.halt_execution()
     except Exception:
-        logging.exception("Failed to halt target after test assertion during %s", phase)
+        logging.exception(
+            "Failed to halt target after test assertion during %s", phase)
         return
 
     print(ansi_colors.red(f"  Target halted due to test failure ({phase})."))
@@ -670,16 +693,19 @@ def _halt_on_assert(args, current_probe, phase: str):
         gdb_port = os.environ.get("GDB_PORT")
         if gdb_port:
             print(ansi_colors.yellow(f"  GDB server: 127.0.0.1:{gdb_port}"))
-            print(ansi_colors.yellow(f"  Inside gdb: target extended-remote 127.0.0.1:{gdb_port}"))
+            print(ansi_colors.yellow(
+                f"  Inside gdb: target extended-remote 127.0.0.1:{gdb_port}"))
         else:
             print(ansi_colors.yellow(
                 "  GDB mode is enabled. Use the GDB port printed by scripts/gdb.sh."))
 
     if hasattr(args, "iris_host") and hasattr(args, "iris_port"):
-        print(ansi_colors.yellow(f"  IRIS server: {args.iris_host}:{args.iris_port}"))
+        print(ansi_colors.yellow(f"  IRIS server: {
+              args.iris_host}:{args.iris_port}"))
         print(ansi_colors.yellow("  Attach with Arm DS or another IRIS client."))
 
-    print(ansi_colors.yellow("  Press Ctrl-C in this shell to clean up the halted run."))
+    print(ansi_colors.yellow(
+        "  Press Ctrl-C in this shell to clean up the halted run."))
     while True:
         try:
             signal.pause()
@@ -701,7 +727,8 @@ def _log_fuzz_iteration(test: FuzzTest, iteration: int, elapsed_seconds: float, 
     print(
         ansi_colors.normal(
             f"> Fuzz iteration {iteration} for '{_get_test_name(test)}' "
-            f"[{_format_elapsed_time(used)}/{_format_elapsed_time(budget.total_seconds())}]"
+            f"[{_format_elapsed_time(
+                used)}/{_format_elapsed_time(budget.total_seconds())}]"
         )
     )
 
@@ -715,7 +742,8 @@ def _disabled_test_result(base_state: BeforeState, reason: str) -> TestResult:
 
     return TestResult(
         Result.TEST_SKIPPED,
-        f"Disabled for before state {base_state.lcs.name}/{base_state.tp_mode.name}",
+        f"Disabled for before state {
+            base_state.lcs.name}/{base_state.tp_mode.name}",
     )
 
 
@@ -784,7 +812,8 @@ def _log_summary(context: str, total_tests: int, executed_tests: int, passed_tes
                                 ansi_colors.yellow, skipped_tests != 0)}, "
         f"{_color_summary_field(f'{known_issue_tests} Known Issue',
                                 ansi_colors.cyan, known_issue_tests != 0)}, "
-        f"{_color_summary_field(f'{failed_tests} Failed', ansi_colors.red, failed_tests != 0)}."
+        f"{_color_summary_field(f'{failed_tests} Failed',
+                                ansi_colors.red, failed_tests != 0)}."
     )
 
     if failed_tests != 0:
@@ -946,10 +975,12 @@ def run_test(
 
     if execution_context is not None:
         execution.set_execution_timeout(execution_context, timeout)
-        crashed_after_state = execution.poll_execution_ctx(execution_context, AfterState)
+        crashed_after_state = execution.poll_execution_ctx(
+            execution_context, AfterState)
         if crashed_after_state is None:
             if current_probe is not None:
-                current_execution_state = execution.get_current_state(execution_context, AfterState)
+                current_execution_state = execution.get_current_state(
+                    execution_context, AfterState)
             else:
                 current_execution_state = running_state
 
@@ -1009,7 +1040,8 @@ def run_test(
         (suite_execution_setup_pending or execution_restarted)
         and test_suite.suite_execution_setup is not None
     ):
-        setup_result = _run_suite_execution_setup(test_suite, execution_context)
+        setup_result = _run_suite_execution_setup(
+            test_suite, execution_context)
         if setup_result.result != Result.TEST_PASSED:
             if execution_context is not None and current_probe is None:
                 execution.terminate_execution(execution_context, AfterState)
@@ -1033,7 +1065,8 @@ def run_test(
         if timed_out or companion_result.result != Result.TEST_PASSED:
             result = companion_result
         elif test.validate_final_state is not None:
-            after_state = execution.get_current_state(execution_context, AfterState)
+            after_state = execution.get_current_state(
+                execution_context, AfterState)
             try:
                 validate_result = _run_test_with_timeout(
                     test,
@@ -1052,7 +1085,8 @@ def run_test(
         else:
             result = companion_result
     else:
-        after_state = execution.wait_for_finish_execution(execution_context, AfterState)
+        after_state = execution.wait_for_finish_execution(
+            execution_context, AfterState)
         execution_context = None
         if after_state.timed_out:
             result = _timeout_test_result(test)
@@ -1112,7 +1146,8 @@ def run_fuzz_test(
         elapsed_before_iteration = time.monotonic() - fuzz_started_at
         if elapsed_before_iteration >= budget_seconds:
             break
-        _log_fuzz_iteration(test, completed_iterations + 1, elapsed_before_iteration, budget)
+        _log_fuzz_iteration(test, completed_iterations + 1,
+                            elapsed_before_iteration, budget)
 
         last_result, execution_context, running_state, pending_reset, _ = run_test(
             test,
@@ -1134,7 +1169,8 @@ def run_fuzz_test(
         )
 
         if last_result.result != Result.TEST_PASSED:
-            message = f"Fuzz iteration {completed_iterations} failed with seed {drbg_seed.hex()}"
+            message = f"Fuzz iteration {
+                completed_iterations} failed with seed {drbg_seed.hex()}"
             if last_result.message:
                 message += f": {last_result.message}"
             return (
@@ -1166,7 +1202,8 @@ def main(requires_probe: bool = False):
 
     _assign_test_ids()
     _validate_test_ids()
-    default_source_dir = os.path.realpath(os.environ.get("SOURCE_DIR", "/workspace"))
+    default_source_dir = os.path.realpath(
+        os.environ.get("SOURCE_DIR", "/workspace"))
     default_build_dir = os.path.realpath(os.environ.get("BUILD_DIR",
                                                         os.path.join(default_source_dir,
                                                                      "build")))
@@ -1180,7 +1217,8 @@ def main(requires_probe: bool = False):
         os.path.join(default_build_dir, "build-spe", "CMakeCache.txt"),
     )
     default_otp_config_file = _first_existing_path(
-        os.path.join(default_build_dir, "build-spe", "platform", "config", "otp_config.pickle"),
+        os.path.join(default_build_dir, "build-spe",
+                     "platform", "config", "otp_config.pickle"),
     )
     default_error_code_csv_file = _first_existing_path(
         os.path.join(
@@ -1227,7 +1265,8 @@ def main(requires_probe: bool = False):
     default_dm_provisioning_code_elf = os.path.join(default_provisioning_bundle_bin,
                                                     "dm_provisioning_code.axf")
 
-    default_fuzz_budget = arg_type_timedelta(os.environ.get("FUZZ_BUDGET") or "5m")
+    default_fuzz_budget = arg_type_timedelta(
+        os.environ.get("FUZZ_BUDGET") or "5m")
 
     parser = argparse.ArgumentParser(allow_abbrev=False,
                                      formatter_class=argparse.ArgumentDefaultsHelpFormatter,
@@ -1255,8 +1294,10 @@ def main(requires_probe: bool = False):
     parser.add_argument("--fuzz_budget", type=arg_type_timedelta, required=False,
                         default=default_fuzz_budget,
                         help="Time budget for each fuzz test, e.g. 30s or 1m")
-    flash_image_helpers.configure_flash_image_arguments(parser, default_build_dir)
-    parser.add_argument("--otp_image", type=arg_type_bytes, required=False, default=bytes(16384))
+    flash_image_helpers.configure_flash_image_arguments(
+        parser, default_build_dir)
+    parser.add_argument("--otp_image", type=arg_type_bytes,
+                        required=False, default=bytes(16384))
     parser.add_argument("--otp_config_file",
                         required=False,
                         default=default_otp_config_file)
@@ -1387,10 +1428,14 @@ def main(requires_probe: bool = False):
     region_defines_config = _load_region_defines_config(args)
     flash_image_helpers.configure_flash_images(args, region_defines_config)
     args.bl2_image = flash_image_helpers.extract_bl2_image(args.flash_state)
-    args.rse_runtime_image = flash_image_helpers.extract_rse_runtime_image(args.flash_state)
-    persistent_data_state = _load_persistent_data_state(args, region_defines_config)
-    provisioning_message_config, provisioning_config = _load_provisioning_configs(args)
-    args.provisioning_cmake_cache = provisioning_helpers.load_cmake_cache(args.cmake_cache_file)
+    args.rse_runtime_image = flash_image_helpers.extract_rse_runtime_image(
+        args.flash_state)
+    persistent_data_state = _load_persistent_data_state(
+        args, region_defines_config)
+    provisioning_message_config, provisioning_config = _load_provisioning_configs(
+        args)
+    args.provisioning_cmake_cache = provisioning_helpers.load_cmake_cache(
+        args.cmake_cache_file)
     args.provisioning_message_config = provisioning_message_config
     args.provisioning_config = provisioning_config
     with open(args.cm_provisioning_blob, "rb") as cm_blob_file:
@@ -1482,10 +1527,12 @@ def main(requires_probe: bool = False):
                     test_has_known_issue = False
                     known_issue_message = ""
                     if not enabled:
-                        result = _disabled_test_result(base_state, disabled_reason)
+                        result = _disabled_test_result(
+                            base_state, disabled_reason)
                         elapsed_seconds = None
                     else:
-                        test_has_known_issue, known_issue_message = t.has_known_issue(base_state)
+                        test_has_known_issue, known_issue_message = t.has_known_issue(
+                            base_state)
                         if not args.skip_known_issues:
                             test_has_known_issue = False
                             known_issue_message = ""
@@ -1563,12 +1610,14 @@ def main(requires_probe: bool = False):
                         print(ansi_colors.cyan(f"  {teardown_result.message}"))
             except Exception as e:
                 if execution_context is not None:
-                    execution.terminate_execution(execution_context, AfterState)
+                    execution.terminate_execution(
+                        execution_context, AfterState)
                 raise (e)
             finally:
                 current_test_suite = None
                 if execution_context is not None:
-                    execution.terminate_execution(execution_context, AfterState)
+                    execution.terminate_execution(
+                        execution_context, AfterState)
 
             _log_summary(
                 context=f"Test suite '{test_suite.name}' complete",

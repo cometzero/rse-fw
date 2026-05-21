@@ -1,9 +1,9 @@
 #!/usr/bin/python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 from __future__ import annotations
 
@@ -17,8 +17,10 @@ from tfm_tools.c_macro import C_macro
 try:
     from rse.persistent_data_config import create_persistent_data_struct
 except ModuleNotFoundError:
-    source_dir = Path(os.environ.get("SOURCE_DIR", Path(__file__).resolve().parents[3]))
-    sys.path.insert(0, str(source_dir / "platform/ext/target/arm/rse/common/scripts/modules"))
+    source_dir = Path(os.environ.get(
+        "SOURCE_DIR", Path(__file__).resolve().parents[3]))
+    sys.path.insert(
+        0, str(source_dir / "platform/ext/target/arm/rse/common/scripts/modules"))
     from persistent_data_config import create_persistent_data_struct
 
 PERSISTENT_DATA_INITIALIZED_BIT = 31
@@ -73,7 +75,8 @@ def set_provisioning_staging_status(
     persistent_data_state: PersistentDataState,
     status: int = PROVISIONING_STAGING_STATUS_BL1_MAIN_MESSAGE,
 ) -> PersistentDataState:
-    persistent_data_state.data.get_field(PROVISIONING_STAGING_STATUS_FIELD).set_value(status)
+    persistent_data_state.data.get_field(
+        PROVISIONING_STAGING_STATUS_FIELD).set_value(status)
     return persistent_data_state
 
 
@@ -103,12 +106,14 @@ def create_persistent_data_state(
     config = C_macro.from_h_file(config_tfm_target_h_file, includes, defines)
     flag_register_address = None
     if hasattr(config, "RSE_PERSISTENT_DATA_FLAG_REG_ADDR"):
-        flag_register_address = int(config.RSE_PERSISTENT_DATA_FLAG_REG_ADDR, 0)
+        flag_register_address = int(
+            config.RSE_PERSISTENT_DATA_FLAG_REG_ADDR, 0)
 
     return PersistentDataState(
         base_address=int(region_defines_config.PERSISTENT_DATA_BASE, 0),
         data=persistent_data,
         sram_target="sram1",
-        sram_offset=int(region_defines_config.PERSISTENT_DATA_BASE, 0) - int(region_defines_config.VM1_BASE_S, 0),
+        sram_offset=int(region_defines_config.PERSISTENT_DATA_BASE,
+                        0) - int(region_defines_config.VM1_BASE_S, 0),
         flag_register_address=flag_register_address,
     )

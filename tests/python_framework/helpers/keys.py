@@ -1,9 +1,9 @@
 #!/usr/bin/python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 from __future__ import annotations
 
@@ -54,7 +54,8 @@ def _get_krtl_path(cmake_cache: dict[str, str], tp_mode_name: str) -> str:
     if tp_mode_name == "LCM_TP_MODE_PCI":
         return os.path.join(krtl_dir, "pci_krtl_dummy.bin")
 
-    raise ValueError(f"Unsupported TP mode for KRTL derivation: {tp_mode_name}")
+    raise ValueError(
+        f"Unsupported TP mode for KRTL derivation: {tp_mode_name}")
 
 
 def load_rtl_key(cmake_cache: dict[str, str], tp_mode_name: str) -> bytes:
@@ -100,17 +101,20 @@ def derive_export_key(cmake_cache: dict[str, str], tp_mode_name: str, soc_family
     kmaster = derive_master_key(cmake_cache, "CM", tp_mode_name)
     return derive_symmetric_key(kmaster, soc_family_id, "KEXPORT_CM", 32)
 
+
 def derive_bl1_image_binding_key(huk: bytes) -> bytes:
     return derive_symmetric_key(huk, bytes(), "BL1_MAIN_IMAGE_BINDING_KEY_DERIVATION", 32)
 
 
 def derive_rak_private_key(huk: bytes) -> int:
-    iak_seed = derive_symmetric_key(huk, bytes(), "BL1_IAK_SEED_DERIVATION", 32)
+    iak_seed = derive_symmetric_key(
+        huk, bytes(), "BL1_IAK_SEED_DERIVATION", 32)
     return derive_ecc_key(iak_seed, bytes(), "RAPK_PRIV", curve="P-384")
 
+
 class RakAlgorithm(str, Enum):
-      ECDSA = "ecdsa"
-      MLDSA = "mldsa"
+    ECDSA = "ecdsa"
+    MLDSA = "mldsa"
 
 
 def get_rak_algorithm(cmake_cache: dict[str, str]) -> RakAlgorithm:
@@ -120,12 +124,15 @@ def get_rak_algorithm(cmake_cache: dict[str, str]) -> RakAlgorithm:
         else RakAlgorithm.ECDSA
     )
 
+
 def derive_rak_public_key(huk: bytes, algorithm: RakAlgorithm) -> bytes:
     if algorithm is RakAlgorithm.MLDSA:
-        iak_seed = derive_symmetric_key(huk, bytes(), "BL1_IAK_SEED_DERIVATION", 32)
+        iak_seed = derive_symmetric_key(
+            huk, bytes(), "BL1_IAK_SEED_DERIVATION", 32)
         return derive_mldsa_public_key(iak_seed, bytes(), "RAPK_PRIV")
 
-    private_key = ec.derive_private_key(derive_rak_private_key(huk), ec.SECP384R1())
+    private_key = ec.derive_private_key(
+        derive_rak_private_key(huk), ec.SECP384R1())
     public_numbers = private_key.public_key().public_numbers()
     return (
         public_numbers.x.to_bytes(48, "big") +

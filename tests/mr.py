@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 import os
 import sys
@@ -70,16 +70,19 @@ def add_tests_to_suite():
             "RSE_TEST_PROVISIONING_0005",
         ],
     ):
-        framework.add_test_suite(_limit_suite_tests_to_single_state(test_suite))
+        framework.add_test_suite(
+            _limit_suite_tests_to_single_state(test_suite))
     for test_suite in test_boot.get_suites(["RSE_TEST_BOOT_0001"]):
-        framework.add_test_suite(_limit_suite_tests_to_single_state(test_suite))
+        framework.add_test_suite(
+            _limit_suite_tests_to_single_state(test_suite))
     for test_suite in test_dcsu.get_suites(
         [
             "RSE_TEST_DCSU_0001",
             "RSE_TEST_DCSU_0009",
         ],
     ):
-        framework.add_test_suite(_limit_suite_tests_to_single_state(test_suite))
+        framework.add_test_suite(
+            _limit_suite_tests_to_single_state(test_suite))
 
 
 if __name__ == "__main__":

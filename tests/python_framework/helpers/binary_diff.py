@@ -1,9 +1,9 @@
 #!/usr/bin/python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 def _coalesce_diff_sequences(actual: bytes, expected: bytes) -> list[tuple[int, bytes, bytes]]:
     max_common_length = min(len(actual), len(expected))
@@ -49,11 +49,14 @@ def describe_binary_mismatch(actual: bytes, expected: bytes, max_sequences_to_pr
     diff_sequences = _coalesce_diff_sequences(actual, expected)
     if len(diff_sequences) < max_sequences_to_print:
         return "\n".join(
-            f"0x{offset:04x}: actual={actual_bytes.hex()} expected={expected_bytes.hex()}"
+            f"0x{offset:04x}: actual={actual_bytes.hex()} expected={
+                expected_bytes.hex()}"
             for offset, actual_bytes, expected_bytes in diff_sequences
         )
 
     total_bytes = max(len(actual), len(expected))
-    differing_bytes = sum(max(len(actual_bytes), len(expected_bytes)) for _, actual_bytes, expected_bytes in diff_sequences)
-    differing_percentage = (100.0 * differing_bytes) / total_bytes if total_bytes else 0.0
+    differing_bytes = sum(max(len(actual_bytes), len(expected_bytes))
+                          for _, actual_bytes, expected_bytes in diff_sequences)
+    differing_percentage = (100.0 * differing_bytes) / \
+        total_bytes if total_bytes else 0.0
     return f"binaries differ in {differing_percentage:.2f}% of bytes"

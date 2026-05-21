@@ -51,7 +51,8 @@ _DWARF_DEF_CFA_OFFSET_RE = re.compile(r"^\s*DW_CFA_def_cfa_offset: (-?\d+)")
 _DWARF_DEF_CFA_REGISTER_RE = re.compile(r"^\s*DW_CFA_def_cfa_register: r(\d+)")
 _DWARF_OFFSET_RE = re.compile(r"^\s*DW_CFA_offset: r(\d+) at cfa(-?\d+)")
 _DWARF_RESTORE_RE = re.compile(r"^\s*DW_CFA_restore: r(\d+)")
-_DWARF_ADVANCE_RE = re.compile(r"^\s*DW_CFA_advance_loc(?:[12])?: \d+ to ([0-9a-fA-F]+)")
+_DWARF_ADVANCE_RE = re.compile(
+    r"^\s*DW_CFA_advance_loc(?:[12])?: \d+ to ([0-9a-fA-F]+)")
 
 _EXC_RETURN_PREFIX = 0xFF000000
 
@@ -148,7 +149,8 @@ def run_until_lcs_state(lcs_state: LCSState, timeout: timedelta = timedelta(seco
         resume_execution()
         time.sleep(0.05)
 
-    raise TimeoutError(f"Timed out waiting for {lcs_state.lcs.name}/{lcs_state.tp_mode.name}")
+    raise TimeoutError(f"Timed out waiting for {
+                       lcs_state.lcs.name}/{lcs_state.tp_mode.name}")
 
 
 def finish_current_function():
@@ -205,7 +207,8 @@ def _read_core_register_context() -> _RegisterContext:
             regs[register_number] = register_value
 
     if 13 not in regs or 14 not in regs or 15 not in regs:
-        raise ValueError("Could not read the core CPU registers required for backtracing")
+        raise ValueError(
+            "Could not read the core CPU registers required for backtracing")
 
     return _RegisterContext(regs=regs)
 
@@ -301,14 +304,16 @@ def _load_dwarf_frame_descriptions(axf_path: str) -> tuple[_FrameDescriptionEntr
                     line_index += 1
                     continue
 
-                def_cfa_offset_match = _DWARF_DEF_CFA_OFFSET_RE.match(current_line)
+                def_cfa_offset_match = _DWARF_DEF_CFA_OFFSET_RE.match(
+                    current_line)
                 if def_cfa_offset_match:
                     state.cfa_offset = int(def_cfa_offset_match.group(1))
                     dirty = True
                     line_index += 1
                     continue
 
-                def_cfa_register_match = _DWARF_DEF_CFA_REGISTER_RE.match(current_line)
+                def_cfa_register_match = _DWARF_DEF_CFA_REGISTER_RE.match(
+                    current_line)
                 if def_cfa_register_match:
                     state.cfa_reg = int(def_cfa_register_match.group(1))
                     dirty = True
@@ -614,7 +619,8 @@ def print_bp_list(bps: list[probe_module.Breakpoint]) -> str:
         [
             "{} ({})".format(
                 bp.address,
-                axf_helpers.resolve_function_name_for_address_any_axf(bp.address),
+                axf_helpers.resolve_function_name_for_address_any_axf(
+                    bp.address),
             )
             for bp in bps
             if bp

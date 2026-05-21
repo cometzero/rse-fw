@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 import sys
 
@@ -16,6 +16,7 @@ import test_framework.helpers.error_codes as error_code_helpers
 import test_framework.helpers.otp as otp_helpers
 from test_framework.helpers.output_helpers import test_assert, test_passed
 
+
 def _setup_cm_zero_count_negative(state: framework.BeforeState) -> framework.BeforeState:
 
     zero_count = state.otp_state.cm.zero_count.get_value()
@@ -23,9 +24,11 @@ def _setup_cm_zero_count_negative(state: framework.BeforeState) -> framework.Bef
 
     return state
 
+
 def _companion_cm_zero_count_negative(test_state: framework.TestState):
     execution_helpers.run_until_error_state()
     return error_code_helpers.validate_boot_fails(["TFM_PLAT_ERR_OTP_INIT_CM_ZERO_COUNT_ERR"])
+
 
 def _negative_validate_otp_state(test_state: framework.TestState, after_state: framework.AfterState) -> framework.TestResult:
     test_assert(not otp_helpers.is_otp_valid_for_state(after_state.otp_state,
@@ -34,6 +37,7 @@ def _negative_validate_otp_state(test_state: framework.TestState, after_state: f
                                                        test_state.config),
                 "Negative OTP tests should not output a valid OTP")
     return test_passed()
+
 
 OTP_TESTS = [
     framework.Test(
@@ -63,7 +67,8 @@ def get_suites(test_names: list[str] | None = None):
 
     unknown_tests = set(test_names) - available_tests
     if unknown_tests:
-        raise ValueError(f"Unknown OTP tests: {', '.join(sorted(unknown_tests))}")
+        raise ValueError(f"Unknown OTP tests: {
+                         ', '.join(sorted(unknown_tests))}")
 
     return [
         replace(

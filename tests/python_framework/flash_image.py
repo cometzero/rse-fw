@@ -1,9 +1,9 @@
 #!/usr/bin/python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 from __future__ import annotations
 
@@ -50,7 +50,8 @@ def _default_package_script_path() -> str:
 
 def _default_flash_image_path() -> str:
     source_dir = os.path.realpath(os.environ.get("SOURCE_DIR", "/workspace"))
-    build_dir = os.path.realpath(os.environ.get("BUILD_DIR", os.path.join(source_dir, "build")))
+    build_dir = os.path.realpath(os.environ.get(
+        "BUILD_DIR", os.path.join(source_dir, "build")))
     return _first_existing_path(
         os.path.join(build_dir, "bin", "flash.bin"),
         os.path.join(build_dir, "build-spe", "bin", "flash.bin"),
@@ -71,9 +72,11 @@ def _find_header_in_includes(include_paths: list[str], header_name: str) -> str 
 
 
 def _parse_uuid_macro_bytes(uuid_macro_value: str) -> bytes:
-    uuid_byte_values = [int(value, 0) for value in re.findall(r"0x[0-9A-Fa-f]+|\b\d+\b", uuid_macro_value)]
+    uuid_byte_values = [int(value, 0) for value in re.findall(
+        r"0x[0-9A-Fa-f]+|\b\d+\b", uuid_macro_value)]
     if len(uuid_byte_values) != 16:
-        raise ValueError(f"UUID macro did not expand to 16 bytes: {uuid_macro_value}")
+        raise ValueError(f"UUID macro did not expand to 16 bytes: {
+                         uuid_macro_value}")
 
     return bytes(uuid_byte_values)
 
@@ -114,15 +117,18 @@ def configure_flash_images(args, region_defines_config):
 
     set_package_script_path(args.package_flash_image_script)
 
-    uuid_header_path = _find_header_in_includes(args.compile_includes, "plat_def_fip_uuid.h")
+    uuid_header_path = _find_header_in_includes(
+        args.compile_includes, "plat_def_fip_uuid.h")
     bl2_uuid = None
     runtime_uuid = None
     ns_runtime_uuid = None
     if uuid_header_path is not None:
-        uuid_macros = C_macro.from_h_file(uuid_header_path, args.compile_includes, args.compile_defines)
+        uuid_macros = C_macro.from_h_file(
+            uuid_header_path, args.compile_includes, args.compile_defines)
         bl2_uuid = _parse_uuid_macro_bytes(uuid_macros.UUID_RSE_FIRMWARE_BL2)
         runtime_uuid = _parse_uuid_macro_bytes(uuid_macros.UUID_RSE_FIRMWARE_S)
-        ns_runtime_uuid = _parse_uuid_macro_bytes(uuid_macros.UUID_RSE_FIRMWARE_NS)
+        ns_runtime_uuid = _parse_uuid_macro_bytes(
+            uuid_macros.UUID_RSE_FIRMWARE_NS)
 
     _flash_image_context = FlashImageContext(
         region_defines_config=region_defines_config,
@@ -149,43 +155,50 @@ def _read_gpt_partition_location(flash_state: bytes, partition_name: str) -> Ima
     if flash_state[header_offset:header_offset + len(_GPT_HEADER_SIGNATURE)] != _GPT_HEADER_SIGNATURE:
         return None
 
-    list_lba, list_num, list_entry_size = struct.unpack_from("<QII", flash_state, header_offset + 72)
+    list_lba, list_num, list_entry_size = struct.unpack_from(
+        "<QII", flash_state, header_offset + 72)
     if list_entry_size < 128:
-        raise ValueError("GPT entry size was smaller than the GPT entry header")
+        raise ValueError(
+            "GPT entry size was smaller than the GPT entry header")
 
     list_offset = list_lba * _GPT_LBA_SIZE
     for entry_index in range(list_num):
         entry_offset = list_offset + entry_index * list_entry_size
         entry_end = entry_offset + list_entry_size
         if entry_end > len(flash_state):
-            raise ValueError("GPT entry extended beyond the end of the flash image")
+            raise ValueError(
+                "GPT entry extended beyond the end of the flash image")
 
         entry = flash_state[entry_offset:entry_end]
         if not any(entry[:16]):
             continue
 
-        name = entry[56:128].decode("utf-16le", errors="ignore").split("\x00", 1)[0]
+        name = entry[56:128].decode(
+            "utf-16le", errors="ignore").split("\x00", 1)[0]
         if name != partition_name:
             continue
 
         first_lba = struct.unpack_from("<Q", entry, 32)[0]
         last_lba = struct.unpack_from("<Q", entry, 40)[0]
         if last_lba < first_lba:
-            raise ValueError(f"GPT partition {partition_name} had an invalid LBA range")
+            raise ValueError(f"GPT partition {
+                             partition_name} had an invalid LBA range")
 
         return ImageLocation(
             offset=first_lba * _GPT_LBA_SIZE,
             size=(last_lba - first_lba + 1) * _GPT_LBA_SIZE,
         )
 
-    raise ValueError(f"GPT flash image did not contain a {partition_name} partition")
+    raise ValueError(f"GPT flash image did not contain a {
+                     partition_name} partition")
 
 
 def _is_fip_image(flash_state: bytes, flash_offset: int) -> bool:
     if flash_offset + _FIP_TOC_HEADER_STRUCT.size > len(flash_state):
         return False
 
-    toc_header_name = _FIP_TOC_HEADER_STRUCT.unpack_from(flash_state, flash_offset)[0]
+    toc_header_name = _FIP_TOC_HEADER_STRUCT.unpack_from(
+        flash_state, flash_offset)[0]
     return toc_header_name == _FIP_TOC_HEADER_NAME
 
 
@@ -194,7 +207,8 @@ def _read_fip_entry_location(flash_state: bytes, fip_offset: int, image_uuid: by
     null_uuid = bytes(16)
 
     while toc_offset + _FIP_TOC_ENTRY_STRUCT.size <= len(flash_state):
-        entry_uuid, entry_offset, entry_size, _ = _FIP_TOC_ENTRY_STRUCT.unpack_from(flash_state, toc_offset)
+        entry_uuid, entry_offset, entry_size, _ = _FIP_TOC_ENTRY_STRUCT.unpack_from(
+            flash_state, toc_offset)
         if entry_uuid == image_uuid:
             return ImageLocation(offset=fip_offset + entry_offset, size=entry_size)
 
@@ -287,7 +301,8 @@ def materialize_flash_state(
         if rse_runtime_image is not None:
             runtime_path = os.path.join(temp_dir, "tfm_s_signed.bin")
             with open(runtime_path, "wb") as runtime_file:
-                runtime_file.write(mcuboot_image_helpers.to_bytes(rse_runtime_image))
+                runtime_file.write(
+                    mcuboot_image_helpers.to_bytes(rse_runtime_image))
             env["TFM_S_SIGNED"] = runtime_path
 
         subprocess.check_call(

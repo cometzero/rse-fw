@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 import sys
 
@@ -19,12 +19,14 @@ from test_framework.helpers import known_issues as known_issue_helpers
 from test_framework.helpers import mcuboot_image as mcuboot_image_helpers
 from test_framework.helpers.output_helpers import test_assert, test_passed
 
+
 @dataclass
 class BootTestState(framework.TestState):
     tfm_load_ns_image_enabled: bool
     bl1_image_binding_enabled: bool
     expected_bl2_binding_tag: bytes | None = None
     expected_bl2_signature_zero: bool = False
+
 
 def _valid_signature_lcs(lcs_state: framework.LCSState) -> bool:
     return (
@@ -52,6 +54,7 @@ def _is_boot_lcs(lcs_state: framework.LCSState) -> bool:
         )
     )
 
+
 def _is_runtime_boot_test_enabled(state: framework.BeforeState) -> tuple[bool, str]:
     if (
         framework.get_args().stop_at_fmc
@@ -59,6 +62,7 @@ def _is_runtime_boot_test_enabled(state: framework.BeforeState) -> tuple[bool, s
         return False, "--stop_at_fmc is incompatible with loading runtime images"
 
     return _is_boot_test_enabled(state)
+
 
 def _is_boot_test_enabled(state: framework.BeforeState) -> tuple[bool, str]:
     if (
@@ -97,23 +101,28 @@ def _is_boot_binding_tag_test_enabled(state: framework.BeforeState) -> tuple[boo
 
     return False, "BL1 image binding tags require TFM_BL1_MAIN_IMAGE_BINDING"
 
+
 def setup_boot_test(state: framework.BeforeState):
-    test_assert(state.config is not None, "Config macros were not configured for the test")
+    test_assert(state.config is not None,
+                "Config macros were not configured for the test")
     return state, BootTestState.from_before_state(
         state,
         tfm_load_ns_image_enabled=hasattr(state.config, "TFM_LOAD_NS_IMAGE"),
-        bl1_image_binding_enabled=hasattr(state.config, "TFM_BL1_MAIN_IMAGE_BINDING"),
+        bl1_image_binding_enabled=hasattr(
+            state.config, "TFM_BL1_MAIN_IMAGE_BINDING"),
     )
 
 
 def setup_boot_with_invalid_bl2_signature(state: framework.BeforeState):
-    test_assert(state.bl2_image is not None, "Boot tests require a parsed BL2 image")
+    test_assert(state.bl2_image is not None,
+                "Boot tests require a parsed BL2 image")
     bl1_image_helpers.zero_signature(state.bl2_image)
     return setup_boot_test(state)
 
 
 def setup_boot_with_invalid_runtime_signature(state: framework.BeforeState):
-    test_assert(state.rse_runtime_image is not None, "Boot tests require a parsed RSE runtime image")
+    test_assert(state.rse_runtime_image is not None,
+                "Boot tests require a parsed RSE runtime image")
     mcuboot_image_helpers.zero_signature(state.rse_runtime_image)
     return setup_boot_test(state)
 
@@ -123,7 +132,8 @@ def _derive_bl1_binding_key(state: framework.BeforeState) -> bytes:
 
 
 def setup_boot_writes_binding_tag(state: framework.BeforeState):
-    test_assert(state.bl2_image is not None, "Boot tests require a parsed BL2 image")
+    test_assert(state.bl2_image is not None,
+                "Boot tests require a parsed BL2 image")
     _, boot_test_state = setup_boot_test(state)
     if not boot_test_state.bl1_image_binding_enabled:
         return state, boot_test_state
@@ -135,7 +145,8 @@ def setup_boot_writes_binding_tag(state: framework.BeforeState):
 
 
 def setup_boot_validates_synthetic_binding_tag(state: framework.BeforeState):
-    test_assert(state.bl2_image is not None, "Boot tests require a parsed BL2 image")
+    test_assert(state.bl2_image is not None,
+                "Boot tests require a parsed BL2 image")
     _, boot_test_state = setup_boot_test(state)
     if not boot_test_state.bl1_image_binding_enabled:
         return state, boot_test_state
@@ -146,7 +157,8 @@ def setup_boot_validates_synthetic_binding_tag(state: framework.BeforeState):
 
     return state, replace(
         boot_test_state,
-        expected_bl2_binding_tag=bl1_image_helpers.get_binding_tag(state.bl2_image),
+        expected_bl2_binding_tag=bl1_image_helpers.get_binding_tag(
+            state.bl2_image),
         expected_bl2_signature_zero=True,
     )
 
@@ -158,8 +170,10 @@ def _set_bl2_soc_uid(image, soc_uid: bytes):
         "soc_unique_id",
     )
     relative_offset = soc_uid_offset - layout.protected_values_offset
-    test_assert(relative_offset >= 0, "BL2 image SoC UID field was not inside protected values")
-    test_assert(len(soc_uid) == soc_uid_size, "BL2 image SoC UID size did not match the image layout")
+    test_assert(relative_offset >= 0,
+                "BL2 image SoC UID field was not inside protected values")
+    test_assert(len(soc_uid) == soc_uid_size,
+                "BL2 image SoC UID size did not match the image layout")
 
     soc_uid_end = relative_offset + soc_uid_size
     image.payload[relative_offset:soc_uid_end] = soc_uid
@@ -167,7 +181,8 @@ def _set_bl2_soc_uid(image, soc_uid: bytes):
 
 
 def setup_boot_with_matching_bl2_soc_uid(state: framework.BeforeState):
-    test_assert(state.bl2_image is not None, "Boot tests require a parsed BL2 image")
+    test_assert(state.bl2_image is not None,
+                "Boot tests require a parsed BL2 image")
     _, boot_test_state = setup_boot_test(state)
     default_soc_uid = state.otp_state.soc.soc_id_area.unique_id.to_bytes()
 
@@ -181,12 +196,14 @@ def setup_boot_with_matching_bl2_soc_uid(state: framework.BeforeState):
 
 
 def setup_boot_with_mismatching_bl2_soc_uid(state: framework.BeforeState):
-    test_assert(state.bl2_image is not None, "Boot tests require a parsed BL2 image")
+    test_assert(state.bl2_image is not None,
+                "Boot tests require a parsed BL2 image")
     _, boot_test_state = setup_boot_test(state)
     default_soc_uid = state.otp_state.soc.soc_id_area.unique_id.to_bytes()
     test_assert(len(default_soc_uid) > 0, "Expected a non-empty SoC UID")
 
-    mismatching_soc_uid = bytes([default_soc_uid[0] ^ 0xFF]) + default_soc_uid[1:]
+    mismatching_soc_uid = bytes(
+        [default_soc_uid[0] ^ 0xFF]) + default_soc_uid[1:]
     configured_soc_uid = _set_bl2_soc_uid(state.bl2_image, mismatching_soc_uid)
     bl1_image_helpers.resign(state.bl2_image)
     test_assert(
@@ -206,9 +223,11 @@ def test_boot_reaches_idle_thread(test_state: BootTestState):
 
     return test_passed()
 
+
 invalid_signature_errors = ["CC3XX_ERR_ECDSA_SIGNATURE_INVALID",
                             "PSA_ERROR_INVALID_SIGNATURE",
                             "MBEDTLS_ERR_LMS_VERIFY_FAILED"]
+
 
 def test_boot_rejects_invalid_bl2_signature(test_state: BootTestState):
     execution_helpers.run_until_error_state()
@@ -231,10 +250,13 @@ def validate_boot_writes_binding_tag(test_state: BootTestState, after_state: fra
     if result.result != framework.Result.TEST_PASSED:
         return result
 
-    test_assert(test_state.expected_bl2_binding_tag is not None, "Expected BL2 binding tag was not configured")
-    test_assert(after_state.bl2_image is not None, "Afterstate did not contain a parsed BL2 image")
+    test_assert(test_state.expected_bl2_binding_tag is not None,
+                "Expected BL2 binding tag was not configured")
+    test_assert(after_state.bl2_image is not None,
+                "Afterstate did not contain a parsed BL2 image")
     test_assert(
-        bl1_image_helpers.get_binding_tag(after_state.bl2_image) == test_state.expected_bl2_binding_tag,
+        bl1_image_helpers.get_binding_tag(
+            after_state.bl2_image) == test_state.expected_bl2_binding_tag,
         "BL2 binding tag in flash did not match the expected tag derived from OTP",
     )
     return test_passed()
@@ -245,10 +267,13 @@ def validate_boot_validates_synthetic_binding_tag(test_state: BootTestState, aft
     if result.result != framework.Result.TEST_PASSED:
         return result
 
-    test_assert(test_state.expected_bl2_binding_tag is not None, "Expected BL2 binding tag was not configured")
-    test_assert(after_state.bl2_image is not None, "Afterstate did not contain a parsed BL2 image")
+    test_assert(test_state.expected_bl2_binding_tag is not None,
+                "Expected BL2 binding tag was not configured")
+    test_assert(after_state.bl2_image is not None,
+                "Afterstate did not contain a parsed BL2 image")
     test_assert(
-        bl1_image_helpers.get_binding_tag(after_state.bl2_image) == test_state.expected_bl2_binding_tag,
+        bl1_image_helpers.get_binding_tag(
+            after_state.bl2_image) == test_state.expected_bl2_binding_tag,
         "Synthetic BL2 binding tag did not persist in flash",
     )
 
@@ -346,7 +371,8 @@ def get_suites(test_names: list[str] | None = None):
 
     unknown_tests = set(test_names) - available_tests
     if unknown_tests:
-        raise ValueError(f"Unknown boot tests: {', '.join(sorted(unknown_tests))}")
+        raise ValueError(f"Unknown boot tests: {
+                         ', '.join(sorted(unknown_tests))}")
 
     return [
         replace(

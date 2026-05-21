@@ -1,9 +1,9 @@
 #!/usr/bin/python3
 
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-License-Identifier: BSD-3-Clause
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 from __future__ import annotations
 
@@ -124,7 +124,6 @@ def get_provisioning_blob_for_state(lcs: LCS, tp_mode: TP_MODE):
     return copy.deepcopy(_provisioning_blobs.get(_lcs_state(lcs, tp_mode)))
 
 
-
 def get_before_state_for_state(lcs: LCS, tp_mode: TP_MODE) -> BeforeState:
     return BeforeState(
         otp_state=get_otp_state_for_state(lcs, tp_mode),
@@ -135,7 +134,8 @@ def get_before_state_for_state(lcs: LCS, tp_mode: TP_MODE) -> BeforeState:
         config=get_config_for_state(lcs, tp_mode),
         lcs=get_lcs_for_state(lcs, tp_mode),
         tp_mode=get_tp_mode_for_state(lcs, tp_mode),
-        persistent_data_state=get_persistent_data_state_for_state(lcs, tp_mode),
+        persistent_data_state=get_persistent_data_state_for_state(
+            lcs, tp_mode),
     )
 
 
@@ -201,10 +201,14 @@ def build_start_states(
     cm_virgin = default_otp_state
     cm_tci = otp_helpers.set_tp_mode(cm_virgin, TP_MODE.LCM_TP_MODE_TCI)
     cm_pci = otp_helpers.set_tp_mode(cm_virgin, TP_MODE.LCM_TP_MODE_PCI)
-    dm_tci = otp_helpers.apply_provisioning_message(cm_tci, cm_message, region_defines_config)
-    dm_pci = otp_helpers.apply_provisioning_message(cm_pci, cm_message, region_defines_config)
-    se_tci = otp_helpers.apply_provisioning_message(dm_tci, dm_message, region_defines_config)
-    se_pci = otp_helpers.apply_provisioning_message(dm_pci, dm_message, region_defines_config)
+    dm_tci = otp_helpers.apply_provisioning_message(
+        cm_tci, cm_message, region_defines_config)
+    dm_pci = otp_helpers.apply_provisioning_message(
+        cm_pci, cm_message, region_defines_config)
+    se_tci = otp_helpers.apply_provisioning_message(
+        dm_tci, dm_message, region_defines_config)
+    se_pci = otp_helpers.apply_provisioning_message(
+        dm_pci, dm_message, region_defines_config)
     rma_tci = otp_helpers.generate_rma_state(se_tci)
     rma_pci = otp_helpers.generate_rma_state(se_pci)
 
