@@ -62,6 +62,10 @@ psa_status_t write_to_flash(uint64_t lba, bool skip_erase);
 /**
  * \brief Writes the in-memory LBA buffer to both GPT partition entry arrays.
  *
+ * Writes the in-memory buffer to both the primary and backup partition arrays.
+ * This should only be used when it is certain that the cached lba is part of
+ * either the primary or backup partition array
+ *
  * \param[in] lbas_into_array Offset, in LBAs, into the partition entry array.
  * \param[in] no_header_update True to skip updating GPT headers after the write.
  *
@@ -72,6 +76,10 @@ psa_status_t write_entries_to_flash(uint32_t lbas_into_array, bool no_header_upd
 
 /**
  * \brief Writes a GPT partition entry to flash or the in-memory LBA buffer.
+ *
+ * Writes a GPT entry to flash or the in-memory buffer. The buffer is flushed
+ * to both the primary and backup partition entry arrays ocassionally. When the
+ * buffer is flushed, the header is updated unless no_header_update is true.
  *
  * \param[in] array_index Index of the partition entry in the array.
  * \param[in] entry Partition entry to write.

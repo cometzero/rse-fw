@@ -35,9 +35,6 @@ void set_write_buffered(bool buffered)
     write_buffered = buffered;
 }
 
-/* Writes the in-memory LBA buffer to flash, taking care of multiple writes if
- * needed.
- */
 psa_status_t flush_lba_buf(void)
 {
     /* Prevent recursive calls, as the various writes below may attempt to
@@ -88,7 +85,6 @@ psa_status_t flush_lba_buf(void)
     return ret;
 }
 
-/* Write to the flash at the specified LBA */
 psa_status_t write_to_flash(uint64_t lba, bool skip_erase)
 {
     struct gpt_flash_driver_t *flash_driver = get_plat_flash_driver();
@@ -113,10 +109,6 @@ psa_status_t write_to_flash(uint64_t lba, bool skip_erase)
     return PSA_SUCCESS;
 }
 
-/* Writes the in-memory buffer to both the primary and backup partition arrays.
- * This should only be used when it is certain that the cached lba is part of
- * either the primary or backup partition array
- */
 psa_status_t write_entries_to_flash(uint32_t lbas_into_array, bool no_header_update)
 {
     psa_status_t ret;
@@ -155,13 +147,9 @@ psa_status_t write_entries_to_flash(uint32_t lbas_into_array, bool no_header_upd
     return PSA_SUCCESS;
 }
 
-/* Writes a GPT entry to flash or the in-memory buffer. The buffer is flushed
- * to both the primary and backup partition entry arrays ocassionally. When the
- * buffer is flushed, the header is updated unless no_header_update is true.
- */
 psa_status_t write_entry(uint32_t                  array_index,
-                                const struct gpt_entry_t *entry,
-                                bool                      no_header_update)
+                         const struct gpt_entry_t *entry,
+                         bool                      no_header_update)
 {
     struct gpt_t *primary_table;
     uint8_t *lba_buf = get_lba_buf();
@@ -209,7 +197,6 @@ psa_status_t write_entry(uint32_t                  array_index,
     return PSA_SUCCESS;
 }
 
-/* Writes GPT header to flash. Returns PSA_SUCCESS on success or a PSA error on failure */
 psa_status_t write_header_to_flash(const struct gpt_t *table)
 {
     /* Ensure the in-memory LBA buffer has the header. Because the header is
@@ -227,7 +214,6 @@ psa_status_t write_header_to_flash(const struct gpt_t *table)
     return ret;
 }
 
-/* Writes GPT headers for backup and primary tables to flash. */
 psa_status_t write_headers_to_flash(struct gpt_t *table)
 {
     /* Backup table first, then primary */

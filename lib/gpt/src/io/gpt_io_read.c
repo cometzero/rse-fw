@@ -94,7 +94,6 @@ psa_status_t read_table_from_flash(struct gpt_t **table, bool is_primary)
     return PSA_SUCCESS;
 }
 
-/* Load MBR from flash */
 psa_status_t mbr_load(struct mbr_t *mbr)
 {
     /* Read the beginning of the first block of flash, which will contain either
