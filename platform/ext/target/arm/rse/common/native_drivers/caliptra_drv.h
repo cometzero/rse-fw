@@ -75,6 +75,15 @@ struct caliptra_dev_t {
 enum caliptra_error_t caliptra_is_available(struct caliptra_dev_t *caliptra_dev, bool *is_enabled);
 
 /*
+ * \brief Returns whether Caliptra is initialized or not
+ *
+ * \param[in] caliptra_dev     Pointer to Caliptra device structure
+ *
+ * \return True if Caliptra is initialized false in other cases.
+ */
+bool caliptra_is_initialized(struct caliptra_dev_t *caliptra_dev);
+
+/*
  * \brief Initialize and kickstart the Caliptra subsystem.
  *
  * \param[in] caliptra_dev     Pointer to Caliptra device structure

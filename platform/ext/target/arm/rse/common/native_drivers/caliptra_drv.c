@@ -326,6 +326,15 @@ enum caliptra_error_t caliptra_is_available(struct caliptra_dev_t *caliptra_dev,
     return CALIPTRA_ERROR_NONE;
 }
 
+bool caliptra_is_initialized(struct caliptra_dev_t *caliptra_dev)
+{
+    if (caliptra_dev == NULL) {
+        return false;
+    }
+
+    return caliptra_dev->is_initialized;
+}
+
 enum caliptra_error_t caliptra_init(struct caliptra_dev_t *caliptra_dev)
 {
     struct _caliptra_ss_reg_map_t *p_caliptra = NULL;
