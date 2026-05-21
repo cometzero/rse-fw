@@ -627,12 +627,9 @@ def _validate_device_specific_fields_for_lcs(
         zero_count_unique_id = soc_id_area.zero_count_unique_id.get_value()
         zero_count_id = soc_id_area.zero_count_id.get_value()
 
-        if any(unique_id + family_id + ieee_ecid):
+        if any(unique_id):
             if soc_ids_must_be_unset:
                 errors.append(f"{soc_prefix}: expected zeroed values, got populated data")
-
-            expected_family_id = _expected_soc_family_id(otp_state)
-            expected_ieee_ecid = _expected_soc_ieee_ecid(otp_state)
 
             if not _soc_uid_is_valid(unique_id):
                 expected_fixed_unique_id = _expected_soc_uid_fixed_value(len(unique_id))
@@ -645,6 +642,29 @@ def _validate_device_specific_fields_for_lcs(
                     f"{soc_prefix}.unique_id: expected high-entropy device-specific data "
                     f"or fixed value {fixed_uid_description}"
                 )
+
+            expected_unique_id_zero_count = _count_zero_bits(unique_id)
+            if zero_count_unique_id != expected_unique_id_zero_count:
+                errors.append(
+                    f"{soc_prefix}.zero_count_unique_id: expected "
+                    f"0x{expected_unique_id_zero_count:08x}, got 0x{zero_count_unique_id:08x}"
+                )
+        else:
+            if soc_ids_must_be_set:
+                errors.append(f"{soc_prefix}: expected populated data, got zeroed values")
+            if zero_count_unique_id != 0:
+                errors.append(
+                    f"{soc_prefix}.zero_count_unique_id: expected 0x00000000, "
+                    f"got 0x{zero_count_unique_id:08x}"
+                )
+
+        if any(family_id + ieee_ecid):
+            if soc_ids_must_be_unset:
+                errors.append(f"{soc_prefix}: expected zeroed values, got populated data")
+
+            expected_family_id = _expected_soc_family_id(otp_state)
+            expected_ieee_ecid = _expected_soc_ieee_ecid(otp_state)
+
             if family_id != expected_family_id:
                 errors.append(
                     f"{soc_prefix}.family_id: expected {expected_family_id.hex()} or zeroed, "
@@ -656,13 +676,6 @@ def _validate_device_specific_fields_for_lcs(
                     f"got {ieee_ecid.hex()}"
                 )
 
-            expected_unique_id_zero_count = _count_zero_bits(unique_id)
-            if zero_count_unique_id != expected_unique_id_zero_count:
-                errors.append(
-                    f"{soc_prefix}.zero_count_unique_id: expected "
-                    f"0x{expected_unique_id_zero_count:08x}, got 0x{zero_count_unique_id:08x}"
-                )
-
             expected_id_zero_count = _count_zero_bits(family_id + ieee_ecid)
             if zero_count_id != expected_id_zero_count:
                 errors.append(
@@ -672,11 +685,6 @@ def _validate_device_specific_fields_for_lcs(
         else:
             if soc_ids_must_be_set:
                 errors.append(f"{soc_prefix}: expected populated data, got zeroed values")
-            if zero_count_unique_id != 0:
-                errors.append(
-                    f"{soc_prefix}.zero_count_unique_id: expected 0x00000000, "
-                    f"got 0x{zero_count_unique_id:08x}"
-                )
             if zero_count_id != 0:
                 errors.append(
                     f"{soc_prefix}.zero_count_id: expected 0x00000000, "
