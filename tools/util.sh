@@ -281,7 +281,7 @@ prompt_input() {
 
 set_default HOST "127.0.0.1"
 
-set_default CACHE_DIR /tmp/tfm/cache
+set_default CACHE_DIR /tmp/$USER/cache
 set_default FVP_BIN_DIR /opt/arm/fvp/bin
 
 set_default BUILD_DIR ${SOURCE_DIR}/build
