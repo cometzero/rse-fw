@@ -347,6 +347,7 @@ configure_one_rse() {
 
     # Common RSE settings (per-instance)
     fvp_add_param_if_exists "${rse_prefix}.lcm.enable_dbg_write_to_ro_reg" "1"
+    fvp_add_param_if_exists "${rse_prefix}.kmu.enable_dbg_write_to_ro_reg" "1"
     fvp_add_param_if_exists "${rse_prefix}.unmapped_range.warn_on_reads"  "1"
     fvp_add_param_if_exists "${rse_prefix}.unmapped_range.warn_on_writes" "1"
     fvp_add_param_if_exists "${rse_prefix}.atu.ATUPAW"                    "5"

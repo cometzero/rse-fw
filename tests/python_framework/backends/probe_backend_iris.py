@@ -140,7 +140,8 @@ class Backend:
 
     def _prefix_register(self, component: str, register: str) -> str:
         component_reg_prefix = {
-            "atu": "RegisterOffset::"
+            "atu": "RegisterOffset::",
+            "kmu": "RegisterOffset::",
         }
         return (
             component_reg_prefix[component]

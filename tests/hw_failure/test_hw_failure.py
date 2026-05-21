@@ -21,6 +21,15 @@ LCM_LCS_INVALID = 0xDEADBEEF
 LCM_TP_MODE_INVALID = 0xDEADBEEF
 LCM_OTP_SIZE_INVALID = 0
 LCM_FATAL_ERROR_MAGIC = 0xFA7A1EEE
+KMU_BUILD_CONFIG_INVALID = 0
+KMU_INTERRUPT_STATUS_ERROR = 0xFFFFFFFF
+KMU_KMUKSC_LKS_MASK = 1 << 22
+KMU_KMUKSC_LKSKR_MASK = 1 << 23
+KMU_KMUKSC_KSIP_MASK = 1 << 27
+KMU_KEY_SLOT_STATUS_ERROR = (
+    KMU_KMUKSC_LKS_MASK | KMU_KMUKSC_LKSKR_MASK | KMU_KMUKSC_KSIP_MASK
+)
+KMU_REPRESENTATIVE_KEY_SLOTS = (0, 7, 31)
 
 GENERATED_TEST_ID_PREFIX = "RSE_TEST_HW_FAILURE_GENERATED_"
 DISCOVERY_TEST_ID = "RSE_TEST_HW_FAILURE_0001"
@@ -66,7 +75,7 @@ class HardwareFailureHitRecord:
     backtrace: tuple[str, ...]
 
 
-HW_FAILURE_TARGETS = [
+LCM_HW_FAILURE_TARGETS = [
     HardwareFailureTarget(
         name="LCM_FATAL_ERR",
         register_info=registers.LCM_FATAL_ERR,
@@ -127,6 +136,50 @@ HW_FAILURE_TARGETS = [
         )
         for idx in range(registers.LCM_DCU_DISABLE_MASK.word_count)
     ],
+]
+
+KMU_HW_FAILURE_TARGETS = [
+    HardwareFailureTarget(
+        name="KMU_KMUIS_ERROR",
+        register_info=registers.KMU_KMUIS,
+        on_read=True,
+        on_write=False,
+        inject_value=KMU_INTERRUPT_STATUS_ERROR,
+        rationale=(
+            "KMU operations treat interrupt status error bits in kmuis as "
+            "operation failures."
+        ),
+    ),
+    HardwareFailureTarget(
+        name="KMU_KMUBC_INVALID",
+        register_info=registers.KMU_KMUBC,
+        on_read=True,
+        on_write=False,
+        inject_value=KMU_BUILD_CONFIG_INVALID,
+        rationale=(
+            "KMU slot validation derives the supported key slot count from "
+            "kmubc; forcing it to zero makes normal RSE KMU slots invalid."
+        ),
+    ),
+    *[
+        HardwareFailureTarget(
+            name=f"KMU_KMUKSC{idx}_STATUS_ERROR",
+            register_info=registers.KMU_KMUKSC.element(idx),
+            on_read=True,
+            on_write=False,
+            inject_value=KMU_KEY_SLOT_STATUS_ERROR,
+            rationale=(
+                "KMU key-slot status checks treat locked or permanently "
+                "invalidated kmuksc status bits as operation failures."
+            ),
+        )
+        for idx in KMU_REPRESENTATIVE_KEY_SLOTS
+    ],
+]
+
+HW_FAILURE_TARGETS = [
+    *LCM_HW_FAILURE_TARGETS,
+    *KMU_HW_FAILURE_TARGETS,
 ]
 
 _generated_tests_added = False
