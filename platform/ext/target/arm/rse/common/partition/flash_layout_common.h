@@ -23,9 +23,9 @@
 #ifdef TFM_BL1_MAIN_ENABLE_MLDSA
 #if defined(RSE_BL1_TEST_BINARY)
 /* Testing uses memory optimized MLDSA functions that are not used in production */
-#define MLDSA_DATA_SIZE   (0x27880)
+#define MLDSA_DATA_SIZE   (0x27900) /* 158.25 KiB */
 #else
-#define MLDSA_DATA_SIZE   (0x33840)
+#define MLDSA_DATA_SIZE   (0x33900) /* 206.25 KiB */
 #endif /* RSE_BL1_TEST_BINARY */
 #else
 #define MLDSA_DATA_SIZE   (0)
