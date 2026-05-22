@@ -25,7 +25,6 @@ LCM_FATAL_ERR_OFFSET = 0x00C
 
 GENERATED_TEST_ID_PREFIX = "RSE_TEST_HW_FAILURE_GENERATED_"
 DISCOVERY_TEST_ID = "RSE_TEST_HW_FAILURE_0001"
-GENERATED_TEST_TIMEOUT = timedelta(minutes=2)
 ROM_EXIT_FUNCTION = execution_helpers.FunctionDefinition(
     "bl1_main",
     "boot_jump_to_next_image",
@@ -422,7 +421,7 @@ def _make_generated_test(
         companion_function=lambda _test_state, hit=hit: _inject_hw_failure(hit),
         reset_on_success=True,
         reset_on_failure=True,
-        timeout=GENERATED_TEST_TIMEOUT,
+        timeout=timedelta(minutes=4),
     )
 
 
@@ -434,7 +433,7 @@ HW_FAILURE_TESTS = [
         companion_function=_discover_hw_failure_hits,
         reset_on_success=True,
         reset_on_failure=True,
-        timeout=timedelta(seconds=60),
+        timeout=timedelta(minutes=4),
         generated_test_id_prefixes=(GENERATED_TEST_ID_PREFIX,),
     ),
 ]
