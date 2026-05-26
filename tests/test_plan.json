@@ -6,6 +6,7 @@
     "Condition": [],
     "Description": "Test that boot from QSPI (fallback mode) functions correctly",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -57,6 +58,7 @@
     "Condition": [],
     "Description": "Test that boot from QSPI (SFDP mode) functions correctly",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -108,6 +110,7 @@
     "Condition": [],
     "Description": "Test the default boot path",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -159,6 +162,7 @@
     "Condition": [],
     "Description": "Test that boot from SRAM functions correctly",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -208,8 +212,9 @@
     "Type": "Python Framework",
     "ID": "RSE_TEST_BRINGUP_HELPERS_0005",
     "Condition": [],
-    "Description": "Test bringup helpers are not available when RSE is not in insecure state",
+    "Description": "Test bringup helpers are ignored if RSE is not in insecure state",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -255,12 +260,13 @@
     }
   },
   {
-    "Component": "Bringup helpers",
+    "Component": "Insecure State",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BRINGUP_HELPERS_0006",
+    "ID": "RSE_TEST_INSECURE_STATE_0001",
     "Condition": [],
     "Description": "Test all HW keys are unavailable in bringup helpers",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -276,6 +282,378 @@
           "LCM_TP_MODE_PCI"
         ]
       ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Insecure State",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_INSECURE_STATE_0008",
+    "Condition": [],
+    "Description": "Test all derived keys are derivations of the zero key in bringup helpers",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Insecure State",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_INSECURE_STATE_0002",
+    "Condition": [],
+    "Description": "Test all HW keys are unavailable in FMC authenticated with insecure ROTPKs",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Insecure State",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_INSECURE_STATE_0007",
+    "Condition": [],
+    "Description": "Test all derived keys are derivations of the zero key in FMC authenticated with insecure ROTPKs",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Insecure State",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_INSECURE_STATE_0003",
+    "Condition": [
+      "TFM_BL1_MAIN_IMAGE_BINDING"
+    ],
+    "Description": "Test all HW keys are unavailable in FMC authenticated with binding after validation using insecure keys",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Insecure State",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_INSECURE_STATE_0009",
+    "Condition": [
+      "TFM_BL1_MAIN_IMAGE_BINDING"
+    ],
+    "Description": "Test all HW keys are unavailable in FMC with insecure flag",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Insecure State",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_INSECURE_STATE_0010",
+    "Condition": [
+      "TFM_BL1_MAIN_IMAGE_BINDING"
+    ],
+    "Description": "Test all derived keys are derivations of the zero key in FMC with insecure flag",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Insecure State",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_INSECURE_STATE_0006",
+    "Condition": [
+      "TFM_BL1_MAIN_IMAGE_BINDING"
+    ],
+    "Description": "Test all derived keys are derivations of the zero key in FMC authenticated with binding after validation using insecure keys",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Insecure State",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_INSECURE_STATE_0004",
+    "Condition": [],
+    "Description": "Test all HW keys are unavailable after RSE debug is opened",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Insecure State",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_INSECURE_STATE_0005",
+    "Condition": [],
+    "Description": "Test all derived keys are derivations of the zero key after RSE debug is opened",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
       "1": [
         [
           "LCM_LCS_DM",
@@ -312,6 +690,7 @@
     "Condition": [],
     "Description": "Test sending NOP command",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -363,6 +742,7 @@
     "Condition": [],
     "Description": "Send Ready command (IMPORT_READY after reset)",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -414,6 +794,7 @@
     "Condition": [],
     "Description": "Generate SOC unique ID",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -465,6 +846,7 @@
     "Condition": [],
     "Description": "Generate SOC unique ID fails if already generated",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -516,6 +898,7 @@
     "Condition": [],
     "Description": "Generate SOC unique ID in incorrect LCS",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -567,6 +950,7 @@
     "Condition": [],
     "Description": "Write SOC IEEE ECID",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -618,6 +1002,7 @@
     "Condition": [],
     "Description": "Write SOC IEEE ID if already written with a different value",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -669,6 +1054,7 @@
     "Condition": [],
     "Description": "Write SOC IEEE ECID with invalid integrity value",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -720,6 +1106,7 @@
     "Condition": [],
     "Description": "Write SOC IEEE ECID in incorrect LCS",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -771,6 +1158,7 @@
     "Condition": [],
     "Description": "Write SOC IEEE ECID with PARAM1 != 3",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -822,6 +1210,7 @@
     "Condition": [],
     "Description": "Write SOC IEEE ECID when SOC UID is not written",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -873,6 +1262,7 @@
     "Condition": [],
     "Description": "Write SOC family ID",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -924,6 +1314,7 @@
     "Condition": [],
     "Description": "Write SOC family ID if already written with a different value",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -975,6 +1366,7 @@
     "Condition": [],
     "Description": "Write SOC family ID with invalid integrity value",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -1026,6 +1418,7 @@
     "Condition": [],
     "Description": "Write SOC family ID in incorrect LCS",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -1077,6 +1470,7 @@
     "Condition": [],
     "Description": "Write SOC Family ID with PARAM1 != 0",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -1128,6 +1522,7 @@
     "Condition": [],
     "Description": "Write SOC Family ID when SOC UID is not written",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -1179,6 +1574,7 @@
     "Condition": [],
     "Description": "Send COMPUTE_ZC_SOC_IDS",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -1230,6 +1626,7 @@
     "Condition": [],
     "Description": "Read SOC IEEE ECID",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -1281,6 +1678,7 @@
     "Condition": [],
     "Description": "Read SOC IEEE ECID when it has not been written",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -1332,6 +1730,7 @@
     "Condition": [],
     "Description": "Read SOC IEEE ECID in incorrect LCS",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -1383,6 +1782,7 @@
     "Condition": [],
     "Description": "Read SOC family ID",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -1434,6 +1834,7 @@
     "Condition": [],
     "Description": "Read SOC family ID when it has not been written",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -1485,6 +1886,7 @@
     "Condition": [],
     "Description": "Read SOC family ID in incorrect LCS",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -1536,6 +1938,7 @@
     "Condition": [],
     "Description": "WRITE_SOC_CONFIG_AREA is rejected as SOC area is disabled",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -1587,6 +1990,7 @@
     "Condition": [],
     "Description": "Write data to SRAM with import_data_no_checksum",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -1638,6 +2042,7 @@
     "Condition": [],
     "Description": " import_data_no_checksum with size > buffer size",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -1689,6 +2094,7 @@
     "Condition": [],
     "Description": " import_data_no_checksum with invalid offset",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -1740,6 +2146,7 @@
     "Condition": [],
     "Description": "Import data_no_checksum with overflowing offset+size",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -1791,6 +2198,7 @@
     "Condition": [],
     "Description": "Write data to SRAM with import_data_with_checksum",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -1842,6 +2250,7 @@
     "Condition": [],
     "Description": " import_data_with_checksum with size > buffer size",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -1893,6 +2302,7 @@
     "Condition": [],
     "Description": " import_data_with_checksum with invalid offset",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -1944,6 +2354,7 @@
     "Condition": [],
     "Description": "Import data_with_checksum with overflowing offset+size",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -1995,6 +2406,7 @@
     "Condition": [],
     "Description": "Import data_with_checksum with invalid checksum",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -2046,6 +2458,7 @@
     "Condition": [],
     "Description": "Send COMPLETE_IMPORT_DATA(0x0C) via DIAG_RX_COMMAND",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -2097,6 +2510,7 @@
     "Condition": [],
     "Description": "send CANCEL_IMPORT_DATA_WITH_CHECKSUM after importing some data",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -2148,6 +2562,7 @@
     "Condition": [],
     "Description": "send CANCEL_IMPORT_DATA_WITH_CHECKSUM without importing data",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -2199,6 +2614,7 @@
     "Condition": [],
     "Description": "send CANCEL_IMPORT_DATA_WITH_CHECKSUM after importing some data, then successfully import more data",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -2250,6 +2666,7 @@
     "Condition": [],
     "Description": "send READ_COD, then validate COD structure and signature",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -2301,6 +2718,7 @@
     "Condition": [],
     "Description": "send READ_COD when COD has not been generated",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -2352,6 +2770,7 @@
     "Condition": [],
     "Description": "send READ_EC_PARAMS, then validate EC_PARAMS structure and signature",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -2403,6 +2822,7 @@
     "Condition": [],
     "Description": "send READ_EC_PARAMS when EC has not been provisioned",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -2454,6 +2874,7 @@
     "Condition": [],
     "Description": "Send all invalid command values",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -2507,6 +2928,7 @@
     ],
     "Description": "Send SET_SE_DEV to enable SE_DEV",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -2560,6 +2982,7 @@
     ],
     "Description": "Send SET_SE_DEV to disable SE_DEV",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -2613,6 +3036,7 @@
     ],
     "Description": "Send SET_SE_DEV to enable SE_DEV when already in SE_DEV",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -2666,6 +3090,7 @@
     ],
     "Description": "Send SET_SE_DEV to disable SE_DEV when already in SE",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -2719,6 +3144,7 @@
     ],
     "Description": "Send SET_SE_DEV to enable SE_DEV after it has been disabled",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -2772,6 +3198,7 @@
     ],
     "Description": "send SET_SE_DEV command in invalid LCS",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -2825,6 +3252,7 @@
     ],
     "Description": "send SET_SE_DEV command with PARAM1 > 2",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -2878,6 +3306,7 @@
     ],
     "Description": "send SET_PS_FC command to enable PS_FC<1,2,3>",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -2931,6 +3360,7 @@
     ],
     "Description": "send SET_PS_FC command with SW_DEF > 3",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -2984,6 +3414,7 @@
     ],
     "Description": "send SET_PS_FC command with SW_DEF == 0",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -3037,6 +3468,7 @@
     ],
     "Description": "send SET_PS_FC command to disable PS_FC<1,2,3>",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -3090,6 +3522,7 @@
     ],
     "Description": "send SET_PS_FC command to enable PS_FC<1,2,3> after they have been disabled",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -3143,6 +3576,7 @@
     ],
     "Description": "send SET_FEATURE_CTRL",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -3196,6 +3630,7 @@
     ],
     "Description": "send SET_FEATURE_CTRL again with an invalid value (an OTP bit unset)",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -3249,6 +3684,7 @@
     ],
     "Description": "send SET_FEATURE_CTRL again with a bit in the 16 MSB of large_param set",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -3300,6 +3736,7 @@
     "Condition": [],
     "Description": "send SET_FEATURE_CTRL invalid lcs",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -3351,6 +3788,7 @@
     "Condition": [],
     "Description": "Send WRITE_SOC_CONFIG_DATA with too large offset",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -3402,6 +3840,7 @@
     "Condition": [],
     "Description": "Write valid SOC_CONFIG_DATA",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -3453,6 +3892,7 @@
     "Condition": [],
     "Description": "Write SOC_CONFIG_DATA after writting valid one",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -3504,6 +3944,7 @@
     "Condition": [],
     "Description": "Send COMPUTE_ZC_SOC_CFG",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -3555,6 +3996,7 @@
     "Condition": [],
     "Description": "Read READ_SOC_CONFIG_DATA value",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -3606,6 +4048,7 @@
     "Condition": [],
     "Description": "Boot with OTP preloaded to all 1s",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -3657,6 +4100,7 @@
     "Condition": [],
     "Description": "Test that keys are erased in RMA mode",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -3708,6 +4152,7 @@
     "Condition": [],
     "Description": "Check that RMA transition works in all LCSes and TP modes",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -3759,6 +4204,7 @@
     "Condition": [],
     "Description": "Header zero count positive tests",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -3810,6 +4256,7 @@
     "Condition": [],
     "Description": "Header zero count negative tests",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -3861,6 +4308,7 @@
     "Condition": [],
     "Description": "SoC UID zero count positive test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -3912,6 +4360,7 @@
     "Condition": [],
     "Description": "SoC UID zero count negative test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -3963,6 +4412,7 @@
     "Condition": [],
     "Description": "SoC ID zero count positive test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -4014,6 +4464,7 @@
     "Condition": [],
     "Description": "SoC ID zero count negative test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -4065,6 +4516,7 @@
     "Condition": [],
     "Description": "CM area zero count positive test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -4116,6 +4568,7 @@
     "Condition": [],
     "Description": "CM area zero count negative test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -4167,6 +4620,7 @@
     "Condition": [],
     "Description": "BL1_2 area zero count positive test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -4218,6 +4672,7 @@
     "Condition": [],
     "Description": "BL1_2 area zero count negative test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -4269,6 +4724,7 @@
     "Condition": [],
     "Description": "DM area zero count positive test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -4320,6 +4776,7 @@
     "Condition": [],
     "Description": "DM area zero count negative test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -4371,6 +4828,7 @@
     "Condition": [],
     "Description": "CM ROTPK array 0 zero count positive test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -4422,6 +4880,7 @@
     "Condition": [],
     "Description": "CM ROTPK array 0 zero count negative test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -4473,6 +4932,7 @@
     "Condition": [],
     "Description": "CM ROTPK array 3 zero count positive test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -4524,6 +4984,7 @@
     "Condition": [],
     "Description": "CM ROTPK array 3 zero count negative test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -4575,6 +5036,7 @@
     "Condition": [],
     "Description": "DM ROTPK array 0 zero count positive test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -4626,6 +5088,7 @@
     "Condition": [],
     "Description": "DM ROTPK array 0 zero count negative test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -4677,6 +5140,7 @@
     "Condition": [],
     "Description": "DM ROTPK array 7 zero count positive test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -4728,6 +5192,7 @@
     "Condition": [],
     "Description": "DM ROTPK array 7 zero count negative test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -4779,6 +5244,7 @@
     "Condition": [],
     "Description": "DM ROTPK zero count unset test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -4830,6 +5296,7 @@
     "Condition": [],
     "Description": "CM revocation counter max value test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -4881,6 +5348,7 @@
     "Condition": [],
     "Description": "DM revocation counter max value test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -4932,6 +5400,7 @@
     "Condition": [],
     "Description": "Test plain data type message is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -4983,6 +5452,7 @@
     "Condition": [],
     "Description": "Test authenticated plain data type message is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -5034,6 +5504,7 @@
     "Condition": [],
     "Description": "Test certificate type message is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -5085,6 +5556,7 @@
     "Condition": [],
     "Description": "Test all invalid types are rejected",
     "negative": true,
+    "Fuzz": true,
     "priority": {
       "0": [
         [
@@ -5136,6 +5608,7 @@
     "Condition": [],
     "Description": "Test blob size < header size is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -5187,6 +5660,7 @@
     "Condition": [],
     "Description": "Test blob signature size > max value is rejected (N.B SAR is wrong here currently)",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -5238,6 +5712,7 @@
     "Condition": [],
     "Description": "Test blob signature size >= blob size(- ?) is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -5289,6 +5764,7 @@
     "Condition": [],
     "Description": "Test blob size >= buffer size is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -5340,6 +5816,7 @@
     "Condition": [],
     "Description": "Test static blob is accepted",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -5391,6 +5868,7 @@
     "Condition": [],
     "Description": "Test personalized blob with matching UID is accepted",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -5442,6 +5920,7 @@
     "Condition": [],
     "Description": "Test personalized blob with non-matching UID is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -5493,6 +5972,7 @@
     "Condition": [],
     "Description": "Test all invalid blob types are rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -5544,6 +6024,7 @@
     "Condition": [],
     "Description": "Test CM validates blob signed by key in ROM",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -5595,6 +6076,7 @@
     "Condition": [],
     "Description": "Test CM rejects blob signed by public key not in ROM",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -5646,6 +6128,7 @@
     "Condition": [],
     "Description": "Test blob with signature type 0b00 is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -5697,6 +6180,7 @@
     "Condition": [],
     "Description": "Test blob signed by derivative of RTL key validates",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -5748,6 +6232,7 @@
     "Condition": [],
     "Description": "Test non-ROM CM ROTPK is rejected in CM LCS",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -5799,6 +6284,7 @@
     "Condition": [],
     "Description": "Test non-ROM DM ROTPK is rejected  CM and DM LCS",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -5850,6 +6336,7 @@
     "Condition": [],
     "Description": "Test previous blob key is rejected by BL1_main",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -5901,6 +6388,7 @@
     "Condition": [],
     "Description": "Test CM ROTPK number other than single OTP provisioning key is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -5952,6 +6440,7 @@
     "Condition": [],
     "Description": "Test DM ROTPK number other than single OTP provisioning key is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -6003,6 +6492,7 @@
     "Condition": [],
     "Description": "Test OTP ROTPK blob is rejected if OTP ROTPK array zero count has failed or is not provisioned",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -6054,6 +6544,7 @@
     "Condition": [],
     "Description": "Test blob with secret values encryption modes 0b00, 0b10b or 0b11b is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -6105,6 +6596,7 @@
     "Condition": [],
     "Description": "Test blob with secret values encryption mode 0b01 and secret values size >0 decrypts secret values successfully",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -6156,6 +6648,7 @@
     "Condition": [],
     "Description": "Test blob with code and data encryption values 0b10 or 0b11 is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -6207,6 +6700,7 @@
     "Condition": [],
     "Description": "Test blob with code and data encryption disabled unpacks code and data successfully",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -6258,6 +6752,7 @@
     "Condition": [],
     "Description": "Test blob with code and data encryption enabled encrypts and unpacks blob successfully",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -6309,6 +6804,7 @@
     "Condition": [],
     "Description": "Test blob transitions TP mode automatically",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -6360,6 +6856,7 @@
     "Condition": [],
     "Description": "Test blob with set TP mode 0b11 is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -6411,6 +6908,7 @@
     "Condition": [],
     "Description": "Test blob with TP mode should not be set does not net TP mode",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -6462,6 +6960,7 @@
     "Condition": [],
     "Description": "Test blob with TP mode set is rejected outside of Virgin",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -6513,6 +7012,7 @@
     "Condition": [],
     "Description": "Test blob with non-matching TP mode but correct key is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -6564,6 +7064,7 @@
     "Condition": [],
     "Description": "Test blob with non-matching TP mode and non-matching key is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -6615,6 +7116,7 @@
     "Condition": [],
     "Description": "Test blob with non-matching LCS",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -6666,6 +7168,7 @@
     "Condition": [],
     "Description": "Test blob with chained blob sequencing is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -6717,6 +7220,7 @@
     "Condition": [],
     "Description": "Test blob SP bit enters SP mode when set_sp is set",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -6768,6 +7272,7 @@
     "Condition": [],
     "Description": "Test blob SP mode when LCS does not allow it",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -6819,6 +7324,7 @@
     "Condition": [],
     "Description": "Test blob with valid signature is accepted",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -6870,6 +7376,7 @@
     "Condition": [],
     "Description": "Test blob with invalid signature is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -6921,6 +7428,7 @@
     "Condition": [],
     "Description": "Test with altered authenticated data is rejected (all fields xor first and last byte)",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -6972,6 +7480,7 @@
     "Condition": [],
     "Description": "Test with altered authenticated data is rejected (fuzz)",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -7023,6 +7532,7 @@
     "Condition": [],
     "Description": "Test blob with code size == 0 is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -7074,6 +7584,7 @@
     "Condition": [],
     "Description": "Test blob with code size + data size + secret size + pubkey_size overflow is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -7125,6 +7636,7 @@
     "Condition": [],
     "Description": "Test blob with secret data size == 0 does not increment KRTL counter",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -7176,6 +7688,7 @@
     "Condition": [],
     "Description": "Test authenticated message size < header size is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -7227,6 +7740,7 @@
     "Condition": [],
     "Description": "Test authenticated message signature size > max value is rejected (N.B SAR is wrong here currently)",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -7278,6 +7792,7 @@
     "Condition": [],
     "Description": "Test authenticated message signature size >= authenticated message size(- ?) is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -7329,6 +7844,7 @@
     "Condition": [],
     "Description": "Test authenticated message size >= buffer size is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -7380,6 +7896,7 @@
     "Condition": [],
     "Description": "Test static authenticated message is accepted",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -7431,6 +7948,7 @@
     "Condition": [],
     "Description": "Test personalized authenticated message with matching UID is accepted",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -7482,6 +8000,7 @@
     "Condition": [],
     "Description": "Test personalized authenticated message with non-matching UID is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -7533,6 +8052,7 @@
     "Condition": [],
     "Description": "Test all invalid authenticated message types are rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -7584,6 +8104,7 @@
     "Condition": [],
     "Description": "Test CM accepts authenticated message signed by public key not in ROM",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -7635,6 +8156,7 @@
     "Condition": [],
     "Description": "Test authenticated message with signature type 0b00, 0b01 or 0b10 is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -7686,6 +8208,7 @@
     "Condition": [],
     "Description": "Test non-ROM CM ROTPK is rejected in CM LCS",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -7737,6 +8260,7 @@
     "Condition": [],
     "Description": "Test non-ROM DM ROTPK is rejected  CM and DM LCS",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -7788,6 +8312,7 @@
     "Condition": [],
     "Description": "Test previous authenticated message key is rejected by BL1_main",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -7839,6 +8364,7 @@
     "Condition": [],
     "Description": "Test CM ROTPK number other than single OTP provisioning key is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -7890,6 +8416,7 @@
     "Condition": [],
     "Description": "Test DM ROTPK number other than single OTP provisioning key is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -7941,6 +8468,7 @@
     "Condition": [],
     "Description": "Test OTP ROTPK authenticated message is rejected if OTP ROTPK array zero count has failed or is not provisioned",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -7992,6 +8520,7 @@
     "Condition": [],
     "Description": "Test authenticated message with secret values encryption modes != 0b00 is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -8043,6 +8572,7 @@
     "Condition": [],
     "Description": "Test authenticated message with code and data encryption values != 0b00 is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -8094,6 +8624,7 @@
     "Condition": [],
     "Description": "Test authenticated message with set TC mode 0b11 is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -8145,6 +8676,7 @@
     "Condition": [],
     "Description": "Test authenticated message with TC mode should not be set does not net TP mode",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -8196,6 +8728,7 @@
     "Condition": [],
     "Description": "Test authenticated message with TC mode set is rejected outside of Virgin",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -8247,6 +8780,7 @@
     "Condition": [],
     "Description": "Test authenticated message with non-matching TP mode but correct key is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -8298,6 +8832,7 @@
     "Condition": [],
     "Description": "Test authenticated message with non-matching TP mode and non-matching key is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -8349,6 +8884,7 @@
     "Condition": [],
     "Description": "Test authenticated message with non-matching LCS",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -8400,6 +8936,7 @@
     "Condition": [],
     "Description": "Test authenticated message with chained authenticated message sequencing is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -8451,6 +8988,7 @@
     "Condition": [],
     "Description": "Test authenticated message SP bit enters SP mode when set_sp is set",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -8502,6 +9040,7 @@
     "Condition": [],
     "Description": "Test authenticated message SP mode when LCS does not allow it",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -8553,6 +9092,7 @@
     "Condition": [],
     "Description": "Test authenticated message with valid signature is accepted",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -8604,6 +9144,7 @@
     "Condition": [],
     "Description": "Test authenticated message with invalid signature is rejected",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -8653,8 +9194,9 @@
     "Type": "Python Framework",
     "ID": "RSE_TEST_PROVISIONING_COMMS_0074",
     "Condition": [],
-    "Description": "Test with altered authenticated data is rejected (all fields xor first and last byte)",
+    "Description": "Test with altered authenticated data is rejected (Fuzz select random field to set random byte to random value)",
     "negative": true,
+    "Fuzz": true,
     "priority": {
       "0": [
         [
@@ -8706,6 +9248,7 @@
     "Condition": [],
     "Description": "Test with altered authenticated data is rejected (fuzz)",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -8757,6 +9300,7 @@
     "Condition": [],
     "Description": "Test blob exit code 0 is successfully returned",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -8808,6 +9352,7 @@
     "Condition": [],
     "Description": "Test blob exit code non-0 is successfully returned",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -8859,6 +9404,7 @@
     "Condition": [],
     "Description": "Entire TRAM reads and writes consistently after init",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -8910,6 +9456,7 @@
     "Condition": [],
     "Description": "TRAM enable failure leads to panic",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -8961,6 +9508,7 @@
     "Condition": [],
     "Description": "TRAM key registers are set to non-zero values",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -9012,6 +9560,7 @@
     "Condition": [],
     "Description": "Test Fatal error outputs unique error code to UART and DCSU",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -9059,10 +9608,11 @@
   {
     "Component": "Post Code",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_POST_CODE_0001",
+    "ID": "RSE_TEST_POST_CODE_0004",
     "Condition": [],
     "Description": "Test all potentially infinite loops ouput a unique boot stage code via DCSU",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -9114,6 +9664,7 @@
     "Condition": [],
     "Description": "Test faults outputs a unique error code to DCSU",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -9165,6 +9716,7 @@
     "Condition": [],
     "Description": "Test faults outputs a unique error code to DCSU and UART output",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -9216,6 +9768,7 @@
     "Condition": [],
     "Description": "DCU registers have correct value after standard debug vector apply",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -9267,6 +9820,7 @@
     "Condition": [],
     "Description": "LCM driver rejects invalid DCU values",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -9316,8 +9870,9 @@
     "Type": "Python Framework",
     "ID": "RSE_TEST_DEBUG_0003",
     "Condition": [],
-    "Description": "RSE invasive debug bit is set after RSE debug is opened",
+    "Description": "RSE invasive debug bit is set before RSE debug is opened",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -9369,6 +9924,7 @@
     "Condition": [],
     "Description": "HW keys are invalidated after RSE debug is enabled",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -9420,6 +9976,7 @@
     "Condition": [],
     "Description": "Test protected DCUs cannot be set without valid MAC tag",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -9471,6 +10028,7 @@
     "Condition": [],
     "Description": "Test opening protected DCUs",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -9520,8 +10078,9 @@
     "Type": "Python Framework",
     "ID": "RSE_TEST_DEBUG_0007",
     "Condition": [],
-    "Description": "Test HW keys are invalidated after RSE debug request",
+    "Description": "RSE enters insecure state before RSE DCUs are enabled",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -9573,6 +10132,7 @@
     "Condition": [],
     "Description": "Test RSE debug cannot be enabled without reset",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -9624,6 +10184,7 @@
     "Condition": [],
     "Description": "Test entering RSE debug via reset",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -9675,6 +10236,7 @@
     "Condition": [],
     "Description": "DCSU outputs boot_status code at the correct point in the boot",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -9724,23 +10286,11 @@
     "Type": "Python Framework",
     "ID": "RSE_TEST_BOOTFLOW_0001",
     "Condition": [],
-    "Description": "Test that RSE boots correctly",
+    "Description": "Test that RSE boots correctly to first mutable code",
     "negative": false,
+    "Fuzz": false,
     "priority": {
-      "0": [
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "0": [],
       "1": [
         [
           "LCM_LCS_DM",
@@ -9775,8 +10325,9 @@
     "Type": "Python Framework",
     "ID": "RSE_TEST_BOOTFLOW_0002",
     "Condition": [],
-    "Description": "Test external cold reset during DMA ICS",
-    "negative": false,
+    "Description": "Test bl1_main fails if the image copied to SRAM is not the same as the hash in ROM",
+    "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -9792,32 +10343,7 @@
           "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -9826,23 +10352,11 @@
     "Type": "Python Framework",
     "ID": "RSE_TEST_BOOTFLOW_0003",
     "Condition": [],
-    "Description": "Test external cold reset during TRAM initialization",
-    "negative": false,
+    "Description": "Test bl1_main fails if the image copied to SRAM is not the same as the hash in OTP (No patches applied)",
+    "negative": true,
+    "Fuzz": false,
     "priority": {
-      "0": [
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "0": [],
       "1": [
         [
           "LCM_LCS_DM",
@@ -9858,14 +10372,6 @@
         ],
         [
           "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
           "LCM_TP_MODE_PCI"
         ]
       ],
@@ -9877,8 +10383,668 @@
     "Type": "Python Framework",
     "ID": "RSE_TEST_BOOTFLOW_0004",
     "Condition": [],
-    "Description": "Test external cold reset after SRAM clear is started but before it finishes",
+    "Description": "Test bl1_main hash check succeeds after patch is applied to ROM",
     "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Bootflow",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOTFLOW_0005",
+    "Condition": [],
+    "Description": "Test bl1_main fails to validate signature  if protected fields are altered (Fuzz select random field to set random byte to random value)",
+    "negative": true,
+    "Fuzz": true,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Bootflow",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOTFLOW_0006",
+    "Condition": [],
+    "Description": "Test bl1_main fails to validate signature if nv counter value is too low",
+    "negative": true,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Bootflow",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOTFLOW_0007",
+    "Condition": [],
+    "Description": "Test bl1_main fails to validate signature if signature is altered",
+    "negative": true,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Bootflow",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOTFLOW_0008",
+    "Condition": [],
+    "Description": "Test bl1_main load address outside SRAM",
+    "negative": true,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Bootflow",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOTFLOW_0009",
+    "Condition": [],
+    "Description": "Test bl1_main load address NULL",
+    "negative": true,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Bootflow",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOTFLOW_0010",
+    "Condition": [],
+    "Description": "Test bl1_main load address + size overflows SRAM",
+    "negative": true,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Bootflow",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOTFLOW_0011",
+    "Condition": [],
+    "Description": "Test bl1_main load address + size overflows uint32_t",
+    "negative": true,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Bootflow",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOTFLOW_0012",
+    "Condition": [],
+    "Description": "Test bl1_main decrypt magic is randomly uniform",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Bootflow",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOTFLOW_0013",
+    "Condition": [],
+    "Description": "Test bl1_main fails to validate if rotpk does not match the rotpk hash",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Bootflow",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOTFLOW_0014",
+    "Condition": [],
+    "Description": "Test bl1_main fails to validate if rotpk_len is more than the max size",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Bootflow",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOTFLOW_0015",
+    "Condition": [],
+    "Description": "Test bl1_main fails to validate if sig_len is more than the max size",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Bootflow",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOTFLOW_0016",
+    "Condition": [],
+    "Description": "Test bl1_main fails to validate if any must_sign key signature is missing",
+    "negative": true,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Bootflow",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOTFLOW_0017",
+    "Condition": [],
+    "Description": "Test bl1_main fails to validate if no signatures are present, even if all ROTPKs are might_sign",
+    "negative": true,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Bootflow",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOTFLOW_0018",
+    "Condition": [],
+    "Description": "Test image binding produces a valid tag",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Bootflow",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOTFLOW_0019",
+    "Condition": [
+      "TFM_BL1_MAIN_IMAGE_BINDING"
+    ],
+    "Description": "Test image binding verifies a synthetic tag",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Bootflow",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOTFLOW_0020",
+    "Condition": [
+      "TFM_BL1_MAIN_IMAGE_BINDING"
+    ],
+    "Description": "Test image binding does not verify an incorrect tag",
+    "negative": true,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Bootflow",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOTFLOW_0021",
+    "Condition": [
+      "TFM_BL1_MAIN_IMAGE_BINDING"
+    ],
+    "Description": "Test image binding does not verify an image which was bound after verification with a previous ROTPK array",
+    "negative": true,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Bootflow",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOTFLOW_0022",
+    "Condition": [
+      "TFM_BL1_MAIN_IMAGE_BINDING"
+    ],
+    "Description": "Test image binding does not verify an image if protected fields are altered",
+    "negative": true,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Bootflow",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOTFLOW_0024",
+    "Condition": [],
+    "Description": "Test primary to secondary image failover if primary image fails to boot",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOTFLOW_0023",
+    "Condition": [],
+    "Description": "Test image binding does not verify an image if protected fields are altered",
+    "negative": true,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "ECC",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_ECC_0001",
+    "Condition": [],
+    "Description": "Test external cold reset during DMA ICS",
+    "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -9924,12 +11090,65 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "ECC",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0005",
+    "ID": "RSE_TEST_ECC_0002",
     "Condition": [],
-    "Description": "Perform software cold reset",
+    "Description": "Test external cold reset during TRAM initialization",
     "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "ECC",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_ECC_0003",
+    "Condition": [],
+    "Description": "Test external cold reset after SRAM clear is started but before it finishes",
+    "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -9981,6 +11200,7 @@
     "Condition": [],
     "Description": "Test CM provisioning fails if device is permanently disabled",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -10032,6 +11252,7 @@
     "Condition": [],
     "Description": "Test CM provisioning fails if area info except for BL1_2 has already been written",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -10083,6 +11304,7 @@
     "Condition": [],
     "Description": "Test CM provisioning fails if CM area is already written",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -10134,6 +11356,7 @@
     "Condition": [],
     "Description": "Test CM provisioning fails if ROM patch area is already written",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -10187,6 +11410,7 @@
     ],
     "Description": "Test CM provisioning fails if caliptra area is already written",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -10238,6 +11462,7 @@
     "Condition": [],
     "Description": "Test CM provisioning fails if KRTL usage is greater than acceptable limit",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -10289,6 +11514,7 @@
     "Condition": [],
     "Description": "Test provisioned CM area is the same as CM area in blob",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -10340,6 +11566,7 @@
     "Condition": [],
     "Description": "Test CM provisioning fails if ROM patch area is smaller than data to be written",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -10391,6 +11618,7 @@
     "Condition": [],
     "Description": "Test CM provisioning overflow in ROM patch area address is caught during size check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -10442,6 +11670,7 @@
     "Condition": [],
     "Description": "Test HUK,KP_CM,KCE_CM generation fails if entropy source validation fails",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -10493,6 +11722,7 @@
     "Condition": [],
     "Description": "Test CM provisioning COD generation IAK derivation produces same key as runtime",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -10544,6 +11774,7 @@
     "Condition": [],
     "Description": "Test CM provisioning COD generation erases secret keys from DTCM successfully",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -10595,6 +11826,7 @@
     "Condition": [],
     "Description": "Test CM provisioning COD export via DCSU",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -10646,6 +11878,7 @@
     "Condition": [],
     "Description": "Test CM provisioning writes COD fields into the OTP",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -10697,6 +11930,7 @@
     "Condition": [],
     "Description": "Test COD mac validates correctly",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -10748,6 +11982,7 @@
     "Condition": [],
     "Description": "Test all CM ROTPK arrays are written",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -10799,6 +12034,7 @@
     "Condition": [],
     "Description": "Test CM provisioning header zero counts are written correctly",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -10850,6 +12086,7 @@
     "Condition": [],
     "Description": "Test CM provisioning encrypted keys are not written in plaintext",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -10901,6 +12138,7 @@
     "Condition": [],
     "Description": "Test CM provisioning encrypted keys can be decrypted using KCE_CM",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -10952,6 +12190,7 @@
     "Condition": [],
     "Description": "Test CM provisioning transitions into DM LCS",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -11003,6 +12242,7 @@
     "Condition": [],
     "Description": "Test DM provisioning fails if device is permanently disabled",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -11054,6 +12294,7 @@
     "Condition": [],
     "Description": "Test DM provisioning fails if DM area is already written",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -11105,6 +12346,7 @@
     "Condition": [],
     "Description": "Test provisioned DM area is the same as DM area in blob",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -11156,6 +12398,7 @@
     "Condition": [],
     "Description": "Test KP_DM, KCE_DM generation fails if entropy source validation fails",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -11207,6 +12450,7 @@
     "Condition": [],
     "Description": "Test DM provisioning COD generation erases secret keys from DTCM successfully",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -11258,6 +12502,7 @@
     "Condition": [],
     "Description": "Test DM provisioning encrypted keys are not written in plaintext",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -11309,6 +12554,7 @@
     "Condition": [],
     "Description": "Test DM provisioning encrypted keys can be decrypted using KCE_DM",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -11360,6 +12606,7 @@
     "Condition": [],
     "Description": "Test DM provisioning transitions into SE LCS",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -11411,6 +12658,7 @@
     "Condition": [],
     "Description": "Test crypto SHA256 generic vector test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -11462,6 +12710,7 @@
     "Condition": [],
     "Description": "Test crypto AES256-CTR generic vector test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -11513,6 +12762,7 @@
     "Condition": [],
     "Description": "Test crypto AES256-CTR input null-pointer test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -11564,6 +12814,7 @@
     "Condition": [],
     "Description": "Test crypto AES256-CTR output null-pointer test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -11615,6 +12866,7 @@
     "Condition": [],
     "Description": "Test crypto AES256-CTR counter overflow test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -11666,6 +12918,7 @@
     "Condition": [],
     "Description": "Test crypto LMS verification test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -11717,6 +12970,7 @@
     "Condition": [],
     "Description": "Test crypto MLDSA verification test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -11768,6 +13022,7 @@
     "Condition": [],
     "Description": "Test secure random generation repeated bytes test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -11819,6 +13074,7 @@
     "Condition": [],
     "Description": "Test secure random generation zero-length output test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -11870,6 +13126,7 @@
     "Condition": [],
     "Description": "Check NV Counter initialisation",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -11921,6 +13178,7 @@
     "Condition": [],
     "Description": "Check NV Counter initialisation",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -11972,6 +13230,7 @@
     "Condition": [],
     "Description": "Check NV Counter read",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -12023,6 +13282,7 @@
     "Condition": [],
     "Description": "Check NV Counter increment",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -12074,6 +13334,7 @@
     "Condition": [],
     "Description": "Check NV Counter set",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -12125,6 +13386,7 @@
     "Condition": [],
     "Description": "Check NV Counter unsupported counter check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -12176,6 +13438,7 @@
     "Condition": [],
     "Description": "Check NV Counter invalid counter size check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -12227,6 +13490,7 @@
     "Condition": [],
     "Description": "Check NV Counter max value check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -12278,6 +13542,7 @@
     "Condition": [],
     "Description": "Check OTP read basic functionality",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -12329,6 +13594,7 @@
     "Condition": [],
     "Description": "Verify OTP read null check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -12380,6 +13646,7 @@
     "Condition": [],
     "Description": "Verify OTP read id bounds check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -12431,6 +13698,7 @@
     "Condition": [],
     "Description": "Verify OTP read invalid mapping",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -12482,6 +13750,7 @@
     "Condition": [],
     "Description": "Verify OTP read uninitialized backing area",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -12533,6 +13802,7 @@
     "Condition": [],
     "Description": "Check OTP write basic functionality",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -12584,6 +13854,7 @@
     "Condition": [],
     "Description": "Verify OTP write null check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -12635,6 +13906,7 @@
     "Condition": [],
     "Description": "Verify OTP write id bounds check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -12686,6 +13958,7 @@
     "Condition": [],
     "Description": "Verify OTP write invalid mapping",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -12737,6 +14010,7 @@
     "Condition": [],
     "Description": "Check OTP get size basic functionality",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -12788,6 +14062,7 @@
     "Condition": [],
     "Description": "Verify OTP get size null check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -12839,6 +14114,7 @@
     "Condition": [],
     "Description": "Verify OTP get size id bounds check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -12890,6 +14166,7 @@
     "Condition": [],
     "Description": "Verify OTP get size invalid mapping",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -12941,6 +14218,7 @@
     "Condition": [],
     "Description": "Test oTP read LCS assembley and test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -12992,6 +14270,7 @@
     "Condition": [],
     "Description": "Test oTP read LCS psa rot provisioning",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -13043,6 +14322,7 @@
     "Condition": [],
     "Description": "Test oTP read LCS secured",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -13094,6 +14374,7 @@
     "Condition": [],
     "Description": "Test oTP read LCS decommissioned",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -13145,6 +14426,7 @@
     "Condition": [],
     "Description": "Check OTP read encrypted functionality",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -13196,6 +14478,7 @@
     "Condition": [],
     "Description": "Validate software zero count, comparing to integrity checker",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -13243,10 +14526,11 @@
   {
     "Component": "Utils",
     "Type": "Regression",
-    "ID": "RSE_TEST_REGRESSION_UTILS_0001",
+    "ID": "RSE_TEST_REGRESSION_UTILS_0003",
     "Condition": [],
     "Description": "Verify single chunk word copy",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -13298,6 +14582,7 @@
     "Condition": [],
     "Description": "Verify multi chunk word copy",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -13349,6 +14634,7 @@
     "Condition": [],
     "Description": "Compute and Check for ZERO_COUNT mode",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -13400,6 +14686,7 @@
     "Condition": [],
     "Description": "Compute and Check for CRC32 mode",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -13451,6 +14738,7 @@
     "Condition": [],
     "Description": "Compute and Check for SHA256 mode",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -13502,6 +14790,7 @@
     "Condition": [],
     "Description": "Check buffer size",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -13553,6 +14842,7 @@
     "Condition": [],
     "Description": "Check buffer alignment",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -13604,6 +14894,7 @@
     "Condition": [],
     "Description": "Test drivers kmu init",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -13655,6 +14946,7 @@
     "Condition": [],
     "Description": "Test drivers kmu init alignment check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -13706,6 +14998,7 @@
     "Condition": [],
     "Description": "Test drivers kmu init null check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -13757,6 +15050,7 @@
     "Condition": [],
     "Description": "Test drivers kmu (get/set) key export config",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -13808,6 +15102,7 @@
     "Condition": [],
     "Description": "Test drivers kmu get key export config null check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -13859,6 +15154,7 @@
     "Condition": [],
     "Description": "Test drivers kmu get key export config unsupported slot",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -13910,6 +15206,7 @@
     "Condition": [],
     "Description": "Test drivers kmu get key export config locked slot",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -13961,6 +15258,7 @@
     "Condition": [],
     "Description": "Test drivers kmu set key export config null check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -14012,6 +15310,7 @@
     "Condition": [],
     "Description": "Test drivers kmu set key export config unsupported slot",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -14063,6 +15362,7 @@
     "Condition": [],
     "Description": "Test drivers kmu set key export config locked slot",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -14114,6 +15414,7 @@
     "Condition": [],
     "Description": "Test drivers kmu (get/set) key locked",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -14165,6 +15466,7 @@
     "Condition": [],
     "Description": "Test drivers kmu set key locked unsupported slot",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -14216,6 +15518,7 @@
     "Condition": [],
     "Description": "Test drivers kmu get key locked unsupported slot",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -14267,6 +15570,7 @@
     "Condition": [],
     "Description": "Test drivers kmu get key locked unlocked check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -14318,6 +15622,7 @@
     "Condition": [],
     "Description": "Test drivers kmu (get/set) key export config locked",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -14369,6 +15674,7 @@
     "Condition": [],
     "Description": "Test drivers kmu set key export config locked unsupported slot",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -14420,6 +15726,7 @@
     "Condition": [],
     "Description": "Test drivers kmu get key export config locked unlocked check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -14471,6 +15778,7 @@
     "Condition": [],
     "Description": "Test drivers kmu getset slot invalid",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -14522,6 +15830,7 @@
     "Condition": [],
     "Description": "Test drivers kmu (get/set) slot invalid",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -14573,6 +15882,7 @@
     "Condition": [],
     "Description": "Test drivers kmu set slot invalid unsupported slot",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -14624,6 +15934,7 @@
     "Condition": [],
     "Description": "Test drivers kmu get slot invalid unsupported slot",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -14675,6 +15986,7 @@
     "Condition": [],
     "Description": "Test drivers kmu get slot invalid unlocked check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -14726,6 +16038,7 @@
     "Condition": [],
     "Description": "Test drivers kmu export key",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -14777,6 +16090,7 @@
     "Condition": [],
     "Description": "Test drivers kmu export key invalid length",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -14828,6 +16142,7 @@
     "Condition": [],
     "Description": "Test drivers kmu export key invalid address",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -14879,6 +16194,7 @@
     "Condition": [],
     "Description": "Test drivers kmu export key unlocked check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -14930,6 +16246,7 @@
     "Condition": [],
     "Description": "Test drivers kmu export key unsupported check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -14981,6 +16298,7 @@
     "Condition": [],
     "Description": "Test drivers kmu (get/set) key",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -15032,6 +16350,7 @@
     "Condition": [],
     "Description": "Test drivers kmu set key null check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -15083,6 +16402,7 @@
     "Condition": [],
     "Description": "Test drivers kmu set key already written",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -15134,6 +16454,7 @@
     "Condition": [],
     "Description": "Test drivers kmu set key alignment check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -15185,6 +16506,7 @@
     "Condition": [],
     "Description": "Test drivers kmu set key length check",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -15236,6 +16558,7 @@
     "Condition": [],
     "Description": "Test drivers kmu set key unsupported slot",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -15287,6 +16610,7 @@
     "Condition": [],
     "Description": "Test drivers kmu set key locked check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -15338,6 +16662,7 @@
     "Condition": [],
     "Description": "Test drivers kmu get key null check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -15389,6 +16714,7 @@
     "Condition": [],
     "Description": "Test drivers kmu get key alignment check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -15440,6 +16766,7 @@
     "Condition": [],
     "Description": "Test drivers kmu get key length check",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -15491,6 +16818,7 @@
     "Condition": [],
     "Description": "Test drivers kmu get key unsupported slot",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -15542,6 +16870,7 @@
     "Condition": [],
     "Description": "Test drivers kmu get key locked check",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -15593,6 +16922,7 @@
     "Condition": [],
     "Description": "Test drivers kmu random delay 8",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -15644,6 +16974,7 @@
     "Condition": [],
     "Description": "Test drivers kmu random delay 16",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -15695,6 +17026,7 @@
     "Condition": [],
     "Description": "Test drivers kmu random delay 32",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -15746,6 +17078,7 @@
     "Condition": [],
     "Description": "Test drivers kmu random delay invalid",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -15797,6 +17130,7 @@
     "Condition": [],
     "Description": "Test setup key from derivation",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -15848,6 +17182,7 @@
     "Condition": [],
     "Description": "Test setup key from derivation boot state check",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -15899,6 +17234,7 @@
     "Condition": [],
     "Description": "Test setup key from derivation kmu get buffer ptr check",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -15950,6 +17286,7 @@
     "Condition": [],
     "Description": "Test setup key from derivation derivation slot size check",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -16001,6 +17338,7 @@
     "Condition": [],
     "Description": "Test setup key from otp",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -16052,6 +17390,7 @@
     "Condition": [],
     "Description": "Test setup key from otp kmu get buffer ptr check",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -16103,6 +17442,7 @@
     "Condition": [],
     "Description": "Test setup key from otp derivation slot size check",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -16154,6 +17494,7 @@
     "Condition": [],
     "Description": "Test setup key from rng",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -16205,6 +17546,7 @@
     "Condition": [],
     "Description": "Test setup key from rng kmu get buffer ptr check",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -16256,6 +17598,7 @@
     "Condition": [],
     "Description": "Test setup key from rng derivation slot size check",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -16307,6 +17650,7 @@
     "Condition": [],
     "Description": "Test getter setter test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -16358,6 +17702,7 @@
     "Condition": [],
     "Description": "Test atu_rse_check_supported_region test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -16409,6 +17754,7 @@
     "Condition": [],
     "Description": "Test initialize_region null device test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -16460,6 +17806,7 @@
     "Condition": [],
     "Description": "Test initialize_region argument error test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -16511,6 +17858,7 @@
     "Condition": [],
     "Description": "Test initialize_region success test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -16562,6 +17910,7 @@
     "Condition": [],
     "Description": "Test uninitialize_region null device test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -16613,6 +17962,7 @@
     "Condition": [],
     "Description": "Test uninitialize_region invalid region test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -16664,6 +18014,7 @@
     "Condition": [],
     "Description": "Test uninitialize_region success test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -16715,6 +18066,7 @@
     "Condition": [],
     "Description": "Test atu_rse_drv_init null device test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -16766,6 +18118,7 @@
     "Condition": [],
     "Description": "Test atu_rse_drv_init slot count arg overflow",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -16817,6 +18170,7 @@
     "Condition": [],
     "Description": "Test atu_rse_drv_init slot overlap config test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -16868,6 +18222,7 @@
     "Condition": [],
     "Description": "Test atu_rse_drv_init success test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -16919,6 +18274,7 @@
     "Condition": [],
     "Description": "Test atu_rse_drv_deinit null device test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -16970,6 +18326,7 @@
     "Condition": [],
     "Description": "Test atu_rse_drv_deinit slot count arg overflow",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -17021,6 +18378,7 @@
     "Condition": [],
     "Description": "Test atu_rse_drv_deinit success test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -17072,6 +18430,7 @@
     "Condition": [],
     "Description": "Test atu_rse_drv_init address overlapping test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -17123,6 +18482,7 @@
     "Condition": [],
     "Description": "Test atu_map_addr size overflow test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -17174,6 +18534,7 @@
     "Condition": [],
     "Description": "Test atu_map_addr size alignment test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -17225,6 +18586,7 @@
     "Condition": [],
     "Description": "Test atu_map_addr zero size test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -17276,6 +18638,7 @@
     "Condition": [],
     "Description": "Test atu_rse_drv_init static configuration size error test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -17327,6 +18690,7 @@
     "Condition": [],
     "Description": "Test atu_rse_drv_init unsorted static config test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -17378,6 +18742,7 @@
     "Condition": [],
     "Description": "Test atu_rse_drv_init static config physical address alignment test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -17429,6 +18794,7 @@
     "Condition": [],
     "Description": "Test atu_rse_drv_init static config logical address alignment test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -17480,6 +18846,7 @@
     "Condition": [],
     "Description": "Test atu_rse_drv_init static config size alignment test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -17531,6 +18898,7 @@
     "Condition": [],
     "Description": "Test atu_map_addr dynamic config physical address alignment test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -17582,6 +18950,7 @@
     "Condition": [],
     "Description": "Test atu_map_addr dynamic config size alignment test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -17633,6 +19002,7 @@
     "Condition": [],
     "Description": "Test atu_map_addr dynamic config size alignment test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -17684,6 +19054,7 @@
     "Condition": [],
     "Description": "Fill all slots and free them",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -17735,6 +19106,7 @@
     "Condition": [],
     "Description": "Request existing region, but too huge size",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -17786,6 +19158,7 @@
     "Condition": [],
     "Description": "Test requesting existing region with different add value",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -17837,6 +19210,7 @@
     "Condition": [],
     "Description": "Test the user counter of the slots",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -17888,6 +19262,7 @@
     "Condition": [],
     "Description": "Test testing domain handling",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -17939,6 +19314,7 @@
     "Condition": [],
     "Description": "Provisioning basic blob validation test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -17990,6 +19366,7 @@
     "Condition": [],
     "Description": "Provisioning negative blob validation test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -18041,6 +19418,7 @@
     "Condition": [],
     "Description": "Provisioning AES invalid key test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -18092,6 +19470,7 @@
     "Condition": [],
     "Description": "Provisioning {SIGNATURE_ALGO_STR} invalid key test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -18143,6 +19522,7 @@
     "Condition": [],
     "Description": "Provisioning required test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -18194,6 +19574,7 @@
     "Condition": [],
     "Description": "Provisioning key TP mode set test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -18245,6 +19626,7 @@
     "Condition": [],
     "Description": "Provisioning key setup test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -18296,6 +19678,7 @@
     "Condition": [],
     "Description": "Provisioning key setup negative test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -18347,6 +19730,7 @@
     "Condition": [],
     "Description": "Provisioning integration CM invalid blob LCS test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -18398,6 +19782,7 @@
     "Condition": [],
     "Description": "Provisioning integration DM invalid blob LCS test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -18449,6 +19834,7 @@
     "Condition": [],
     "Description": "Provisioning integration PCI negative authentication test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -18500,6 +19886,7 @@
     "Condition": [],
     "Description": "Provisioning integration TCI negative authentication test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -18551,6 +19938,7 @@
     "Condition": [],
     "Description": "Provisioning integration PCI positive test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -18602,6 +19990,7 @@
     "Condition": [],
     "Description": "Provisioning integration TCI positive test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -18653,6 +20042,7 @@
     "Condition": [],
     "Description": "Provisioning {SIGNATURE_ALGO_STR} key in blob test setup",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -18704,6 +20094,7 @@
     "Condition": [],
     "Description": "Provisioning {SIGNATURE_ALGO_STR} key in blob DM test setup",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -18755,6 +20146,7 @@
     "Condition": [],
     "Description": "Test non endorsed provisioning CM policy enable setup",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -18806,6 +20198,7 @@
     "Condition": [],
     "Description": "Provisioning {SIGNATURE_ALGO_STR} key in blob PCI positive test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -18857,6 +20250,7 @@
     "Condition": [],
     "Description": "Provisioning {SIGNATURE_ALGO_STR} key in blob TCI positive test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -18908,6 +20302,7 @@
     "Condition": [],
     "Description": "Provisioning invalid {SIGNATURE_ALGO_STR} key in blob PCI test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -18959,6 +20354,7 @@
     "Condition": [],
     "Description": "Provisioning invalid {SIGNATURE_ALGO_STR} key in blob TCI test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -19010,6 +20406,7 @@
     "Condition": [],
     "Description": "Provisioning auth plain invalid CM LCS test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -19061,6 +20458,7 @@
     "Condition": [],
     "Description": "Provisioning auth plain invalid DM LCS test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -19112,6 +20510,7 @@
     "Condition": [],
     "Description": "Provisioning auth plain invalid code size test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -19163,6 +20562,7 @@
     "Condition": [],
     "Description": "Provisioning auth plain invalid data size test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -19214,6 +20614,7 @@
     "Condition": [],
     "Description": "Provisioning CM ROTPK revocation invalid auth test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -19265,6 +20666,7 @@
     "Condition": [],
     "Description": "Provisioning DM ROTPK revocation invalid auth test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -19316,6 +20718,7 @@
     "Condition": [],
     "Description": "Provisioning CM ROTPK revocation invalid index test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -19367,6 +20770,7 @@
     "Condition": [],
     "Description": "Provisioning DM ROTPK revocation invalid index test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -19418,6 +20822,7 @@
     "Condition": [],
     "Description": "Provisioning CM ROTPK revocation invalid num ROTPKs test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -19469,6 +20874,7 @@
     "Condition": [],
     "Description": "Provisioning DM ROTPK revocation invalid num ROTPKs test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -19520,6 +20926,7 @@
     "Condition": [],
     "Description": "Provisioning CM ROTPK revocation invalid ROTPK size test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -19571,6 +20978,7 @@
     "Condition": [],
     "Description": "Provisioning DM ROTPK revocation invalid ROTPK size test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -19622,6 +21030,7 @@
     "Condition": [],
     "Description": "Provisioning CM ROTPK revocation success test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -19673,6 +21082,7 @@
     "Condition": [],
     "Description": "Provisioning DM ROTPK revocation success test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -19724,6 +21134,7 @@
     "Condition": [],
     "Description": "Provisioning non-endorsed DM ROTPK invalid size test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -19775,6 +21186,7 @@
     "Condition": [],
     "Description": "Provisioning non-endorsed DM ROTPK invalid index test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -19826,6 +21238,7 @@
     "Condition": [],
     "Description": "Provisioning non-endorsed DM ROTPK update not permitted test",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -19877,6 +21290,7 @@
     "Condition": [],
     "Description": "Test authenticated plain data revoke to allow non-endorsed to succeed",
     "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -19928,6 +21342,7 @@
     "Condition": [],
     "Description": "Provisioning non-endorsed DM ROTPK success test",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -19979,6 +21394,7 @@
     "Condition": [],
     "Description": "Provisioning transition from Virgin TP mode to TCI or PCI mode",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -20030,6 +21446,7 @@
     "Condition": [],
     "Description": "Test setting test values for cm policies",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -20081,6 +21498,7 @@
     "Condition": [],
     "Description": "Provisioning transition to CM LCS secure provisioning enable mode",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -20132,6 +21550,7 @@
     "Condition": [],
     "Description": "Provisioning transition to DM LCS",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -20183,6 +21602,7 @@
     "Condition": [],
     "Description": "Test testing feature control",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -20234,6 +21654,7 @@
     "Condition": [],
     "Description": "Test testing product specific feature control",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -20285,6 +21706,7 @@
     "Condition": [],
     "Description": "Test testing se-dev soft lcs",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -20336,6 +21758,7 @@
     "Condition": [],
     "Description": "Provisioning transition to DM LCS secure provisioning enable mode",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -20387,6 +21810,7 @@
     "Condition": [],
     "Description": "Provisioning transition to SE LCS",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -20438,6 +21862,7 @@
     "Condition": [],
     "Description": "Provisioning transition to RMA LCS",
     "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
@@ -20489,6 +21914,995 @@
     "Condition": [],
     "Description": "Test additional CC3XX tests added by add_cc3xx_tests_to_testsuite when TEST_CC3XX is enabled; detailed test definitions are not present in this repository checkout.",
     "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "PLL",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_PLL_0001",
+    "Condition": [],
+    "Description": "Test subplatform PLL setup code is run",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "PLL",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_PLL_0002",
+    "Condition": [],
+    "Description": "Test PLL error persistent data flag is set if the subplatform PLL setup fails",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "PLL",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_PLL_0003",
+    "Condition": [],
+    "Description": "Test PLL setup is skipped if the PLL error persistent data flag is set",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "PLL",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_PLL_0004",
+    "Condition": [],
+    "Description": "If RSE is reset during PLL setup, the next boot does not try to set up the PLL",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Interrupts",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_INTERRUPTS_0001",
+    "Condition": [],
+    "Description": "Test all interrupts except the ones used by SAM lead to the infinite loop reset handler if asserted in bl1_loader",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Interrupts",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_INTERRUPTS_0002",
+    "Condition": [],
+    "Description": "Test all interrupts except the ones used by SAM lead to the infinite loop reset handler if asserted in bl1_main",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Interrupts",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_INTERRUPTS_0003",
+    "Condition": [],
+    "Description": "Test all interrupts except the ones used by SAM lead to the infinite loop reset handler if asserted in the bl1_loader reset handler",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Interrupts",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_INTERRUPTS_0004",
+    "Condition": [],
+    "Description": "Test all interrupts except the ones used by SAM lead to the infinite loop reset handler if asserted in the bl1_main reset handler",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "SAM",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_SAM_0001",
+    "Condition": [],
+    "Description": "All SAM alarms which are not ECC or partial write alarms trigger a reset and the LFT counter is updated after reset, if asserted during bl1_loader main",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "SAM",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_SAM_0006",
+    "Condition": [],
+    "Description": "All SAM alarms which are not ECC or partial write alarms trigger a reset and the LFT counter is updated after reset, if asserted during bl1_loader reset handler",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "SAM",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_SAM_0002",
+    "Condition": [],
+    "Description": "All SAM alarms which are not ECC or partial write alarms trigger a reset and the LFT counter is updated after reset, if asserted during bl1_main",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "SAM",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_SAM_0007",
+    "Condition": [],
+    "Description": "All SAM alarms which are not ECC or partial write alarms trigger a reset and the LFT counter is updated after reset, if asserted during bl1_main main",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "SAM",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_SAM_0003",
+    "Condition": [],
+    "Description": "All SAM alarms which are not ECC or partial write alarms trigger a reset and the LFT counter is updated after reset, if asserted during bl1_main reset_handler",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "SAM",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_SAM_0004",
+    "Condition": [],
+    "Description": " ECC and partial write SAM alarms trigger a read and writeback to a memory address when asserted during bl1_main",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "SAM",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_SAM_0008",
+    "Condition": [],
+    "Description": " ECC and partial write SAM alarms trigger a read and writeback to a memory address when asserted during bl1_main main",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "SAM",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_SAM_0009",
+    "Condition": [],
+    "Description": " ECC and partial write SAM alarms trigger a read and writeback to a memory address when asserted during bl1_main reset_handler",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "SAM",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_SAM_0005",
+    "Condition": [],
+    "Description": " ECC and partial write SAM alarms trigger a read and writeback to a memory address when asserted during bl1_loader reset_handler",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "SAM",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_SAM_0010",
+    "Condition": [],
+    "Description": "If a cold reset is triggered during the SAM NMI handler, after the reset the LFT counter is updated",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "SAM",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_SAM_0011",
+    "Condition": [],
+    "Description": "If a hang is caused during the SAM NMI handler, the SAM watchdog triggers and the LFT counter is updated on reset",
+    "negative": false,
+    "Fuzz": false,
     "priority": {
       "0": [
         [
