@@ -27,13 +27,13 @@ const struct atu_region_map_t atu_regions_static[] =
         .out_bus_attr = ATU_ENCODE_ATTRIBUTES_NON_SECURE_PAS,
     },
 #endif /* RSE_USE_HOST_UART */
-#ifdef TFM_PARTITION_PROTECTED_STORAGE
+#if defined(TFM_PARTITION_PROTECTED_STORAGE) && defined(RSE_USE_HOST_FLASH)
     {
         .log_addr = HOST_ACCESS_PS_BASE_S,
         .phys_addr = HOST_FLASH0_PS_BASE,
         .size = HOST_FLASH0_PS_SIZE
     },
-#endif /* TFM_PARTITION_PROTECTED_STORAGE */
+#endif /* TFM_PARTITION_PROTECTED_STORAGE && RSE_USE_HOST_FLASH */
 };
 
 const uint8_t atu_stat_count = sizeof(atu_regions_static)/sizeof(atu_regions_static[0]);

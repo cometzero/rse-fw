@@ -168,10 +168,10 @@
 /* ATU regions open at runtime */
 #define FWU_HOST_IMAGE_BASE_S            (HOST_ACCESS_BASE_S + 0 * HOST_IMAGE_MAX_SIZE) /* Region to allow writing new RSE FW images */
 
-#ifdef TFM_PARTITION_PROTECTED_STORAGE
+#if defined(TFM_PARTITION_PROTECTED_STORAGE) && defined(RSE_USE_HOST_FLASH)
 #define HOST_ACCESS_PS_BASE_S            (HOST_ACCESS_BASE_S + 6 * HOST_IMAGE_MAX_SIZE) /* Region into which to map Protected Storage */
 #define HOST_ACCESS_PS_BASE_OFFSET       (HOST_ACCESS_PS_BASE_S - HOST_ACCESS_BASE_S)
-#endif /* TFM_PARTITION_PROTECTED_STORAGE */
+#endif /* TFM_PARTITION_PROTECTED_STORAGE && RSE_USE_HOST_FLASH */
 
 /* SIC regions open in BL2 and runtime. These must be contiguous */
 #define RSE_RUNTIME_S_XIP_BASE_S         SIC_HOST_BASE_S              /* RSE runtime secure image XIP secure address */
