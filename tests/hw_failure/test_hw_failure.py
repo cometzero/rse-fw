@@ -30,6 +30,8 @@ KMU_KEY_SLOT_STATUS_ERROR = (
     KMU_KMUKSC_LKS_MASK | KMU_KMUKSC_LKSKR_MASK | KMU_KMUKSC_KSIP_MASK
 )
 KMU_REPRESENTATIVE_KEY_SLOTS = (0, 7, 31)
+ATU_BUILD_CONFIG_INVALID_REGION_COUNT = 0
+ATU_CONFIG_ALL_REGIONS_ENABLED = 0xFFFFFFFF
 INTCHECKER_BUILD_CONFIG_UNSUPPORTED = 0
 INTCHECKER_INTERRUPT_STATUS_ERROR = 0x4
 
@@ -179,6 +181,33 @@ KMU_HW_FAILURE_TARGETS = [
     ],
 ]
 
+ATU_HW_FAILURE_TARGETS = [
+    HardwareFailureTarget(
+        name="ATU_ATUBC_INVALID_REGION_COUNT",
+        register_info=registers.ATU_ATUBC,
+        on_read=True,
+        on_write=False,
+        inject_value=ATU_BUILD_CONFIG_INVALID_REGION_COUNT,
+        rationale=(
+            "ATU driver init derives the supported region count from atubc; "
+            "forcing it to one region makes the configured static and dynamic "
+            "slot ranges invalid."
+        ),
+    ),
+    HardwareFailureTarget(
+        name="ATU_ATUC_ALL_REGIONS_ENABLED",
+        register_info=registers.ATU_ATUC,
+        on_read=True,
+        on_write=False,
+        inject_value=ATU_CONFIG_ALL_REGIONS_ENABLED,
+        rationale=(
+            "Dynamic ATU mapping allocates a free slot from the atuc enable "
+            "bitmap; forcing all bits set makes the driver report that no "
+            "dynamic slot is available."
+        ),
+    ),
+]
+
 INTCHECKER_HW_FAILURE_TARGETS = [
     HardwareFailureTarget(
         name="INTCHECKER_ICBC_UNSUPPORTED_ZERO_COUNT",
@@ -209,6 +238,7 @@ INTCHECKER_HW_FAILURE_TARGETS = [
 HW_FAILURE_TARGETS = [
     *LCM_HW_FAILURE_TARGETS,
     *KMU_HW_FAILURE_TARGETS,
+    *ATU_HW_FAILURE_TARGETS,
     *INTCHECKER_HW_FAILURE_TARGETS,
 ]
 
