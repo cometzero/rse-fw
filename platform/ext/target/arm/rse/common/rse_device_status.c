@@ -6,6 +6,7 @@
  */
 
 #include "rse_device_status.h"
+#include "platform_error_codes.h"
 #include "rse_otp_dev.h"
 #include "device_definition.h"
 
@@ -21,6 +22,10 @@ enum tfm_plat_err_t rse_update_device_status(
     enum lcm_error_t lcm_err;
 
     assert(device_status_code != 0);
+
+    if (device_status_code != RSE_DEBUG_HAS_BEEN_OPENED_AT_LEAST_ONCE) {
+        return TFM_PLAT_ERR_SUCCESS;
+    }
 
     device_status = P_RSE_OTP_HEADER->device_status;
 
