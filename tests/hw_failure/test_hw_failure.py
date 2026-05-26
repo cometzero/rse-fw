@@ -30,6 +30,8 @@ KMU_KEY_SLOT_STATUS_ERROR = (
     KMU_KMUKSC_LKS_MASK | KMU_KMUKSC_LKSKR_MASK | KMU_KMUKSC_KSIP_MASK
 )
 KMU_REPRESENTATIVE_KEY_SLOTS = (0, 7, 31)
+INTCHECKER_BUILD_CONFIG_UNSUPPORTED = 0
+INTCHECKER_INTERRUPT_STATUS_ERROR = 0x4
 
 GENERATED_TEST_ID_PREFIX = "RSE_TEST_HW_FAILURE_GENERATED_"
 DISCOVERY_TEST_ID = "RSE_TEST_HW_FAILURE_0001"
@@ -177,9 +179,37 @@ KMU_HW_FAILURE_TARGETS = [
     ],
 ]
 
+INTCHECKER_HW_FAILURE_TARGETS = [
+    HardwareFailureTarget(
+        name="INTCHECKER_ICBC_UNSUPPORTED_ZERO_COUNT",
+        register_info=registers.INTCHECKER_ICBC,
+        on_read=True,
+        on_write=False,
+        inject_value=INTCHECKER_BUILD_CONFIG_UNSUPPORTED,
+        rationale=(
+            "Integrity checker zero-count checks validate mode support by "
+            "reading icbc; forcing the build configuration to zero makes the "
+            "ROM treat zero-count mode as unsupported."
+        ),
+    ),
+    HardwareFailureTarget(
+        name="INTCHECKER_ICIS_OPERATION_ERROR",
+        register_info=registers.INTCHECKER_ICIS,
+        on_read=True,
+        on_write=False,
+        inject_value=INTCHECKER_INTERRUPT_STATUS_ERROR,
+        rationale=(
+            "Integrity checker operations poll icis and treat status bits "
+            "outside the expected done or comparison-failure bits as operation "
+            "failures."
+        ),
+    ),
+]
+
 HW_FAILURE_TARGETS = [
     *LCM_HW_FAILURE_TARGETS,
     *KMU_HW_FAILURE_TARGETS,
+    *INTCHECKER_HW_FAILURE_TARGETS,
 ]
 
 _generated_tests_added = False
