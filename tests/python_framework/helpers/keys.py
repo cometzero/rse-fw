@@ -110,8 +110,13 @@ def derive_export_key(
     return derive_symmetric_key(kmaster, soc_family_id, "KEXPORT_CM", 32)
 
 
-def derive_bl1_image_binding_key(huk: bytes) -> bytes:
-    return derive_symmetric_key(huk, bytes(), "BL1_MAIN_IMAGE_BINDING_KEY_DERIVATION", 32)
+def derive_bl1_image_binding_key(huk: bytes, context: bytes = bytes()) -> bytes:
+    return derive_symmetric_key(
+        huk,
+        context,
+        "BL1_MAIN_IMAGE_BINDING_KEY_DERIVATION",
+        32,
+    )
 
 
 def derive_rak_private_key(huk: bytes) -> int:

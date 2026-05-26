@@ -103,6 +103,8 @@ class Bl1ImageLayout:
     signer_count: int
     binding_tag_offset: int | None
     binding_tag_size: int
+    verified_signer_bitmap_offset: int | None
+    verified_signer_bitmap_size: int
     protected_values_offset: int
     protected_values_size: int
     binding_encryption_enabled: bool
@@ -135,9 +137,18 @@ def create_layout(args) -> Bl1ImageLayout:
 
     binding_tag_offset = None
     binding_tag_size = 0
+    verified_signer_bitmap_offset = None
+    verified_signer_bitmap_size = 0
     if _has_define(args.compile_defines, "TFM_BL1_MAIN_IMAGE_BINDING"):
         binding_tag_offset, binding_tag_size = _field_offset_and_size_in_struct(
             image_struct, "binding_tag")
+        (
+            verified_signer_bitmap_offset,
+            verified_signer_bitmap_size,
+        ) = _field_offset_and_size_in_struct(
+            image_struct,
+            "verified_signer_bitmap",
+        )
 
     signature_offset = _field_offset_and_size_in_struct(image_struct, "sigs")[
         0]
@@ -161,6 +172,8 @@ def create_layout(args) -> Bl1ImageLayout:
             args.compile_defines, "TFM_BL1_MAIN_SIGNER_AMOUNT", 1),
         binding_tag_offset=binding_tag_offset,
         binding_tag_size=binding_tag_size,
+        verified_signer_bitmap_offset=verified_signer_bitmap_offset,
+        verified_signer_bitmap_size=verified_signer_bitmap_size,
         protected_values_offset=protected_values_offset,
         protected_values_size=protected_values_size,
         binding_encryption_enabled=binding_encryption_enabled,
@@ -318,6 +331,23 @@ def set_binding_tag(image, tag: bytes):
     binding_tag_end = layout.binding_tag_offset + layout.binding_tag_size
     header_bytes = bytearray(image.header.to_bytes())
     header_bytes[layout.binding_tag_offset:binding_tag_end] = tag
+    _set_header_bytes(image, bytes(header_bytes))
+
+
+def set_verified_signer_bitmap(image, bitmap: int):
+    layout = image._tfm_bl1_layout
+    if layout.verified_signer_bitmap_offset is None:
+        raise ValueError("BL1 image binding was not enabled for this build")
+
+    bitmap_end = (
+        layout.verified_signer_bitmap_offset
+        + layout.verified_signer_bitmap_size
+    )
+    header_bytes = bytearray(image.header.to_bytes())
+    header_bytes[layout.verified_signer_bitmap_offset:bitmap_end] = bitmap.to_bytes(
+        layout.verified_signer_bitmap_size,
+        "little",
+    )
     _set_header_bytes(image, bytes(header_bytes))
 
 
@@ -503,9 +533,12 @@ def compute_binding_tag(image, binding_key: bytes) -> bytes:
     return key_helpers.aes_cmac(binding_key, hashlib.sha256(protected_values).digest())
 
 
-def apply_binding(image, binding_key: bytes):
+def apply_binding(image, binding_key: bytes, verified_signer_bitmap: int | None = None):
     protected_values = get_protected_values(image)
     layout = image._tfm_bl1_layout
+
+    if verified_signer_bitmap is not None:
+        set_verified_signer_bitmap(image, verified_signer_bitmap)
 
     if layout.binding_encryption_enabled:
         if layout.ctr_iv_relative_offset is None:

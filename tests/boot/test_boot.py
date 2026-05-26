@@ -6,6 +6,7 @@
 # -------------------------------------------------------------------------------
 
 import sys
+import hashlib
 
 from dataclasses import dataclass, replace
 from datetime import timedelta
@@ -135,9 +136,52 @@ def setup_boot_with_invalid_runtime_signature(state: framework.BeforeState):
     return setup_boot_test(state)
 
 
+def _binding_context_hash(state: framework.BeforeState):
+    hash_alg = str(getattr(
+        state.config,
+        "TFM_BL1_MAIN_MEASUREMENT_HASH_ALG",
+        "SHA256",
+    ))
+    return hashlib.sha384 if "384" in hash_alg else hashlib.sha256
+
+
+def _bl1_rotpk_hash_for_signer(
+    state: framework.BeforeState,
+    signer_index: int,
+) -> bytes:
+    rotpk_area = (
+        state.otp_state.cm.rotpk_areas[0]
+        if signer_index == 0
+        else state.otp_state.dm.rotpk_areas[0]
+    )
+    return getattr(rotpk_area, "rotpk_0").to_bytes()
+
+
+def _expected_verified_signer_bitmap_and_context(
+    state: framework.BeforeState,
+) -> tuple[int, bytes]:
+    digest = b""
+    bitmap = 0
+    hash_constructor = _binding_context_hash(state)
+
+    for signer_index in range(state.bl2_image._tfm_bl1_layout.signer_count):
+        bitmap |= 1 << signer_index
+        h = hash_constructor()
+        if digest:
+            h.update(digest)
+        h.update(signer_index.to_bytes(4, "little"))
+        h.update(_bl1_rotpk_hash_for_signer(state, signer_index))
+        digest = h.digest()
+
+    return bitmap, digest
+
+
 def _derive_bl1_binding_key(state: framework.BeforeState) -> bytes:
+    _, binding_context = _expected_verified_signer_bitmap_and_context(state)
     return key_helpers.derive_bl1_image_binding_key(
-        state.otp_state.header.lcm_hardware_area.huk.to_bytes())
+        state.otp_state.header.lcm_hardware_area.huk.to_bytes(),
+        binding_context,
+    )
 
 
 def setup_boot_writes_binding_tag(state: framework.BeforeState):
@@ -160,8 +204,13 @@ def setup_boot_validates_synthetic_binding_tag(state: framework.BeforeState):
     if not boot_test_state.bl1_image_binding_enabled:
         return state, boot_test_state
 
+    verified_signer_bitmap, _ = _expected_verified_signer_bitmap_and_context(state)
     binding_key = _derive_bl1_binding_key(state)
-    bl1_image_helpers.apply_binding(state.bl2_image, binding_key)
+    bl1_image_helpers.apply_binding(
+        state.bl2_image,
+        binding_key,
+        verified_signer_bitmap,
+    )
     bl1_image_helpers.zero_signature(state.bl2_image)
 
     return state, replace(
@@ -292,7 +341,8 @@ def validate_boot_validates_synthetic_binding_tag(
     if test_state.expected_bl2_signature_zero:
         test_assert(
             bl1_image_helpers.all_signatures_zero(after_state.bl2_image),
-            "BL2 signature bytes were expected to remain zero after the synthetic binding-tag boot",
+            "BL2 signature bytes were expected to remain zero after the "
+            "synthetic binding-tag boot",
         )
 
     return test_passed()

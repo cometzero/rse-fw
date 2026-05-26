@@ -143,17 +143,6 @@ extern ARM_DRIVER_FLASH FLASH_DEV_NAME_BL1;
 #define BL1_FLASH_MAX_SECTOR_SIZE 0x1000
 static uint8_t sector_buf[BL1_FLASH_MAX_SECTOR_SIZE];
 
-static bool is_all(const uint8_t *p, size_t n, uint8_t v)
-{
-    size_t i;
-    for (i = 0; i < n; i++) {
-        if (p[i] != v) {
-            return false;
-        }
-    }
-    return true;
-}
-
 static int program_buffer_aligned(ARM_DRIVER_FLASH *drv,
                                   uint32_t dst_addr,
                                   const uint8_t *buf,
@@ -180,7 +169,10 @@ int bl1_main_store_image_binding_tag(uint32_t image_id,
                                      const uint8_t tag[16])
 {
     int rc;
-    uint8_t flash_bytes[16], confirm_bytes[16];
+    uint8_t flash_bytes[sizeof(image->header.binding_tag) +
+                        sizeof(image->header.verified_signer_bitmap)];
+    uint8_t metadata[sizeof(flash_bytes)];
+    uint8_t confirm_bytes[sizeof(flash_bytes)];
     uint32_t sector_start, sector_size, offset_in_sector;
     ARM_DRIVER_FLASH *flash = &FLASH_DEV_NAME_BL1;
     const ARM_FLASH_INFO *flash_info = flash->GetInfo();
@@ -194,46 +186,31 @@ int bl1_main_store_image_binding_tag(uint32_t image_id,
         return -1;
     }
 
-    /* Compute absolute flash address of the 16B binding_tag field */
+    memcpy(metadata, tag, sizeof(image->header.binding_tag));
+    memcpy(metadata + sizeof(image->header.binding_tag),
+           &image->header.verified_signer_bitmap,
+           sizeof(image->header.verified_signer_bitmap));
+
+    /* Compute absolute flash address of the binding metadata field */
     const uint32_t field_flash_off =
         bl1_image_get_flash_offset(image_id) +
         (uint32_t)offsetof(bl1_main_image_t, header.binding_tag);
 
-    const uint32_t tag_len = sizeof(image->header.binding_tag);
+    const uint32_t metadata_len = sizeof(metadata);
 
-    /* Read current on-flash bytes of the tag field */
-    rc = flash->ReadData(field_flash_off, flash_bytes, tag_len);
+    /* Read current on-flash bytes of the binding metadata field */
+    rc = flash->ReadData(field_flash_off, flash_bytes, metadata_len);
     if (rc < 0) {
         return rc;
     }
-    if ((uint32_t)rc != tag_len) {
+    if ((uint32_t)rc != metadata_len) {
         return ARM_DRIVER_ERROR;
     }
 
-    /* If already the same tag, nothing to do. */
-    rc = memcmp(flash_bytes, tag, tag_len);
+    /* If already the same metadata, nothing to do. */
+    rc = memcmp(flash_bytes, metadata, metadata_len);
     if (rc == 0) {
-        INFO("Image binding_tag already up to date; no action taken\n");
-        return 0;
-    }
-
-    /* Check if flash is already erased, if yes, we can directly progran */
-    if (is_all(flash_bytes, tag_len, flash_info->erased_value)) {
-        /* Alignment checks */
-        if ((field_flash_off % flash_info->program_unit) != 0 ||
-            (tag_len % flash_info->program_unit) != 0) {
-            return -1;
-        }
-
-        rc = flash->ProgramData(field_flash_off, (void *)tag, tag_len);
-        if (rc < 0) {
-            return rc;
-        }
-        if ((uint32_t)rc != tag_len) {
-            return ARM_DRIVER_ERROR;
-        }
-        memcpy(image->header.binding_tag, tag, tag_len);
-        INFO("Image binding_tag stored successfully \n");
+        INFO("Image binding metadata already up to date; no action taken\n");
         return 0;
     }
 
@@ -249,8 +226,8 @@ int bl1_main_store_image_binding_tag(uint32_t image_id,
     if ((uint32_t)rc != sector_size) {
         return ARM_DRIVER_ERROR;
     }
-    /* Update binding_tag field in RAM buffer */
-    memcpy(&sector_buf[offset_in_sector], tag, tag_len);
+    /* Update binding metadata field in RAM buffer */
+    memcpy(&sector_buf[offset_in_sector], metadata, metadata_len);
 
     /* Erase sector on flash */
     rc = flash->EraseSector(sector_start);
@@ -267,17 +244,17 @@ int bl1_main_store_image_binding_tag(uint32_t image_id,
         return rc;
     }
 
-    memcpy(image->header.binding_tag, tag, tag_len);
+    memcpy(image->header.binding_tag, tag, sizeof(image->header.binding_tag));
 
     /* Read from flash again to confirm */
-    rc = flash->ReadData(field_flash_off, confirm_bytes, tag_len);
-    if (rc < 0 || (uint32_t)rc != tag_len) {
+    rc = flash->ReadData(field_flash_off, confirm_bytes, metadata_len);
+    if (rc < 0 || (uint32_t)rc != metadata_len) {
         return rc;
     }
 
-    rc = memcmp(confirm_bytes, tag, tag_len);
+    rc = memcmp(confirm_bytes, metadata, metadata_len);
     if (rc != 0) {
-        ERROR("Failed to store image binding tag \n");
+        ERROR("Failed to store image binding metadata\n");
         return -1;
     }
 

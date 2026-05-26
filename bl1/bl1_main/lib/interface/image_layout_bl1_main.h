@@ -69,6 +69,9 @@ __PACKED_STRUCT bl1_main_image_t {
 #ifdef TFM_BL1_MAIN_IMAGE_BINDING
                 uint8_t binding_tag[16]; /*!< Optional binding tag tying the
                                               image to a device state. */
+                uint32_t verified_signer_bitmap; /*!< Bitmap of signer indices
+                                                       that verified before
+                                                       image binding. */
 #endif /* TFM_BL1_MAIN_IMAGE_BINDING */
                 struct tfm_bl1_image_signature_t sigs[TFM_BL1_MAIN_SIGNER_AMOUNT]; /*!< Signature records
                                                                                       accepted for this

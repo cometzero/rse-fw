@@ -79,6 +79,15 @@ static inline bool bl1_main_image_flags_are_insecure(uint32_t flags)
 }
 
 #ifdef TFM_BL1_MAIN_IMAGE_BINDING
+#if TFM_BL1_MAIN_SIGNER_AMOUNT > 32
+#error TFM_BL1_MAIN_SIGNER_AMOUNT does not fit in verified_signer_bitmap
+#endif
+
+static inline uint32_t signer_idx_to_bitmap(uint32_t signer_idx)
+{
+    return 1UL << signer_idx;
+}
+
 static int bl1_main_record_binding_signer(uint8_t *binding_context,
                                           size_t *binding_context_size,
                                           size_t *successful_signer_count,
@@ -123,7 +132,7 @@ static int bl1_main_record_binding_signer(uint8_t *binding_context,
     return 0;
 }
 
-static int bl1_main_setup_binding_key(void)
+static int bl1_main_setup_binding_key(uint32_t verified_signer_bitmap)
 {
     int rc;
     enum tfm_plat_err_t plat_err;
@@ -133,31 +142,23 @@ static int bl1_main_setup_binding_key(void)
     size_t successful_signer_count = 0;
     size_t rotpk_hash_size;
     uint32_t idx;
-#ifdef TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES
-    enum tfm_bl1_key_policy_t policy;
-#endif
 
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_BINDING_KEY_SETUP);
 
     memset(binding_context, 0, sizeof(binding_context));
 
+    if (verified_signer_bitmap == 0U) {
+        return -1;
+    }
+
     for (idx = 0; idx < TFM_BL1_MAIN_SIGNER_AMOUNT; idx++) {
-#ifdef TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES
-        rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_GET_KEY_POLICY);
-        rc = bl1_otp_get_key_policy(TFM_BL1_KEY_ROTPK_0 + idx, &policy);
-        if (rc != 0) {
-            return rc;
+        if ((verified_signer_bitmap & signer_idx_to_bitmap(idx)) == 0U) {
+            continue;
         }
-#endif
 
         rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_READ_ROTPK);
         rc = bl1_otp_read_key(TFM_BL1_KEY_ROTPK_0 + idx,
                               rotpk_hash, sizeof(rotpk_hash), &rotpk_hash_size);
-#ifdef TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES
-        if ((rc != 0) && (policy == TFM_BL1_KEY_MIGHT_SIGN)) {
-            continue;
-        }
-#endif
         if (rc != 0) {
             return rc;
         }
@@ -254,6 +255,15 @@ static struct rse_boot_measurement_metadata_t bl2_metadata = {
     .sw_type_size = sizeof("BL2") - 1,
 };
 
+static int submit_boot_measurement(const bl1_main_image_t *image);
+
+static void reset_bl2_measurement_signers(void)
+{
+    memset(&bl2_metadata.signer, 0, sizeof(bl2_metadata.signer));
+    memset(&bl2_metadata.countersigners, 0, sizeof(bl2_metadata.countersigners));
+    bl2_metadata.countersigner_amount = 0;
+}
+
 static void collect_bl1_main_measurement(void)
 {
     struct rse_boot_measurement_metadata_t bl1_main_metadata = {
@@ -315,6 +325,51 @@ static int add_signer_measurement(uint8_t *rotpk_hash, size_t rotpk_hash_size)
 
     return 0;
 }
+
+#ifdef TFM_BL1_MAIN_IMAGE_BINDING
+static int add_bound_signers_to_measurement(uint32_t verified_signer_bitmap)
+{
+    uint8_t rotpk_hash[TFM_BL1_MAIN_ROTPK_HASH_MAX_SIZE];
+    size_t rotpk_hash_size;
+    uint32_t idx;
+    int rc;
+
+    reset_bl2_measurement_signers();
+
+    for (idx = 0; idx < TFM_BL1_MAIN_SIGNER_AMOUNT; idx++) {
+        if ((verified_signer_bitmap & signer_idx_to_bitmap(idx)) == 0U) {
+            continue;
+        }
+
+        rc = bl1_otp_read_key(TFM_BL1_KEY_ROTPK_0 + idx,
+                              rotpk_hash, sizeof(rotpk_hash), &rotpk_hash_size);
+        if (rc != 0) {
+            memset(rotpk_hash, 0, sizeof(rotpk_hash));
+            return rc;
+        }
+
+        rc = add_signer_measurement(rotpk_hash, rotpk_hash_size);
+        memset(rotpk_hash, 0, sizeof(rotpk_hash));
+        if (rc != 0) {
+            return rc;
+        }
+    }
+
+    return (bl2_metadata.signer.signer_id_size == 0U) ? -1 : 0;
+}
+
+static int submit_bound_boot_measurement(const bl1_main_image_t *image)
+{
+    int rc;
+
+    rc = add_bound_signers_to_measurement(image->header.verified_signer_bitmap);
+    if (rc != 0) {
+        return rc;
+    }
+
+    return submit_boot_measurement(image);
+}
+#endif /* TFM_BL1_MAIN_IMAGE_BINDING */
 
 static int submit_boot_measurement(const bl1_main_image_t *image)
 {
@@ -543,6 +598,13 @@ static int is_image_signature_valid(bl1_main_image_t *img)
 
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_VALIDATE_SIGNATURE);
 
+#ifdef TFM_BL1_MAIN_IMAGE_BINDING
+    img->header.verified_signer_bitmap = 0U;
+#endif /* TFM_BL1_MAIN_IMAGE_BINDING */
+#ifdef TFM_MEASURED_BOOT_API
+    reset_bl2_measurement_signers();
+#endif /* TFM_MEASURED_BOOT_API */
+
     /* Calculate the image hash for measured boot */
     status = psa_hash_compute((psa_algorithm_t)TFM_BL1_MAIN_MEASUREMENT_HASH_ALG,
                                (uint8_t *)&img->protected_values,
@@ -569,6 +631,11 @@ static int is_image_signature_valid(bl1_main_image_t *img)
                                       TFM_BL1_KEY_ROTPK_0 + idx,
                                       hash, hash_size);
 
+#ifdef TFM_BL1_MAIN_IMAGE_BINDING
+        if (rc == 0) {
+            img->header.verified_signer_bitmap |= signer_idx_to_bitmap(idx);
+        }
+#endif /* TFM_BL1_MAIN_IMAGE_BINDING */
 #ifdef TFM_BL1_MAIN_ENABLE_ROTPK_POLICIES
         if (policy == TFM_BL1_KEY_MIGHT_SIGN) {
             continue;
@@ -615,7 +682,7 @@ static int bl1_main_finish_first_verified_boot(uint32_t image_id,
 
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_FINISH_FIRST_VERIFIED_BOOT);
 
-    rc = bl1_main_setup_binding_key();
+    rc = bl1_main_setup_binding_key(image->header.verified_signer_bitmap);
     if (rc != 0) {
         ERROR("BL2 image binding key derivation failed\n");
         return rc;
@@ -1024,7 +1091,7 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
             return rc;
         }
         rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_BINDING_KEY_SETUP);
-        rc = bl1_main_setup_binding_key();
+        rc = bl1_main_setup_binding_key(image->header.verified_signer_bitmap);
         if (rc != 0) {
             ERROR("BL2 image binding key derivation failed\n");
             return rc;
@@ -1039,6 +1106,14 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
                 ERROR("BL2 image security_counter failed to validate\n");
                 return rc;
             }
+#ifdef TFM_MEASURED_BOOT_API
+            rc = submit_bound_boot_measurement(image);
+            if (rc != 0) {
+                ERROR("BL2 bound boot measurement submission failure\n");
+                return rc;
+            }
+            INFO("BL2 bound boot measurement submitted successfully\n");
+#endif /* TFM_MEASURED_BOOT_API */
 
         } else {
             ERROR("BL2 image binding verification failed\n");
@@ -1149,7 +1224,7 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
             return rc;
         }
         rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_BINDING_KEY_SETUP);
-        rc = bl1_main_setup_binding_key();
+        rc = bl1_main_setup_binding_key(image->header.verified_signer_bitmap);
         if (rc != 0) {
             ERROR("BL2 image binding key derivation failed\n");
             return rc;
@@ -1164,6 +1239,14 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
                 ERROR("BL2 image security_counter failed to validate\n");
                 return rc;
             }
+#ifdef TFM_MEASURED_BOOT_API
+            rc = submit_bound_boot_measurement(image);
+            if (rc != 0) {
+                ERROR("BL2 bound boot measurement submission failure\n");
+                return rc;
+            }
+            INFO("BL2 bound boot measurement submitted successfully\n");
+#endif /* TFM_MEASURED_BOOT_API */
 
         } else {
             ERROR("BL2 image binding verification failed\n");

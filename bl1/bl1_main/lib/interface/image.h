@@ -104,12 +104,12 @@ uint32_t bl1_main_rollback_image(void);
 #if defined(TFM_BL1_MAIN_IMAGE_BINDING)
 
 /**
- * @brief Store the image binding tag for a BL2 image.
+ * @brief Store the image binding metadata for a BL2 image.
  *
- * This function persists a 16-byte binding tag for the BL2 image identified
- * by image_id. The tag is used to bind BL1 main to a particular BL2 image and
- * must be stored in non-volatile storage (for example, flash) so it survives
- * resets and firmware updates.
+ * This function persists the binding tag and verified signer bitmap for the
+ * BL2 image identified by image_id. The metadata is used to bind BL1 main to a
+ * particular BL2 image and signing key set, and must be stored in non-volatile
+ * storage (for example, flash) so it survives resets and firmware updates.
  *
  * @param image_id  Image index identifying the BL2 image
  * @param image     Pointer to the BL2 image structure associated with image_id
