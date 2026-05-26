@@ -51,8 +51,18 @@ parse_from_cmakecache()
 {
     if test -e "${CMAKECACHE_PATH}"
     then
-        grep "^$1:" ${CMAKECACHE_PATH} | cut -d'=' -f2
+        grep "^$1:" "${CMAKECACHE_PATH}" | cut -d'=' -f2 || true
     fi
+}
+
+parse_from_cmake_args()
+{
+    local var_name="$1"
+    shift
+
+    printf '%s\n' "$*" |
+        sed -n "s/.*-D[[:space:]]*${var_name}=\\([^[:space:]]*\\).*/\\1/p" |
+        head -n 1
 }
 
 cache_var_matches()
@@ -341,8 +351,8 @@ then
     TFM_PLATFORM=$(parse_from_cmakecache TFM_PLATFORM)
     TFM_GENERATE_CORIM_REFERENCE_VALUES=$(parse_from_cmakecache TFM_GENERATE_CORIM_REFERENCE_VALUES)
 else
-    TFM_PLATFORM=$(echo "$@" | sed 's/.*-D *TFM_PLATFORM=\([^[:space:]]*\).*/\1/g')
-    TFM_GENERATE_CORIM_REFERENCE_VALUES=$(echo "$@" | sed 's/.*-D *TFM_GENERATE_CORIM_REFERENCE_VALUES=\([^[:space:]]*\).*/\1/g')
+    TFM_PLATFORM=$(parse_from_cmake_args TFM_PLATFORM "$@")
+    TFM_GENERATE_CORIM_REFERENCE_VALUES=$(parse_from_cmake_args TFM_GENERATE_CORIM_REFERENCE_VALUES "$@")
 fi
 
 TARGET_DIR=${SOURCE_DIR}/platform/ext/target/
