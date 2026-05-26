@@ -1,6 +1,50 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Test Plan",
+  "$defs": {
+    "cm-priority-state": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": false,
+      "prefixItems": [
+        {
+          "const": "LCM_LCS_CM"
+        },
+        {
+          "type": "string",
+          "enum": [
+            "LCM_TP_MODE_VIRGIN",
+            "LCM_TP_MODE_TCI",
+            "LCM_TP_MODE_PCI"
+          ]
+        }
+      ]
+    },
+    "non-cm-priority-state": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": false,
+      "prefixItems": [
+        {
+          "type": "string",
+          "enum": [
+            "LCM_LCS_DM",
+            "LCM_LCS_SE",
+            "LCM_LCS_RMA"
+          ]
+        },
+        {
+          "type": "string",
+          "enum": [
+            "LCM_TP_MODE_TCI",
+            "LCM_TP_MODE_PCI"
+          ]
+        }
+      ]
+    }
+  },
   "type": "array",
   "items": {
     "type": "object",
@@ -12,6 +56,7 @@
       "Condition",
       "Description",
       "negative",
+      "Fuzz",
       "priority"
     ],
     "propertyOrder": [
@@ -21,6 +66,7 @@
       "Condition",
       "Description",
       "negative",
+      "Fuzz",
       "priority"
     ],
     "properties": {
@@ -70,6 +116,12 @@
         "default": false,
         "x-filter": "select"
       },
+      "Fuzz": {
+        "type": "boolean",
+        "title": "Fuzz",
+        "default": false,
+        "x-filter": "select"
+      },
       "priority": {
         "type": "object",
         "title": "Priority",
@@ -78,7 +130,7 @@
           "1": [],
           "2": []
         },
-        "description": "Priority buckets keyed by 0, 1, and 2 as arrays of [LCS, TP mode] pairs.",
+        "description": "Priority 0 accepts only CM states. Priority 1 and 2 accept only non-CM states. Buckets are arrays of [LCS, TP mode] pairs.",
         "x-widget": "priority",
         "x-full-width": true,
         "x-valid-lcs-states": [
@@ -131,121 +183,7 @@
             "default": [],
             "uniqueItems": true,
             "items": {
-              "type": "array",
-              "minItems": 2,
-              "maxItems": 2,
-              "items": false,
-              "prefixItems": [
-                {
-                  "type": "string",
-                  "enum": [
-                    "LCM_LCS_CM",
-                    "LCM_LCS_DM",
-                    "LCM_LCS_SE",
-                    "LCM_LCS_RMA"
-                  ]
-                },
-                {
-                  "type": "string",
-                  "enum": [
-                    "LCM_TP_MODE_VIRGIN",
-                    "LCM_TP_MODE_TCI",
-                    "LCM_TP_MODE_PCI"
-                  ]
-                }
-              ],
-              "anyOf": [
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_CM"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_VIRGIN"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_CM"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_TCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_CM"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_PCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_DM"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_TCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_DM"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_PCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_SE"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_TCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_SE"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_PCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_RMA"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_TCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_RMA"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_PCI"
-                    }
-                  ]
-                }
-              ]
+              "$ref": "#/$defs/cm-priority-state"
             }
           },
           "1": {
@@ -253,121 +191,7 @@
             "default": [],
             "uniqueItems": true,
             "items": {
-              "type": "array",
-              "minItems": 2,
-              "maxItems": 2,
-              "items": false,
-              "prefixItems": [
-                {
-                  "type": "string",
-                  "enum": [
-                    "LCM_LCS_CM",
-                    "LCM_LCS_DM",
-                    "LCM_LCS_SE",
-                    "LCM_LCS_RMA"
-                  ]
-                },
-                {
-                  "type": "string",
-                  "enum": [
-                    "LCM_TP_MODE_VIRGIN",
-                    "LCM_TP_MODE_TCI",
-                    "LCM_TP_MODE_PCI"
-                  ]
-                }
-              ],
-              "anyOf": [
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_CM"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_VIRGIN"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_CM"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_TCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_CM"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_PCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_DM"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_TCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_DM"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_PCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_SE"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_TCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_SE"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_PCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_RMA"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_TCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_RMA"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_PCI"
-                    }
-                  ]
-                }
-              ]
+              "$ref": "#/$defs/non-cm-priority-state"
             }
           },
           "2": {
@@ -375,121 +199,7 @@
             "default": [],
             "uniqueItems": true,
             "items": {
-              "type": "array",
-              "minItems": 2,
-              "maxItems": 2,
-              "items": false,
-              "prefixItems": [
-                {
-                  "type": "string",
-                  "enum": [
-                    "LCM_LCS_CM",
-                    "LCM_LCS_DM",
-                    "LCM_LCS_SE",
-                    "LCM_LCS_RMA"
-                  ]
-                },
-                {
-                  "type": "string",
-                  "enum": [
-                    "LCM_TP_MODE_VIRGIN",
-                    "LCM_TP_MODE_TCI",
-                    "LCM_TP_MODE_PCI"
-                  ]
-                }
-              ],
-              "anyOf": [
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_CM"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_VIRGIN"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_CM"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_TCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_CM"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_PCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_DM"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_TCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_DM"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_PCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_SE"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_TCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_SE"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_PCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_RMA"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_TCI"
-                    }
-                  ]
-                },
-                {
-                  "prefixItems": [
-                    {
-                      "const": "LCM_LCS_RMA"
-                    },
-                    {
-                      "const": "LCM_TP_MODE_PCI"
-                    }
-                  ]
-                }
-              ]
+              "$ref": "#/$defs/non-cm-priority-state"
             }
           }
         }

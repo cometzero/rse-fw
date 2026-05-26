@@ -518,12 +518,43 @@
       const FALLBACK_SCHEMA = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         title: "Test Plan",
+        $defs: {
+          "cm-priority-state": {
+            type: "array",
+            minItems: 2,
+            maxItems: 2,
+            items: false,
+            prefixItems: [
+              { const: "LCM_LCS_CM" },
+              {
+                type: "string",
+                enum: ["LCM_TP_MODE_VIRGIN", "LCM_TP_MODE_TCI", "LCM_TP_MODE_PCI"],
+              },
+            ],
+          },
+          "non-cm-priority-state": {
+            type: "array",
+            minItems: 2,
+            maxItems: 2,
+            items: false,
+            prefixItems: [
+              {
+                type: "string",
+                enum: ["LCM_LCS_DM", "LCM_LCS_SE", "LCM_LCS_RMA"],
+              },
+              {
+                type: "string",
+                enum: ["LCM_TP_MODE_TCI", "LCM_TP_MODE_PCI"],
+              },
+            ],
+          },
+        },
         type: "array",
         items: {
           type: "object",
           additionalProperties: false,
-          required: ["Component", "Type", "ID", "Condition", "Description", "negative", "priority"],
-          propertyOrder: ["Component", "Type", "ID", "Condition", "Description", "negative", "priority"],
+          required: ["Component", "Type", "ID", "Condition", "Description", "negative", "Fuzz", "priority"],
+          propertyOrder: ["Component", "Type", "ID", "Condition", "Description", "negative", "Fuzz", "priority"],
           properties: {
             Component: {
               type: "string",
@@ -567,11 +598,18 @@
               default: false,
               "x-filter": "select",
             },
+            Fuzz: {
+              type: "boolean",
+              title: "Fuzz",
+              default: false,
+              "x-filter": "select",
+            },
             priority: {
               type: "object",
               title: "Priority",
               default: { "0": [], "1": [], "2": [] },
-              description: 'Priority buckets keyed by "0", "1", and "2" as arrays of [LCS, TP mode] pairs.',
+              description:
+                "Priority 0 accepts only CM states. Priority 1 and 2 accept only non-CM states. Buckets are arrays of [LCS, TP mode] pairs.",
               "x-widget": "priority",
               "x-full-width": true,
               "x-valid-lcs-states": [
@@ -587,6 +625,26 @@
               ],
               additionalProperties: false,
               required: ["0", "1", "2"],
+              properties: {
+                "0": {
+                  type: "array",
+                  default: [],
+                  uniqueItems: true,
+                  items: { $ref: "#/$defs/cm-priority-state" },
+                },
+                "1": {
+                  type: "array",
+                  default: [],
+                  uniqueItems: true,
+                  items: { $ref: "#/$defs/non-cm-priority-state" },
+                },
+                "2": {
+                  type: "array",
+                  default: [],
+                  uniqueItems: true,
+                  items: { $ref: "#/$defs/non-cm-priority-state" },
+                },
+              },
             },
           },
         },
@@ -731,13 +789,25 @@
         return row;
       }
 
-      function getValidPriorityStates() {
+      function isCmStatePair(statePair) {
+        return Array.isArray(statePair) && statePair[0] === "LCM_LCS_CM";
+      }
+
+      function getValidPriorityStates(priorityKey = null) {
         const fieldSchema = getFieldSchema("priority");
-        return Array.isArray(fieldSchema["x-valid-lcs-states"])
+        const validStates = Array.isArray(fieldSchema["x-valid-lcs-states"])
           ? fieldSchema["x-valid-lcs-states"].filter(
               (state) => Array.isArray(state) && state.length === 2 && state.every((part) => typeof part === "string")
             )
           : [];
+
+        if (priorityKey === "0") {
+          return validStates.filter(isCmStatePair);
+        }
+        if (priorityKey === "1" || priorityKey === "2") {
+          return validStates.filter((statePair) => !isCmStatePair(statePair));
+        }
+        return validStates;
       }
 
       function statePairKey(statePair) {
@@ -774,12 +844,12 @@
       }
 
       function normalizePriorityValue(value) {
-        const validStates = getValidPriorityStates();
-        const validKeys = new Set(validStates.map(statePairKey));
         const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
         const normalized = { "0": [], "1": [], "2": [] };
 
         for (const priorityKey of ["0", "1", "2"]) {
+          const validStates = getValidPriorityStates(priorityKey);
+          const validKeys = new Set(validStates.map(statePairKey));
           const bucket = Array.isArray(source[priorityKey]) ? source[priorityKey] : [];
           const selectedKeys = new Set();
 
@@ -811,14 +881,13 @@
           return false;
         }
 
-        const validStates = getValidPriorityStates();
-        const validKeys = new Set(validStates.map(statePairKey));
-
         return ["0", "1", "2"].every((priorityKey) => {
           const bucket = value[priorityKey];
           if (!Array.isArray(bucket)) {
             return false;
           }
+          const validStates = getValidPriorityStates(priorityKey);
+          const validKeys = new Set(validStates.map(statePairKey));
           const seen = new Set();
           return bucket.every((entry) => {
             if (!Array.isArray(entry) || entry.length !== 2) {
@@ -1121,6 +1190,9 @@
         if (key === "negative") {
           return value === "true" ? "Negative" : "Positive";
         }
+        if (key === "Fuzz") {
+          return value === "true" ? "Fuzz" : "Not fuzz";
+        }
         return value || "(blank)";
       }
 
@@ -1294,10 +1366,11 @@
 
       function renderList() {
         filteredIndexes = getFilteredIndexes();
-        if (filteredIndexes.length && !filteredIndexes.includes(selectedRowIndex)) {
-          selectedRowIndex = filteredIndexes[0];
-        } else if (!filteredIndexes.length && selectedRowIndex >= rows.length) {
+        if (selectedRowIndex >= rows.length) {
           selectedRowIndex = rows.length - 1;
+        }
+        if (selectedRowIndex < 0 && filteredIndexes.length) {
+          selectedRowIndex = filteredIndexes[0];
         }
 
         rowList.innerHTML = "";
@@ -1436,9 +1509,9 @@
         grid.className = "priority-grid";
 
         const priority = normalizePriorityValue(row[key]);
-        const validStates = getValidPriorityStates();
 
         for (const priorityKey of ["0", "1", "2"]) {
+          const validStates = getValidPriorityStates(priorityKey);
           const card = document.createElement("div");
           card.className = "priority-card";
 
