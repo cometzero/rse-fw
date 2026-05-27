@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
+from rse.routing_tables import Routing_tables
+import rse.routing_tables as rt
 import argparse
 import sys
 import os
@@ -15,8 +17,6 @@ from tfm_tools import arg_utils
 import logging
 logger = logging.getLogger("TF-M.{}".format(__name__))
 
-import rse.routing_tables as rt
-from rse.routing_tables import Routing_tables
 
 C_SOURCE = """/*
  * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
@@ -33,14 +33,16 @@ const struct rse_whole_system_routing_tables_t rse_system_routing_tables =
     {};
 """
 
-def add_arguments(parser : argparse.ArgumentParser,
-                  prefix : str = "",
-                  required : bool = True,
+
+def add_arguments(parser: argparse.ArgumentParser,
+                  prefix: str = "",
+                  required: bool = True,
                   ) -> None:
     rt.add_arguments(parser, prefix, required=True)
 
-def parse_args(args : argparse.Namespace,
-               prefix : str = "",
+
+def parse_args(args: argparse.Namespace,
+               prefix: str = "",
                ) -> dict:
     out = {}
 
@@ -48,10 +50,13 @@ def parse_args(args : argparse.Namespace,
 
     return out
 
+
 script_description = """
 This script takes in the routing tables configuration and uses it to
 generate a C source file with the system wide routing tables definition
 """
+
+
 def main():
     parser = argparse.ArgumentParser(allow_abbrev=False,
                                      formatter_class=argparse.ArgumentDefaultsHelpFormatter,
@@ -59,8 +64,10 @@ def main():
 
     add_arguments(parser)
 
-    parser.add_argument("--c_source_output_file",    help="File to output the generated source file to", required=True)
-    parser.add_argument("--log_level", help="log level", required=False, default="ERROR", choices=logging._levelToName.values())
+    parser.add_argument("--c_source_output_file",
+                        help="File to output the generated source file to", required=True)
+    parser.add_argument("--log_level", help="log level", required=False,
+                        default="ERROR", choices=logging._levelToName.values())
 
     args = parser.parse_args()
     logging.getLogger("TF-M").setLevel(args.log_level)
@@ -69,7 +76,8 @@ def main():
     kwargs = parse_args(args)
 
     with open(args.c_source_output_file, "w") as f:
-        f.write(C_SOURCE.format(kwargs['routing_tables'].get_routing_tables_source()))
+        f.write(C_SOURCE.format(
+            kwargs['routing_tables'].get_routing_tables_source()))
 
 
 if __name__ == "__main__":

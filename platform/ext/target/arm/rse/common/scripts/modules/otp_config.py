@@ -12,6 +12,7 @@ from os.path import isfile, dirname, isdir
 
 BASE_REGION_NAMES = ['header', 'cm', 'bl1_patch', 'dm', 'soc', 'dynamic']
 
+
 class OTP_config:
     def __init__(self, defines, region_names, **regions):
         self.defines = defines
@@ -30,10 +31,12 @@ class OTP_config:
     def from_h_file(h_file_path, compiler, includes, defines):
         config = C_macro.from_h_file(h_file_path, includes, defines)
         region_names = BASE_REGION_NAMES
-        make_region = lambda x: C_struct.from_h_file(h_file_path,
-                                                     "rse_otp_{}_area_t".format(x),
-                                                     compiler,
-                                                     includes, defines)
+
+        def make_region(x): return C_struct.from_h_file(h_file_path,
+                                                        "rse_otp_{}_area_t".format(
+                                                            x),
+                                                        compiler,
+                                                        includes, defines)
         regions = [make_region(x) for x in region_names]
 
         for r, n in zip(regions, region_names):
@@ -58,40 +61,68 @@ class OTP_config:
         return out[:-2]
 
     def set_cm_offsets_automatically(self,
-                                     dm_sets_dm_and_dynamic_area_size : bool = None
+                                     dm_sets_dm_and_dynamic_area_size: bool = None
                                      ):
         offset_counter = 0
         if dm_sets_dm_and_dynamic_area_size is None:
-            dm_sets_dm_and_dynamic_area_size = hasattr(self, "DM_SETS_DM_AND_DYNAMIC_AREA_SIZE")
+            dm_sets_dm_and_dynamic_area_size = hasattr(
+                self, "DM_SETS_DM_AND_DYNAMIC_AREA_SIZE")
 
         offset_counter += self.header.get_size()
-        assert (offset_counter % 4) == 0, "Header area size {} not aligned to 4 byte boundary".format(offset_counter)
+        assert (offset_counter % 4) == 0, (
+            "Header area size {} not aligned to 4 byte boundary".format(
+                offset_counter
+            )
+        )
         self.header.cm_area_info.offset.set_value(offset_counter)
         self.header.cm_area_info.size.set_value(self.cm.get_size())
 
         offset_counter += self.cm.get_size()
-        assert (offset_counter % 4) == 0, "CM area size {} not aligned to 4 byte boundary".format(offset_counter)
+        assert (offset_counter % 4) == 0, "CM area size {} not aligned to 4 byte boundary".format(
+            offset_counter)
         self.header.bl1_patch_area_info.offset.set_value(offset_counter)
-        self.header.bl1_patch_area_info.size.set_value(self.bl1_patch.get_size())
+        self.header.bl1_patch_area_info.size.set_value(
+            self.bl1_patch.get_size())
 
         soc_area_size = self.soc.get_size()
         otp_size = int(self.RSE_OTP_SIZE)
-        assert (soc_area_size % 4) == 0, "SOC area size {} not aligned to 4 byte boundary".format(soc_area_size)
+        assert (soc_area_size % 4) == 0, "SOC area size {} not aligned to 4 byte boundary".format(
+            soc_area_size)
         self.header.soc_area_info.offset.set_value(otp_size - soc_area_size)
         self.header.soc_area_info.size.set_value(soc_area_size)
 
         if not dm_sets_dm_and_dynamic_area_size:
             offset_counter += self.bl1_patch.get_size()
-            assert (offset_counter % 4) == 0, "BL1 patch area size {} not aligned to 4 byte boundary".format(offset_counter)
+            assert (offset_counter % 4) == 0, (
+                "BL1 patch area size {} not aligned to 4 byte boundary".format(
+                    offset_counter
+                )
+            )
             self.header.dm_area_info.offset.set_value(offset_counter)
             self.header.dm_area_info.size.set_value(self.dm.get_size())
 
             offset_counter += self.dm.get_size()
-            assert (offset_counter % 4) == 0, "DM area size {} not aligned to 4 byte boundary".format(offset_counter)
+            assert (offset_counter % 4) == 0, (
+                "DM area size {} not aligned to 4 byte boundary".format(
+                    offset_counter
+                )
+            )
             soc_area_offset = self.header.soc_area_info.offset.get_value()
             self.header.dynamic_area_info.offset.set_value(offset_counter)
-            assert offset_counter + self.dynamic.get_size() <= soc_area_offset, "Memory layout overflows OTP size {} > {}, shortfall is {}".format(hex(offset_counter), hex(soc_area_offset), hex(offset_counter + self.dynamic.get_size() - soc_area_offset))
-            self.header.dynamic_area_info.size.set_value(soc_area_offset - offset_counter)
+            assert offset_counter + self.dynamic.get_size() <= soc_area_offset, (
+                "Memory layout overflows OTP size {} > {}, shortfall is {}"
+                .format(
+                    hex(offset_counter),
+                    hex(soc_area_offset),
+                    hex(
+                        offset_counter
+                        + self.dynamic.get_size()
+                        - soc_area_offset
+                    ),
+                )
+            )
+            self.header.dynamic_area_info.size.set_value(
+                soc_area_offset - offset_counter)
 
     def set_dm_offsets_automatically(self):
         self.set_cm_offsets_automatically(False)
@@ -101,7 +132,8 @@ class OTP_config:
             dir = dirname(file)
             if not dir:
                 dir = "."
-            assert isdir(dir), "Directory {} does not exist to create file ".format(dir)
+            assert isdir(
+                dir), "Directory {} does not exist to create file ".format(dir)
             file = open(file, "wb")
         pickle.dump(self, file)
 
@@ -109,8 +141,10 @@ class OTP_config:
         self.header.set_value_from_bytes(b[:self.header._size])
 
         for r in self.region_names[1:-1]:
-            offset = getattr(self.header, "{}_area_info".format(r)).offset.get_value()
-            size = getattr(self.header, "{}_area_info".format(r)).size.get_value()
+            offset = getattr(
+                self.header, "{}_area_info".format(r)).offset.get_value()
+            size = getattr(self.header, "{}_area_info".format(r)
+                           ).size.get_value()
 
             if (offset and size):
                 getattr(self, r).set_value_from_bytes(b[offset:offset + size])
@@ -124,8 +158,10 @@ class OTP_config:
         b = bytearray(b)
 
         for r in self.region_names[1:]:
-            offset = getattr(self.header, "{}_area_info".format(r)).offset.get_value()
-            size = getattr(self.header, "{}_area_info".format(r)).size.get_value()
+            offset = getattr(
+                self.header, "{}_area_info".format(r)).offset.get_value()
+            size = getattr(self.header, "{}_area_info".format(r)
+                           ).size.get_value()
 
             if (offset and size):
                 region_bytes = getattr(self, r).to_bytes()

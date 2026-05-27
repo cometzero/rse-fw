@@ -6,19 +6,18 @@
 #
 # -------------------------------------------------------------------------------
 
+from tfm_tools import arg_utils
+import create_otp_config as oc
+from rse.otp_config import OTP_config
+import rse.provisioning_message_config as pmc
+from rse.provisioning_message_config import Provisioning_message_config
+import rse.provisioning_config as pc
+from rse.provisioning_config import Provisioning_config
 import argparse
 import sys
 import os
 import logging
 logger = logging.getLogger("TF-M.{}".format(__name__))
-
-from rse.provisioning_config import Provisioning_config
-import rse.provisioning_config as pc
-from rse.provisioning_message_config import Provisioning_message_config
-import rse.provisioning_message_config as pmc
-from rse.otp_config import OTP_config
-import create_otp_config as oc
-from tfm_tools import arg_utils
 
 
 def add_arguments(parser: argparse.ArgumentParser,
@@ -48,6 +47,8 @@ This script takes as arguments various config files and input
 arguments corresponding to the fields of the non-endorsed DM provisioning
 values structure. It uses these to produce a plain data message
 """
+
+
 def main():
     parser = argparse.ArgumentParser(allow_abbrev=False,
                                      formatter_class=argparse.ArgumentDefaultsHelpFormatter,
@@ -55,8 +56,10 @@ def main():
 
     add_arguments(parser)
 
-    parser.add_argument("--output_file", help="bundle output file", required=True)
-    parser.add_argument("--log_level", help="log level", required=False, default="ERROR", choices=logging._levelToName.values())
+    parser.add_argument(
+        "--output_file", help="bundle output file", required=True)
+    parser.add_argument("--log_level", help="log level", required=False,
+                        default="ERROR", choices=logging._levelToName.values())
 
     args = parser.parse_args()
     logging.getLogger("TF-M").setLevel(args.log_level)
@@ -65,9 +68,18 @@ def main():
     kwargs = parse_args(args)
 
     with open(args.output_file, "wb") as f:
-        message = pmc.create_plain_data_message(**kwargs,
-                                            plain_data_type=kwargs['provisioning_message_config'].RSE_PROVISIONING_PLAIN_DATA_TYPE_NON_ENDORSED_DM_ROTPKS,
-                                            data=kwargs['provisioning_config'].rotpk_revocation_dm_layout.to_bytes())
+        message = pmc.create_plain_data_message(
+            **kwargs,
+            plain_data_type=(
+                kwargs['provisioning_message_config']
+                .RSE_PROVISIONING_PLAIN_DATA_TYPE_NON_ENDORSED_DM_ROTPKS
+            ),
+            data=(
+                kwargs['provisioning_config']
+                .rotpk_revocation_dm_layout
+                .to_bytes()
+            ),
+        )
         f.write(message)
 
 

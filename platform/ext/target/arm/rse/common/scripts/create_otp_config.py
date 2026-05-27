@@ -59,7 +59,8 @@ def add_field_args(otp_config: OTP_config, parser):
                 arg_type = int
 
             arg_utils.add_prefixed_argument(parser, "{}".format(f_name), "",
-                                            help="value to set {} to".format(f_name),
+                                            help="value to set {} to".format(
+                                                f_name),
                                             metavar="<path or hex>",
                                             type=arg_type, required=False)
 
@@ -139,11 +140,15 @@ def main() -> None:
     if args.otp_config:
         otp_config = args.otp_config
     else:
-        compiler = c_include.get_compiler(args.compile_commands_file, "otp_lcm.c")
-        includes = c_include.get_includes(args.compile_commands_file, "otp_lcm.c")
-        defines = c_include.get_defines(args.compile_commands_file, "otp_lcm.c")
+        compiler = c_include.get_compiler(
+            args.compile_commands_file, "otp_lcm.c")
+        includes = c_include.get_includes(
+            args.compile_commands_file, "otp_lcm.c")
+        defines = c_include.get_defines(
+            args.compile_commands_file, "otp_lcm.c")
 
-        otp_config = OTP_config.from_h_file(args.rse_otp_layout_h_file, compiler, includes, defines)
+        otp_config = OTP_config.from_h_file(
+            args.rse_otp_layout_h_file, compiler, includes, defines)
 
     if args.otp_image_input:
         otp_config.set_value_from_bytes(args.otp_image_input)
@@ -160,6 +165,7 @@ def main() -> None:
 
     if not (args.otp_config_output_file or args.otp_image_output_file):
         print(otp_config)
+
 
 script_description = """
 This script takes an instance of rse_otp_layout.h and a set of definitions

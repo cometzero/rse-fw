@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 import argparse
 import logging
@@ -65,9 +65,12 @@ def main() -> None:
     logging.getLogger("TF-M").setLevel(args.log_level)
     logger.addHandler(logging.StreamHandler())
 
-    compiler = c_include.get_compiler(args.compile_commands_file, "rse_persistent_data.c")
-    includes = c_include.get_includes(args.compile_commands_file, "rse_persistent_data.c")
-    defines = c_include.get_defines(args.compile_commands_file, "rse_persistent_data.c")
+    compiler = c_include.get_compiler(
+        args.compile_commands_file, "rse_persistent_data.c")
+    includes = c_include.get_includes(
+        args.compile_commands_file, "rse_persistent_data.c")
+    defines = c_include.get_defines(
+        args.compile_commands_file, "rse_persistent_data.c")
 
     persistent_data_config = Persistent_data_config.from_h_file(
         args.rse_persistent_data_layout_h_file,

@@ -309,7 +309,8 @@ def parse_rse_major_postcodes(header_path: Path) -> dict[int, str]:
         re.DOTALL,
     )
     if match is None:
-        raise RuntimeError(f"Failed to find rse_major_postcode_t in {header_path}")
+        raise RuntimeError(
+            f"Failed to find rse_major_postcode_t in {header_path}")
 
     current_value = -1
     result = {}
@@ -518,7 +519,8 @@ def decode_device_status(
         (device_status & device_status_config.code_mask)
         >> device_status_config.code_shift
     )
-    device_status_name = device_status_config.code_names.get(device_status_code)
+    device_status_name = device_status_config.code_names.get(
+        device_status_code)
     return device_status_code, device_status_name
 
 
@@ -660,7 +662,8 @@ def format_status(
             f"({decoded.minor_name})",
             f"  Device status   : 0x{decoded.snapshot.device_status:08x}",
             f"    code          : {device_status_summary}",
-            f"  SW defined1     : 0x{decoded.snapshot.error_code:08x}{error_suffix}",
+            f"  SW defined1     : 0x{
+                decoded.snapshot.error_code:08x}{error_suffix}",
         )
     )
 
@@ -694,7 +697,8 @@ def release_model_execution(probe: test_probe.Probe) -> None:
     model = getattr(probe, "model", None)
     run_model = getattr(model, "run", None)
     if not callable(run_model):
-        raise RuntimeError("Selected probe backend cannot release a paused model")
+        raise RuntimeError(
+            "Selected probe backend cannot release a paused model")
 
     run_model(blocking=False)
 
@@ -813,7 +817,8 @@ def main() -> int:
         args.device_status_header,
         "rse_device_status.h",
     )
-    postcode_config = parse_postcode_config(postcode_header, postcode_values_header)
+    postcode_config = parse_postcode_config(
+        postcode_header, postcode_values_header)
     device_status_config = parse_device_status_config(device_status_header)
     error_names = load_error_codes(error_codes_csv)
 

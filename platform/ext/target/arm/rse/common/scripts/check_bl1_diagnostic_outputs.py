@@ -557,7 +557,8 @@ def diagnostic_sites_for_source(
         for occurrence in rom.extract_occurrences(source_path, tracked_type_names)
         if occurrence.kind == "log"
     ]
-    report_occurrences = extract_direct_reports(source_path, tracked_type_names)
+    report_occurrences = extract_direct_reports(
+        source_path, tracked_type_names)
 
     sites = []
     for occurrence in [*log_occurrences, *report_occurrences]:
@@ -587,7 +588,8 @@ def diagnostic_sites_for_source(
 def report_site(prefix: str, site: DiagnosticSite) -> str:
     function = site.function_name or "<unknown>"
     text = (
-        f"{prefix}{site.source_path.name}:{site.line}: {site.kind}({site.expression}) "
+        f"{prefix}{site.source_path.name}:{
+            site.line}: {site.kind}({site.expression}) "
         f"in {function}; major={site.major}, minor={site.minor}, "
         f"error={site.error_label}"
     )

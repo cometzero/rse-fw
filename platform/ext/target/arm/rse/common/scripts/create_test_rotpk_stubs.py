@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
+import sign_data
 import argparse
 import hashlib
 import sys
@@ -13,8 +14,6 @@ from pathlib import Path
 
 TOOLS_MODULES = Path(__file__).resolve().parents[7] / "tools" / "modules"
 sys.path.insert(0, str(TOOLS_MODULES))
-
-import sign_data
 
 
 HASH_ALGS = {
@@ -112,10 +111,12 @@ def emit_area(f, domain: str, rotpk_entries: list[RotpkEntry]) -> None:
         return
 
     f.write(f"const {area_type} test_rotpk_{domain}_area = {{\n")
-    f.write(f"    .{policy_field} = 0x{get_rotpk_policy_word(rotpk_entries):08x},\n")
+    f.write(f"    .{policy_field} = 0x{
+            get_rotpk_policy_word(rotpk_entries):08x},\n")
     f.write("    .rotpk = {\n")
     for entry in rotpk_entries:
-        f.write(f"        [{entry.idx}] = {{ {format_bytes(entry.rotpk_hash)} }},\n")
+        f.write(
+            f"        [{entry.idx}] = {{ {format_bytes(entry.rotpk_hash)} }},\n")
     f.write("    },\n")
     f.write("};\n\n")
 
