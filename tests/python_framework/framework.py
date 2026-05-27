@@ -10,6 +10,7 @@ import os
 import signal
 import re
 import copy
+import json
 import secrets
 import hashlib
 import sys
@@ -841,7 +842,7 @@ def _test_matches_requested_id(test: Test, requested_test_ids: list[str] | None)
     )
 
 
-def _list_available_tests(args) -> int:
+def _collect_available_tests(args) -> dict[str, dict[str, object]]:
     test_entries: dict[str, dict[str, object]] = {}
 
     for test_suite in testsuites:
@@ -854,6 +855,18 @@ def _list_available_tests(args) -> int:
                 "test_name": _get_test_name(test),
                 "generated_prefixes": test.generated_test_id_prefixes,
             }
+
+    return test_entries
+
+
+def _write_json_summary(output_path: str, summary: dict[str, object]) -> None:
+    with open(output_path, "w", encoding="utf-8") as summary_file:
+        json.dump(summary, summary_file, indent=2)
+        summary_file.write("\n")
+
+
+def _list_available_tests(args) -> int:
+    test_entries = _collect_available_tests(args)
 
     print(ansi_colors.yellow("Available tests defined by the current test script:"))
 
@@ -1444,6 +1457,8 @@ def main(requires_probe: bool = False):
                              "more than once")
     parser.add_argument("--list-all-tests", action="store_true",
                         help="List test IDs available for the current configuration and exit")
+    parser.add_argument("--json-summary", required=False,
+                        help="Write a JSON summary of executed tests and suites to this file")
     parser.add_argument("--gdb", action="store_true",
                         help="Use scripts/gdb.sh and always show FVP output")
     parser.add_argument("--halt_on_assert", action="store_true",
@@ -1665,6 +1680,10 @@ def main(requires_probe: bool = False):
     passed_tests = 0
     skipped_tests = 0
     known_issue_tests = 0
+    json_summary: dict[str, object] = {
+        "tests": [],
+        "suites": [],
+    }
 
     for lcs_state in start_states.keys():
         for test_suite in testsuites:
@@ -1775,6 +1794,16 @@ def main(requires_probe: bool = False):
                         )
 
                     _log_test_result(t, result, elapsed_seconds)
+                    json_summary["tests"].append({
+                        "id": _get_test_id(t),
+                        "name": _get_test_name(t),
+                        "suite": test_suite.name,
+                        "lcs": lcs_state.lcs.name,
+                        "tp_mode": lcs_state.tp_mode.name,
+                        "result": result.result.value,
+                        "message": result.message,
+                        "elapsed_seconds": elapsed_seconds,
+                    })
                     if result.result == Result.TEST_FAILED:
                         failed_tests += 1
                         suite_failed_tests += 1
@@ -1828,9 +1857,31 @@ def main(requires_probe: bool = False):
                 known_issue_tests=suite_known_issue_tests,
                 failed_tests=suite_failed_tests,
             )
+            json_summary["suites"].append({
+                "name": test_suite.name,
+                "lcs": lcs_state.lcs.name,
+                "tp_mode": lcs_state.tp_mode.name,
+                "total_tests": len(test_suite.tests),
+                "executed_tests": suite_executed_tests,
+                "passed_tests": suite_passed_tests,
+                "skipped_tests": suite_skipped_tests,
+                "known_issue_tests": suite_known_issue_tests,
+                "failed_tests": suite_failed_tests,
+            })
 
     if executed_tests == 0:
         logging.warning("No tests were executed")
+        if args.json_summary:
+            json_summary["totals"] = {
+                "total_tests": 0,
+                "executed_tests": 0,
+                "passed_tests": 0,
+                "skipped_tests": 0,
+                "known_issue_tests": 0,
+                "failed_tests": 0,
+            }
+            json_summary["result"] = "FAILED"
+            _write_json_summary(args.json_summary, json_summary)
         return 1
 
     _log_summary(
@@ -1842,6 +1893,17 @@ def main(requires_probe: bool = False):
         known_issue_tests=known_issue_tests,
         failed_tests=failed_tests,
     )
+    json_summary["totals"] = {
+        "total_tests": executed_tests,
+        "executed_tests": executed_tests,
+        "passed_tests": passed_tests,
+        "skipped_tests": skipped_tests,
+        "known_issue_tests": known_issue_tests,
+        "failed_tests": failed_tests,
+    }
+    json_summary["result"] = "FAILED" if failed_tests else "PASSED"
+    if args.json_summary:
+        _write_json_summary(args.json_summary, json_summary)
 
     return 1 if failed_tests else 0
 
