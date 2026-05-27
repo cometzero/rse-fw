@@ -77,7 +77,7 @@ psa_status_t gpt_entry_read(const struct efi_guid_t  *guid,
 {
     struct gpt_t *primary_table;
     struct gpt_entry_t cached_entry;
-    psa_status_t ret = read_table_from_flash(&primary_table, true);
+    psa_status_t ret = read_table(&primary_table, true);
 
     if (ret != PSA_SUCCESS) {
         return ret;
@@ -100,7 +100,7 @@ psa_status_t gpt_entry_read_by_name(const char                name[GPT_ENTRY_NAM
 {
     struct gpt_t *primary_table;
     struct gpt_entry_t cached_entry;
-    psa_status_t ret = read_table_from_flash(&primary_table, true);
+    psa_status_t ret = read_table(&primary_table, true);
 
     if (ret != PSA_SUCCESS) {
         return ret;
@@ -123,7 +123,7 @@ psa_status_t gpt_entry_read_by_type(const struct efi_guid_t  *type,
 {
     struct gpt_t *primary_table;
     struct gpt_entry_t cached_entry;
-    psa_status_t ret = read_table_from_flash(&primary_table, true);
+    psa_status_t ret = read_table(&primary_table, true);
 
     if (ret != PSA_SUCCESS) {
         return ret;
@@ -149,7 +149,7 @@ psa_status_t gpt_entry_rename(const struct efi_guid_t *guid, const char name[GPT
     struct gpt_t *primary_table;
     struct gpt_entry_t cached_entry;
     uint32_t cached_index;
-    psa_status_t ret = read_table_from_flash(&primary_table, true);
+    psa_status_t ret = read_table(&primary_table, true);
 
     if (ret != PSA_SUCCESS) {
         return ret;
@@ -189,7 +189,7 @@ psa_status_t gpt_entry_change_type(const struct efi_guid_t *guid, const struct e
     struct gpt_t *primary_table;
     struct gpt_entry_t cached_entry;
     uint32_t cached_index;
-    psa_status_t ret = read_table_from_flash(&primary_table, true);
+    psa_status_t ret = read_table(&primary_table, true);
 
     if (ret != PSA_SUCCESS) {
         return ret;
@@ -221,7 +221,7 @@ psa_status_t gpt_attr_add(const struct efi_guid_t *guid, const uint64_t attr)
     struct gpt_t *primary_table;
     struct gpt_entry_t cached_entry;
     uint32_t cached_index;
-    psa_status_t ret = read_table_from_flash(&primary_table, true);
+    psa_status_t ret = read_table(&primary_table, true);
 
     if (ret != PSA_SUCCESS) {
         return ret;
@@ -253,7 +253,7 @@ psa_status_t gpt_attr_remove(const struct efi_guid_t *guid, const uint64_t attr)
     struct gpt_t *primary_table;
     struct gpt_entry_t cached_entry;
     uint32_t cached_index;
-    psa_status_t ret = read_table_from_flash(&primary_table, true);
+    psa_status_t ret = read_table(&primary_table, true);
 
     if (ret != PSA_SUCCESS) {
         return ret;
@@ -280,7 +280,7 @@ psa_status_t gpt_attr_set(const struct efi_guid_t *guid, const uint64_t attr)
     struct gpt_t *primary_table;
     struct gpt_entry_t cached_entry;
     uint32_t cached_index;
-    psa_status_t ret = read_table_from_flash(&primary_table, true);
+    psa_status_t ret = read_table(&primary_table, true);
 
     if (ret != PSA_SUCCESS) {
         return ret;
@@ -338,7 +338,7 @@ psa_status_t gpt_entry_create(const struct efi_guid_t *type,
                               struct efi_guid_t       *guid)
 {
     struct gpt_t *primary_table;
-    psa_status_t ret = read_table_from_flash(&primary_table, true);
+    psa_status_t ret = read_table(&primary_table, true);
 
     if (ret != PSA_SUCCESS) {
         return ret;
@@ -466,7 +466,7 @@ psa_status_t gpt_entry_remove(const struct efi_guid_t *guid)
     uint8_t *lba_buf = get_lba_buf();
     struct gpt_entry_t cached_entry;
     uint32_t cached_index;
-    psa_status_t ret = read_table_from_flash(&primary_table, true);
+    psa_status_t ret = read_table(&primary_table, true);
 
     if (ret != PSA_SUCCESS) {
         return ret;
@@ -531,9 +531,9 @@ psa_status_t gpt_entry_remove(const struct efi_guid_t *guid)
                     GPT_ENTRY_SIZE);
 
             /* Write to backup first, then primary partition array */
-            if (get_backup_gpt_array_lba() != 0) {
+            if (get_gpt_array_lba(false) != 0) {
                 ret = write_to_flash(
-                        get_backup_gpt_array_lba() + i - 1 - primary_table->header.array_lba,
+                        get_gpt_array_lba(false) + i - 1 - primary_table->header.array_lba,
                         false);
                 if (ret != PSA_SUCCESS) {
                     return ret;
@@ -573,9 +573,9 @@ psa_status_t gpt_entry_remove(const struct efi_guid_t *guid)
         skip_erase = false;
     }
 
-    if (get_backup_gpt_array_lba() != 0) {
+    if (get_gpt_array_lba(false) != 0) {
         ret = write_to_flash(
-                get_backup_gpt_array_lba() + array_end_lba - primary_table->header.array_lba,
+                get_gpt_array_lba(false) + array_end_lba - primary_table->header.array_lba,
                 skip_erase);
         if (ret != PSA_SUCCESS) {
             return ret;
@@ -595,8 +595,7 @@ psa_status_t gpt_entry_remove(const struct efi_guid_t *guid)
 
 psa_status_t gpt_validate(bool is_primary)
 {
-    if (!is_primary &&
-            (get_backup_gpt_lba() == 0 || get_backup_gpt_array_lba() == 0)) {
+    if (!is_primary && get_backup_gpt_lba() == 0) {
         ERROR("Backup GPT location unknown!\n");
         return PSA_ERROR_STORAGE_FAILURE;
     }
@@ -615,31 +614,32 @@ psa_status_t gpt_validate(bool is_primary)
         set_write_buffered(false);
     }
     set_cached_lba(0);
+    invalidate_cached_gpt();
 
-    if (is_primary) {
-        struct gpt_t *primary_table;
+    struct gpt_t *table;
 
-        ret = read_table_from_flash(&primary_table, true);
-        if (ret != PSA_SUCCESS) {
-            return ret;
-        }
-        return validate_table(primary_table, true);
-    } else {
-        struct gpt_t backup_gpt;
-        struct gpt_t *backup_table = &backup_gpt;
-
-        ret = read_table_from_flash(&backup_table, false);
-        if (ret != PSA_SUCCESS) {
-            return ret;
-        }
-        return validate_table(backup_table, false);
+    ret = read_table(&table, is_primary);
+    if (ret != PSA_SUCCESS) {
+        return ret;
     }
+
+    ret = validate_table(table, is_primary);
+    if (ret != PSA_SUCCESS) {
+        invalidate_cached_gpt();
+        return ret;
+    }
+
+    ret = count_used_partitions(table, &table->num_used_partitions);
+    if (ret != PSA_SUCCESS) {
+        invalidate_cached_gpt();
+    }
+
+    return ret;
 }
 
 psa_status_t gpt_restore(bool is_primary)
 {
-    if (!is_primary &&
-            (get_backup_gpt_lba() == 0 || get_backup_gpt_array_lba() == 0)) {
+    if (!is_primary && get_backup_gpt_lba() == 0) {
         ERROR("Backup GPT location unknown!\n");
         return PSA_ERROR_STORAGE_FAILURE;
     }
@@ -658,35 +658,27 @@ psa_status_t gpt_restore(bool is_primary)
         set_write_buffered(false);
     }
     set_cached_lba(0);
+    invalidate_cached_gpt();
 
-    if (is_primary) {
-        struct gpt_t backup_gpt;
-        struct gpt_t *backup_table = &backup_gpt;
+    struct gpt_t *table;
 
-        ret = read_table_from_flash(&backup_table, false);
-        if (ret != PSA_SUCCESS) {
-            return ret;
-        }
-        ret = count_used_partitions(backup_table, &(backup_table->num_used_partitions));
-        if (ret != PSA_SUCCESS) {
-            return ret;
-        }
-        return restore_table(backup_table, false);
-    } else {
-        struct gpt_t *primary_table;
-
-        ret = read_table_from_flash(&primary_table, true);
-        if (ret != PSA_SUCCESS) {
-            return ret;
-        }
-        return restore_table(primary_table, true);
+    ret = read_table(&table, !is_primary);
+    if (ret != PSA_SUCCESS) {
+        return ret;
     }
+
+    ret = restore_table(table, !is_primary);
+    if (ret != PSA_SUCCESS) {
+        return ret;
+    }
+
+    return PSA_SUCCESS;
 }
 
 psa_status_t gpt_defragment(void)
 {
     struct gpt_t *primary_table;
-    psa_status_t ret = read_table_from_flash(&primary_table, true);
+    psa_status_t ret = read_table(&primary_table, true);
 
     if (ret != PSA_SUCCESS) {
         return ret;
@@ -755,7 +747,7 @@ psa_status_t gpt_defragment(void)
 /* Initialises GPT from first block. */
 psa_status_t gpt_init(struct gpt_flash_driver_t *flash_driver, uint64_t max_partitions)
 {
-    invalidate_primary_gpt();
+    invalidate_cached_gpt();
     set_cached_lba(0);
     set_write_buffered(false);
 
@@ -800,7 +792,7 @@ psa_status_t gpt_init(struct gpt_flash_driver_t *flash_driver, uint64_t max_part
     struct gpt_t *primary_table;
 
     if (mbr.partitions[0].os_type == MBR_TYPE_GPT) {
-        ret = read_table_from_flash(&primary_table, true);
+        ret = read_table(&primary_table, true);
     } else {
         ERROR("Unsupported legacy MBR in use\n");
         ret = PSA_ERROR_NOT_SUPPORTED;
@@ -818,31 +810,39 @@ psa_status_t gpt_init(struct gpt_flash_driver_t *flash_driver, uint64_t max_part
         goto fail_load;
     }
 
-    /* Count the number of used entries, assuming the array is not sparese */
-    ret = count_used_partitions(primary_table, &primary_table->num_used_partitions);
-    if (ret != PSA_SUCCESS) {
-        goto fail_load;
-    }
-
     /* Read the backup GPT and cache necessary values */
     set_backup_gpt_lba(primary_table->header.backup_lba);
     if (get_backup_gpt_lba() != 0) {
-        struct gpt_t backup_gpt;
-        struct gpt_t *backup_table = &backup_gpt;
+        struct gpt_t *backup_table;
 
-        ret = read_table_from_flash(&backup_table, false);
+        /* Force a real read from flash */
+        invalidate_cached_gpt();
+        ret = read_table(&backup_table, false);
         if (ret != PSA_SUCCESS) {
             goto fail_load;
         }
+
         if (backup_table->header.entry_size != GPT_ENTRY_SIZE) {
             ERROR("Unsupported entry size 0x%08x, must be 0x%08x\n",
                     backup_table->header.entry_size, GPT_ENTRY_SIZE);
             ret = PSA_ERROR_NOT_SUPPORTED;
             goto fail_load;
         }
-        set_backup_gpt_array_lba(backup_table->header.array_lba);
+
+        /* Ensure the primary is the cached GPT to begin with */
+        invalidate_cached_gpt();
+        ret = read_table(&primary_table, true);
+        if (ret != PSA_SUCCESS) {
+            goto fail_load;
+        }
     } else {
         WARN("Backup GPT location is unknown!\n");
+    }
+
+    /* Count the number of used entries, assuming the array is not sparse */
+    ret = count_used_partitions(primary_table, &primary_table->num_used_partitions);
+    if (ret != PSA_SUCCESS) {
+        goto fail_load;
     }
 
     return PSA_SUCCESS;
@@ -852,10 +852,11 @@ fail_load:
     set_plat_flash_driver(NULL);
     set_plat_max_partitions(0);
     set_backup_gpt_lba(0);
-    set_backup_gpt_array_lba(0);
     set_cached_lba(0);
+    set_gpt_array_lba(0, true);
+    set_gpt_array_lba(0, false);
     set_write_buffered(false);
-    invalidate_primary_gpt();
+    invalidate_cached_gpt();
 
     return ret;
 }
@@ -883,10 +884,11 @@ psa_status_t gpt_uninit(void)
     set_plat_flash_driver(NULL);
     set_plat_max_partitions(0);
     set_backup_gpt_lba(0);
-    set_backup_gpt_array_lba(0);
     set_cached_lba(0);
     set_write_buffered(false);
-    invalidate_primary_gpt();
+    set_gpt_array_lba(0, true);
+    set_gpt_array_lba(0, false);
+    invalidate_cached_gpt();
 
     return ret;
 }
@@ -999,7 +1001,7 @@ static psa_status_t move_partition(const struct efi_guid_t *guid,
                                    const bool               no_copy)
 {
     struct gpt_t *primary_table;
-    psa_status_t ret = read_table_from_flash(&primary_table, true);
+    psa_status_t ret = read_table(&primary_table, true);
 
     if (ret != PSA_SUCCESS) {
         return ret;
@@ -1133,6 +1135,11 @@ static psa_status_t move_partition_data(const uint64_t old_lba,
 {
     struct gpt_flash_driver_t *flash_driver = get_plat_flash_driver();
 
+    VERBOSE("moving %08x%08x blocks from 0x%08x%08x to 0x%08x%08x\n",
+            (uint32_t)(num_blocks >> 32), (uint32_t)num_blocks,
+            (uint32_t)(old_lba >> 32), (uint32_t)old_lba,
+            (uint32_t)(new_lba >> 32), (uint32_t)new_lba);
+
     if (old_lba == new_lba) {
         return PSA_SUCCESS;
     }
@@ -1207,7 +1214,7 @@ static psa_status_t move_partition_data(const uint64_t old_lba,
 }
 
 /* Returns the number of partition entries used in the array, assuming the
- * array is not sparse
+ * array is not sparse.
  */
 static psa_status_t count_used_partitions(const struct gpt_t *table,
                                           uint32_t *num_used)
@@ -1416,13 +1423,11 @@ static psa_status_t validate_table(struct gpt_t *table, bool is_primary)
          * LBA field
          */
         set_backup_gpt_lba(header->backup_lba);
-    } else {
-        /* Any time backup table is considered valid, cache its array LBA
-         * field and crc32
-         */
-        set_backup_gpt_array_lba(header->array_lba);
-        set_backup_crc32(header->header_crc);
     }
+
+    /* Cache the array LBA field */
+    set_gpt_array_lba(header->array_lba, is_primary);
+
     return PSA_SUCCESS;
 }
 
@@ -1435,16 +1440,13 @@ static psa_status_t restore_table(struct gpt_t *restore_from, bool is_primary)
     psa_status_t ret = validate_table(restore_from, is_primary);
 
     if (ret != PSA_SUCCESS) {
+        invalidate_cached_gpt();
         return ret;
     }
 
     struct gpt_t restore_to;
 
-    ret = swap_headers(&(restore_from->header), &(restore_to.header));
-
-    if (ret != PSA_SUCCESS) {
-        return ret;
-    }
+    swap_headers(&(restore_from->header), &(restore_to.header));
 
     /* Copy the partition array as well */
     ret = move_partition_data(
@@ -1456,23 +1458,17 @@ static psa_status_t restore_table(struct gpt_t *restore_from, bool is_primary)
         return ret;
     }
 
-    /* Write the header */
+    /* Write the restored header */
     ret = write_header_to_flash(&restore_to);
     if (ret != PSA_SUCCESS) {
         ERROR("Unable to write %s GPT header\n", is_primary ? "backup" : "primary");
         return ret;
     }
 
-    /* The primary GPT is cached in memory */
-    if (!is_primary) {
-        struct gpt_t *primary_table;
-
-        ret = read_table_from_flash(&primary_table, true);
-        if (ret != PSA_SUCCESS) {
-            return ret;
-        }
-        memcpy(&(primary_table->header), &(restore_to.header), GPT_HEADER_SIZE);
-        primary_table->num_used_partitions = restore_from->num_used_partitions;
+    /* Review the number of used partitions. */
+    ret = count_used_partitions(restore_from, &restore_from->num_used_partitions);
+    if (ret != PSA_SUCCESS) {
+        return ret;
     }
 
     INFO("Successfully restored %s GPT table\n", is_primary ? "backup" : "primary");

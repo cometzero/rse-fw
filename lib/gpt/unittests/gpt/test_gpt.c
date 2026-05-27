@@ -102,9 +102,7 @@ static struct gpt_header_t default_header = {
     .array_crc = TEST_GPT_CRC32
 };
 
-static struct gpt_t test_primary_gpt = {
-    .num_used_partitions = TEST_DEFAULT_NUM_PARTITIONS,
-};
+static struct gpt_t test_primary_gpt = {0};
 static struct gpt_t test_backup_gpt = {0};
 
 static struct gpt_t *test_primary_gpt_ptr;
@@ -187,16 +185,16 @@ static void expect_mbr_load(psa_status_t ret)
 static void expect_read_primary_gpt(psa_status_t ret)
 {
     test_primary_gpt_ptr = &test_primary_gpt;
-    read_table_from_flash_ExpectAnyArgsAndReturn(ret);
-    read_table_from_flash_ReturnThruPtr_table(&test_primary_gpt_ptr);
+    read_table_ExpectAnyArgsAndReturn(ret);
+    read_table_ReturnThruPtr_table(&test_primary_gpt_ptr);
 }
 
 /* Expect a read of the backup table */
 static void expect_read_backup_gpt(psa_status_t ret)
 {
     test_backup_gpt_ptr = &test_backup_gpt;
-    read_table_from_flash_ExpectAnyArgsAndReturn(ret);
-    read_table_from_flash_ReturnThruPtr_table(&test_backup_gpt_ptr);
+    read_table_ExpectAnyArgsAndReturn(ret);
+    read_table_ReturnThruPtr_table(&test_backup_gpt_ptr);
 }
 
 /* Stub to always return primary table */
@@ -216,7 +214,7 @@ static psa_status_t read_primary_gpt_from_flash(struct gpt_t **table,
 /* Read only the primary table, never the backup */
 static void expect_read_primary_gpt_only(void)
 {
-    read_table_from_flash_Stub(read_primary_gpt_from_flash);
+    read_table_Stub(read_primary_gpt_from_flash);
 }
 
 /* Expect a read of a particular entry */
@@ -268,6 +266,7 @@ static void expect_same_read_entry_from_flash(void)
 static void setup_backup_gpt(void)
 {
     MAKE_BACKUP_HEADER((test_backup_gpt.header), (test_primary_gpt.header));
+    test_backup_gpt.num_used_partitions = test_primary_gpt.num_used_partitions;
 
     expect_read_backup_gpt(PSA_SUCCESS);
 }
@@ -281,13 +280,14 @@ static psa_status_t setup_test_gpt(void)
     /* Expect a GPT header read second */
     expect_read_primary_gpt(PSA_SUCCESS);
 
-    /* Expect third each partition is read to find the number in use (if the
-     * number in the header is non-zero). Stops reading once a 0 entry is found
-     */
-    expect_read_all_entries(PSA_SUCCESS);
-
-    /* Expect fourth the backup to be read */
+    /* Expect third the backup to be read */
     setup_backup_gpt();
+
+    /* Expect fourth the primary to be read again */
+    expect_read_primary_gpt(PSA_SUCCESS);
+
+    /* Expect finally each entry to be read */
+    expect_read_all_entries(PSA_SUCCESS);
 
     return gpt_init(&mock_driver, TEST_MAX_PARTITIONS);
 }
@@ -302,6 +302,7 @@ static void setup_valid_gpt(void)
 static void setup_empty_gpt(void)
 {
     test_primary_gpt.header.num_partitions = 0;
+    test_primary_gpt.num_used_partitions = 0;
     TEST_ASSERT_EQUAL(PSA_SUCCESS, setup_test_gpt());
 }
 
@@ -356,6 +357,8 @@ void setUp(void)
     /* Default starting points */
     test_mbr = default_mbr;
     test_primary_gpt.header = default_header;
+    test_primary_gpt.num_used_partitions = TEST_DEFAULT_NUM_PARTITIONS;
+    memset(&test_backup_gpt, 0, sizeof(test_backup_gpt));
     memset(&test_partition_array, 0, sizeof(test_partition_array));
     memcpy(&test_partition_array, &default_partition_array, sizeof(default_partition_array));
     for (size_t i = 0; i < TEST_DEFAULT_NUM_PARTITIONS; ++i) {
@@ -373,7 +376,7 @@ void setUp(void)
     efi_soft_crc32_update_IgnoreAndReturn(test_primary_gpt.header.header_crc);
 
     /* Ignore all cache control calls */
-    invalidate_primary_gpt_Ignore();
+    invalidate_cached_gpt_Ignore();
     set_write_buffered_Ignore();
     is_write_buffered_IgnoreAndReturn(true);
     flush_lba_buf_IgnoreAndReturn(PSA_SUCCESS);
@@ -434,16 +437,16 @@ void test_gpt_init_should_OnlyConsiderContiguousPartitionEntryArrays(void)
     /* Expect a GPT header read second */
     expect_read_primary_gpt(PSA_SUCCESS);
 
-    /* Expect third only three partitions are read to find the number in use (if the
-     * number in the header is non-zero). Third partition is read to find out it is
-     * zero, and therefore ignored.
-     */
+    /* Expect third the backup to be read */
+    setup_backup_gpt();
+
+    /* Expect fourth a a primary table read */
+    expect_read_primary_gpt(PSA_SUCCESS);
+
+    /* Expect only 3 entries to be read */
     for (size_t i = 0; i < test_num_partitions + 1; ++i) {
         expect_read_entry(PSA_SUCCESS, &(test_partition_array[i]));
     }
-
-    /* Expect fourth the backup to be read */
-    setup_backup_gpt();
 
     TEST_ASSERT_EQUAL(PSA_SUCCESS, gpt_init(&mock_driver, TEST_MAX_PARTITIONS));
     TEST_ASSERT_EQUAL(test_num_partitions, test_primary_gpt.num_used_partitions);
@@ -467,7 +470,6 @@ void test_gpt_init_should_failWhenUnableToReadGpt(void)
     /* Now do the backup */
     expect_mbr_load(PSA_SUCCESS);
     expect_read_primary_gpt(PSA_SUCCESS);
-    expect_read_all_entries(PSA_SUCCESS);
 
     expect_read_backup_gpt(PSA_ERROR_STORAGE_FAILURE);
 
@@ -477,9 +479,7 @@ void test_gpt_init_should_failWhenUnableToReadGpt(void)
 void test_gpt_init_should_failWhenUnableToReadEntry(void)
 {
     expect_mbr_load(PSA_SUCCESS);
-    expect_read_primary_gpt(PSA_SUCCESS);
-
-    read_entry_from_flash_IgnoreAndReturn(PSA_ERROR_STORAGE_FAILURE);
+    expect_read_primary_gpt(PSA_ERROR_STORAGE_FAILURE);
 
     TEST_ASSERT_EQUAL(PSA_ERROR_STORAGE_FAILURE, gpt_init(&mock_driver, TEST_MAX_PARTITIONS));
 }
@@ -519,8 +519,6 @@ void test_gpt_init_should_failWhenEntrySizeBad(void)
 
     expect_read_primary_gpt(PSA_SUCCESS);
 
-    expect_read_all_entries(PSA_SUCCESS);
-
     MAKE_BACKUP_HEADER((test_backup_gpt.header), (test_primary_gpt.header));
     test_backup_gpt.header.entry_size = 0;
     expect_read_backup_gpt(PSA_SUCCESS);
@@ -550,14 +548,18 @@ void test_gpt_validate_should_validateWhenGptGood(void)
 {
     setup_test_gpt();
 
-    /* Each entry will be read in order to check the partition array CRC */
+    /* Each entry will be read in order to check the partition array CRC, as
+     * well as to cache the number of used partitions again
+     */
     expect_read_primary_gpt(PSA_SUCCESS);
+    expect_read_all_entries(PSA_SUCCESS);
     expect_read_all_entries(PSA_SUCCESS);
 
     TEST_ASSERT_EQUAL(PSA_SUCCESS, gpt_validate(true));
 
     /* Now do the backup */
     setup_backup_gpt();
+    expect_read_all_entries(PSA_SUCCESS);
     expect_read_all_entries(PSA_SUCCESS);
 
     TEST_ASSERT_EQUAL(PSA_SUCCESS, gpt_validate(false));
@@ -716,25 +718,35 @@ void test_gpt_validate_should_failWhenUnableToReadEntry(void)
     TEST_ASSERT_EQUAL(PSA_ERROR_STORAGE_FAILURE, gpt_validate(false));
 }
 
-void test_gpt_restore_should_restorePrimaryFromBackup(void)
+void test_gpt_restore_should_restoreTableFromValidAlternateTable(void)
 {
     /* Start with a valid GPT */
     setup_valid_gpt();
 
     /* The backup table is read and checked for validity, including taking
-     * CRC32 of partition array and the number of used partitions
+     * CRC32 of partition array
      */
     setup_backup_gpt();
     expect_read_all_entries(PSA_SUCCESS);
-    expect_read_all_entries(PSA_SUCCESS);
-    expect_read_primary_gpt(PSA_SUCCESS);
+    swap_headers_ExpectAnyArgs();
+    swap_headers_ReturnThruPtr_dst(&(test_primary_gpt.header));
     read_from_flash_ExpectAnyArgsAndReturn(PSA_SUCCESS);
-    expect_read_primary_gpt(PSA_SUCCESS);
+    expect_read_all_entries(PSA_SUCCESS);
 
     TEST_ASSERT_EQUAL(PSA_SUCCESS, gpt_restore(true));
+
+    /* Now do the backup */
+    expect_read_primary_gpt(PSA_SUCCESS);
+    expect_read_all_entries(PSA_SUCCESS);
+    swap_headers_ExpectAnyArgs();
+    swap_headers_ReturnThruPtr_dst(&(test_backup_gpt.header));
+    read_from_flash_ExpectAnyArgsAndReturn(PSA_SUCCESS);
+    expect_read_all_entries(PSA_SUCCESS);
+
+    TEST_ASSERT_EQUAL(PSA_SUCCESS, gpt_restore(false));
 }
 
-void test_gpt_restore_should_failToRestoreWhenBackupIsBad(void)
+void test_gpt_restore_should_failToRestoreWhenAlternateTableIsBad(void)
 {
     /* Start with a valid GPT */
     setup_valid_gpt();
@@ -747,21 +759,18 @@ void test_gpt_restore_should_failToRestoreWhenBackupIsBad(void)
     MAKE_BACKUP_HEADER((test_backup_gpt.header), (test_primary_gpt.header));
     test_backup_gpt.header.signature[0] = '\0';
     expect_read_backup_gpt(PSA_SUCCESS);
-    expect_read_all_entries(PSA_SUCCESS);
     TEST_ASSERT_EQUAL(PSA_ERROR_INVALID_SIGNATURE, gpt_restore(true));
 
     /* Bad header CRC */
     MAKE_BACKUP_HEADER((test_backup_gpt.header), (test_primary_gpt.header));
     test_backup_gpt.header.header_crc = 0;
     expect_read_backup_gpt(PSA_SUCCESS);
-    expect_read_all_entries(PSA_SUCCESS);
     TEST_ASSERT_EQUAL(PSA_ERROR_INVALID_SIGNATURE, gpt_restore(true));
 
     /* Bad LBA */
     test_primary_gpt.header.backup_lba = 2;
     MAKE_BACKUP_HEADER((test_backup_gpt.header), (test_primary_gpt.header));
     expect_read_backup_gpt(PSA_SUCCESS);
-    expect_read_all_entries(PSA_SUCCESS);
     TEST_ASSERT_EQUAL(PSA_ERROR_INVALID_SIGNATURE, gpt_restore(true));
     test_primary_gpt.header.backup_lba = default_header.backup_lba;
 
@@ -770,8 +779,33 @@ void test_gpt_restore_should_failToRestoreWhenBackupIsBad(void)
     test_backup_gpt.header.array_crc = 0;
     expect_read_backup_gpt(PSA_SUCCESS);
     expect_read_all_entries(PSA_SUCCESS);
-    expect_read_all_entries(PSA_SUCCESS);
     TEST_ASSERT_EQUAL(PSA_ERROR_INVALID_SIGNATURE, gpt_restore(true));
+
+    /* Now do the backup */
+
+    /* Bad signature */
+    test_primary_gpt.header.signature[0] = '\0';
+    expect_read_primary_gpt(PSA_SUCCESS);
+    TEST_ASSERT_EQUAL(PSA_ERROR_INVALID_SIGNATURE, gpt_restore(false));
+    test_primary_gpt.header.signature[0] = default_header.signature[0];
+
+    /* Bad header CRC */
+    test_primary_gpt.header.header_crc = 0;
+    expect_read_primary_gpt(PSA_SUCCESS);
+    TEST_ASSERT_EQUAL(PSA_ERROR_INVALID_SIGNATURE, gpt_restore(false));
+    test_primary_gpt.header.header_crc = default_header.header_crc;
+
+    /* Bad LBA */
+    test_primary_gpt.header.current_lba++;
+    expect_read_primary_gpt(PSA_SUCCESS);
+    TEST_ASSERT_EQUAL(PSA_ERROR_INVALID_SIGNATURE, gpt_restore(false));
+    test_primary_gpt.header.current_lba = default_header.current_lba;
+
+    /* Bad array CRC. Will involve reading array entries */
+    test_primary_gpt.header.array_crc = 0;
+    expect_read_primary_gpt(PSA_SUCCESS);
+    expect_read_all_entries(PSA_SUCCESS);
+    TEST_ASSERT_EQUAL(PSA_ERROR_INVALID_SIGNATURE, gpt_restore(false));
 }
 
 void test_gpt_restore_should_failWhenUnableToReadRestoringGpt(void)

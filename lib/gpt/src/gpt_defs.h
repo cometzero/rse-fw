@@ -172,32 +172,21 @@ uint64_t get_backup_gpt_lba(void);
 void set_backup_gpt_lba(uint64_t new_value);
 
 /**
- * \brief Gets the LBA of the backup GPT partition entry array.
+ * \brief Gets the LBA of the GPT partition entry array.
  *
- * \return Backup partition entry array LBA, or 0 if not set.
+ * \param[in] is_primary True if GPT is primary, false for backup.
+ *
+ * \return Partition entry array LBA, or 0 if not set.
  */
-uint64_t get_backup_gpt_array_lba(void);
+uint64_t get_gpt_array_lba(bool is_primary);
 
 /**
- * \brief Sets the LBA of the backup GPT partition entry array.
+ * \brief Sets the LBA of the GPT partition entry array for the table not in memory.
  *
- * \param[in] new_value New backup partition entry array LBA.
+ * \param[in] new_value New alternative partition entry array LBA.
+ * \param[in] is_primary True if GPT is primary, false for backup.
  */
-void set_backup_gpt_array_lba(uint64_t new_value);
-
-/**
- * \brief Gets the CRC32 value for the backup GPT header.
- *
- * \return Backup GPT header CRC32 value.
- */
-uint32_t get_backup_crc32(void);
-
-/**
- * \brief Sets the CRC32 value for the backup GPT header.
- *
- * \param[in] new_value New backup GPT header CRC32 value.
- */
-void set_backup_crc32(uint32_t new_value);
+void set_gpt_array_lba(uint64_t new_value, bool is_primary);
 
 /**
  * \brief Gets the maximum number of partitions supported by the platform.
@@ -212,15 +201,6 @@ uint32_t get_plat_max_partitions(void);
  * \param[in] new_value New maximum number of platform partitions.
  */
 void set_plat_max_partitions(uint32_t new_value);
-
-/**
- * \brief Copies a GPT header and swaps the fields that refer to primary and
- *        backup tables.
- *
- * \param[in]  src Source GPT header.
- * \param[out] dst Destination GPT header populated with swapped table fields.
- */
-psa_status_t swap_headers(const struct gpt_header_t *src, struct gpt_header_t *dst);
 
 /**
  * \brief Gets the LBA containing a partition entry.

@@ -20,14 +20,11 @@
 /* The LBA for the backup table */
 static uint64_t backup_gpt_lba = 0;
 
-/* The LBA for the partition array for the backup table. Rather than storing
- * the entire table header in memory, just this is stored so that updates can
- * be done without reading from flash
- */
-static uint64_t backup_gpt_array_lba = 0;
+/* The LBA for the primary table partition array LBA */
+static uint64_t primary_gpt_array_lba = 0;
 
-/* CRC for backup header. Because the LBAs differ, so too will the CRC */
-static uint32_t backup_crc32 = 0;
+/* The LBA for the backup table partition array LBA */
+static uint64_t backup_gpt_array_lba = 0;
 
 /* Maximum partitions on platform */
 static uint32_t plat_max_partitions = 0;
@@ -42,24 +39,18 @@ void set_backup_gpt_lba(uint64_t new_value)
     backup_gpt_lba = new_value;
 }
 
-uint64_t get_backup_gpt_array_lba(void)
+uint64_t get_gpt_array_lba(bool is_primary)
 {
-    return backup_gpt_array_lba;
+    return is_primary ? primary_gpt_array_lba : backup_gpt_array_lba;
 }
 
-void set_backup_gpt_array_lba(uint64_t new_value)
+void set_gpt_array_lba(uint64_t new_value, bool is_primary)
 {
-    backup_gpt_array_lba = new_value;
-}
-
-uint32_t get_backup_crc32(void)
-{
-    return backup_crc32;
-}
-
-void set_backup_crc32(uint32_t new_value)
-{
-    backup_crc32 = new_value;
+    if (is_primary) {
+        primary_gpt_array_lba = new_value;
+    } else {
+        backup_gpt_array_lba = new_value;
+    }
 }
 
 uint32_t get_plat_max_partitions(void)
@@ -70,32 +61,6 @@ uint32_t get_plat_max_partitions(void)
 void set_plat_max_partitions(uint32_t new_value)
 {
     plat_max_partitions = new_value;
-}
-
-psa_status_t swap_headers(const struct gpt_header_t *src, struct gpt_header_t *dst)
-{
-    struct gpt_t *primary_table = NULL;
-
-    memcpy(dst, src, GPT_HEADER_SIZE);
-    dst->backup_lba = src->current_lba;
-    dst->current_lba = src->backup_lba;
-
-    if (src->current_lba == PRIMARY_GPT_LBA) {
-        /* Backup array LBA is cached */
-        dst->array_lba = backup_gpt_array_lba;
-        return PSA_SUCCESS;
-    }
-
-    /* This just returns a pointer unless the library hasn't been initialised */
-    psa_status_t ret = read_table_from_flash(&primary_table, true);
-
-    if (ret != PSA_SUCCESS) {
-        return ret;
-    }
-
-    dst->array_lba = primary_table->header.array_lba;
-
-    return PSA_SUCCESS;
 }
 
 uint64_t gpt_entry_per_lba_count(void)
