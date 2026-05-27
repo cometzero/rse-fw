@@ -27,7 +27,4 @@ def has_known_issue(state: BeforeState) -> tuple[bool, str]:
     if state.lcs == LCS.LCM_LCS_RMA and not stop_at_fmc:
         return True, format_known_issue("IOTPSW-7994", "Boot in RMA fails")
 
-    if state.lcs == LCS.LCM_LCS_SE and state.tp_mode == TP_MODE.LCM_TP_MODE_PCI:
-        return True, format_known_issue("IOTPSW-7993", "Boot in SE/PCI fails")
-
     return False, ""

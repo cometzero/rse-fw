@@ -1398,18 +1398,7 @@ def provisioning_comms_038_setup(state):
 
 
 def _dm_provisioning_known_issue(state: framework.BeforeState) -> tuple[bool, str]:
-    has_known_issue, known_issue_message = known_issue_helpers.has_known_issue(
-        state)
-    if has_known_issue:
-        return has_known_issue, known_issue_message
-
-    if state.tp_mode == framework.TP_MODE.LCM_TP_MODE_PCI:
-        return True, known_issue_helpers.format_known_issue(
-            "IOTPSW-7993",
-            "Boot in SE/PCI fails",
-        )
-
-    return False, ""
+    return known_issue_helpers.has_known_issue(state)
 
 
 PROVISIONING_TESTS = [

@@ -47,6 +47,19 @@ from test_framework.helpers import (
 from test_framework.lcs import LCSState, LCS, TP_MODE, invalid_lcs_states
 
 
+# Hardcoded FVP default for the LCM OTP_MASK_VAL parameter.
+DEFAULT_OTP_KEY_MASK = (
+    "0x3aaf46ac792c53b0ffd80fe92129f0e8d80a9048799c5498"
+    "c19f1a1ce7ddf5b20e2cc8f9456cf4ade2fe1d486d0d9f393"
+    "0bdc549e6031a4f2a9b0ea6b9ff2403282402980ffa37fd7966"
+    "2d24a1049cf8d6c290b751c7994ee9404f7fc8816a4f66f1091"
+    "489e30ea27cf3b7ab165223a829ea39e4428056163908489bf6"
+    "27c267a8e68c700575e823c8154513a9266d7522fd796ba2dd6"
+    "f3fa0b0b533240bcd19aea8677ac86ccac5707b0c9b3439b729"
+    "4fca708cff9b7b07257fe796e8185726"
+)
+
+
 def _first_existing_path(*candidates: str) -> str:
     for candidate in candidates:
         if os.path.exists(candidate):
@@ -191,6 +204,20 @@ def arg_type_timedelta(arg: str) -> timedelta:
         "d": 24 * 60 * 60,
     }[unit]
     return timedelta(seconds=value * scale)
+
+
+def arg_type_otp_key_mask(arg: str) -> bytes:
+    hex_digits = arg.strip()
+    if hex_digits.startswith("0x"):
+        hex_digits = hex_digits[2:]
+
+    if len(hex_digits) != 384:
+        raise ValueError("OTP key mask must be a 1536-bit hex value")
+
+    try:
+        return int(hex_digits, 16).to_bytes(192, "little")
+    except ValueError as exc:
+        raise ValueError("OTP key mask must be valid hex") from exc
 
 
 def _resolve_timeout(timeout: timedelta | Callable[[], timedelta]) -> timedelta:
@@ -1272,6 +1299,10 @@ def main(requires_probe: bool = False):
     parser.add_argument("--fuzz_budget", type=arg_type_timedelta, required=False,
                         default=default_fuzz_budget,
                         help="Time budget for each fuzz test, e.g. 30s or 1m")
+    parser.add_argument("--otp_key_mask", type=arg_type_otp_key_mask, required=False,
+                        default=DEFAULT_OTP_KEY_MASK,
+                        help="1536-bit LCM OTP key mask, using the same hex "
+                             "format as the FVP lcm.OTP_MASK_VAL parameter")
     flash_image_helpers.configure_flash_image_arguments(
         parser, default_build_dir)
     parser.add_argument("--otp_image", type=arg_type_bytes,
@@ -1379,6 +1410,8 @@ def main(requires_probe: bool = False):
         current_probe = None
 
     args = parser.parse_args()
+    if isinstance(args.otp_key_mask, str):
+        args.otp_key_mask = arg_type_otp_key_mask(args.otp_key_mask)
     if args.fuzz_budget <= timedelta():
         parser.error("--fuzz_budget must be greater than zero")
     generated_fuzz_seed = args.fuzz_seed is None

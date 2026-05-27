@@ -60,6 +60,41 @@ def _count_zero_bits(data: bytes) -> int:
     return sum(8 - byte.bit_count() for byte in data)
 
 
+def _otp_key_mask_slice(
+    otp_state: OTP_config,
+    field_name: str,
+    field_len: int,
+) -> bytes | None:
+    if _tp_mode_for_state(otp_state) != TP_MODE.LCM_TP_MODE_PCI:
+        return None
+
+    mask = framework.get_args().otp_key_mask
+    if len(mask) != 192:
+        raise ValueError(f"OTP key mask was {len(mask)} bytes, expected 192")
+
+    key_offset = _field_offset_in_struct(
+        otp_state.header.lcm_hardware_area,
+        field_name,
+    )
+    key_end = key_offset + field_len
+    if key_end > len(mask):
+        raise ValueError(
+            f"OTP key mask is too short for {field_name} at offset 0x{key_offset:x}"
+        )
+
+    return mask[key_offset:key_end]
+
+
+def _hw_key_zero_count(otp_state: OTP_config, field_name: str) -> int:
+    key = getattr(otp_state.header.lcm_hardware_area, field_name).to_bytes()
+    mask = _otp_key_mask_slice(otp_state, field_name, len(key))
+    if mask is not None:
+        key = bytes(key_byte ^ mask_byte
+                    for key_byte, mask_byte in zip(key, mask))
+
+    return _count_zero_bits(key)
+
+
 def _set_zero_count(field, data: bytes):
     field.set_value(_count_zero_bits(data))
 
@@ -1017,14 +1052,10 @@ def _update_cm_transition_zero_counts(otp_state: OTP_config):
 
     otp_state.header.lcm_hardware_area.cm_config_1.set_value(
         _pack_zero_bit_counts(
-            _count_zero_bits(
-                otp_state.header.lcm_hardware_area.huk.to_bytes()),
-            _count_zero_bits(
-                otp_state.header.lcm_hardware_area.guk.to_bytes()),
-            _count_zero_bits(
-                otp_state.header.lcm_hardware_area.kp_cm.to_bytes()),
-            _count_zero_bits(
-                otp_state.header.lcm_hardware_area.kce_cm.to_bytes()),
+            _hw_key_zero_count(otp_state, "huk"),
+            _hw_key_zero_count(otp_state, "guk"),
+            _hw_key_zero_count(otp_state, "kp_cm"),
+            _hw_key_zero_count(otp_state, "kce_cm"),
         )
     )
     cm_config_2 = otp_state.header.lcm_hardware_area.cm_config_2.get_value()
@@ -1050,10 +1081,8 @@ def _update_dm_transition_zero_counts(otp_state: OTP_config):
     )
     otp_state.header.lcm_hardware_area.dm_config.set_value(
         _pack_zero_bit_counts(
-            _count_zero_bits(
-                otp_state.header.lcm_hardware_area.kp_dm.to_bytes()),
-            _count_zero_bits(
-                otp_state.header.lcm_hardware_area.kce_dm.to_bytes()),
+            _hw_key_zero_count(otp_state, "kp_dm"),
+            _hw_key_zero_count(otp_state, "kce_dm"),
         )
     )
 
