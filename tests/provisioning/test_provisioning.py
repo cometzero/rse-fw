@@ -739,13 +739,30 @@ def provisioning_comms_040_run(test_state: framework.TestState):
     return test_passed()
 
 
-def provisioning_comms_041_run(_test_state: framework.TestState):
-    expected_errors = [
-        "CC3XX_ERR_ECDSA_SIGNATURE_INVALID",
-        "TFM_PLAT_ERR_SYSTEM_ERR",
-    ]
-    execution_helpers.run_until_error_state()
-    return error_codes.validate_boot_fails(expected_errors)
+def provisioning_comms_041_run(test_state: framework.TestState):
+    return _run_invalid_provisioning_message(
+        test_state,
+        "Provisioning comms fuzzed authenticated data",
+        [
+            _get_expected_error_code(
+                "CC3XX_ERR_ECDSA_SIGNATURE_INVALID"),
+            _get_expected_error_code(
+                "TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_PURPOSE"),
+            _get_expected_error_code(
+                "TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_SIZE"),
+            _get_expected_error_code(
+                "TFM_PLAT_ERR_PROVISIONING_AUTH_MSG_INVALID_TP_MODE"),
+            _get_expected_error_code(
+                "TFM_PLAT_ERR_PROVISIONING_INVALID_MESSAGE_SEQUENCING"),
+            _get_expected_error_code(
+                "TFM_PLAT_ERR_PROVISIONING_INVALID_SP_MODE"),
+            _get_expected_error_code(
+                "TFM_PLAT_ERR_PROVISIONING_INVALID_TP_MODE"),
+            _get_expected_error_code(
+                "TFM_PLAT_ERR_PROVISIONING_SIGNATURE_TYPE_NOT_SUPPORTED"),
+            _get_expected_error_code("TFM_PLAT_ERR_SYSTEM_ERR"),
+        ],
+    )
 
 
 def provisioning_comms_028_run(_test_state: framework.TestState):
