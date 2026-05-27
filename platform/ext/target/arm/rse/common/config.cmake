@@ -14,6 +14,8 @@ set(RSE_USE_LOCAL_UART                  OFF        CACHE BOOL     "Whether RSE s
 set(RSE_HAS_EXPANSION_PERIPHERALS       OFF        CACHE BOOL     "Whether RSE has sub-platform specific peripherals in the expansion layer")
 
 set(RSE_ENABLE_DCSU_PROVISIONING_COMMS  OFF        CACHE BOOL     "Whether the RSE uses the DCSU provisioning comms")
+set(RSE_SOC_FAMILY_ID_FROM_REGISTER     OFF        CACHE BOOL     "Whether the SoC family ID is stored in a register instead of OTP")
+set(RSE_IEEE_ECID_FROM_REGISTER         OFF        CACHE BOOL     "Whether the IEEE ECID is stored in a register instead of OTP")
 
 set(RSE_SUBPLATFORM_PLL_CONFIG_HOOK     OFF        CACHE BOOL "Provide a subplatform-specific SYSPLL configuration hook used by rse_clock_config()")
 

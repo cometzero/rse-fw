@@ -67,12 +67,16 @@ enum dcsu_error_t dcsu_hal_get_field_offset(enum dcsu_otp_field_t field, uint32_
     case DCSU_OTP_FIELD_SOC_ID_BASE:
         *offset = OTP_OFFSET(*P_RSE_OTP_SOC_ID);
         break;
+#ifndef RSE_SOC_FAMILY_ID_FROM_REGISTER
     case DCSU_OTP_FIELD_FAMILY_ID:
         *offset = OTP_OFFSET(P_RSE_OTP_SOC_ID->family_id);
         break;
+#endif /* RSE_SOC_FAMILY_ID_FROM_REGISTER */
+#ifndef RSE_IEEE_ECID_FROM_REGISTER
     case DCSU_OTP_FIELD_IEEE_ECID:
         *offset = OTP_OFFSET(P_RSE_OTP_SOC_ID->ieee_ecid);
         break;
+#endif /* RSE_IEEE_ECID_FROM_REGISTER */
     case DCSU_OTP_FIELD_SOC_ID_ZC:
         *offset = OTP_OFFSET(P_RSE_OTP_SOC_ID->zero_count_id);
         break;
@@ -129,12 +133,16 @@ enum dcsu_error_t dcsu_hal_get_field_size(enum dcsu_otp_field_t field, uint32_t 
     case DCSU_OTP_FIELD_SOC_ID_BASE:
         *size = sizeof(*P_RSE_OTP_SOC_ID);
         break;
+#ifndef RSE_SOC_FAMILY_ID_FROM_REGISTER
     case DCSU_OTP_FIELD_FAMILY_ID:
         *size = sizeof(P_RSE_OTP_SOC_ID->family_id);
         break;
+#endif /* RSE_SOC_FAMILY_ID_FROM_REGISTER */
+#ifndef RSE_IEEE_ECID_FROM_REGISTER
     case DCSU_OTP_FIELD_IEEE_ECID:
         *size = sizeof(P_RSE_OTP_SOC_ID->ieee_ecid);
         break;
+#endif /* RSE_IEEE_ECID_FROM_REGISTER */
     case DCSU_OTP_FIELD_SOC_ID_ZC:
         *size = sizeof(P_RSE_OTP_SOC_ID->zero_count_id);
         break;
