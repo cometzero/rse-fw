@@ -634,6 +634,154 @@ def _populate_cm_cod(otp_state: OTP_config, config: object | None = None):
         _expected_cod_cmac(otp_state, tp_mode_name))
 
 
+def _validate_soc_area_info_fields(
+    otp_state: OTP_config,
+    validation_lcs: LCS,
+) -> list[str]:
+    errors = []
+
+    if not hasattr(otp_state.defines, "RSE_OTP_HAS_SOC_AREA"):
+        return errors
+
+    soc_area_info_may_be_set = validation_lcs == LCS.LCM_LCS_CM
+    soc_area_info_must_be_set = not soc_area_info_may_be_set
+
+    soc_area_info = otp_state.header.soc_area_info.to_bytes()
+    soc_area_info_zero_count = otp_state.header.soc_area_info_zero_count.get_value()
+    expected_soc_area_info = _expected_soc_area_info_bytes(otp_state)
+    expected_soc_area_info_zero_count = _count_zero_bits(
+        expected_soc_area_info)
+
+    if any(soc_area_info):
+        if soc_area_info != expected_soc_area_info:
+            expected_description = expected_soc_area_info.hex()
+            if soc_area_info_may_be_set:
+                expected_description += " or zeroed"
+            errors.append(
+                "header.soc_area_info: expected "
+                f"{expected_description}, got {soc_area_info.hex()}"
+            )
+        if soc_area_info_zero_count != expected_soc_area_info_zero_count:
+            errors.append(
+                "header.soc_area_info_zero_count: expected "
+                f"0x{expected_soc_area_info_zero_count:08x}, "
+                f"got 0x{soc_area_info_zero_count:08x}"
+            )
+    else:
+        if soc_area_info_must_be_set:
+            errors.append(
+                "header.soc_area_info: expected populated data, got zeroed")
+        if soc_area_info_zero_count != 0:
+            errors.append(
+                "header.soc_area_info_zero_count: expected 0x00000000, "
+                f"got 0x{soc_area_info_zero_count:08x}"
+            )
+
+    return errors
+
+
+def _validate_soc_id_fields(
+    otp_state: OTP_config,
+    validation_lcs: LCS,
+    tp_mode: TP_MODE,
+) -> list[str]:
+    errors = []
+
+    soc_ids_must_be_unset = (
+        validation_lcs == LCS.LCM_LCS_CM
+        and tp_mode == TP_MODE.LCM_TP_MODE_VIRGIN
+    )
+    soc_ids_may_be_set = (
+        validation_lcs == LCS.LCM_LCS_CM
+        and tp_mode in (TP_MODE.LCM_TP_MODE_TCI, TP_MODE.LCM_TP_MODE_PCI)
+    )
+    soc_ids_must_be_set = not soc_ids_must_be_unset and not soc_ids_may_be_set
+
+    soc_id_area = _soc_id_area(otp_state)
+    soc_prefix = _soc_id_prefix(otp_state)
+    unique_id = soc_id_area.unique_id.to_bytes()
+    family_id = soc_id_area.family_id.to_bytes()
+    ieee_ecid = soc_id_area.ieee_ecid.to_bytes()
+    zero_count_unique_id = soc_id_area.zero_count_unique_id.get_value()
+    zero_count_id = soc_id_area.zero_count_id.get_value()
+
+    if any(unique_id):
+        if soc_ids_must_be_unset:
+            errors.append(
+                f"{soc_prefix}: expected zeroed values, got populated data")
+
+        if not _soc_uid_is_valid(unique_id):
+            expected_fixed_unique_id = _expected_soc_uid_fixed_value(
+                len(unique_id))
+            fixed_uid_description = (
+                expected_fixed_unique_id.hex()
+                if expected_fixed_unique_id is not None
+                else "the platform fixed value"
+            )
+            errors.append(
+                f"{soc_prefix}.unique_id: expected high-entropy device-specific data "
+                f"or fixed value {fixed_uid_description}"
+            )
+
+        expected_unique_id_zero_count = _count_zero_bits(unique_id)
+        if zero_count_unique_id != expected_unique_id_zero_count:
+            errors.append(
+                f"{soc_prefix}.zero_count_unique_id: expected "
+                f"0x{expected_unique_id_zero_count:08x}, got 0x{
+                    zero_count_unique_id:08x}"
+            )
+    else:
+        if soc_ids_must_be_set:
+            errors.append(
+                f"{soc_prefix}: expected populated data, got zeroed values")
+        if zero_count_unique_id != 0:
+            errors.append(
+                f"{soc_prefix}.zero_count_unique_id: expected 0x00000000, "
+                f"got 0x{zero_count_unique_id:08x}"
+            )
+
+    if any(family_id + ieee_ecid):
+        if soc_ids_must_be_unset:
+            errors.append(
+                f"{soc_prefix}: expected zeroed values, got populated data")
+
+        expected_family_id = _expected_soc_family_id(otp_state)
+        expected_ieee_ecid = _expected_soc_ieee_ecid(otp_state)
+        expected_suffix = " or zeroed" if soc_ids_may_be_set else ""
+
+        if family_id != expected_family_id:
+            errors.append(
+                f"{soc_prefix}.family_id: expected {
+                    expected_family_id.hex()}{expected_suffix}, "
+                f"got {family_id.hex()}"
+            )
+        if ieee_ecid != expected_ieee_ecid:
+            errors.append(
+                f"{soc_prefix}.ieee_ecid: expected {
+                    expected_ieee_ecid.hex()}{expected_suffix}, "
+                f"got {ieee_ecid.hex()}"
+            )
+
+        expected_id_zero_count = _count_zero_bits(family_id + ieee_ecid)
+        if zero_count_id != expected_id_zero_count:
+            errors.append(
+                f"{soc_prefix}.zero_count_id: expected "
+                f"0x{expected_id_zero_count:08x}, got 0x{
+                    zero_count_id:08x}"
+            )
+    else:
+        if soc_ids_must_be_set:
+            errors.append(
+                f"{soc_prefix}: expected populated data, got zeroed values")
+        if zero_count_id != 0:
+            errors.append(
+                f"{soc_prefix}.zero_count_id: expected 0x00000000, "
+                f"got 0x{zero_count_id:08x}"
+            )
+
+    return errors
+
+
 def _validate_device_specific_fields_for_lcs(
     otp_state: OTP_config,
     source_lcs: LCS,
@@ -644,127 +792,9 @@ def _validate_device_specific_fields_for_lcs(
 
     if validation_lcs in (LCS.LCM_LCS_CM, LCS.LCM_LCS_DM, LCS.LCM_LCS_SE, LCS.LCM_LCS_RMA):
         tp_mode = _tp_mode_for_state(otp_state)
-        soc_area_must_be_set = validation_lcs != LCS.LCM_LCS_CM
-        soc_ids_must_be_unset = (
-            validation_lcs == LCS.LCM_LCS_CM
-            and tp_mode == TP_MODE.LCM_TP_MODE_VIRGIN
-        )
-        soc_ids_may_be_set = (
-            validation_lcs == LCS.LCM_LCS_CM
-            and tp_mode in (TP_MODE.LCM_TP_MODE_TCI, TP_MODE.LCM_TP_MODE_PCI)
-        )
-        soc_ids_must_be_set = not soc_ids_must_be_unset and not soc_ids_may_be_set
-
-        if hasattr(otp_state.defines, "RSE_OTP_HAS_SOC_AREA"):
-            soc_area_info = otp_state.header.soc_area_info.to_bytes()
-            soc_area_info_zero_count = otp_state.header.soc_area_info_zero_count.get_value()
-            expected_soc_area_info = _expected_soc_area_info_bytes(otp_state)
-            expected_soc_area_info_zero_count = _count_zero_bits(
-                expected_soc_area_info)
-
-            if any(soc_area_info):
-                if soc_area_info != expected_soc_area_info:
-                    errors.append(
-                        "header.soc_area_info: expected "
-                        f"{expected_soc_area_info.hex()} or zeroed, got {
-                            soc_area_info.hex()}"
-                    )
-                if soc_area_info_zero_count != expected_soc_area_info_zero_count:
-                    errors.append(
-                        "header.soc_area_info_zero_count: expected "
-                        f"0x{expected_soc_area_info_zero_count:08x}, "
-                        f"got 0x{soc_area_info_zero_count:08x}"
-                    )
-            else:
-                if soc_area_must_be_set:
-                    errors.append(
-                        "header.soc_area_info: expected populated data, got zeroed")
-                if soc_area_info_zero_count != 0:
-                    errors.append(
-                        "header.soc_area_info_zero_count: expected 0x00000000, "
-                        f"got 0x{soc_area_info_zero_count:08x}"
-                    )
-
-        soc_id_area = _soc_id_area(otp_state)
-        soc_prefix = _soc_id_prefix(otp_state)
-        unique_id = soc_id_area.unique_id.to_bytes()
-        family_id = soc_id_area.family_id.to_bytes()
-        ieee_ecid = soc_id_area.ieee_ecid.to_bytes()
-        zero_count_unique_id = soc_id_area.zero_count_unique_id.get_value()
-        zero_count_id = soc_id_area.zero_count_id.get_value()
-
-        if any(unique_id):
-            if soc_ids_must_be_unset:
-                errors.append(
-                    f"{soc_prefix}: expected zeroed values, got populated data")
-
-            if not _soc_uid_is_valid(unique_id):
-                expected_fixed_unique_id = _expected_soc_uid_fixed_value(
-                    len(unique_id))
-                fixed_uid_description = (
-                    expected_fixed_unique_id.hex()
-                    if expected_fixed_unique_id is not None
-                    else "the platform fixed value"
-                )
-                errors.append(
-                    f"{soc_prefix}.unique_id: expected high-entropy device-specific data "
-                    f"or fixed value {fixed_uid_description}"
-                )
-
-            expected_unique_id_zero_count = _count_zero_bits(unique_id)
-            if zero_count_unique_id != expected_unique_id_zero_count:
-                errors.append(
-                    f"{soc_prefix}.zero_count_unique_id: expected "
-                    f"0x{expected_unique_id_zero_count:08x}, got 0x{
-                        zero_count_unique_id:08x}"
-                )
-        else:
-            if soc_ids_must_be_set:
-                errors.append(
-                    f"{soc_prefix}: expected populated data, got zeroed values")
-            if zero_count_unique_id != 0:
-                errors.append(
-                    f"{soc_prefix}.zero_count_unique_id: expected 0x00000000, "
-                    f"got 0x{zero_count_unique_id:08x}"
-                )
-
-        if any(family_id + ieee_ecid):
-            if soc_ids_must_be_unset:
-                errors.append(
-                    f"{soc_prefix}: expected zeroed values, got populated data")
-
-            expected_family_id = _expected_soc_family_id(otp_state)
-            expected_ieee_ecid = _expected_soc_ieee_ecid(otp_state)
-
-            if family_id != expected_family_id:
-                errors.append(
-                    f"{soc_prefix}.family_id: expected {
-                        expected_family_id.hex()} or zeroed, "
-                    f"got {family_id.hex()}"
-                )
-            if ieee_ecid != expected_ieee_ecid:
-                errors.append(
-                    f"{soc_prefix}.ieee_ecid: expected {
-                        expected_ieee_ecid.hex()} or zeroed, "
-                    f"got {ieee_ecid.hex()}"
-                )
-
-            expected_id_zero_count = _count_zero_bits(family_id + ieee_ecid)
-            if zero_count_id != expected_id_zero_count:
-                errors.append(
-                    f"{soc_prefix}.zero_count_id: expected "
-                    f"0x{expected_id_zero_count:08x}, got 0x{
-                        zero_count_id:08x}"
-                )
-        else:
-            if soc_ids_must_be_set:
-                errors.append(
-                    f"{soc_prefix}: expected populated data, got zeroed values")
-            if zero_count_id != 0:
-                errors.append(
-                    f"{soc_prefix}.zero_count_id: expected 0x00000000, "
-                    f"got 0x{zero_count_id:08x}"
-                )
+        errors.extend(_validate_soc_area_info_fields(otp_state, validation_lcs))
+        errors.extend(_validate_soc_id_fields(
+            otp_state, validation_lcs, tp_mode))
 
     if validation_lcs == LCS.LCM_LCS_RMA:
         rma_overwritten_fields = [
