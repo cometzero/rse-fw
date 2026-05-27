@@ -442,7 +442,7 @@ static enum dcsu_error_t rx_write_field(struct dcsu_dev_t *dev, enum dcsu_otp_fi
     msg_err = dcsu_hal_get_field_offset(zc_otp_field, &zc_field_offset);
     if (msg_err != DCSU_ERROR_NONE) {
         /* Couldn't find field so write failed */
-        *msg_resp = DCSU_RX_MSG_RESP_OTP_WRITE_FAILED;
+        *msg_resp = DCSU_RX_MSG_RESP_INVALID_COMMAND;
         return DCSU_ERROR_NONE;
     }
 
