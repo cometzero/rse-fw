@@ -892,31 +892,13 @@ target_sources(bl1_main_shared_lib
 
 #========================= Platform BL1 main =================================#
 
-if (TEST_BL1_MAIN)
-    if (RSE_SKU_ENABLED)
-        set(PLAT_RSE_SKU_SE_DEV_DEFS
-            # FIXME: Really we should only be enabling SKU
-            # on RSE1.6 platforms where the OTP field is present,
-            # but for now override the OTP config to allow it
-            RSE_OTP_HAS_PS_FC
-            RSE_OTP_HAS_FEATURE_CONTROL
-            RSE_OTP_PS_FC_HANDLERS_NUM=3
-        )
-    endif()
-
-    if (RSE_HAS_SE_DEV_SOFT_LCS)
-        set(PLAT_RSE_SKU_SE_DEV_DEFS
-            ${PLAT_RSE_SKU_SE_DEV_DEFS}
-            # FIXME: Really we should only be enabling SE-DEV
-            # on RSE1.6 platforms where the OTP field is present,
-            # but for now override the OTP config to allow it
-            RSE_OTP_HAS_SE_DEV_CONTROL
-            PLAT_RSE_DCU_SE_DEV_ENABLE0_VALUE=0x54555555
-            PLAT_RSE_DCU_SE_DEV_ENABLE1_VALUE=0xAAAAAAAA
-            PLAT_RSE_DCU_SE_DEV_ENABLE2_VALUE=0x01234567
-            PLAT_RSE_DCU_SE_DEV_ENABLE3_VALUE=0x89ABCDEF
-        )
-    endif()
+if (TEST_BL1_MAIN AND RSE_HAS_SE_DEV_SOFT_LCS)
+    set(PLAT_RSE_SKU_SE_DEV_DEFS
+        PLAT_RSE_DCU_SE_DEV_ENABLE0_VALUE=0x54555555
+        PLAT_RSE_DCU_SE_DEV_ENABLE1_VALUE=0xAAAAAAAA
+        PLAT_RSE_DCU_SE_DEV_ENABLE2_VALUE=0x01234567
+        PLAT_RSE_DCU_SE_DEV_ENABLE3_VALUE=0x89ABCDEF
+    )
 endif()
 
 foreach(bl1_main_target IN LISTS RSE_PLATFORM_BL1_MAIN_TARGETS)
