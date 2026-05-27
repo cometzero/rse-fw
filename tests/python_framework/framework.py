@@ -12,6 +12,7 @@ import re
 import copy
 import secrets
 import hashlib
+import sys
 from random import Random
 
 from dataclasses import dataclass, field
@@ -1354,6 +1355,7 @@ def main(requires_probe: bool = False):
         for test in test_suite.tests
         if test.id is not None
     ]
+    list_all_tests_requested = "--list-all-tests" in sys.argv[1:]
     default_source_dir = os.path.realpath(
         os.environ.get("SOURCE_DIR", "/workspace"))
     default_build_dir = os.path.realpath(os.environ.get("BUILD_DIR",
@@ -1421,6 +1423,11 @@ def main(requires_probe: bool = False):
 
     default_fuzz_budget = arg_type_timedelta(
         os.environ.get("FUZZ_BUDGET") or "5m")
+
+    def _default_if_not_listing(value):
+        if list_all_tests_requested:
+            return None
+        return value
 
     parser = argparse.ArgumentParser(allow_abbrev=False,
                                      formatter_class=argparse.ArgumentDefaultsHelpFormatter,
@@ -1513,23 +1520,28 @@ def main(requires_probe: bool = False):
     parser.add_argument("--cm_provisioning_blob",
                         type=arg_type_input_filepath,
                         required=False,
-                        default=_default_provisioning_blob_path(default_build_dir, "cm"))
+                        default=_default_if_not_listing(
+                            _default_provisioning_blob_path(default_build_dir, "cm")))
     parser.add_argument("--dm_provisioning_blob",
                         type=arg_type_input_filepath,
                         required=False,
-                        default=_default_provisioning_blob_path(default_build_dir, "dm"))
+                        default=_default_if_not_listing(
+                            _default_provisioning_blob_path(default_build_dir, "dm")))
     parser.add_argument("--tp_mode_provisioning_blob",
                         type=arg_type_input_filepath,
                         required=False,
-                        default=_default_provisioning_blob_path(default_build_dir, "tp_mode"))
+                        default=_default_if_not_listing(
+                            _default_provisioning_blob_path(default_build_dir, "tp_mode")))
     parser.add_argument("--cm_provisioning_key",
                         type=arg_type_bytes,
                         required=False,
-                        default=os.path.join(default_build_dir, "bin", "keys", "kprov_cm.bin"))
+                        default=_default_if_not_listing(
+                            os.path.join(default_build_dir, "bin", "keys", "kprov_cm.bin")))
     parser.add_argument("--dm_provisioning_key",
                         type=arg_type_bytes,
                         required=False,
-                        default=os.path.join(default_build_dir, "bin", "keys", "kprov_dm.bin"))
+                        default=_default_if_not_listing(
+                            os.path.join(default_build_dir, "bin", "keys", "kprov_dm.bin")))
     parser.add_argument("--tfm_s_axf_file",
                         required=False,
                         default=_default_axf_path(default_build_dir, "tfm_s"))

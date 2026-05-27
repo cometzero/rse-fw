@@ -6,6 +6,7 @@
 # -------------------------------------------------------------------------------
 
 import importlib
+import logging
 import os
 import pkgutil
 import sys
@@ -13,6 +14,8 @@ import types
 
 import tests
 import test_framework.framework as framework
+
+logger = logging.getLogger(__name__)
 
 
 def _get_test_modules():
@@ -25,8 +28,11 @@ def _get_test_modules():
     test_modules = []
     for module_name in module_names:
         test_module = importlib.import_module(module_name)
-        if hasattr(test_module, "get_suites"):
-            test_modules.append(test_module)
+        if not hasattr(test_module, "get_suites"):
+            logger.warning("Skipping %s because it does not define get_suites()",
+                           module_name)
+            continue
+        test_modules.append(test_module)
 
     return test_modules
 
