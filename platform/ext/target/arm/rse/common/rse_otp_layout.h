@@ -221,7 +221,7 @@ struct rse_otp_dm_rotpk_area_t {
 
 __PACKED_STRUCT rse_otp_dm_secret_keys_area_t {
 #ifdef RSE_OTP_HAS_DM_IMAGE_ENCRYPTION_KEYS
-    uint8_t image_encryption_key[RSE_OTP_CM_IMAGE_ENCRYPTION_KEY_SIZE];
+    uint8_t image_encryption_key[RSE_OTP_DM_IMAGE_ENCRYPTION_KEY_SIZE];
 #endif
 #ifdef RSE_OTP_DM_SUBPLATFORM_SECRET_KEYS
     struct rse_otp_subplatform_dm_secret_keys_area_t subplatform;
