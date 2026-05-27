@@ -15,7 +15,6 @@ import test_framework.framework as framework
 from test_framework.helpers import bl1_image as bl1_image_helpers
 from test_framework.helpers import error_codes as error_code_helpers
 from test_framework.helpers import keys as key_helpers
-from test_framework.helpers import known_issues as known_issue_helpers
 from test_framework.helpers import mcuboot_image as mcuboot_image_helpers
 from test_framework.helpers.output_helpers import test_assert, test_passed
 
@@ -111,6 +110,15 @@ def setup_boot_test(state: framework.BeforeState):
         bl1_image_binding_enabled=hasattr(
             state.config, "TFM_BL1_MAIN_IMAGE_BINDING"),
     )
+
+
+def setup_boot_suite(_execution_state):
+    if framework.get_args().stop_at_fmc:
+        # The boot companion installs the BL2 breakpoint before resuming.
+        return test_passed()
+
+    execution_helpers.resume_execution()
+    return test_passed()
 
 
 def setup_boot_with_invalid_bl2_signature(state: framework.BeforeState):
@@ -362,6 +370,7 @@ BOOT_TESTS = [
 BOOT_SUITES = [
     framework.TestSuite(
         name="Boot",
+        suite_execution_setup=setup_boot_suite,
         tests=BOOT_TESTS,
     ),
 ]

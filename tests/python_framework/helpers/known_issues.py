@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import test_framework.framework as framework
 from test_framework.lcs import LCS, TP_MODE
 
 if TYPE_CHECKING:
@@ -20,7 +21,10 @@ def format_known_issue(jira_issue_id: str, message: str) -> str:
 
 
 def has_known_issue(state: BeforeState) -> tuple[bool, str]:
-    if state.lcs == LCS.LCM_LCS_RMA:
+    args = framework.get_args()
+    stop_at_fmc = args is not None and args.stop_at_fmc
+
+    if state.lcs == LCS.LCM_LCS_RMA and not stop_at_fmc:
         return True, format_known_issue("IOTPSW-7994", "Boot in RMA fails")
 
     if state.lcs == LCS.LCM_LCS_SE and state.tp_mode == TP_MODE.LCM_TP_MODE_PCI:
