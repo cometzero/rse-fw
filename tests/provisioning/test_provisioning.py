@@ -13,6 +13,7 @@ import time
 from dataclasses import replace
 from datetime import timedelta
 
+import test_framework.axf as axf_helpers
 import test_framework.framework as framework
 import test_framework.helpers.error_codes as error_codes
 import test_framework.probe as probe_module
@@ -41,10 +42,10 @@ VALID_CM_PROVISIONING_STATES = [
 ]
 
 LCM_BASE_S = 0x500A0000
+LCM_SP_ENABLE_ENABLED_VALUE = 0xFFFFFFFF
 LCM_OTP_OFFSET = 0x1000
 LCM_TP_MODE_CONFIG_OFFSET = 0xE0
 LCM_TP_MODE_CONFIG_ADDR = LCM_BASE_S + LCM_OTP_OFFSET + LCM_TP_MODE_CONFIG_OFFSET
-LCM_CM_CONFIG_2_SP_ENABLED_MASK = 0x800
 
 
 def _get_cod_reply_from_persistent_data(after_state: framework.AfterState) -> bytes | None:
@@ -84,29 +85,6 @@ def provisioning_tp_mode_run(test_state: framework.TestState):
     return test_passed()
 
 
-def provisioning_comms_036_validate_sp_mode_enabled(
-    test_state: framework.TestState,
-    after_state: framework.AfterState,
-):
-    default_after_state = copy.deepcopy(after_state)
-    cm_config_2 = default_after_state.otp_state.header.lcm_hardware_area.cm_config_2
-    cm_config_2.set_value(
-        cm_config_2.get_value() & ~LCM_CM_CONFIG_2_SP_ENABLED_MASK)
-    result = framework.default_validate_final_state(
-        test_state, default_after_state)
-    if result.result != framework.Result.TEST_PASSED:
-        return result
-
-    actual_sp_mode = after_state.otp_state.header.lcm_hardware_area.cm_config_2.get_value()
-    test_assert(
-        (actual_sp_mode & LCM_CM_CONFIG_2_SP_ENABLED_MASK) != 0,
-        "Provisioning comms SP-mode entry did not enable SP mode in CM config 2: "
-        f"got 0x{actual_sp_mode:08x}",
-    )
-
-    return test_passed()
-
-
 def validate_otp_and_cod(
     test_state: framework.TestState,
     after_state: framework.AfterState,
@@ -129,6 +107,54 @@ def _make_test_state(
         after_state_lcs=target_lcs_state.lcs,
         after_state_tp_mode=target_lcs_state.tp_mode,
     )
+
+
+def _prepare_preloaded_noop_provisioning_message(
+    state: framework.BeforeState,
+    bind_soc_uid: bool = False,
+    return_value: int = 0,
+) -> framework.BeforeState:
+    requested_state = _prepare_preloaded_provisioning_message(
+        state, bind_soc_uid=bind_soc_uid)
+    requested_state.provisioning_message = (
+        provisioning_helpers.make_noop_provisioning_blob(
+            requested_state.provisioning_message,
+            provisioning_helpers.provisioning_key_owner_for_lcs(
+                requested_state.lcs,
+            ),
+            requested_state.tp_mode,
+            return_value,
+        )
+    )
+    return requested_state
+
+
+def _get_noop_cm_provisioning_blob(
+    tp_mode: framework.TP_MODE,
+    return_value: int = 0,
+    sp_required: bool = False,
+    chained: bool = False,
+):
+    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+        tp_mode,
+        sp_required=sp_required,
+        chained=chained,
+    )
+    return provisioning_helpers.make_noop_provisioning_blob(
+        blob, "CM", tp_mode, return_value)
+
+
+def _get_noop_cm_non_rom_rotpk_provisioning_blob(
+    tp_mode: framework.TP_MODE,
+    return_value: int = 0,
+    sp_required: bool = False,
+):
+    blob = provisioning_test_helpers.get_cm_non_rom_rotpk_provisioning_blob(
+        tp_mode,
+        sp_required=sp_required,
+    )
+    return provisioning_helpers.make_noop_provisioning_blob(
+        blob, "CM", tp_mode, return_value)
 
 
 def provisioning_0001_setup(state: framework.BeforeState):
@@ -292,7 +318,6 @@ def provisioning_0006_setup(state: framework.BeforeState):
 def provisioning_comms_028_setup(state: framework.BeforeState):
     requested_state = state
     requested_state.provisioning_message = None
-    otp_helpers.populate_soc_id(requested_state.otp_state)
     return requested_state, _make_test_state(
         requested_state,
         framework.LCSState(
@@ -303,7 +328,6 @@ def provisioning_comms_028_setup(state: framework.BeforeState):
 def provisioning_comms_tp_mode_rejection_setup(state: framework.BeforeState):
     requested_state = state
     requested_state.provisioning_message = None
-    otp_helpers.populate_soc_id(requested_state.otp_state)
     return requested_state
 
 
@@ -318,7 +342,7 @@ def provisioning_comms_with_soc_uid_setup(state: framework.BeforeState):
 
         return requested_state
 
-    requested_state = _prepare_preloaded_provisioning_message(state)
+    requested_state = _prepare_preloaded_noop_provisioning_message(state)
     otp_helpers.populate_soc_id(requested_state.otp_state)
     return requested_state
 
@@ -423,7 +447,7 @@ def _setup_personalized_blob_test(
     state: framework.BeforeState,
     target_lcs_state: framework.LCSState,
 ):
-    requested_state = _prepare_preloaded_provisioning_message(state)
+    requested_state = _prepare_preloaded_noop_provisioning_message(state)
     otp_helpers.populate_soc_id(requested_state.otp_state)
     soc_uid = provisioning_test_helpers.get_soc_uid_from_otp_state(
         requested_state.otp_state)
@@ -670,7 +694,7 @@ def _reset_and_reenter_provisioning_after_rejected_blob(case_name: str, timeout_
 
 
 def provisioning_comms_040_run(test_state: framework.TestState):
-    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+    blob = _get_noop_cm_provisioning_blob(
         test_state.after_state_tp_mode)
     tamper_cases = _get_authenticated_data_tamper_cases(blob)
     recovery_consumed_import_ready = False
@@ -725,7 +749,7 @@ def provisioning_comms_041_run(_test_state: framework.TestState):
 
 
 def provisioning_comms_028_run(_test_state: framework.TestState):
-    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+    blob = _get_noop_cm_provisioning_blob(
         framework.TP_MODE.LCM_TP_MODE_PCI)
 
     status = dcsu_test_helpers.submit_blob(blob)
@@ -739,7 +763,7 @@ def provisioning_comms_028_run(_test_state: framework.TestState):
 
 
 def provisioning_comms_029_run(_test_state: framework.TestState):
-    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+    blob = _get_noop_cm_provisioning_blob(
         framework.TP_MODE.LCM_TP_MODE_PCI)
     blob = _set_blob_raw_tp_mode(blob, 0b11)
 
@@ -762,7 +786,7 @@ def provisioning_comms_029_run(_test_state: framework.TestState):
 
 
 def provisioning_comms_030_run(_test_state: framework.TestState):
-    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+    blob = _get_noop_cm_provisioning_blob(
         framework.TP_MODE.LCM_TP_MODE_PCI)
     blob = _set_blob_raw_tp_mode(blob, 0b00)
 
@@ -776,7 +800,7 @@ def provisioning_comms_030_run(_test_state: framework.TestState):
 
 
 def provisioning_comms_031_run(_test_state: framework.TestState):
-    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+    blob = _get_noop_cm_provisioning_blob(
         framework.TP_MODE.LCM_TP_MODE_PCI)
 
     status = dcsu_test_helpers.submit_blob(blob)
@@ -798,7 +822,7 @@ def provisioning_comms_031_run(_test_state: framework.TestState):
 
 
 def provisioning_comms_032_run(test_state: framework.TestState):
-    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+    blob = _get_noop_cm_provisioning_blob(
         test_state.after_state_tp_mode)
     blob = _set_blob_raw_tp_mode(
         blob,
@@ -829,7 +853,7 @@ def provisioning_comms_032_run(test_state: framework.TestState):
 
 
 def provisioning_comms_033_run(_test_state: framework.TestState):
-    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+    blob = _get_noop_cm_provisioning_blob(
         framework.TP_MODE.LCM_TP_MODE_PCI)
 
     status = dcsu_test_helpers.submit_blob(blob)
@@ -854,7 +878,7 @@ def provisioning_comms_033_run(_test_state: framework.TestState):
 
 
 def provisioning_comms_034_run(test_state: framework.TestState):
-    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+    blob = _get_noop_cm_provisioning_blob(
         test_state.after_state_tp_mode)
 
     status = dcsu_test_helpers.submit_blob(blob)
@@ -876,23 +900,59 @@ def provisioning_comms_034_run(test_state: framework.TestState):
 
 
 def provisioning_comms_036_run(test_state: framework.TestState):
-    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+    blob = _get_noop_cm_provisioning_blob(
         test_state.after_state_tp_mode,
         sp_required=True,
     )
 
-    status = dcsu_test_helpers.submit_blob(blob)
+    probe = framework.get_probe()
+    test_assert(probe is not None, "Probe was not configured for SP-mode validation")
+    reset_after_blob = execution_helpers.FunctionDefinition(
+        "bl1_main",
+        "tfm_hal_system_reset",
+    )
+    reset_bp = execution_helpers.add_breakpoint_from_func_name(reset_after_blob)
     test_assert(
-        status == dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
-        f"Blob with SP bit set should enable SP mode, failed with {
-            _format_status(status)}",
+        reset_bp is not None,
+        "Failed to set reset breakpoint for SP-mode validation",
     )
 
+    try:
+        status = dcsu_test_helpers.submit_blob(blob)
+        test_assert(
+            status == dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS,
+            f"Blob with SP bit set should enable SP mode, failed with {
+                _format_status(status)}",
+        )
+
+        if probe.is_executing():
+            execution_helpers.run_until_breakpoint(reset_bp)
+            reset_bp = None
+
+        pc = execution_helpers.read_program_counter()
+        expected_pc = axf_helpers.resolve_symbol("bl1_main", "tfm_hal_system_reset")
+        test_assert(
+            pc == expected_pc,
+            "Provisioning comms SP-mode validation did not halt before the "
+            "post-blob reset: "
+            f"got {hex(pc) if pc is not None else pc} "
+            f"({axf_helpers.resolve_function_name_for_address_any_axf(pc) if pc is not None else None})",
+        )
+
+        sp_enabled = probe.read_register("lcm", "SP_ENABLE")
+        test_assert(
+            sp_enabled == LCM_SP_ENABLE_ENABLED_VALUE,
+            "Provisioning comms SP-mode flow did not enable the LCM SP_ENABLE "
+            f"register before reset: got 0x{sp_enabled:08x}",
+        )
+    finally:
+        if reset_bp is not None:
+            probe.remove_breakpoint(reset_bp)
     return test_passed()
 
 
 def provisioning_comms_037_run(test_state: framework.TestState):
-    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+    blob = _get_noop_cm_provisioning_blob(
         test_state.after_state_tp_mode,
         sp_required=True,
     )
@@ -919,7 +979,7 @@ def provisioning_comms_037_run(test_state: framework.TestState):
 
 
 def provisioning_comms_038_run(test_state: framework.TestState):
-    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+    blob = _get_noop_cm_provisioning_blob(
         test_state.after_state_tp_mode)
 
     status = dcsu_test_helpers.submit_blob(blob)
@@ -938,7 +998,7 @@ def provisioning_comms_038_run(test_state: framework.TestState):
 
 
 def provisioning_comms_039_run(test_state: framework.TestState):
-    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+    blob = _get_noop_cm_provisioning_blob(
         test_state.after_state_tp_mode)
     signature = bytearray(blob.blob.header.signature.to_bytes())
     signature[0] ^= 0x01
@@ -966,7 +1026,7 @@ def provisioning_comms_039_run(test_state: framework.TestState):
 
 
 def provisioning_comms_042_run(test_state: framework.TestState):
-    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+    blob = _get_noop_cm_provisioning_blob(
         test_state.after_state_tp_mode)
     blob.blob.header.code_size.set_value(0)
 
@@ -994,7 +1054,7 @@ def provisioning_comms_042_run(test_state: framework.TestState):
 
 
 def provisioning_comms_043_run(test_state: framework.TestState):
-    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+    blob = _get_noop_cm_provisioning_blob(
         test_state.after_state_tp_mode)
     blob_header = blob.blob.header
     data_size = blob_header.data_size.get_value()
@@ -1205,7 +1265,7 @@ def provisioning_comms_011_run(test_state: framework.TestState):
 
 
 def provisioning_comms_014_run(test_state: framework.TestState):
-    blob = provisioning_test_helpers.get_cm_non_rom_rotpk_provisioning_blob(
+    blob = _get_noop_cm_non_rom_rotpk_provisioning_blob(
         test_state.after_state_tp_mode)
 
     signature_config = _get_blob_signature_config(blob)
@@ -1235,7 +1295,7 @@ def provisioning_comms_014_run(test_state: framework.TestState):
 
 
 def provisioning_comms_015_run(test_state: framework.TestState):
-    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+    blob = _get_noop_cm_provisioning_blob(
         test_state.after_state_tp_mode)
     blob = _set_blob_raw_signature_type(blob, 0b00)
 
@@ -1253,7 +1313,7 @@ def provisioning_comms_015_run(test_state: framework.TestState):
 
 
 def provisioning_comms_035_run(test_state: framework.TestState):
-    blob = provisioning_test_helpers.get_cm_provisioning_blob(
+    blob = _get_noop_cm_provisioning_blob(
         test_state.after_state_tp_mode,
         chained=True,
     )
@@ -1281,35 +1341,35 @@ def provisioning_comms_035_run(test_state: framework.TestState):
 
 
 def provisioning_comms_001_setup(state):
-    requested_state = _prepare_preloaded_provisioning_message(state)
+    requested_state = _prepare_preloaded_noop_provisioning_message(state)
     _set_message_type(requested_state.provisioning_message,
                       "RSE_PROVISIONING_MESSAGE_TYPE_PLAIN_DATA")
     return requested_state
 
 
 def provisioning_comms_002_setup(state):
-    requested_state = _prepare_preloaded_provisioning_message(state)
+    requested_state = _prepare_preloaded_noop_provisioning_message(state)
     _set_message_type(requested_state.provisioning_message,
                       "RSE_PROVISIONING_MESSAGE_TYPE_AUTHENTICATED_PLAIN_DATA")
     return requested_state
 
 
 def provisioning_comms_003_setup(state):
-    requested_state = _prepare_preloaded_provisioning_message(state)
+    requested_state = _prepare_preloaded_noop_provisioning_message(state)
     _set_message_type(requested_state.provisioning_message,
                       "RSE_PROVISIONING_MESSAGE_TYPE_CERTIFICATE")
     return requested_state
 
 
 def provisioning_comms_004_setup(state, rng):
-    requested_state = _prepare_preloaded_provisioning_message(state)
+    requested_state = _prepare_preloaded_noop_provisioning_message(state)
     invalid_type = _next_fuzzed_invalid_top_level_message_type(rng)
     requested_state.provisioning_message.header.type.set_value(invalid_type)
     return requested_state
 
 
 def provisioning_comms_041_setup(state, rng):
-    requested_state = _prepare_preloaded_provisioning_message(state)
+    requested_state = _prepare_preloaded_noop_provisioning_message(state)
     blob = requested_state.provisioning_message
     field = rng.choice([
         f for f in blob.blob.header._fields
@@ -1327,13 +1387,13 @@ def provisioning_comms_041_setup(state, rng):
 
 
 def provisioning_comms_005_setup(state):
-    requested_state = _prepare_preloaded_provisioning_message(state)
+    requested_state = _prepare_preloaded_noop_provisioning_message(state)
     requested_state.provisioning_message.header.data_length.set_value(4)
     return requested_state
 
 
 def provisioning_comms_006_setup(state):
-    requested_state = _prepare_preloaded_provisioning_message(state)
+    requested_state = _prepare_preloaded_noop_provisioning_message(state)
     blob = requested_state.provisioning_message
     blob.blob.header.signature_size.set_value(
         blob.blob.header.signature.get_size() + 1)
@@ -1341,7 +1401,7 @@ def provisioning_comms_006_setup(state):
 
 
 def provisioning_comms_007_setup(state):
-    requested_state = _prepare_preloaded_provisioning_message(state)
+    requested_state = _prepare_preloaded_noop_provisioning_message(state)
     blob = requested_state.provisioning_message
     blob_size = blob.blob.header.signature_size.get_value()
     blob.header.data_length.set_value(blob_size)
@@ -1359,7 +1419,7 @@ def provisioning_comms_008_setup(state):
         "RSE_PROVISIONING_MESSAGE_MAX_SIZE was not configured for COMMS_008",
     )
 
-    requested_state = _prepare_preloaded_provisioning_message(state)
+    requested_state = _prepare_preloaded_noop_provisioning_message(state)
     requested_state.provisioning_message.header.data_length.set_value(
         int(message_buffer_size, 0)
     )
@@ -1370,7 +1430,7 @@ def provisioning_comms_010_setup(state):
     return _setup_personalized_blob_test(
         state,
         framework.LCSState(
-            framework.LCS.LCM_LCS_DM,
+            state.lcs,
             state.tp_mode,
         ),
     )
@@ -1387,14 +1447,7 @@ def provisioning_comms_011_setup(state):
 
 
 def provisioning_comms_038_setup(state):
-    requested_state = provisioning_comms_with_soc_uid_setup(state)
-    return requested_state, _make_test_state(
-        requested_state,
-        framework.LCSState(
-            framework.LCS.LCM_LCS_DM,
-            requested_state.tp_mode,
-        ),
-    )
+    return provisioning_comms_with_soc_uid_setup(state)
 
 
 def _dm_provisioning_known_issue(state: framework.BeforeState) -> tuple[bool, str]:
@@ -1693,7 +1746,6 @@ PROVISIONING_COMMS_TESTS = [
         ),
         state_setup=provisioning_comms_with_soc_uid_setup,
         companion_function=provisioning_comms_036_run,
-        validate_final_state=provisioning_comms_036_validate_sp_mode_enabled,
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(seconds=30),
@@ -1705,7 +1757,7 @@ PROVISIONING_COMMS_TESTS = [
             framework.LCS.LCM_LCS_CM,
             framework.TP_MODE.LCM_TP_MODE_VIRGIN,
         ),
-        state_setup=provisioning_comms_with_soc_uid_setup,
+        state_setup=provisioning_comms_tp_mode_rejection_setup,
         companion_function=provisioning_comms_037_run,
         reset_on_success=True,
         reset_on_failure=True,

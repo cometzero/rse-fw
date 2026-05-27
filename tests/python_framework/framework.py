@@ -1269,6 +1269,8 @@ def main(requires_probe: bool = False):
                                                     "cm_provisioning_code.axf")
     default_dm_provisioning_code_elf = os.path.join(default_provisioning_bundle_bin,
                                                     "dm_provisioning_code.axf")
+    default_tp_mode_provisioning_code_elf = os.path.join(default_provisioning_bundle_bin,
+                                                         "tp_mode_provisioning_code.axf")
 
     default_fuzz_budget = arg_type_timedelta(
         os.environ.get("FUZZ_BUDGET") or "5m")
@@ -1365,6 +1367,10 @@ def main(requires_probe: bool = False):
                         type=arg_type_input_filepath,
                         required=False,
                         default=_default_provisioning_blob_path(default_build_dir, "dm"))
+    parser.add_argument("--tp_mode_provisioning_blob",
+                        type=arg_type_input_filepath,
+                        required=False,
+                        default=_default_provisioning_blob_path(default_build_dir, "tp_mode"))
     parser.add_argument("--cm_provisioning_key",
                         type=arg_type_bytes,
                         required=False,
@@ -1461,6 +1467,14 @@ def main(requires_probe: bool = False):
             provisioning_message_config,
         )
         args.dm_provisioning_blob.provisioning_code_elf = default_dm_provisioning_code_elf
+    with open(args.tp_mode_provisioning_blob, "rb") as tp_mode_blob_file:
+        args.tp_mode_provisioning_blob = provisioning_helpers.load_provisioning_blob(
+            tp_mode_blob_file.read(),
+            provisioning_message_config,
+        )
+        args.tp_mode_provisioning_blob.provisioning_code_elf = (
+            default_tp_mode_provisioning_code_elf
+        )
 
     default_otp_state = execution.otp_config_from_bytes(args.otp_image)
 

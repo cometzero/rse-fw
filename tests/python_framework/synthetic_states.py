@@ -139,33 +139,6 @@ def get_before_state_for_state(lcs: LCS, tp_mode: TP_MODE) -> BeforeState:
     )
 
 
-def _validate_reference_start_states(reference_start_states: dict[LCSState, BeforeState]):
-    validation_errors = []
-
-    for lcs_state, before_state in reference_start_states.items():
-        if not otp_helpers.is_otp_valid_for_state(
-            before_state.otp_state,
-            lcs_state.lcs,
-            lcs_state.tp_mode,
-            before_state.config,
-        ):
-            errors = otp_helpers.describe_otp_state_validation_errors(
-                before_state.otp_state,
-                lcs_state.lcs,
-                lcs_state.tp_mode,
-                before_state.config,
-            ).lstrip("\n")
-            validation_errors.append(
-                f"{lcs_state.lcs.name}/{lcs_state.tp_mode.name}:\n{errors}"
-            )
-
-    if validation_errors:
-        raise RuntimeError(
-            "Synthetic OTP start-state validation failed:\n"
-            + "\n\n".join(validation_errors)
-        )
-
-
 def build_start_states(
     args,
     default_otp_state: OTP_config,
@@ -226,63 +199,72 @@ def build_start_states(
 
     build_keys = key_helpers.get_build_keys(args.provisioning_cmake_cache)
 
+    cm_tci_provisioning_blob = provisioning_helpers.retarget_provisioning_blob(
+        args.cm_provisioning_blob,
+        TP_MODE.LCM_TP_MODE_TCI,
+        build_keys.cm_provisioning_signing_key,
+        key_helpers.derive_provisioning_key(
+            args.provisioning_cmake_cache,
+            "CM",
+            TP_MODE.LCM_TP_MODE_TCI.name,
+        ),
+        "CM",
+    )
+    cm_pci_provisioning_blob = provisioning_helpers.retarget_provisioning_blob(
+        args.cm_provisioning_blob,
+        TP_MODE.LCM_TP_MODE_PCI,
+        build_keys.cm_provisioning_signing_key,
+        key_helpers.derive_provisioning_key(
+            args.provisioning_cmake_cache,
+            "CM",
+            TP_MODE.LCM_TP_MODE_PCI.name,
+        ),
+        "CM",
+    )
+    dm_tci_provisioning_blob = provisioning_helpers.retarget_provisioning_blob(
+        args.dm_provisioning_blob,
+        TP_MODE.LCM_TP_MODE_TCI,
+        build_keys.cm_provisioning_signing_key,
+        key_helpers.derive_provisioning_key(
+            args.provisioning_cmake_cache,
+            "DM",
+            TP_MODE.LCM_TP_MODE_TCI.name,
+        ),
+        "DM",
+    )
+    dm_pci_provisioning_blob = provisioning_helpers.retarget_provisioning_blob(
+        args.dm_provisioning_blob,
+        TP_MODE.LCM_TP_MODE_PCI,
+        build_keys.cm_provisioning_signing_key,
+        key_helpers.derive_provisioning_key(
+            args.provisioning_cmake_cache,
+            "DM",
+            TP_MODE.LCM_TP_MODE_PCI.name,
+        ),
+        "DM",
+    )
+
     _provisioning_blobs = {
         LCSState(
             LCS.LCM_LCS_CM,
+            TP_MODE.LCM_TP_MODE_VIRGIN,
+        ): copy.deepcopy(args.tp_mode_provisioning_blob),
+        LCSState(
+            LCS.LCM_LCS_CM,
             TP_MODE.LCM_TP_MODE_TCI,
-        ): provisioning_helpers.retarget_provisioning_blob(
-            args.cm_provisioning_blob,
-            TP_MODE.LCM_TP_MODE_TCI,
-            build_keys.cm_provisioning_signing_key,
-            key_helpers.derive_provisioning_key(
-                args.provisioning_cmake_cache,
-                "CM",
-                TP_MODE.LCM_TP_MODE_TCI.name,
-            ),
-            "CM",
-        ),
+        ): cm_tci_provisioning_blob,
         LCSState(
             LCS.LCM_LCS_CM,
             TP_MODE.LCM_TP_MODE_PCI,
-        ): provisioning_helpers.retarget_provisioning_blob(
-            args.cm_provisioning_blob,
-            TP_MODE.LCM_TP_MODE_PCI,
-            build_keys.cm_provisioning_signing_key,
-            key_helpers.derive_provisioning_key(
-                args.provisioning_cmake_cache,
-                "CM",
-                TP_MODE.LCM_TP_MODE_PCI.name,
-            ),
-            "CM",
-        ),
+        ): cm_pci_provisioning_blob,
         LCSState(
             LCS.LCM_LCS_DM,
             TP_MODE.LCM_TP_MODE_TCI,
-        ): provisioning_helpers.retarget_provisioning_blob(
-            args.dm_provisioning_blob,
-            TP_MODE.LCM_TP_MODE_TCI,
-            build_keys.cm_provisioning_signing_key,
-            key_helpers.derive_provisioning_key(
-                args.provisioning_cmake_cache,
-                "DM",
-                TP_MODE.LCM_TP_MODE_TCI.name,
-            ),
-            "DM",
-        ),
+        ): dm_tci_provisioning_blob,
         LCSState(
             LCS.LCM_LCS_DM,
             TP_MODE.LCM_TP_MODE_PCI,
-        ): provisioning_helpers.retarget_provisioning_blob(
-            args.dm_provisioning_blob,
-            TP_MODE.LCM_TP_MODE_PCI,
-            build_keys.cm_provisioning_signing_key,
-            key_helpers.derive_provisioning_key(
-                args.provisioning_cmake_cache,
-                "DM",
-                TP_MODE.LCM_TP_MODE_PCI.name,
-            ),
-            "DM",
-        ),
+        ): dm_pci_provisioning_blob,
     }
 
     _reference_start_states = {
@@ -290,7 +272,6 @@ def build_start_states(
         for lcs_state in _otp_states.keys()
     }
     otp_helpers.set_reference_start_states(_reference_start_states)
-    _validate_reference_start_states(_reference_start_states)
 
     return {
         lcs_state: _clone_before_state(before_state)

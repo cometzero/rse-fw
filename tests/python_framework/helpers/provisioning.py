@@ -19,11 +19,9 @@ from rse.provisioning_config import Provisioning_config
 from rse.provisioning_message_config import Provisioning_message_config
 from tfm_tools.crypto_conversion_utils import convert_hash_define
 from tfm_tools.c_macro import C_macro
-from pathlib import Path
-from functools import lru_cache
-from elftools.elf.elffile import ELFFile
 
 from . import keys as key_helpers
+from ..lcs import LCS, TP_MODE
 
 
 @dataclass
@@ -53,6 +51,8 @@ class ChipOutputData:
 
 
 RSE_PROVISIONING_REPLY_TYPE_CHIP_OUTPUT_DATA = 0x33330C0D
+THUMB_RETURN_0 = bytes.fromhex("00207047")
+THUMB_RETURN_1 = bytes.fromhex("01207047")
 
 
 def _decrypt_aes_ctr(data: bytes, key: bytes, iv: bytes) -> bytes:
@@ -555,6 +555,9 @@ def sign_blob(
     encryption_key: bytes | None = None,
     *,
     source_encryption_key: bytes | None = None,
+    code_override: bytes | None = None,
+    data_override: bytes | None = None,
+    secret_values_override: bytes | None = None,
 ):
     from .. import framework
 
@@ -589,7 +592,9 @@ def sign_blob(
         .get_value()
     )
 
-    if code_data_decryption == aes_code_data_decryption:
+    if code_data_decryption == aes_code_data_decryption and (
+        code_override is None or data_override is None
+    ):
         if decrypt_key is None:
             raise ValueError(
                 "An encryption key is required to re-sign an encrypted provisioning blob")
@@ -598,12 +603,22 @@ def sign_blob(
         code = plaintext[:len(code)]
         data = plaintext[len(code):]
 
-    if secret_values_decryption == aes_secret_values_decryption:
+    if (
+        secret_values_decryption == aes_secret_values_decryption
+        and secret_values_override is None
+    ):
         if decrypt_key is None:
             raise ValueError(
                 "An encryption key is required to re-sign an encrypted provisioning blob")
         secret_values = _decrypt_aes_ctr(
             secret_values, decrypt_key, blob_header.iv.to_bytes())
+
+    if code_override is not None:
+        code = code_override
+    if data_override is not None:
+        data = data_override
+    if secret_values_override is not None:
+        secret_values = secret_values_override
 
     blob_type = _extract_blob_purpose_field(
         provisioning_message_config,
@@ -674,4 +689,92 @@ def sign_blob(
         sign_and_encrypt_kwargs=sign_and_encrypt_kwargs,
     )
 
-    return load_provisioning_blob(rebuilt_blob, provisioning_message_config)
+    rebuilt_message = load_provisioning_blob(rebuilt_blob, provisioning_message_config)
+    provisioning_code_elf = getattr(blob, "provisioning_code_elf", None)
+    if provisioning_code_elf is not None:
+        rebuilt_message.provisioning_code_elf = provisioning_code_elf
+    return rebuilt_message
+
+
+def _noop_provisioning_payload(
+    return_value: int,
+) -> tuple[bytes, bytes, bytes, str | None]:
+    if return_value == 0:
+        from .. import synthetic_states
+
+        template_blob = synthetic_states.get_provisioning_blob_for_state(
+            LCS.LCM_LCS_CM,
+            TP_MODE.LCM_TP_MODE_VIRGIN,
+        )
+        if template_blob is None:
+            raise RuntimeError(
+                "Synthetic CM/VIRGIN start-state provisioning blob is unavailable"
+            )
+        template_header = template_blob.blob.header
+        code, data, secret_values = _split_blob_payload(template_blob, template_header)
+        return (
+            code,
+            data,
+            secret_values,
+            getattr(template_blob, "provisioning_code_elf", None),
+        )
+    if return_value == 1:
+        return THUMB_RETURN_1, bytes(0), bytes(0), None
+
+    raise ValueError(
+        f"Unsupported noop provisioning return value {return_value}")
+
+
+def cm_blob_encryption_tp_mode(tp_mode: TP_MODE) -> TP_MODE:
+    if tp_mode == TP_MODE.LCM_TP_MODE_VIRGIN:
+        return TP_MODE.LCM_TP_MODE_TCI
+
+    return tp_mode
+
+
+def provisioning_key_owner_for_lcs(lcs: LCS) -> str:
+    return "CM" if lcs == LCS.LCM_LCS_CM else "DM"
+
+
+def _provisioning_signing_key(key_owner: str) -> str:
+    from .. import framework
+
+    # Current CM and DM provisioning blobs are signed by the CM provisioning
+    # signing key.
+    return key_helpers.get_build_keys(
+        framework.get_args().provisioning_cmake_cache).cm_provisioning_signing_key
+
+
+def _provisioning_encryption_key(key_owner: str, tp_mode: TP_MODE) -> bytes:
+    from .. import framework
+
+    if key_owner == "CM":
+        tp_mode = cm_blob_encryption_tp_mode(tp_mode)
+
+    return key_helpers.derive_provisioning_key(
+        framework.get_args().provisioning_cmake_cache,
+        key_owner,
+        tp_mode.name,
+    )
+
+
+def make_noop_provisioning_blob(
+    blob,
+    key_owner: str,
+    tp_mode: TP_MODE,
+    return_value: int = 0,
+):
+    code_override, data_override, secret_values_override, template_code_elf = (
+        _noop_provisioning_payload(return_value)
+    )
+    noop_blob = sign_blob(
+        blob,
+        _provisioning_signing_key(key_owner),
+        _provisioning_encryption_key(key_owner, tp_mode),
+        code_override=code_override,
+        data_override=data_override,
+        secret_values_override=secret_values_override,
+    )
+    if template_code_elf is not None:
+        noop_blob.provisioning_code_elf = template_code_elf
+    return noop_blob

@@ -314,6 +314,14 @@ def get_data_to_encrypt_and_sign(provisioning_message_config : Provisioning_mess
 
     code_and_data = code
     message.blob.header.code_size.set_value(len(code))
+    message.blob.header.data_size.set_value(0)
+    message.blob.header.secret_values_size.set_value(0)
+    message.blob.header.soc_uid.set_value_from_bytes(
+        bytes(message.blob.header.soc_uid.get_size()))
+    message.blob.header.batch_id.set_value(0)
+    message.blob.header.dm_number.set_value(0)
+    message.blob.header.public_key.set_value_from_bytes(
+        bytes(message.blob.header.public_key.get_size()))
     code_and_data_and_secret_values_len = len(code)
 
 
