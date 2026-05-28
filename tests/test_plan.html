@@ -360,9 +360,20 @@
         border-color: #e0b190;
       }
 
+      .editor-stack {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        gap: 18px;
+        min-height: 0;
+      }
+
       .editor {
         display: grid;
         grid-template-rows: auto 1fr;
+      }
+
+      .run-test-body {
+        padding: 18px;
       }
 
       .editor-body {
@@ -385,6 +396,19 @@
         flex-wrap: wrap;
         gap: 10px;
         margin-top: 14px;
+      }
+
+      .run-command textarea {
+        min-height: 70px;
+        font-family: var(--font-mono);
+        color: #3e453f;
+        background: rgba(245, 239, 230, 0.92);
+      }
+
+      .run-command a.button-like {
+        text-align: center;
+        text-decoration: none;
+        white-space: nowrap;
       }
 
       .priority-grid {
@@ -495,22 +519,31 @@
           <div id="rowList" class="list"></div>
         </section>
 
-        <section class="panel editor">
-          <div class="editor-header">
-            <h2 id="editorTitle">No row selected</h2>
-          </div>
-          <div id="editorBody" class="editor-body">
-            <div class="empty">
-              <div>
-                <p>Select a row from the list, or open a JSON file to begin.</p>
-                <p class="hint">
-                  Tip: if this page is served from the same directory as
-                  <code>test_plan.json</code>, it will try to load it automatically.
-                </p>
+        <div class="editor-stack">
+          <section id="runTestPanel" class="panel run-test-panel" hidden>
+            <div class="editor-header">
+              <h2>Run Test</h2>
+            </div>
+            <div id="runTestBody" class="run-test-body"></div>
+          </section>
+
+          <section class="panel editor">
+            <div class="editor-header">
+              <h2 id="editorTitle">No row selected</h2>
+            </div>
+            <div id="editorBody" class="editor-body">
+              <div class="empty">
+                <div>
+                  <p>Select a row from the list, or open a JSON file to begin.</p>
+                  <p class="hint">
+                    Tip: if this page is served from the same directory as
+                    <code>test_plan.json</code>, it will try to load it automatically.
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
+        </div>
       </main>
     </div>
 
@@ -661,6 +694,12 @@
 
       const TEST_PLAN_URL = "./test_plan.json";
       const SCHEMA_URL = "./test_plan.schema.json";
+      const RUN_TEST_SCRIPT = "scripts/run_in_docker.sh";
+      const RUN_TEST_TARGET = "tests/all.py";
+      const TEST_ID_ARG = "--test_id";
+      const GITLAB_PIPELINE_VALUE = "python_framework";
+      const RUN_SCRIPT_ARGS_VARIABLE = "RUN_SCRIPT_ARGS";
+      const CI_PIPELINE_VARIABLE = "CI_PIPELINE";
 
       const fileInput = document.getElementById("fileInput");
       const openButton = document.getElementById("openButton");
@@ -673,6 +712,8 @@
       const rowList = document.getElementById("rowList");
       const editorTitle = document.getElementById("editorTitle");
       const editorBody = document.getElementById("editorBody");
+      const runTestPanel = document.getElementById("runTestPanel");
+      const runTestBody = document.getElementById("runTestBody");
       const sourcePill = document.getElementById("sourcePill");
       const countPill = document.getElementById("countPill");
       const filterPill = document.getElementById("filterPill");
@@ -712,6 +753,80 @@
 
       function isUrlEditorMode() {
         return !isFileEditorMode();
+      }
+
+      function pathHasSuffix(parts, suffix) {
+        if (parts.length < suffix.length) {
+          return false;
+        }
+        return suffix.every((part, index) => part === parts[parts.length - suffix.length + index]);
+      }
+
+      function normalizeGitLabPagesProjectParts(parts) {
+        return parts.map((part, index) =>
+          index < parts.length - 1 ? part.replaceAll("_", "-") : part
+        );
+      }
+
+      function getGitLabPagesProjectUrl() {
+        const pagesHostMatch = /^(?<rootNamespace>.+)\.gitlab-pages\.(?<gitlabDomain>.+)$/.exec(
+          window.location.hostname
+        );
+        if (!pagesHostMatch || !pagesHostMatch.groups) {
+          return null;
+        }
+
+        const pathParts = window.location.pathname.split("/").filter(Boolean);
+        if (pathParts[0] !== "-") {
+          return null;
+        }
+
+        const remainingParts = pathParts.slice(1);
+        const nextMarkerIndex = remainingParts.indexOf("-");
+        let projectParts = nextMarkerIndex >= 0 ? remainingParts.slice(0, nextMarkerIndex) : [];
+        if (!projectParts.length) {
+          for (const suffix of [["tests", "test_plan.html"], ["test_plan.html"]]) {
+            if (pathHasSuffix(remainingParts, suffix)) {
+              projectParts = remainingParts.slice(0, -suffix.length);
+              break;
+            }
+          }
+        }
+        if (!projectParts.length) {
+          return null;
+        }
+
+        const gitlabHost = `gitlab.${pagesHostMatch.groups.gitlabDomain}`;
+        const projectPath = [
+          pagesHostMatch.groups.rootNamespace,
+          ...normalizeGitLabPagesProjectParts(projectParts),
+        ]
+          .map(encodeURIComponent)
+          .join("/");
+        return `${window.location.protocol}//${gitlabHost}/${projectPath}`;
+      }
+
+      function getGitLabProjectUrl() {
+        const pagesProjectUrl = getGitLabPagesProjectUrl();
+        if (pagesProjectUrl) {
+          return pagesProjectUrl;
+        }
+
+        if (!/gitlab/i.test(window.location.hostname)) {
+          return null;
+        }
+
+        const marker = "/-/";
+        const markerIndex = window.location.pathname.indexOf(marker);
+        if (markerIndex < 0) {
+          return null;
+        }
+
+        return `${window.location.origin}${window.location.pathname.slice(0, markerIndex)}`;
+      }
+
+      function isGitLabEditorMode() {
+        return isUrlEditorMode() && getGitLabProjectUrl() !== null;
       }
 
       function applyEditorMode() {
@@ -1060,6 +1175,41 @@
           return value ? "True" : "False";
         }
         return value == null ? "" : String(value);
+      }
+
+      function shellQuote(value) {
+        const text = String(value ?? "");
+        if (/^[A-Za-z0-9_./:=+-]+$/.test(text)) {
+          return text;
+        }
+        return `'${text.replaceAll("'", "'\\''")}'`;
+      }
+
+      function getRunTestArgs(testId) {
+        return `${TEST_ID_ARG} ${testId}`;
+      }
+
+      function getRunTestCommand(testId) {
+        return [
+          RUN_TEST_SCRIPT,
+          RUN_TEST_TARGET,
+          TEST_ID_ARG,
+          testId,
+        ]
+          .map(shellQuote)
+          .join(" ");
+      }
+
+      function getGitLabPipelineUrl(testId) {
+        const projectUrl = getGitLabProjectUrl();
+        if (!projectUrl) {
+          return "";
+        }
+
+        const url = new URL(`${projectUrl}/-/pipelines/new`);
+        url.searchParams.set(`var[${CI_PIPELINE_VARIABLE}]`, GITLAB_PIPELINE_VALUE);
+        url.searchParams.set(`var[${RUN_SCRIPT_ARGS_VARIABLE}]`, getRunTestArgs(testId));
+        return url.toString();
       }
 
       function refreshStatus() {
@@ -1676,7 +1826,113 @@
         return wrapper;
       }
 
+      function createRunTestField(labelText, hintText) {
+        const wrapper = document.createElement("div");
+        wrapper.className = "field run-command";
+
+        const label = document.createElement("label");
+        label.textContent = labelText;
+        wrapper.appendChild(label);
+
+        const hint = document.createElement("div");
+        hint.className = "hint";
+        hint.textContent = hintText;
+
+        return { wrapper, hint };
+      }
+
+      async function copyTextFromElement(element, button) {
+        element.select();
+        try {
+          await navigator.clipboard.writeText(element.value);
+          button.textContent = "Copied";
+          window.setTimeout(() => {
+            button.textContent = "Copy";
+          }, 1200);
+        } catch (_error) {
+          document.execCommand("copy");
+        }
+      }
+
+      function renderRunTestCommand() {
+        const row = rows[selectedRowIndex];
+        const testId = row && typeof row.ID === "string" ? row.ID.trim() : "";
+        runTestBody.innerHTML = "";
+
+        if (isFileEditorMode()) {
+          runTestPanel.hidden = false;
+          const { wrapper, hint } = createRunTestField(
+            "Run test command",
+            "Run from the repository root. This runs tests/all.py in Docker and passes the selected test ID."
+          );
+
+          const rowContainer = document.createElement("div");
+          rowContainer.className = "field-row";
+
+          const command = document.createElement("textarea");
+          command.readOnly = true;
+          command.value = testId
+            ? getRunTestCommand(testId)
+            : "Select a row with a test ID to generate a run command.";
+          rowContainer.appendChild(command);
+
+          const copyButton = document.createElement("button");
+          copyButton.type = "button";
+          copyButton.textContent = "Copy";
+          copyButton.disabled = !testId;
+          copyButton.addEventListener("click", () => copyTextFromElement(command, copyButton));
+          rowContainer.appendChild(copyButton);
+
+          wrapper.appendChild(rowContainer);
+          wrapper.appendChild(hint);
+          runTestBody.appendChild(wrapper);
+          return;
+        }
+
+        if (isGitLabEditorMode()) {
+          runTestPanel.hidden = false;
+          const { wrapper, hint } = createRunTestField(
+            "Run test pipeline",
+            "Opens GitLab's New pipeline page with CI_PIPELINE=python_framework and RUN_SCRIPT_ARGS set for the selected test ID."
+          );
+
+          const rowContainer = document.createElement("div");
+          rowContainer.className = "field-row";
+
+          const pipelineUrl = testId ? getGitLabPipelineUrl(testId) : "";
+          const linkText = document.createElement("input");
+          linkText.type = "text";
+          linkText.readOnly = true;
+          linkText.value = pipelineUrl || "Select a row with a test ID to generate a pipeline link.";
+          rowContainer.appendChild(linkText);
+
+          const openLink = document.createElement("a");
+          openLink.className = "button-like primary";
+          openLink.target = "_blank";
+          openLink.rel = "noopener noreferrer";
+          openLink.textContent = "Open";
+          openLink.href = pipelineUrl || "#";
+          openLink.toggleAttribute("aria-disabled", !pipelineUrl);
+          openLink.tabIndex = pipelineUrl ? 0 : -1;
+          openLink.addEventListener("click", (event) => {
+            if (!pipelineUrl) {
+              event.preventDefault();
+            }
+          });
+          rowContainer.appendChild(openLink);
+
+          wrapper.appendChild(rowContainer);
+          wrapper.appendChild(hint);
+          runTestBody.appendChild(wrapper);
+          return;
+        }
+
+        runTestPanel.hidden = true;
+      }
+
       function renderEditor() {
+        renderRunTestCommand();
+
         if (selectedRowIndex < 0 || !rows[selectedRowIndex]) {
           editorTitle.textContent = "No row selected";
           editorBody.innerHTML = `
