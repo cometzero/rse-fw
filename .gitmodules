@@ -50,7 +50,7 @@
 [submodule "lib/ext/cavp/repo"]
 	path = lib/ext/cavp/repo
 	url = ../cavp_shim
-	branch = cavp_wip
+	branch = main
 
 # Nested submodules retained within imported tf-m-tests history
 [submodule "lib/ext/tf-m-tests/repo/lib/ext/erpc/repo"]
