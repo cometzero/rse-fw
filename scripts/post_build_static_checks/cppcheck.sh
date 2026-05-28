@@ -77,6 +77,7 @@ then
         --suppress=constParameterPointer:*/psa_crypto_driver_wrappers.h
         --suppress=*:*/tf-psa-crypto/*
         --suppress=*:*/t_cose/*
+        --suppress=*:*/eventlog/*
     )
 
     printf 'Running command:\n%s\n\n' "${CPPCHECK_CMD[*]}"
