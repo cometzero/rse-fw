@@ -11,6 +11,7 @@
 
 #include "otp.h"
 #include "boot_hal.h"
+#include "cc3xx_error.h"
 #include "cc3xx_opaque_keys.h"
 #include "rse_boot_measurement.h"
 #include "device_definition.h"
@@ -864,6 +865,71 @@ static int attempt_image_boot(uint32_t image_id, uint32_t *image_load_addr)
     return rc;
 }
 
+static bool bl1_main_error_is_image_recoverable(int rc)
+{
+    switch (rc) {
+    case PSA_ERROR_INVALID_SIGNATURE:
+    case CC3XX_ERR_VERIFY_FAILED:
+    case CC3XX_ERR_ECDSA_SIGNATURE_INVALID:
+    case TFM_PLAT_ERR_BL1_MAIN_INVALID_SOC_UID:
+    case TFM_PLAT_ERR_BL1_ECDSA_VERIFY_INVALID_KEY_LEN:
+    case TFM_PLAT_ERR_BL1_ECDSA_VERIFY_INVALID_SIG_LEN:
+    case TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_CIPHER_DECRYPT_FAILED:
+    case TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_INVALID_TAG:
+    case TFM_PLAT_ERR_BL1_MAIN_BINDING_NO_VERIFIED_SIGNERS:
+    case TFM_PLAT_ERR_BL1_MAIN_ADD_SIGNER_MEASUREMENT_SIGNER_ID_TOO_LARGE:
+    case TFM_PLAT_ERR_BL1_MAIN_ADD_SIGNER_MEASUREMENT_TOO_MANY_COUNTERSIGNERS:
+    case TFM_PLAT_ERR_BL1_MAIN_ADD_SIGNER_MEASUREMENT_COUNTERSIGNER_ID_TOO_LARGE:
+    case TFM_PLAT_ERR_BL1_MAIN_IMAGE_SECURITY_COUNTER_ROLLBACK:
+    case TFM_PLAT_ERR_BL1_MAIN_VALIDATE_IMAGE_SIGNATURE_INVALID_SIG_LEN:
+    case TFM_PLAT_ERR_BL1_MAIN_VALIDATE_IMAGE_SIGNATURE_INVALID_ROTPK_LEN:
+    case TFM_PLAT_ERR_BL1_MAIN_VALIDATE_IMAGE_SIGNATURE_ROTPK_MISMATCH:
+    case TFM_PLAT_ERR_BL1_MAIN_VALIDATE_IMAGE_SIGNATURE_ECDSA_DISABLED:
+    case TFM_PLAT_ERR_BL1_MAIN_VALIDATE_IMAGE_SIGNATURE_LMS_DISABLED:
+    case TFM_PLAT_ERR_BL1_MAIN_VALIDATE_IMAGE_SIGNATURE_MLDSA_DISABLED:
+    case TFM_PLAT_ERR_BL1_MAIN_VALIDATE_IMAGE_SIGNATURE_UNKNOWN_KEY_TYPE:
+    case TFM_PLAT_ERR_BL1_MAIN_CHECK_PROTECTED_VALUES_IMAGE_END_OVERFLOW:
+    case TFM_PLAT_ERR_BL1_MAIN_CHECK_PROTECTED_VALUES_IMAGE_OUT_OF_BOUNDS:
+    case TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_SECURITY_COUNTER_INVALID:
+    case TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_INVALID_OUTPUT_LENGTH:
+    case TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_INVALID_MAGIC:
+    case TFM_PLAT_ERR_BL1_MAIN_BINDING_TAG_MISMATCH:
+    case TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_DECRYPT_PAYLOAD_TOO_LARGE:
+    case TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_DECRYPT_PLAINTEXT_TOO_LARGE:
+    case TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_DECRYPT_PLAINTEXT_LEN_MISMATCH:
+        return true;
+    default:
+        return false;
+    }
+}
+
+static int attempt_image_rollback(uint32_t *image_load_addr)
+{
+    int rc;
+    uint32_t image_id;
+
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_ROLLBACK_IMAGE);
+    image_id = bl1_main_rollback_image();
+
+#ifdef TFM_BL1_MAIN_IMAGE_BINDING
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_INVALIDATE_BINDING_KEY);
+    rc = (int)bl1_invalidate_binding_key();
+    if (rc != 0) {
+        ERROR("BL2 image binding key invalidation failed\n");
+        return rc;
+    }
+#endif /* TFM_BL1_MAIN_IMAGE_BINDING */
+
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_INVALIDATE_DECRYPTION_KEYS);
+    rc = (int)bl1_invalidate_decryption_keys();
+    if (rc != 0) {
+        ERROR("BL2 image decryption key invalidation failed\n");
+        return rc;
+    }
+
+    return attempt_image_boot(image_id, image_load_addr);
+}
+
 #ifdef TFM_BL1_MAIN_IMAGE_ENCRYPTION
 #ifndef TEST_BL1_MAIN
 static
@@ -1371,28 +1437,15 @@ int main(void)
 
         if (rc != 0) {
             rse_report_error_code((uint32_t)rc);
-            rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_ROLLBACK_IMAGE);
-            image_id = bl1_main_rollback_image();
-
-            plat_err = TFM_PLAT_ERR_SUCCESS;
-#ifdef TFM_BL1_MAIN_IMAGE_BINDING
-            rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_INVALIDATE_BINDING_KEY);
-            plat_err = bl1_invalidate_binding_key();
-            if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-                ERROR("BL2 image binding key invalidation failed\n");
-            }
-#endif /* TFM_BL1_MAIN_IMAGE_BINDING */
-            if (plat_err == TFM_PLAT_ERR_SUCCESS) {
-                rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_INVALIDATE_DECRYPTION_KEYS);
-                rc = (int)bl1_invalidate_decryption_keys();
+            if (bl1_main_error_is_image_recoverable(rc)) {
+                rc = attempt_image_rollback(&image_load_addr);
                 if (rc != 0) {
-                    ERROR("BL2 image decryption key invalidation failed\n");
-                } else {
-                    rc = attempt_image_boot(image_id, &image_load_addr);
-                    if (rc != 0) {
-                        rse_report_error_code((uint32_t)rc);
-                    }
+                    rse_report_error_code((uint32_t)rc);
                 }
+            } else {
+                ERROR("BL1 main: image boot failure 0x%08x is not recoverable "
+                      "by rollback\n",
+                      rc);
             }
         }
 
