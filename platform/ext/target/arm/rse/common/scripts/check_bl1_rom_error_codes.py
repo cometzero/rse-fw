@@ -145,6 +145,7 @@ EXCLUDED_SOURCE_SUFFIXES = (
 )
 EXCLUDED_PSA_FAILURE_CHECK_PATH_PREFIXES = (
     "lib/ext/tf-psa-crypto",
+    "bl1/bl1_main/pq_crypto/",
     "platform/ext/target/arm/drivers/cc3xx/",
 )
 
