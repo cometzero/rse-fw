@@ -67,30 +67,27 @@ psa_status_t write_to_flash(uint64_t lba, bool skip_erase);
  * either the primary or backup partition array
  *
  * \param[in] lbas_into_array Offset, in LBAs, into the partition entry array.
- * \param[in] no_header_update True to skip updating GPT headers after the write.
  *
  * \retval PSA_SUCCESS Success.
  * \retval PSA_ERROR_STORAGE_FAILURE I/O error.
  */
-psa_status_t write_entries_to_flash(uint32_t lbas_into_array, bool no_header_update);
+psa_status_t write_entries_to_flash(uint32_t lbas_into_array);
 
 /**
  * \brief Writes a GPT partition entry to flash or the in-memory LBA buffer.
  *
  * Writes a GPT entry to flash or the in-memory buffer. The buffer is flushed
  * to both the primary and backup partition entry arrays ocassionally. When the
- * buffer is flushed, the header is updated unless no_header_update is true.
+ * buffer is flushed, the header is updated.
  *
  * \param[in] array_index Index of the partition entry in the array.
  * \param[in] entry Partition entry to write.
- * \param[in] no_header_update True to skip updating GPT headers when the buffer is flushed.
  *
  * \retval PSA_SUCCESS Success.
  * \retval PSA_ERROR_STORAGE_FAILURE I/O error.
  */
 psa_status_t write_entry(uint32_t                  array_index,
-                         const struct gpt_entry_t *entry,
-                         bool                      no_header_update);
+                         const struct gpt_entry_t *entry);
 
 /**
  * \brief Writes a GPT header to flash.
@@ -102,12 +99,3 @@ psa_status_t write_entry(uint32_t                  array_index,
  */
 psa_status_t write_header_to_flash(const struct gpt_t *table);
 
-/**
- * \brief Writes the backup and primary GPT headers to flash.
- *
- * \param[in] table primary GPT table.
- *
- * \retval PSA_SUCCESS Success.
- * \retval PSA_ERROR_STORAGE_FAILURE I/O error.
- */
-psa_status_t write_headers_to_flash(struct gpt_t *table);

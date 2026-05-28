@@ -174,7 +174,7 @@ psa_status_t gpt_entry_rename(const struct efi_guid_t *guid, const char name[GPT
     memcpy(cached_entry.name, name, GPT_ENTRY_NAME_LENGTH);
     cached_entry.name[GPT_ENTRY_NAME_LENGTH - 1] = '\0';
     cached_entry.name[GPT_ENTRY_NAME_LENGTH - 2] = '\0';
-    return write_entry(cached_index, &cached_entry, false);
+    return write_entry(cached_index, &cached_entry);
 }
 
 psa_status_t gpt_entry_change_type(const struct efi_guid_t *guid, const struct efi_guid_t *type)
@@ -208,7 +208,7 @@ psa_status_t gpt_entry_change_type(const struct efi_guid_t *guid, const struct e
 
     cached_entry.partition_type = *type;
 
-    return write_entry(cached_index, &cached_entry, false);
+    return write_entry(cached_index, &cached_entry);
 }
 
 psa_status_t gpt_attr_add(const struct efi_guid_t *guid, const uint64_t attr)
@@ -240,7 +240,7 @@ psa_status_t gpt_attr_add(const struct efi_guid_t *guid, const uint64_t attr)
 
     cached_entry.attr |= attr;
 
-    return write_entry(cached_index, &cached_entry, false);
+    return write_entry(cached_index, &cached_entry);
 }
 
 psa_status_t gpt_attr_remove(const struct efi_guid_t *guid, const uint64_t attr)
@@ -272,7 +272,7 @@ psa_status_t gpt_attr_remove(const struct efi_guid_t *guid, const uint64_t attr)
 
     cached_entry.attr &= ~(attr);
 
-    return write_entry(cached_index, &cached_entry, false);
+    return write_entry(cached_index, &cached_entry);
 }
 
 psa_status_t gpt_attr_set(const struct efi_guid_t *guid, const uint64_t attr)
@@ -299,7 +299,7 @@ psa_status_t gpt_attr_set(const struct efi_guid_t *guid, const uint64_t attr)
 
     cached_entry.attr = attr;
 
-    return write_entry(cached_index, &cached_entry, false);
+    return write_entry(cached_index, &cached_entry);
 }
 
 psa_status_t gpt_entry_move(const struct efi_guid_t *guid,
@@ -434,10 +434,8 @@ psa_status_t gpt_entry_create(const struct efi_guid_t *type,
     new_entry.partition_type = *type;
     new_entry.unique_guid = *guid;
 
-    /* Write the new entry. Skip header update as it is explicitely called
-     * below with new number of partitions
-     */
-    ret = write_entry(primary_table->num_used_partitions++, &new_entry, true);
+    /* Write the new entry and update the header */
+    ret = write_entry(primary_table->num_used_partitions++, &new_entry);
     if (ret != PSA_SUCCESS) {
         --primary_table->num_used_partitions;
         return ret;
@@ -724,10 +722,8 @@ psa_status_t gpt_defragment(void)
         entry.end = entry.start + num_blocks - 1;
         prev_end = entry.end + 1;
 
-        /* Write the entry change, skipping header update until every entry
-         * written
-         */
-        ret = write_entry(i, &entry, true);
+        /* Write the entry change */
+        ret = write_entry(i, &entry);
         if (ret != PSA_SUCCESS) {
             return ret;
         }
@@ -1109,7 +1105,7 @@ static psa_status_t move_partition(const struct efi_guid_t *guid,
     cached_entry.start = start;
     cached_entry.end = end;
 
-    return write_entry(cached_index, &cached_entry, false);
+    return write_entry(cached_index, &cached_entry);
 }
 
 /* Move a single LBAs data to somewhere else */
@@ -1562,7 +1558,7 @@ static psa_status_t sort_partition_array(const struct gpt_t *table)
 
         /* For final entry, just write it out */
         if (i == table->num_used_partitions - 1) {
-            ret = write_entry((uint32_t)new_index, &curr_entry, false);
+            ret = write_entry((uint32_t)new_index, &curr_entry);
             if (ret != PSA_SUCCESS) {
                 return ret;
             }
@@ -1600,8 +1596,7 @@ static psa_status_t sort_partition_array(const struct gpt_t *table)
                 return ret;
             }
         } else {
-            /* Write, skipping header update until very end */
-            ret = write_entry((uint32_t)new_index, &curr_entry, true);
+            ret = write_entry((uint32_t)new_index, &curr_entry);
             if (ret != PSA_SUCCESS) {
                 return ret;
             }

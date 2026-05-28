@@ -384,7 +384,6 @@ void setUp(void)
     /* Ignore all write calls */
     write_to_flash_IgnoreAndReturn(PSA_SUCCESS);
     write_header_to_flash_IgnoreAndReturn(PSA_SUCCESS);
-    write_headers_to_flash_IgnoreAndReturn(PSA_SUCCESS);
     write_entry_IgnoreAndReturn(PSA_SUCCESS);
     write_entries_to_flash_IgnoreAndReturn(PSA_SUCCESS);
     update_header_IgnoreAndReturn(PSA_SUCCESS);
