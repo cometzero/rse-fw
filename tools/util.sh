@@ -40,6 +40,7 @@ setup_python_venv() {
     source "${venv_dir}/bin/activate"
     python3 -m pip install uv
     python3 -m uv pip install -r "${SOURCE_DIR}/tools/requirements.txt"
+    python3 -m uv pip install --force-reinstall ${SOURCE_DIR} || true
     if test "$#" -gt 0
     then
         python3 -m uv pip install -e "$@"
