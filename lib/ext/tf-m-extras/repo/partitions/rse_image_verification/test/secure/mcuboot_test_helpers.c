@@ -52,9 +52,12 @@
     { 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88 }
 static uint8_t measurement_sw_type[] = MEASUREMENT_SW_TYPE_TEST_VALUE;
 
-#define MEASUREMENT_SW_VERSION_TEST_VALUE \
-    { 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff }
-static uint8_t measurement_sw_version[] = MEASUREMENT_SW_VERSION_TEST_VALUE;
+static const struct rse_boot_measurement_version measurement_sw_version = {
+    .major = 0xaa,
+    .minor = 0xbb,
+    .revision = 0xddcc,
+    .build_num = 0xffee,
+};
 
 /* External test image data */
 extern uint8_t test_mcuboot_signed_image[];
@@ -186,10 +189,8 @@ static void setup_mcuboot_measurement_data(
         boot_measurement[i].measurement.metadata.sw_type_size =
             sizeof(measurement_sw_type);
 
-        memcpy(boot_measurement[i].measurement.metadata.version,
-               measurement_sw_version, sizeof(measurement_sw_version));
-        boot_measurement[i].measurement.metadata.version_size =
-            sizeof(measurement_sw_version);
+        boot_measurement[i].measurement.metadata.version =
+            measurement_sw_version;
     }
 }
 
