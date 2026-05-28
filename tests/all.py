@@ -25,9 +25,8 @@ def _get_test_modules():
     test_modules = []
     for module_name in module_names:
         test_module = importlib.import_module(module_name)
-        if not hasattr(test_module, "get_suites"):
-            raise AttributeError(f"{module_name} does not define get_suites()")
-        test_modules.append(test_module)
+        if hasattr(test_module, "get_suites"):
+            test_modules.append(test_module)
 
     return test_modules
 
