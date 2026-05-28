@@ -659,6 +659,9 @@
       let sourceLabel = "No file loaded";
       let dirty = false;
 
+      const TEST_PLAN_URL = "./test_plan.json";
+      const SCHEMA_URL = "./test_plan.schema.json";
+
       const fileInput = document.getElementById("fileInput");
       const openButton = document.getElementById("openButton");
       const saveButton = document.getElementById("saveButton");
@@ -701,6 +704,18 @@
 
       function canUseFileSave() {
         return "showSaveFilePicker" in window;
+      }
+
+      function isFileEditorMode() {
+        return window.location.protocol === "file:";
+      }
+
+      function isUrlEditorMode() {
+        return !isFileEditorMode();
+      }
+
+      function applyEditorMode() {
+        openButton.hidden = isUrlEditorMode();
       }
 
       async function ensureHandlePermission(handle, mode = "read") {
@@ -1875,7 +1890,25 @@
         }
       }
 
+      async function loadUrlTestPlan(preserveSelection = false) {
+        const response = await fetch(TEST_PLAN_URL, { cache: "no-store" });
+        if (!response.ok) {
+          throw new Error(
+            `Could not load ${TEST_PLAN_URL}: ${response.status} ${response.statusText}`
+          );
+        }
+        const parsed = await response.json();
+        if (!Array.isArray(parsed)) {
+          throw new Error(`Expected ${TEST_PLAN_URL} to contain a JSON array`);
+        }
+        setRows(parsed, `Loaded ${TEST_PLAN_URL}`, preserveSelection);
+      }
+
       async function reloadJsonSource() {
+        if (isUrlEditorMode()) {
+          await loadUrlTestPlan(true);
+          return;
+        }
         if (fileHandle) {
           const readableGranted = await ensureHandlePermission(fileHandle, "read");
           if (!readableGranted) {
@@ -1911,9 +1944,9 @@
       async function loadSchema() {
         planSchema = deepClone(FALLBACK_SCHEMA);
 
-        if (window.location.protocol !== "file:") {
+        if (isUrlEditorMode()) {
           try {
-            const response = await fetch("./test_plan.schema.json", { cache: "no-store" });
+            const response = await fetch(SCHEMA_URL, { cache: "no-store" });
             if (response.ok) {
               const parsed = await response.json();
               if (schemaLooksUsable(parsed)) {
@@ -1929,21 +1962,16 @@
       }
 
       async function attemptAutoLoad() {
-        if (window.location.protocol === "file:") {
+        if (!isUrlEditorMode()) {
           return;
         }
         try {
-          const response = await fetch("./test_plan.json", { cache: "no-store" });
-          if (!response.ok) {
-            return;
-          }
-          const parsed = await response.json();
-          if (!Array.isArray(parsed)) {
-            return;
-          }
-          setRows(parsed, "Loaded ./test_plan.json");
-        } catch (_error) {
-          // Ignore auto-load failures. The page still works via manual Open.
+          await loadUrlTestPlan();
+        } catch (error) {
+          sourceLabel = `Failed to load ${TEST_PLAN_URL}`;
+          refreshStatus();
+          validationPill.textContent = error.message;
+          validationPill.className = "pill warning";
         }
       }
 
@@ -2001,6 +2029,7 @@
       });
 
       async function init() {
+        applyEditorMode();
         await loadSchema();
         refreshAll();
         await attemptAutoLoad();
