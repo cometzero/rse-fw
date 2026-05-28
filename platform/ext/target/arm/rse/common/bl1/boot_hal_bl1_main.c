@@ -336,13 +336,6 @@ int32_t rse_bl1_main_platform_init(void)
         return plat_err;
     }
 
-    /* Early clock config to speed up boot */
-    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CLOCK_CONFIG);
-    result = rse_clock_config();
-    if (result != 0) {
-        return result;
-    }
-    SystemCoreClockUpdate();
     plat_err = rse_caliptra_init();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
@@ -393,6 +386,14 @@ int32_t rse_bl1_main_platform_init(void)
         return (enum tfm_plat_err_t)atu_lsio_init_err;
     }
 #endif /* RSE_HAS_LSIO_ATU */
+
+    /* Early clock config to speed up boot */
+    rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CLOCK_CONFIG);
+    result = rse_clock_config();
+    if (result != 0) {
+        return result;
+    }
+    SystemCoreClockUpdate();
 
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_FLASH_INIT);
     result = FLASH_DEV_NAME.Initialize(NULL);
