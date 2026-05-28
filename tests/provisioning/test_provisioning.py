@@ -1543,7 +1543,7 @@ PROVISIONING_TESTS = [
 
 PROVISIONING_COMMS_TESTS = [
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_001",
+        id="RSE_TEST_PROVISIONING_COMMS_0001",
         name="Reject plain-data message type",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=provisioning_comms_001_setup,
@@ -1553,7 +1553,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_002",
+        id="RSE_TEST_PROVISIONING_COMMS_0002",
         name="Reject authenticated-plain message type",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=provisioning_comms_002_setup,
@@ -1563,7 +1563,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_003",
+        id="RSE_TEST_PROVISIONING_COMMS_0003",
         name="Reject certificate message type",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=provisioning_comms_003_setup,
@@ -1573,7 +1573,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.FuzzTest(
-        id="RSE_TEST_PROVISIONING_COMMS_004",
+        id="RSE_TEST_PROVISIONING_COMMS_0004",
         name="Fuzz invalid top-level message types are rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=provisioning_comms_004_setup,
@@ -1583,7 +1583,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_005",
+        id="RSE_TEST_PROVISIONING_COMMS_0005",
         name="Test blob size < header size is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=provisioning_comms_005_setup,
@@ -1593,7 +1593,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_006",
+        id="RSE_TEST_PROVISIONING_COMMS_0006",
         name="Test blob signature size > max value is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=provisioning_comms_006_setup,
@@ -1603,7 +1603,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_007",
+        id="RSE_TEST_PROVISIONING_COMMS_0007",
         name="Test blob signature size >= blob size is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=provisioning_comms_007_setup,
@@ -1613,7 +1613,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_008",
+        id="RSE_TEST_PROVISIONING_COMMS_0008",
         name="Test blob size >= buffer size is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=provisioning_comms_008_setup,
@@ -1623,7 +1623,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_010",
+        id="RSE_TEST_PROVISIONING_COMMS_0010",
         name="Test personalized blob with matching UID is accepted",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=provisioning_comms_010_setup,
@@ -1633,7 +1633,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=90),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_011",
+        id="RSE_TEST_PROVISIONING_COMMS_0011",
         name="Test personalized blob with non-matching UID is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=provisioning_comms_011_setup,
@@ -1643,7 +1643,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_014",
+        id="RSE_TEST_PROVISIONING_COMMS_0014",
         name="Test CM rejects blob signed by public key not in ROM",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=provisioning_comms_with_soc_uid_setup,
@@ -1653,7 +1653,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_015",
+        id="RSE_TEST_PROVISIONING_COMMS_0015",
         name="Test blob with signature type 0b00 is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=provisioning_comms_with_soc_uid_setup,
@@ -1663,7 +1663,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_028",
+        id="RSE_TEST_PROVISIONING_COMMS_0028",
         name="Test blob transitions TP mode automatically",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_TP_MODE_STATES,
         state_setup=provisioning_comms_028_setup,
@@ -1673,7 +1673,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(minutes=2),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_029",
+        id="RSE_TEST_PROVISIONING_COMMS_0029",
         name="Test blob with TP mode 0b11 is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_TP_MODE_STATES,
         state_setup=provisioning_comms_tp_mode_rejection_setup,
@@ -1683,7 +1683,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_030",
+        id="RSE_TEST_PROVISIONING_COMMS_0030",
         name="Test blob with TP mode unset does not set TP mode",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_TP_MODE_STATES,
         state_setup=provisioning_comms_tp_mode_rejection_setup,
@@ -1693,7 +1693,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_031",
+        id="RSE_TEST_PROVISIONING_COMMS_0031",
         name="Test blob with TP mode set is rejected outside of Virgin",
         is_lcs_state_valid=lambda lcs_state: lcs_state == framework.LCSState(
             framework.LCS.LCM_LCS_CM,
@@ -1706,7 +1706,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_032",
+        id="RSE_TEST_PROVISIONING_COMMS_0032",
         name="Test blob with non-matching TP mode but correct key is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state == framework.LCSState(
             framework.LCS.LCM_LCS_CM,
@@ -1719,7 +1719,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_033",
+        id="RSE_TEST_PROVISIONING_COMMS_0033",
         name="Test blob with non-matching TP mode and non-matching key is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state == framework.LCSState(
             framework.LCS.LCM_LCS_CM,
@@ -1732,7 +1732,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_034",
+        id="RSE_TEST_PROVISIONING_COMMS_0034",
         name="Test blob with non-matching LCS",
         is_lcs_state_valid=lambda lcs_state: lcs_state == framework.LCSState(
             framework.LCS.LCM_LCS_DM,
@@ -1745,7 +1745,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_035",
+        id="RSE_TEST_PROVISIONING_COMMS_0035",
         name="Test blob with chained blob sequencing is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state == framework.LCSState(
             framework.LCS.LCM_LCS_CM,
@@ -1758,7 +1758,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_036",
+        id="RSE_TEST_PROVISIONING_COMMS_0036",
         name="Test blob SP bit enters SP mode when set_sp is set",
         is_lcs_state_valid=lambda lcs_state: lcs_state == framework.LCSState(
             framework.LCS.LCM_LCS_CM,
@@ -1771,7 +1771,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_037",
+        id="RSE_TEST_PROVISIONING_COMMS_0037",
         name="Test blob SP mode when LCS does not allow it",
         is_lcs_state_valid=lambda lcs_state: lcs_state == framework.LCSState(
             framework.LCS.LCM_LCS_CM,
@@ -1784,7 +1784,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_038",
+        id="RSE_TEST_PROVISIONING_COMMS_0038",
         name="Test blob with valid signature is accepted",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=provisioning_comms_038_setup,
@@ -1794,7 +1794,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=90),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_039",
+        id="RSE_TEST_PROVISIONING_COMMS_0039",
         name="Test blob with invalid signature is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=provisioning_comms_with_soc_uid_setup,
@@ -1804,7 +1804,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_040",
+        id="RSE_TEST_PROVISIONING_COMMS_0040",
         name=(
             "Test with altered authenticated data is rejected "
             "(all fields xor first and last byte)"
@@ -1817,7 +1817,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(minutes=2),
     ),
     framework.FuzzTest(
-        id="RSE_TEST_PROVISIONING_COMMS_041",
+        id="RSE_TEST_PROVISIONING_COMMS_0041",
         name="Test with altered authenticated data is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=provisioning_comms_041_setup,
@@ -1827,7 +1827,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(minutes=2),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_042",
+        id="RSE_TEST_PROVISIONING_COMMS_0042",
         name="Test blob with code size == 0 is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=provisioning_comms_with_soc_uid_setup,
@@ -1837,7 +1837,7 @@ PROVISIONING_COMMS_TESTS = [
         timeout=timedelta(seconds=30),
     ),
     framework.Test(
-        id="RSE_TEST_PROVISIONING_COMMS_043",
+        id="RSE_TEST_PROVISIONING_COMMS_0043",
         name=(
             "Test blob with code size + data size + secret size + pubkey_size "
             "overflow is rejected"

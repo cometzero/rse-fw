@@ -351,7 +351,7 @@ def validate_boot_validates_synthetic_binding_tag(
 BOOT_TESTS = [
     framework.Test(
         id="RSE_TEST_BOOT_0001",
-        name="Boot reaches the idle thread",
+        name="RSE boots correctly to first mutable code",
         is_lcs_state_valid=_is_boot_lcs,
         is_enabled=_is_boot_test_enabled,
         state_setup=setup_boot_test,
@@ -359,8 +359,8 @@ BOOT_TESTS = [
         timeout=timedelta(seconds=40),
     ),
     framework.Test(
-        id="RSE_TEST_BOOT_0002",
-        name="Boot rejects an invalid BL2 signature",
+        id="RSE_TEST_BOOT_0007",
+        name="BL1 main rejects a BL2 image with an altered signature",
         is_lcs_state_valid=_valid_signature_lcs,
         is_enabled=_is_boot_test_enabled,
         state_setup=setup_boot_with_invalid_bl2_signature,
@@ -368,17 +368,8 @@ BOOT_TESTS = [
         timeout=timedelta(seconds=40),
     ),
     framework.Test(
-        id="RSE_TEST_BOOT_0003",
-        name="Boot rejects an invalid runtime image signature",
-        is_lcs_state_valid=_valid_signature_lcs,
-        is_enabled=_is_runtime_boot_test_enabled,
-        state_setup=setup_boot_with_invalid_runtime_signature,
-        companion_function=test_boot_rejects_invalid_runtime_signature,
-        timeout=timedelta(seconds=40),
-    ),
-    framework.Test(
-        id="RSE_TEST_BOOT_0004",
-        name="Boot writes the BL2 binding tag into flash",
+        id="RSE_TEST_BOOT_0018",
+        name="Image binding produces a valid tag",
         is_lcs_state_valid=_is_boot_lcs,
         is_enabled=_is_boot_binding_tag_test_enabled,
         state_setup=setup_boot_writes_binding_tag,
@@ -387,8 +378,8 @@ BOOT_TESTS = [
         timeout=timedelta(seconds=40),
     ),
     framework.Test(
-        id="RSE_TEST_BOOT_0005",
-        name="Boot validates a synthetic BL2 binding tag",
+        id="RSE_TEST_BOOT_0019",
+        name="Image binding verifies a synthetic tag",
         is_lcs_state_valid=_is_boot_lcs,
         is_enabled=_is_boot_binding_tag_test_enabled,
         state_setup=setup_boot_validates_synthetic_binding_tag,
@@ -397,7 +388,16 @@ BOOT_TESTS = [
         timeout=timedelta(seconds=40),
     ),
     framework.Test(
-        id="RSE_TEST_BOOT_0006",
+        id="RSE_TEST_BOOT_0025",
+        name="Boot rejects an invalid runtime image signature",
+        is_lcs_state_valid=_valid_signature_lcs,
+        is_enabled=_is_runtime_boot_test_enabled,
+        state_setup=setup_boot_with_invalid_runtime_signature,
+        companion_function=test_boot_rejects_invalid_runtime_signature,
+        timeout=timedelta(seconds=40),
+    ),
+    framework.Test(
+        id="RSE_TEST_BOOT_0026",
         name="Boot accepts a BL2 image with a matching SoC UID",
         is_lcs_state_valid=_is_boot_lcs,
         is_enabled=_is_boot_soc_uid_test_enabled,
@@ -406,7 +406,7 @@ BOOT_TESTS = [
         timeout=timedelta(seconds=40),
     ),
     framework.Test(
-        id="RSE_TEST_BOOT_0007",
+        id="RSE_TEST_BOOT_0027",
         name="Boot rejects a BL2 image with a non-matching SoC UID",
         is_lcs_state_valid=_is_boot_lcs,
         is_enabled=_is_boot_soc_uid_test_enabled,
