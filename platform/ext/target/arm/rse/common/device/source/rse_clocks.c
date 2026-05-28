@@ -15,14 +15,50 @@
  */
 
 #include <stdbool.h>
+
 #include "rse_clocks.h"
 #include "config_tfm.h"
-#if defined(RSE_SUBPLATFORM_PLL_CONFIG_HOOK) && (RSE_ILCU_VERSION == 1)
+#ifdef RSE_SUBPLATFORM_PLL_CONFIG_HOOK
+#include "rse_persistent_data.h"
+#if (RSE_ILCU_VERSION == 1)
+#include "device_definition.h"
 #include "rse_ilcu_regs.h"
+#endif
 #endif
 #include "tfm_hal_device_header.h"
 
 #ifdef RSE_SUBPLATFORM_PLL_CONFIG_HOOK
+/**
+ * \brief Persistent RSE clock configuration state.
+ */
+enum rse_clk_state_t {
+    /** Initial state: PLL setup has not started and RSE uses REFCLK. */
+    CLK_STATE_BOOTSTRAP_RSE_REFCLK = 0u,
+    /** PLL setup was started and RSE must fall back to REFCLK on reset. */
+    CLK_STATE_PLL_LOCKING = 1u,
+    /** PLL setup has completed and RSE may use SYSPLL. */
+    CLK_STATE_PLL_READY = 2u,
+    /** PLL setup failed and RSE must stay on REFCLK. */
+    CLK_STATE_PLL_FAILED = 3u,
+};
+
+static enum rse_clk_state_t rse_clock_get_state(void)
+{
+    uint32_t state =
+        RSE_GET_PERSISTENT_DATA_FLAG(RSE_PERSISTENT_DATA_FLAGS_CLK_STATE);
+
+    if (state > CLK_STATE_PLL_FAILED) {
+        return CLK_STATE_BOOTSTRAP_RSE_REFCLK;
+    }
+
+    return (enum rse_clk_state_t)state;
+}
+
+static void rse_clock_set_state(enum rse_clk_state_t state)
+{
+    RSE_SET_PERSISTENT_DATA_FLAG(RSE_PERSISTENT_DATA_FLAGS_CLK_STATE, state);
+}
+
 #if (RSE_ILCU_VERSION == 1)
 #define RSE_CLOCK_DIVIDER_SELECT_MAX  (0x3UL)
 
@@ -92,9 +128,11 @@ static inline void rse_clock_wait_for_field(volatile uint32_t *reg,
     while (rse_clock_read_field(reg, mask, pos) != value) {
     }
 }
+#endif /* RSE_ILCU_VERSION == 1 */
 
-static inline bool rse_clock_pll_config_applied(void)
+static bool rse_clock_pll_config_applied(void)
 {
+#if (RSE_ILCU_VERSION == 1)
     rse_ilcu_t *ilcu = (rse_ilcu_t *)ILCU_BASE_S;
 
     /* Treat the hook path as already configured once all divider and mux
@@ -114,20 +152,15 @@ static inline bool rse_clock_pll_config_applied(void)
                  ilcu->caliptra_clock_mux_ctrl))
 #endif
     );
+#else
+    return false;
+#endif /* RSE_ILCU_VERSION == 1 */
 }
 
-static int rse_clock_config_with_subplatform_pll(void)
+static void rse_clock_select_divided_syspll(void)
 {
+#if (RSE_ILCU_VERSION == 1)
     rse_ilcu_t *ilcu = (rse_ilcu_t *)ILCU_BASE_S;
-
-    if (rse_clock_pll_config_applied()) {
-        /* Nothing to do */
-        return 0;
-    }
-
-    if (rse_subplatform_pll_config() != 0) {
-        return -1;
-    }
 
     /* Program the ILCU divider selections before switching any consumers over
      * to the divided SYSPLL clock path.
@@ -162,16 +195,69 @@ static int rse_clock_config_with_subplatform_pll(void)
 
     RSE_CLOCK_WRITE_MUX_DIVIDED_SYSPLLCLK(ilcu->rse_clock_mux_ctrl);
     RSE_CLOCK_WAIT_FOR_MUX_DIVIDED_SYSPLLCLK(ilcu->rse_clock_mux_ctrl);
-
-    return 0;
+#endif /* RSE_ILCU_VERSION == 1 */
 }
-#else /* RSE_ILCU_VERSION == 1 */
+
 static int rse_clock_config_with_subplatform_pll(void)
 {
-    return rse_subplatform_pll_config();
+    enum rse_clk_state_t clk_state = rse_clock_get_state();
+
+    /* The ILCU clock divider and mux registers are retained during secure
+     * provisioning. If they already reflect the requested SYSPLL clock path,
+     * leave the clock configuration untouched.
+     */
+    if (rse_clock_pll_config_applied()) {
+        rse_clock_set_state(CLK_STATE_PLL_READY);
+        return 0;
+    }
+
+    /* A previous boot started SYSPLL setup but reset before completing it.
+     * Leave the ILCU muxes on their default REFCLK path and record that the
+     * attempt did not complete.
+     */
+    if (clk_state == CLK_STATE_PLL_LOCKING) {
+        rse_clock_set_state(CLK_STATE_PLL_FAILED);
+        return 0;
+    }
+
+    /* SYSPLL setup already failed on an earlier attempt. Keep booting from
+     * the default REFCLK path instead of retrying and risking another reset
+     * loop.
+     */
+    if (clk_state == CLK_STATE_PLL_FAILED) {
+        return 0;
+    }
+
+#ifdef RSE_SUBPLATFORM_SKIP_PLL_RELOCK_ON_COLD_RESET
+    /* This opt-in assumes the subplatform SYSPLL remains configured and
+     * locked across cold reset. The ILCU divider and mux selection is still
+     * restored for this boot.
+     */
+    if (clk_state == CLK_STATE_PLL_READY) {
+        rse_clock_select_divided_syspll();
+        return 0;
+    }
+#endif
+
+    rse_clock_set_state(CLK_STATE_PLL_LOCKING);
+
+    if (rse_subplatform_pll_config() != 0) {
+        rse_clock_set_state(CLK_STATE_PLL_FAILED);
+        return 0;
+    }
+
+    if (rse_subplatform_post_pll_clock_config() != 0) {
+        rse_clock_set_state(CLK_STATE_PLL_FAILED);
+        return 0;
+    }
+
+    rse_clock_select_divided_syspll();
+    rse_clock_set_state(CLK_STATE_PLL_READY);
+    return 0;
 }
-#endif /* RSE_ILCU_VERSION == 1 */
-#else /* RSE_SUBPLATFORM_PLL_CONFIG_HOOK */
+#endif /* RSE_SUBPLATFORM_PLL_CONFIG_HOOK */
+
+#ifndef RSE_SUBPLATFORM_PLL_CONFIG_HOOK
 static int rse_clock_config_default(void)
 {
     struct rse_sysctrl_t *sysctrl = (struct rse_sysctrl_t *)RSE_SYSCTRL_BASE_S;
@@ -205,7 +291,7 @@ static int rse_clock_config_default(void)
 
     return 0;
 }
-#endif /* RSE_SUBPLATFORM_PLL_CONFIG_HOOK */
+#endif /* !RSE_SUBPLATFORM_PLL_CONFIG_HOOK */
 
 int rse_clock_config(void)
 {

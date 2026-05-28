@@ -19,6 +19,16 @@ set(RSE_IEEE_ECID_FROM_REGISTER         OFF        CACHE BOOL     "Whether the I
 
 set(RSE_SUBPLATFORM_PLL_CONFIG_HOOK     OFF        CACHE BOOL "Provide a subplatform-specific SYSPLL configuration hook used by rse_clock_config()")
 
+# By default, rse_clock_config() re-runs the subplatform SYSPLL setup after a
+# normal cold reset, even when the retained clock state says a previous attempt
+# reached the SYSPLL-ready state. Provisioning-resume resets are handled
+# separately because the ILCU registers are retained during secure
+# provisioning. Enable this only for subplatforms where the SYSPLL
+# configuration and lock state are guaranteed to survive cold reset, and where
+# reselecting the ILCU divided SYSPLL path is sufficient.
+set(RSE_SUBPLATFORM_SKIP_PLL_RELOCK_ON_COLD_RESET
+                                            OFF        CACHE BOOL "Skip subplatform SYSPLL relocking after cold reset if the last attempt completed")
+
 # Clock divider selection for the RSE clock path:
 # 0: 1/1    (No division)
 # 1: 1/2

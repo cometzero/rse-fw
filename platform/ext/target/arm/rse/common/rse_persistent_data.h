@@ -28,9 +28,10 @@
  * @par Flag Register Map (flag_register[0])
  *   bit  | name                            | width | description
  *  ------+---------------------------------+-------+------------------------------------
- *  16:0  | Subplatform-defined flags       |   8   |
+ *  15:0  | Subplatform-defined flags       |  16   |
  *  -------------------------------------------------------------------------------------
- *  30:22 | LAST_BOOT_DEBUG_CODE            |   8   | Captures debug code from last boot
+ *  21:20 | CLK_STATE                       |   2   | Captures PLL setup progress
+ *  29:22 | LAST_BOOT_DEBUG_CODE            |   8   | Captures debug code from last boot
  *   30   | IS_SRAM_INITIALIZED             |   1   | Indicates whether SRAM was initialized
  *   31   | PERSISTENT_DATA_INITIALIZED     |   1   | Indicates whether the persistent data is initialized
  *
@@ -42,6 +43,9 @@
 
 #define RSE_PERSISTENT_DATA_FLAGS_LAST_BOOT_DEBUG_CODE_BITFIELD_POS 22
 #define RSE_PERSISTENT_DATA_FLAGS_LAST_BOOT_DEBUG_CODE_BITFIELD_WIDTH 8
+
+#define RSE_PERSISTENT_DATA_FLAGS_CLK_STATE_BITFIELD_POS 20
+#define RSE_PERSISTENT_DATA_FLAGS_CLK_STATE_BITFIELD_WIDTH 2
 
 /* Bit-flip resistant enums */
 enum LAST_BOOT_DEBUG_CODE {
