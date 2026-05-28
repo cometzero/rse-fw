@@ -159,8 +159,7 @@ static inline size_t pv_len(const struct bl1_main_image_t *image)
 
 int bl1_main_do_image_binding(struct bl1_main_image_t *image, uint32_t image_id)
 {
-    enum tfm_plat_err_t err = TFM_PLAT_ERR_SUCCESS;
-    int rc = TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_FAILED;
+    int rc;
     uint8_t nonce[CCM_NONCE_LEN];
     uint32_t local_tag[16 / sizeof(uint32_t)];
     size_t off, block_size;
@@ -233,10 +232,9 @@ int bl1_main_do_image_binding(struct bl1_main_image_t *image, uint32_t image_id)
         /* AEAD update: plaintext -> ciphertext */
         st = psa_aead_update(&op,plaintext + off, block_size, out_buf, sizeof(out_buf), &out_len);
         if (st != PSA_SUCCESS) {
-            err = TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_UPDATE_FAILED;
-            FATAL_ERR(err);
+            rc = TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_UPDATE_FAILED;
+            FATAL_ERR(rc);
             ERROR("psa_aead_update() failed for binding: %d\n", (int)st);
-            rc = (int)st;
             goto fail;
         }
 
@@ -254,11 +252,10 @@ int bl1_main_do_image_binding(struct bl1_main_image_t *image, uint32_t image_id)
     /* Finish: may output final ciphertext + tag */
     st = psa_aead_finish(&op, out_buf, sizeof(out_buf), &out_len, (uint8_t *)local_tag, sizeof(local_tag), &tag_len);
     if (st != PSA_SUCCESS) {
-        err = TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_FINISH_FAILED;
-        FATAL_ERR(err);
+        rc = TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_FINISH_FAILED;
+        FATAL_ERR(rc);
         ERROR("psa_aead_finish() failed: %d\n", (int)st);
         memset(local_tag, 0, sizeof(local_tag));
-        rc = (int)st;
         goto fail;
     }
 
@@ -295,9 +292,6 @@ int bl1_main_do_image_binding(struct bl1_main_image_t *image, uint32_t image_id)
 fail:
     memset(out_buf, 0, sizeof(out_buf));
     psa_aead_abort(&op);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
-    }
     return rc;
 }
 
