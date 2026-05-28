@@ -795,31 +795,6 @@ static int check_image_soc_unique_id(uint32_t image_id)
 }
 #endif /* defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER) */
 
-static int bl1_setup_initial_keys_nonfih(void)
-{
-    int rc;
-
-    rc = bl1_setup_initial_keys();
-    return rc;
-}
-
-static int bl1_prepare_insecure_image_boot_nonfih(const bl1_main_image_t *image,
-                                                  bool setup_decryption_key)
-{
-    int rc;
-
-    rc = bl1_prepare_insecure_image_boot(image, setup_decryption_key);
-    return rc;
-}
-
-static int bl1_setup_remaining_keys_nonfih(const bl1_main_image_t *image)
-{
-    int rc;
-
-    rc = bl1_setup_remaining_keys(image);
-    return rc;
-}
-
 static int check_image_protected_values(uint32_t image_id,
                                         uint32_t image_load_addr)
 {
@@ -1002,7 +977,7 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
     INFO("BL2 image validated successfully\n");
 
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
-    rc = bl1_prepare_insecure_image_boot_nonfih(image, false);
+    rc = bl1_prepare_insecure_image_boot(image, false);
     if (rc != 0) {
         ERROR("BL2 image insecure-state transition failed\n");
         return rc;
@@ -1040,7 +1015,7 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
     INFO("BL2 image validated successfully\n");
 
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
-    rc = bl1_prepare_insecure_image_boot_nonfih(image, true);
+    rc = bl1_prepare_insecure_image_boot(image, true);
     if (rc != 0) {
         ERROR("BL2 image insecure-state transition failed\n");
         return rc;
@@ -1085,7 +1060,7 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
         /* Subsequent boot */
         INFO("BL2 image binding tag present; Validate image binding\n");
         rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
-        rc = bl1_prepare_insecure_image_boot_nonfih(image, false);
+        rc = bl1_prepare_insecure_image_boot(image, false);
         if (rc != 0) {
             ERROR("BL2 image insecure-state transition failed\n");
             return rc;
@@ -1131,7 +1106,7 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
                 return rc;
             }
             rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
-            rc = bl1_prepare_insecure_image_boot_nonfih(image, false);
+            rc = bl1_prepare_insecure_image_boot(image, false);
             if (rc != 0) {
                 ERROR("BL2 image insecure-state transition failed\n");
                 return rc;
@@ -1152,7 +1127,7 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
         }
 
         rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
-        rc = bl1_prepare_insecure_image_boot_nonfih(image, false);
+        rc = bl1_prepare_insecure_image_boot(image, false);
         if (rc != 0) {
             ERROR("BL2 image insecure-state transition failed\n");
             return rc;
@@ -1218,7 +1193,7 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
             return rc;
         }
         rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
-        rc = bl1_prepare_insecure_image_boot_nonfih(image, false);
+        rc = bl1_prepare_insecure_image_boot(image, false);
         if (rc != 0) {
             ERROR("BL2 image insecure-state transition failed\n");
             return rc;
@@ -1268,7 +1243,7 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
         }
 
         rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_PREPARE_INSECURE_BOOT);
-        rc = bl1_prepare_insecure_image_boot_nonfih(image, true);
+        rc = bl1_prepare_insecure_image_boot(image, true);
         if (rc != 0) {
             ERROR("BL2 image insecure-state transition failed\n");
             return rc;
@@ -1379,7 +1354,7 @@ int main(void)
     EXTRA_BL1_LOG_INFO("BL1 main: post init done\n");
 
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SETUP_INITIAL_KEYS);
-    rc = bl1_setup_initial_keys_nonfih();
+    rc = bl1_setup_initial_keys();
     if (rc != 0) {
         ERROR("BL2 initial image key setup failed\n");
         rse_bl1_main_error_state(rc);
@@ -1442,7 +1417,7 @@ int main(void)
 #endif /* TFM_BL1_MAIN_IMAGE_BINDING */
 
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SETUP_REMAINING_KEYS);
-    rc = bl1_setup_remaining_keys_nonfih((bl1_main_image_t *)image_load_addr);
+    rc = bl1_setup_remaining_keys((bl1_main_image_t *)image_load_addr);
     if (rc != 0) {
         ERROR("BL2 image boot key transition failed\n");
         rse_bl1_main_error_state(rc);
