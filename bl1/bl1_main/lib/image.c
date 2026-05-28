@@ -11,6 +11,7 @@
 
 #include "Driver_Flash.h"
 #include "flash_layout.h"
+#include "platform_error_codes.h"
 #include "region_defs.h"
 #ifdef TFM_BL1_MAIN_IMAGE_BINDING
 #include "tfm_log.h"
@@ -148,15 +149,21 @@ static int program_buffer_aligned(ARM_DRIVER_FLASH *drv,
                                   uint32_t prog_unit)
 {
     /* Enforce program_unit alignment for start and length */
-    if ((dst_addr % prog_unit) != 0) return -1;
-    if ((len % prog_unit) != 0)     return -1;
+    if ((dst_addr % prog_unit) != 0) {
+        return TFM_PLAT_ERR_BL1_MAIN_FLASH_BIND_PROGRAM_UNALIGNED_DST;
+    }
+    if ((len % prog_unit) != 0) {
+        return TFM_PLAT_ERR_BL1_MAIN_FLASH_BIND_PROGRAM_UNALIGNED_LEN;
+    }
 
     uint32_t written = 0;
     while (written < len) {
         int32_t rc = drv->ProgramData(dst_addr + written,
                                       (void *)(buf + written),
                                       prog_unit);
-        if (rc < 0 || (uint32_t)rc != prog_unit) return -1;
+        if (rc < 0 || (uint32_t)rc != prog_unit) {
+            return TFM_PLAT_ERR_BL1_MAIN_FLASH_BIND_PROGRAM_FAILED;
+        }
         written += prog_unit;
     }
     return 0;
@@ -175,12 +182,12 @@ int bl1_main_store_image_binding_tag(uint32_t image_id, struct bl1_main_image_t 
     const ARM_FLASH_INFO *flash_info = flash->GetInfo();
 
     if (!image || !tag) {
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_STORE_BINDING_TAG_INVALID_INPUT;
     }
 
     if (flash_info->sector_size > BL1_FLASH_MAX_SECTOR_SIZE) {
         /* Increase BL1_FLASH_MAX_SECTOR_SIZE to platform's max sector size */
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_STORE_BINDING_TAG_SECTOR_TOO_LARGE;
     }
 
     memcpy(metadata, tag, sizeof(image->header.binding_tag));
@@ -252,7 +259,7 @@ int bl1_main_store_image_binding_tag(uint32_t image_id, struct bl1_main_image_t 
     rc = memcmp(confirm_bytes, metadata, metadata_len);
     if (rc != 0) {
         ERROR("Failed to store image binding metadata\n");
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_STORE_BINDING_TAG_METADATA_MISMATCH;
     }
 
     return 0;
@@ -278,10 +285,10 @@ static int update_patch_sector_ram(ARM_DRIVER_FLASH *flash,
     int rc;
 
     if ((sector_base % sector_size) != 0) {
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_FLASH_BIND_PATCH_SECTOR_UNALIGNED;
     }
     if (off_in_sector + patch_len > sector_size) {
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_FLASH_BIND_PATCH_OUT_OF_BOUNDS;
     }
 
     /* Read whole sector into RAM buffer (prog_unit steps) */
@@ -290,7 +297,7 @@ static int update_patch_sector_ram(ARM_DRIVER_FLASH *flash,
         rc = flash->ReadData((uint32_t)(sector_base + read),
                              &sector_buf[read], prog_unit);
         if (rc != (int32_t)prog_unit) {
-            return -1;
+            return TFM_PLAT_ERR_BL1_MAIN_FLASH_BIND_PATCH_READ_FAILED;
         }
         read += prog_unit;
     }
@@ -299,7 +306,9 @@ static int update_patch_sector_ram(ARM_DRIVER_FLASH *flash,
     memcpy(&sector_buf[off_in_sector], patch, patch_len);
 
     /* Erase original sector */
-    if (flash->EraseSector((uint32_t)sector_base) != ARM_DRIVER_OK) return -1;
+    if (flash->EraseSector((uint32_t)sector_base) != ARM_DRIVER_OK) {
+        return TFM_PLAT_ERR_BL1_MAIN_FLASH_BIND_PATCH_ERASE_FAILED;
+    }
 
     /* Program sector */
     if (program_buffer_aligned(flash,
@@ -307,7 +316,7 @@ static int update_patch_sector_ram(ARM_DRIVER_FLASH *flash,
                                sector_buf,
                                sector_size,
                                prog_unit) != 0) {
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_FLASH_BIND_PROGRAM_FAILED;
     }
 
     return 0;
@@ -322,10 +331,10 @@ int bl1_main_image_flash_bind_begin(bl1_main_image_flash_bind_ctx_t *ctx,
     ARM_DRIVER_FLASH *flash = &FLASH_DEV_NAME_BL1;
     const ARM_FLASH_INFO *flash_info = flash->GetInfo();
     if (!flash_info || flash_info->sector_size == 0 || flash_info->program_unit == 0) {
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_FLASH_BIND_BEGIN_INVALID_FLASH_INFO;
     }
     if (!sector_buf || sector_buf_len < flash_info->sector_size) {
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_FLASH_BIND_BEGIN_INVALID_SECTOR_BUFFER;
     }
 
     ctx->flash       = flash;
@@ -351,7 +360,7 @@ int bl1_main_image_flash_bind_write(bl1_main_image_flash_bind_ctx_t *ctx,
 
     ARM_DRIVER_FLASH *flash = ctx->flash;
     if (ctx->cur + len > ctx->region_end) {
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_FLASH_BIND_WRITE_OUT_OF_BOUNDS;
     }
     remaining = len;
     while (remaining) {

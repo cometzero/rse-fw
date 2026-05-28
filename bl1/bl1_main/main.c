@@ -148,7 +148,7 @@ static int bl1_main_setup_binding_key(uint32_t verified_signer_bitmap)
     memset(binding_context, 0, sizeof(binding_context));
 
     if (verified_signer_bitmap == 0U) {
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_BINDING_NO_VERIFIED_SIGNERS;
     }
 
     for (idx = 0; idx < TFM_BL1_MAIN_SIGNER_AMOUNT; idx++) {
@@ -172,7 +172,7 @@ static int bl1_main_setup_binding_key(uint32_t verified_signer_bitmap)
     }
 
     if (successful_signer_count == 0U) {
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_BINDING_NO_SUCCESSFUL_SIGNERS;
     }
 
     plat_err = rse_setup_image_binding_key(binding_context, binding_context_size);
@@ -303,7 +303,7 @@ static int add_signer_measurement(uint8_t *rotpk_hash, size_t rotpk_hash_size)
     if (bl2_metadata.signer.signer_id_size == 0) {
         /* Store signer */
         if (sizeof(bl2_metadata.signer.signer_id) < rotpk_hash_size) {
-            return -1;
+            return TFM_PLAT_ERR_BL1_MAIN_ADD_SIGNER_MEASUREMENT_SIGNER_ID_TOO_LARGE;
         }
 
         bl2_metadata.signer.signer_id_size = rotpk_hash_size;
@@ -311,11 +311,11 @@ static int add_signer_measurement(uint8_t *rotpk_hash, size_t rotpk_hash_size)
     } else {
         /* Store next countersigner */
         if (bl2_metadata.countersigner_amount >= COUNTERSIGNER_MAX_AMOUNT) {
-            return -1;
+            return TFM_PLAT_ERR_BL1_MAIN_ADD_SIGNER_MEASUREMENT_TOO_MANY_COUNTERSIGNERS;
         }
 
         if (sizeof(bl2_metadata.countersigners[bl2_metadata.countersigner_amount].signer_id) < rotpk_hash_size) {
-            return -1;
+            return TFM_PLAT_ERR_BL1_MAIN_ADD_SIGNER_MEASUREMENT_COUNTERSIGNER_ID_TOO_LARGE;
         }
 
         bl2_metadata.countersigners[bl2_metadata.countersigner_amount].signer_id_size = rotpk_hash_size;
@@ -431,7 +431,11 @@ static int is_image_security_counter_valid(struct bl1_main_image_t *img)
      * or equal to the stored counter, and reject it when the image counter is
      * lower than the stored value.
      */
-    return (security_counter <= img->protected_values.security_counter) ? 0 : -1;
+    if (security_counter > img->protected_values.security_counter) {
+        return TFM_PLAT_ERR_BL1_MAIN_IMAGE_SECURITY_COUNTER_ROLLBACK;
+    }
+
+    return 0;
 }
 
 static int validate_image_signature(struct bl1_main_image_t *img,
@@ -453,7 +457,7 @@ static int validate_image_signature(struct bl1_main_image_t *img,
 
     if (sig->sig_len > sizeof(sig->sig)) {
         ERROR("Invalid signature length\n");
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_VALIDATE_IMAGE_SIGNATURE_INVALID_SIG_LEN;
     }
 
     assert(TFM_BL1_MAIN_ROTPK_MAX_SIZE >= TFM_BL1_MAIN_ROTPK_HASH_MAX_SIZE);
@@ -484,7 +488,7 @@ static int validate_image_signature(struct bl1_main_image_t *img,
 
     if (sig->rotpk_len > sizeof(sig->rotpk)) {
         ERROR("Image ROTPK hash size mismatch\n");
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_VALIDATE_IMAGE_SIGNATURE_INVALID_ROTPK_LEN;
     }
 
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_EMBED_ROTPK_HASH_COMPUTE);
@@ -499,7 +503,7 @@ static int validate_image_signature(struct bl1_main_image_t *img,
 
     if (memcmp(rotpk, rotpk_hash, rotpk_size) != 0) {
         ERROR("Image ROTPK mismatch\n");
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_VALIDATE_IMAGE_SIGNATURE_ROTPK_MISMATCH;
     }
 
     p_rotpk = sig->rotpk;
@@ -525,7 +529,7 @@ static int validate_image_signature(struct bl1_main_image_t *img,
         break;
 #else
         ERROR("ECDSA key type but ECDSA support not enabled\n");
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_VALIDATE_IMAGE_SIGNATURE_ECDSA_DISABLED;
 #endif
     case TFM_BL1_KEY_TYPE_LMS:
 #ifdef TFM_BL1_MAIN_ENABLE_LMS
@@ -537,7 +541,7 @@ static int validate_image_signature(struct bl1_main_image_t *img,
         break;
 #else
         ERROR("LMS key type but LMS support not enabled\n");
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_VALIDATE_IMAGE_SIGNATURE_LMS_DISABLED;
 #endif
     case TFM_BL1_KEY_TYPE_MLDSA:
 #ifdef TFM_BL1_MAIN_ENABLE_MLDSA
@@ -549,11 +553,11 @@ static int validate_image_signature(struct bl1_main_image_t *img,
         break;
 #else
         ERROR("MLDSA key type but MLDSA support not enabled\n");
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_VALIDATE_IMAGE_SIGNATURE_MLDSA_DISABLED;
 #endif
     default:
         ERROR("Unknown key type\n");
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_VALIDATE_IMAGE_SIGNATURE_UNKNOWN_KEY_TYPE;
     }
 
     if (rc != 0) {
@@ -733,7 +737,7 @@ int copy_image(uint32_t image_id, struct bl1_main_image_t *image)
      * entire block in to SRAM. We'll then do the decrypt in-place.
      */
     if (bl1_image_copy_to_sram(image_id, (uint8_t *)image) != 0) {
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_COPY_IMAGE_FLASH_READ_FAILED;
     }
 #endif /* TFM_BL1_MEMORY_MAPPED_FLASH */
 
@@ -809,13 +813,13 @@ static int check_image_protected_values(uint32_t image_id,
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CHECK_PROTECTED_VALUES);
 
     if (image_load_addr > UINTPTR_MAX - image_size) {
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_CHECK_PROTECTED_VALUES_IMAGE_END_OVERFLOW;
     }
 
     image_end = image_load_addr + image_size;
 
     if ((image_load_addr < loadable_sram_start) || (image_end > loadable_sram_end)) {
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_CHECK_PROTECTED_VALUES_IMAGE_OUT_OF_BOUNDS;
     }
 
 #if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
@@ -890,7 +894,7 @@ static
      * it is the same as the max amount of signatures as a H=10 LMS key.
      */
     if (image->protected_values.security_counter >= 1024) {
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_SECURITY_COUNTER_INVALID;
     }
 
     status = cc3xx_get_opaque_key(RSE_KMU_SLOT_CM_IMAGE_ENCRYPTION_KEY,
@@ -937,7 +941,7 @@ static
 
     if (output_length != sizeof(image->protected_values.encrypted_data)) {
         (void)psa_destroy_key(decryption_key_id);
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_INVALID_OUTPUT_LENGTH;
     }
 
     status = psa_destroy_key(decryption_key_id);
@@ -948,7 +952,7 @@ static
 
     if (image->protected_values.encrypted_data.decrypt_magic
             != TFM_BL1_MAIN_IMAGE_DECRYPT_MAGIC_EXPECTED) {
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_DECRYPT_IMAGE_INVALID_MAGIC;
     }
 
     return 0;

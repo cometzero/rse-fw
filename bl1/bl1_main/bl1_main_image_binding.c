@@ -33,7 +33,7 @@ int is_binding_tag_present(const struct bl1_main_image_t *image)
     rc = memcmp(image->header.binding_tag, zero_tag, sizeof(zero_tag));
     if (rc == 0) {
         /* Tag is all-zero, so not present */
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_BINDING_TAG_NOT_PRESENT;
     } else {
         /* Tag is non-zero, so is present */
         return 0;
@@ -135,7 +135,7 @@ int bl1_main_validate_image_binding(struct bl1_main_image_t *image)
     rc = memcmp(computed, image->header.binding_tag, sizeof(computed));
     if (rc != 0) {
         memset(computed, 0, sizeof(computed));
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_BINDING_TAG_MISMATCH;
     }
 
     memset(computed, 0, sizeof(computed));
@@ -160,7 +160,7 @@ static inline size_t pv_len(const struct bl1_main_image_t *image)
 int bl1_main_do_image_binding(struct bl1_main_image_t *image, uint32_t image_id)
 {
     enum tfm_plat_err_t err = TFM_PLAT_ERR_SUCCESS;
-    int rc = -1;
+    int rc = TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_FAILED;
     uint8_t nonce[CCM_NONCE_LEN];
     uint32_t local_tag[16 / sizeof(uint32_t)];
     size_t off, block_size;
@@ -183,14 +183,14 @@ int bl1_main_do_image_binding(struct bl1_main_image_t *image, uint32_t image_id)
     uint32_t q = 15 - CCM_NONCE_LEN;
     if ((pv_size >> (8u * q)) != 0) {
         ERROR("CCM payload too large for nonce_len=%u (q=%u)\n", CCM_NONCE_LEN, q);
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_PAYLOAD_TOO_LARGE;
     }
     memcpy(nonce, image->protected_values.ctr_iv, CCM_NONCE_LEN);
 
     st = get_binding_key(&key_id);
     if (st != PSA_SUCCESS) {
         ERROR("Failed to get binding key\n");
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_GET_KEY_FAILED;
     }
 
     st = psa_aead_encrypt_setup(&op, key_id, PSA_ALG_CCM);
@@ -275,7 +275,7 @@ int bl1_main_do_image_binding(struct bl1_main_image_t *image, uint32_t image_id)
     if (tag_len != 16) {
         ERROR("Unexpected CCM tag length %u (expected 16)\n", (unsigned)tag_len);
         memset(local_tag, 0, sizeof(local_tag));
-        rc = -1;
+        rc = TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_INVALID_TAG_LEN;
         goto fail;
     }
 
@@ -298,7 +298,7 @@ fail:
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
-    return -1;
+    return rc;
 }
 
 int bl1_main_validate_image_binding(struct bl1_main_image_t *image)
@@ -322,12 +322,12 @@ int bl1_main_validate_image_binding(struct bl1_main_image_t *image)
     st = get_binding_key(&key_id);
     if (st != PSA_SUCCESS) {
         ERROR("Failed to get binding key\n");
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_DECRYPT_GET_KEY_FAILED;
     }
     uint32_t q = 15 - CCM_NONCE_LEN;
     if ((total >> (8u * q)) != 0) {
         ERROR("CCM payload too large for nonce_len=%u (q=%u)\n", CCM_NONCE_LEN, q);
-        return -1;
+        return TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_DECRYPT_PAYLOAD_TOO_LARGE;
     }
     memcpy(nonce, image->protected_values.ctr_iv, CCM_NONCE_LEN);
 
@@ -380,6 +380,7 @@ int bl1_main_validate_image_binding(struct bl1_main_image_t *image)
             if (out_off + out_len > total) {
                 ERROR("AEAD produced more plaintext than expected\n");
                 memset(dst, 0, total);
+                err = TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_DECRYPT_PLAINTEXT_TOO_LARGE;
                 goto fail;
             }
             memcpy(dst + out_off, tmp, out_len);
@@ -410,6 +411,7 @@ int bl1_main_validate_image_binding(struct bl1_main_image_t *image)
         if (out_off + out_len > total) {
             ERROR("AEAD finish produced more plaintext than expected\n");
             memset(dst, 0, total);
+            err = TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_DECRYPT_PLAINTEXT_TOO_LARGE;
             goto fail;
         }
         memcpy(dst + out_off, tmp, out_len);
@@ -419,6 +421,7 @@ int bl1_main_validate_image_binding(struct bl1_main_image_t *image)
     if (out_off != total) {
         ERROR("Plaintext length mismatch: got %u, expected %u\n", out_off, total);
         memset(dst, 0, total);
+        err = TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_DECRYPT_PLAINTEXT_LEN_MISMATCH;
         goto fail;
     }
 
@@ -429,6 +432,6 @@ fail:
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
-    return -1;
+    return TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_DECRYPT_PLAINTEXT_LEN_MISMATCH;
 }
 #endif /* TFM_BL1_MAIN_IMAGE_ENCRYPTION */
