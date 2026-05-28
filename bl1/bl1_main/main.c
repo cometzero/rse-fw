@@ -188,7 +188,7 @@ uint32_t bl1_main_select_image(void)
 
 uint32_t bl1_main_rollback_image(void)
 {
-    return 0;
+    return 1;
 }
 
 static int32_t bl1_main_crypto_init(void)
