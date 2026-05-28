@@ -8,7 +8,7 @@
 #ifndef __BL1_IMAGE_BOOT_KEYS_H__
 #define __BL1_IMAGE_BOOT_KEYS_H__
 
-#include "bl1_main_image.h"
+#include "image.h"
 #include "tfm_plat_defs.h"
 
 /**
@@ -57,7 +57,8 @@ enum tfm_plat_err_t bl1_invalidate_binding_key(void);
  *
  * @return int Status code indicating success or failure.
  */
-int bl1_prepare_insecure_image_boot(const bl1_main_image_t *image, bool setup_decryption_key);
+int bl1_prepare_insecure_image_boot(const struct bl1_main_image_t *image,
+                                    bool setup_decryption_key);
 
 /**
  * @brief Set up the remaining BL2 image boot keys for the supplied image.
@@ -69,6 +70,6 @@ int bl1_prepare_insecure_image_boot(const bl1_main_image_t *image, bool setup_de
  *
  * @return int Status code indicating success or failure.
  */
-int bl1_setup_remaining_keys(const bl1_main_image_t *image);
+int bl1_setup_remaining_keys(const struct bl1_main_image_t *image);
 
 #endif /* __BL1_IMAGE_BOOT_KEYS_H__ */

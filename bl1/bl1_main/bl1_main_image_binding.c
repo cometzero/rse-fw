@@ -25,7 +25,7 @@ static inline psa_status_t get_binding_key(psa_key_id_t *key_id)
     return cc3xx_get_opaque_key(RSE_KMU_SLOT_SECURE_BINDING_KEY, key_id);
 }
 
-int is_binding_tag_present(const bl1_main_image_t *image)
+int is_binding_tag_present(const struct bl1_main_image_t *image)
 {
     static const uint8_t zero_tag[16] = {0};
     int rc;
@@ -41,9 +41,7 @@ int is_binding_tag_present(const bl1_main_image_t *image)
 }
 
 #ifndef TFM_BL1_MAIN_IMAGE_ENCRYPTION
-static int store_binding_tag(bl1_main_image_t *image,
-                             uint8_t tag[16],
-                             uint32_t image_id)
+static int store_binding_tag(struct bl1_main_image_t *image, uint8_t tag[16], uint32_t image_id)
 {
     /* Update the RAM copy header */
     memcpy(image->header.binding_tag, tag, sizeof(image->header.binding_tag));
@@ -51,8 +49,7 @@ static int store_binding_tag(bl1_main_image_t *image,
     return bl1_main_store_image_binding_tag(image_id, image, tag);
 }
 
-static psa_status_t compute_binding_tag(const bl1_main_image_t *image,
-                                        uint8_t out_tag[16])
+static psa_status_t compute_binding_tag(const struct bl1_main_image_t *image, uint8_t out_tag[16])
 {
     uint8_t hash[32];
     size_t hash_len;
@@ -109,7 +106,7 @@ static psa_status_t compute_binding_tag(const bl1_main_image_t *image,
     return PSA_SUCCESS;
 }
 
-int bl1_main_do_image_binding(bl1_main_image_t *image, uint32_t image_id)
+int bl1_main_do_image_binding(struct bl1_main_image_t *image, uint32_t image_id)
 {
     uint8_t out_tag[16];
     int rc;
@@ -124,7 +121,7 @@ int bl1_main_do_image_binding(bl1_main_image_t *image, uint32_t image_id)
     return store_binding_tag(image, out_tag, image_id);
 }
 
-int bl1_main_validate_image_binding(bl1_main_image_t *image)
+int bl1_main_validate_image_binding(struct bl1_main_image_t *image)
 {
     uint8_t computed[16];
     int rc;
@@ -150,18 +147,17 @@ int bl1_main_validate_image_binding(bl1_main_image_t *image)
 #define BL1_MAIN_BIND_BLOCK_SIZE (FLASH_PAGE_SIZE)
 #define CCM_NONCE_LEN 12   /* CCM L=3 → max payload len ~ 16MB */
 
-static inline const uint8_t* pv_start(bl1_main_image_t *image)
+static inline const uint8_t *pv_start(struct bl1_main_image_t *image)
 {
     return (const uint8_t *)&image->protected_values;
 }
 
-static inline size_t pv_len(const bl1_main_image_t *image)
+static inline size_t pv_len(const struct bl1_main_image_t *image)
 {
     return sizeof(image->protected_values);
 }
 
-int bl1_main_do_image_binding(bl1_main_image_t *image,
-                              uint32_t image_id)
+int bl1_main_do_image_binding(struct bl1_main_image_t *image, uint32_t image_id)
 {
     enum tfm_plat_err_t err = TFM_PLAT_ERR_SUCCESS;
     int rc = -1;
@@ -181,7 +177,8 @@ int bl1_main_do_image_binding(bl1_main_image_t *image,
 
     /* Map image_id -> absolute flash offset */
     const uint32_t img_off = bl1_image_get_flash_offset(image_id);
-    const uintptr_t pv_base = (uintptr_t)img_off + offsetof(bl1_main_image_t, protected_values);
+    const uintptr_t pv_base = (uintptr_t)img_off +
+                              offsetof(struct bl1_main_image_t, protected_values);
 
     uint32_t q = 15 - CCM_NONCE_LEN;
     if ((pv_size >> (8u * q)) != 0) {
@@ -304,7 +301,7 @@ fail:
     return -1;
 }
 
-int bl1_main_validate_image_binding(bl1_main_image_t *image)
+int bl1_main_validate_image_binding(struct bl1_main_image_t *image)
 {
     enum tfm_plat_err_t err = TFM_PLAT_ERR_SUCCESS;
     uint8_t       nonce[CCM_NONCE_LEN];

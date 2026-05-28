@@ -45,16 +45,15 @@ static int bl1_main_read_image_protected_value(uint32_t image_id,
     flash_offset = bl1_image_get_flash_offset(image_id);
 
 #ifdef TFM_BL1_MEMORY_MAPPED_FLASH
-    const bl1_main_image_t *image =
-        (const bl1_main_image_t *)(FLASH_BL1_BASE_ADDRESS + flash_offset);
+    const struct bl1_main_image_t
+        *image = (const struct bl1_main_image_t *)(FLASH_BL1_BASE_ADDRESS + flash_offset);
 
     memcpy(buf, (const uint8_t *)&image->protected_values + field_offset, buf_len);
 #else
     int rc;
-    const uint32_t field_flash_offset =
-        flash_offset +
-        offsetof(bl1_main_image_t, protected_values) +
-        field_offset;
+    const uint32_t field_flash_offset = flash_offset +
+                                        offsetof(struct bl1_main_image_t, protected_values) +
+                                        field_offset;
 
     rc = FLASH_DEV_NAME_BL1.ReadData(field_flash_offset, buf, buf_len);
     if (rc < 0 || (size_t)rc != buf_len) {
@@ -69,21 +68,21 @@ int bl1_main_get_image_load_addr(uint32_t image_id, uint32_t *image_load_addr)
 {
     return bl1_main_read_image_protected_value(
         image_id,
-        offsetof(bl1_main_image_t, protected_values.image_load_addr) -
-            offsetof(bl1_main_image_t, protected_values),
+        offsetof(struct bl1_main_image_t, protected_values.image_load_addr) -
+            offsetof(struct bl1_main_image_t, protected_values),
         image_load_addr, sizeof(*image_load_addr));
 }
 
 int bl1_main_get_image_soc_unique_id(uint32_t image_id,
                                      uint8_t *soc_unique_id)
 {
-    const size_t expected_soc_unique_id_len =
-        sizeof(((bl1_main_image_t *)0)->protected_values.soc_unique_id);
+    const size_t expected_soc_unique_id_len = sizeof(
+        ((struct bl1_main_image_t *)0)->protected_values.soc_unique_id);
 
     return bl1_main_read_image_protected_value(
         image_id,
-        offsetof(bl1_main_image_t, protected_values.soc_unique_id) -
-            offsetof(bl1_main_image_t, protected_values),
+        offsetof(struct bl1_main_image_t, protected_values.soc_unique_id) -
+            offsetof(struct bl1_main_image_t, protected_values),
         soc_unique_id, expected_soc_unique_id_len);
 }
 
@@ -91,21 +90,20 @@ int bl1_main_get_image_flags(uint32_t image_id, uint32_t *flags)
 {
     return bl1_main_read_image_protected_value(
         image_id,
-        offsetof(bl1_main_image_t, protected_values.flags) -
-            offsetof(bl1_main_image_t, protected_values),
+        offsetof(struct bl1_main_image_t, protected_values.flags) -
+            offsetof(struct bl1_main_image_t, protected_values),
         flags, sizeof(*flags));
 }
 
 #ifndef TFM_BL1_MEMORY_MAPPED_FLASH
-int bl1_main_copy_image_header(uint32_t image_id, bl1_main_image_t *image)
+int bl1_main_copy_image_header(uint32_t image_id, struct bl1_main_image_t *image)
 {
     uint32_t flash_offset, header_base;
     int rc;
 
     flash_offset = bl1_image_get_flash_offset(image_id);
 
-    header_base = (uintptr_t)flash_offset +
-                                offsetof(bl1_main_image_t, header);
+    header_base = (uintptr_t)flash_offset + offsetof(struct bl1_main_image_t, header);
 
     rc = FLASH_DEV_NAME_BL1.ReadData(header_base,
                                         &image->header,
@@ -164,8 +162,7 @@ static int program_buffer_aligned(ARM_DRIVER_FLASH *drv,
     return 0;
 }
 
-int bl1_main_store_image_binding_tag(uint32_t image_id,
-                                     bl1_main_image_t *image,
+int bl1_main_store_image_binding_tag(uint32_t image_id, struct bl1_main_image_t *image,
                                      const uint8_t tag[16])
 {
     int rc;
@@ -192,9 +189,9 @@ int bl1_main_store_image_binding_tag(uint32_t image_id,
            sizeof(image->header.verified_signer_bitmap));
 
     /* Compute absolute flash address of the binding metadata field */
-    const uint32_t field_flash_off =
-        bl1_image_get_flash_offset(image_id) +
-        (uint32_t)offsetof(bl1_main_image_t, header.binding_tag);
+    const uint32_t field_flash_off = bl1_image_get_flash_offset(image_id) +
+                                     (uint32_t)offsetof(struct bl1_main_image_t,
+                                                        header.binding_tag);
 
     const uint32_t metadata_len = sizeof(metadata);
 

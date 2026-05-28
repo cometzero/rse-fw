@@ -19,7 +19,7 @@
 #endif /* RSE_OTP_AREA_AUTHENTICATION */
 #include "rse_security_state.h"
 
-static inline bool use_zero_key_image(const bl1_main_image_t *image)
+static inline bool use_zero_key_image(const struct bl1_main_image_t *image)
 {
     return (image->protected_values.flags & TFM_BL1_MAIN_IMAGE_FLAG_INSECURE_ZERO_KEY) != 0U;
 }
@@ -36,7 +36,7 @@ static inline enum tfm_plat_err_t invalidate_image_boot_key_slot(enum rse_kmu_sl
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-static enum tfm_plat_err_t platform_requires_insecure_state(const bl1_main_image_t *image,
+static enum tfm_plat_err_t platform_requires_insecure_state(const struct bl1_main_image_t *image,
                                                             bool *requires_insecure_state)
 {
     enum tfm_plat_err_t plat_err;
@@ -53,7 +53,7 @@ static enum tfm_plat_err_t platform_requires_insecure_state(const bl1_main_image
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-int bl1_prepare_insecure_image_boot(const bl1_main_image_t *image, bool setup_decryption_key)
+int bl1_prepare_insecure_image_boot(const struct bl1_main_image_t *image, bool setup_decryption_key)
 {
     enum tfm_plat_err_t plat_err;
     bool requires_insecure_state;
@@ -172,7 +172,7 @@ enum tfm_plat_err_t bl1_invalidate_binding_key(void)
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-int bl1_setup_remaining_keys(const bl1_main_image_t *image)
+int bl1_setup_remaining_keys(const struct bl1_main_image_t *image)
 {
     uint32_t vhuk_seed[8 * RSE_AMOUNT];
     size_t vhuk_seed_len;

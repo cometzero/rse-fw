@@ -116,8 +116,7 @@ uint32_t bl1_main_rollback_image(void);
  * @param tag       16-byte image binding tag to store
  * @return 0 on success, non-zero on error
  */
-int bl1_main_store_image_binding_tag(uint32_t image_id,
-                                     bl1_main_image_t *image,
+int bl1_main_store_image_binding_tag(uint32_t image_id, struct bl1_main_image_t *image,
                                      const uint8_t tag[16]);
 
 #ifdef TFM_BL1_MAIN_IMAGE_ENCRYPTION
@@ -178,11 +177,12 @@ int bl1_main_image_flash_bind_write(bl1_main_image_flash_bind_ctx_t *w,
  * returns a status code indicating the success or failure of the operation.
  *
  * @param[in]  image_id  Identifier of the image whose header is to be copied.
- * @param[out] image     Pointer to a bl1_main_image_t structure where the image header will be stored.
+ * @param[out] image     Pointer to a struct bl1_main_image_t structure where the image header will
+ * be stored.
  *
  * @return 0 on success, non-zero on error.
  */
-int bl1_main_copy_image_header(uint32_t image_id, bl1_main_image_t *image);
+int bl1_main_copy_image_header(uint32_t image_id, struct bl1_main_image_t *image);
 
 #endif /* TFM_BL1_MAIN_IMAGE_ENCRYPTION */
 #endif /* TFM_BL1_MAIN_IMAGE_BINDING */

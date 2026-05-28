@@ -16,8 +16,6 @@
 extern "C" {
 #endif
 
-typedef struct bl1_main_image_t bl1_main_image_t;
-
 #define TFM_BL1_MAIN_IMAGE_DECRYPT_MAGIC_EXPECTED 0xDEADBEEF
 #define TFM_BL1_MAIN_IMAGE_FLAG_INSECURE_ZERO_KEY (1UL << 0)
 

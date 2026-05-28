@@ -21,7 +21,7 @@
 #include "tfm_log.h"
 #include "bl1_log.h"
 #include "bl1_image_boot_keys.h"
-#include "bl1_main_image.h"
+#include "image.h"
 #include "region_defs.h"
 #include "pq_crypto.h"
 #include "mldsa_crypto_psa.h"
@@ -65,7 +65,7 @@ __asm("  .global __ARM_use_no_argv\n");
 
 uint8_t computed_bl1_main_hash[32];
 
-static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image);
+static int bl1_main_validate_image(uint32_t image_id, struct bl1_main_image_t *image);
 
 static __NO_RETURN void bl1_panic(void)
 {
@@ -255,7 +255,7 @@ static struct rse_boot_measurement_metadata_t bl2_metadata = {
     .sw_type_size = sizeof("BL2") - 1,
 };
 
-static int submit_boot_measurement(const bl1_main_image_t *image);
+static int submit_boot_measurement(const struct bl1_main_image_t *image);
 
 static void reset_bl2_measurement_signers(void)
 {
@@ -358,7 +358,7 @@ static int add_bound_signers_to_measurement(uint32_t verified_signer_bitmap)
     return (bl2_metadata.signer.signer_id_size == 0U) ? -1 : 0;
 }
 
-static int submit_bound_boot_measurement(const bl1_main_image_t *image)
+static int submit_bound_boot_measurement(const struct bl1_main_image_t *image)
 {
     int rc;
 
@@ -371,7 +371,7 @@ static int submit_bound_boot_measurement(const bl1_main_image_t *image)
 }
 #endif /* TFM_BL1_MAIN_IMAGE_BINDING */
 
-static int submit_boot_measurement(const bl1_main_image_t *image)
+static int submit_boot_measurement(const struct bl1_main_image_t *image)
 {
     static uint8_t measurement_hash[TFM_BL1_MAIN_MEASUREMENT_HASH_MAX_SIZE];
     static size_t measurement_hash_size;
@@ -411,7 +411,7 @@ static int submit_boot_measurement(const bl1_main_image_t *image)
 }
 #endif /* TFM_MEASURED_BOOT_API */
 
-static int is_image_security_counter_valid(bl1_main_image_t *img)
+static int is_image_security_counter_valid(struct bl1_main_image_t *img)
 {
     uint32_t security_counter;
     enum tfm_plat_err_t plat_err;
@@ -434,10 +434,9 @@ static int is_image_security_counter_valid(bl1_main_image_t *img)
     return (security_counter <= img->protected_values.security_counter) ? 0 : -1;
 }
 
-static int validate_image_signature(bl1_main_image_t *img,
+static int validate_image_signature(struct bl1_main_image_t *img,
                                     struct tfm_bl1_image_signature_t *sig,
-                                    enum tfm_bl1_key_id_t key_id,
-                                    uint8_t *measurement_hash,
+                                    enum tfm_bl1_key_id_t key_id, uint8_t *measurement_hash,
                                     size_t measurement_hash_size)
 {
     int rc;
@@ -585,7 +584,7 @@ static int validate_image_signature(bl1_main_image_t *img,
     return 0;
 }
 
-static int is_image_signature_valid(bl1_main_image_t *img)
+static int is_image_signature_valid(struct bl1_main_image_t *img)
 {
     static uint8_t hash[TFM_BL1_MAIN_MEASUREMENT_HASH_MAX_SIZE];
     static size_t hash_size;
@@ -652,7 +651,7 @@ static int is_image_signature_valid(bl1_main_image_t *img)
 #ifndef TEST_BL1_MAIN
 static
 #endif
-int bl1_main_validate_image_at_addr(bl1_main_image_t *image)
+    int bl1_main_validate_image_at_addr(struct bl1_main_image_t *image)
 {
     int rc;
 
@@ -675,8 +674,7 @@ int bl1_main_validate_image_at_addr(bl1_main_image_t *image)
 }
 
 #ifdef TFM_BL1_MAIN_IMAGE_BINDING
-static int bl1_main_finish_first_verified_boot(uint32_t image_id,
-                                               bl1_main_image_t *image)
+static int bl1_main_finish_first_verified_boot(uint32_t image_id, struct bl1_main_image_t *image)
 {
     int rc;
 
@@ -708,28 +706,28 @@ static int bl1_main_finish_first_verified_boot(uint32_t image_id,
 }
 #endif /* TFM_BL1_MAIN_IMAGE_BINDING */
 
-int copy_image(uint32_t image_id, bl1_main_image_t *image)
+int copy_image(uint32_t image_id, struct bl1_main_image_t *image)
 {
     rse_set_major_postcode(RSE_MAJOR_POSTCODE_BL2_CODE_LOAD_FROM_FLASH_START);
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_COPY_IMAGE);
 
 #ifdef TFM_BL1_MEMORY_MAPPED_FLASH
-    bl1_main_image_t *image_to_copy;
+    struct bl1_main_image_t *image_to_copy;
     /* If we have memory-mapped flash, we can do the decrypt directly from the
      * flash and output to the SRAM. This is significantly faster if the AES
      * invocation calls through to a crypto accelerator with a DMA, and slightly
      * faster otherwise.
      */
-    image_to_copy = (bl1_main_image_t *)(FLASH_BL1_BASE_ADDRESS +
-                       bl1_image_get_flash_offset(image_id));
+    image_to_copy = (struct bl1_main_image_t *)(FLASH_BL1_BASE_ADDRESS +
+                                                bl1_image_get_flash_offset(image_id));
 
     /*
-     * bl1_main_image_t contains extra bytes at the end as the raw[] field is
+     * struct bl1_main_image_t contains extra bytes at the end as the raw[] field is
      * calculated for max header size. Copy according the real size.
      */
     memcpy(image, image_to_copy,
-           offsetof(bl1_main_image_t, protected_values.encrypted_data.data) +
-           sizeof(image->protected_values.encrypted_data.data));
+           offsetof(struct bl1_main_image_t, protected_values.encrypted_data.data) +
+               sizeof(image->protected_values.encrypted_data.data));
 #else
     /* If the flash isn't memory-mapped, defer to the flash driver to copy the
      * entire block in to SRAM. We'll then do the decrypt in-place.
@@ -744,18 +742,20 @@ int copy_image(uint32_t image_id, bl1_main_image_t *image)
     return 0;
 }
 
-static inline struct boot_arm_vector_table *bl1_main_vector_table_from_image(bl1_main_image_t *image)
+static inline struct boot_arm_vector_table *
+bl1_main_vector_table_from_image(struct bl1_main_image_t *image)
 {
     return (struct boot_arm_vector_table *)((uintptr_t)image +
-           offsetof(bl1_main_image_t, protected_values.encrypted_data.data));
+                                            offsetof(struct bl1_main_image_t,
+                                                     protected_values.encrypted_data.data));
 }
 
 #if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
 static int check_image_soc_unique_id(uint32_t image_id)
 {
-    uint32_t image_soc_unique_id[
-        sizeof(((bl1_main_image_t *)0)->protected_values.soc_unique_id) /
-        sizeof(uint32_t)];
+    uint32_t
+        image_soc_unique_id[sizeof(((struct bl1_main_image_t *)0)->protected_values.soc_unique_id) /
+                            sizeof(uint32_t)];
     uint32_t image_flags;
     const uintptr_t otp_soc_unique_id_addr = (const uintptr_t)P_RSE_OTP_SOC_ID->unique_id;
     const uint32_t *otp_soc_unique_id = (const uint32_t *)otp_soc_unique_id_addr;
@@ -763,10 +763,9 @@ static int check_image_soc_unique_id(uint32_t image_id)
 
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_CHECK_SOC_UID);
 
-    _Static_assert(
-        (sizeof(((bl1_main_image_t *)0)->protected_values.soc_unique_id) %
-         sizeof(uint32_t)) == 0,
-        "SoC unique ID size must be word-aligned");
+    _Static_assert((sizeof(((struct bl1_main_image_t *)0)->protected_values.soc_unique_id) %
+                    sizeof(uint32_t)) == 0,
+                   "SoC unique ID size must be word-aligned");
 
     int rc = bl1_main_get_image_flags(image_id, &image_flags);
     if (rc != 0) {
@@ -856,7 +855,7 @@ static int attempt_image_boot(uint32_t image_id, uint32_t *image_load_addr)
     }
 
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_VALIDATE_IMAGE);
-    rc = bl1_main_validate_image(image_id, (bl1_main_image_t *)*image_load_addr);
+    rc = bl1_main_validate_image(image_id, (struct bl1_main_image_t *)*image_load_addr);
 
     return rc;
 }
@@ -865,9 +864,9 @@ static int attempt_image_boot(uint32_t image_id, uint32_t *image_load_addr)
 #ifndef TEST_BL1_MAIN
 static
 #endif
-int decrypt_image(uint32_t image_id, bl1_main_image_t *image)
+    int decrypt_image(uint32_t image_id, struct bl1_main_image_t *image)
 {
-    bl1_main_image_t *image_to_decrypt;
+    struct bl1_main_image_t *image_to_decrypt;
     uint32_t key_buf[32 / sizeof(uint32_t)];
     uint8_t label[] = "BL2_DECRYPTION_KEY";
     const size_t key_size = 32; /* 256-bit key size */
@@ -880,8 +879,8 @@ int decrypt_image(uint32_t image_id, bl1_main_image_t *image)
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_DECRYPT_IMAGE);
 
 #ifdef TFM_BL1_MEMORY_MAPPED_FLASH
-    image_to_decrypt = (bl1_main_image_t *)(FLASH_BL1_BASE_ADDRESS +
-                       bl1_image_get_flash_offset(image_id));
+    image_to_decrypt = (struct bl1_main_image_t *)(FLASH_BL1_BASE_ADDRESS +
+                                                   bl1_image_get_flash_offset(image_id));
 #else
     image_to_decrypt = image;
 #endif /* TFM_BL1_MEMORY_MAPPED_FLASH */
@@ -958,7 +957,7 @@ int decrypt_image(uint32_t image_id, bl1_main_image_t *image)
 
 #if !defined(TFM_BL1_MAIN_IMAGE_BINDING) && !defined(TFM_BL1_MAIN_IMAGE_ENCRYPTION)
 /* Binding - OFF,  Encryption - OFF */
-static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
+static int bl1_main_validate_image(uint32_t image_id, struct bl1_main_image_t *image)
 {
     int rc;
 
@@ -996,7 +995,7 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
 }
 #elif !defined(TFM_BL1_MAIN_IMAGE_BINDING) && defined(TFM_BL1_MAIN_IMAGE_ENCRYPTION)
 /* Binding - OFF,  Encryption - ON */
-static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
+static int bl1_main_validate_image(uint32_t image_id, struct bl1_main_image_t *image)
 {
     int rc;
 
@@ -1042,7 +1041,7 @@ static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
 
 #elif defined(TFM_BL1_MAIN_IMAGE_BINDING) && !defined(TFM_BL1_MAIN_IMAGE_ENCRYPTION)
 /* Binding - ON, Encryption - OFF */
-static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
+static int bl1_main_validate_image(uint32_t image_id, struct bl1_main_image_t *image)
 {
     int rc;
     enum tfm_plat_err_t plat_err;
@@ -1171,7 +1170,7 @@ static int copy_image_header(uint32_t image_id, struct bl1_main_image_t *image)
     return 0;
 }
 
-static int bl1_main_validate_image(uint32_t image_id, bl1_main_image_t *image)
+static int bl1_main_validate_image(uint32_t image_id, struct bl1_main_image_t *image)
 {
     int rc;
 
@@ -1417,7 +1416,7 @@ int main(void)
 #endif /* TFM_BL1_MAIN_IMAGE_BINDING */
 
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_SETUP_REMAINING_KEYS);
-    rc = bl1_setup_remaining_keys((bl1_main_image_t *)image_load_addr);
+    rc = bl1_setup_remaining_keys((struct bl1_main_image_t *)image_load_addr);
     if (rc != 0) {
         ERROR("BL2 image boot key transition failed\n");
         rse_bl1_main_error_state(rc);
@@ -1434,7 +1433,7 @@ int main(void)
     INFO("Jumping to BL2\n");
     rse_set_minor_postcode(RSE_MINOR_POSTCODE_BL1_MAIN_START_NEXT_IMAGE);
     rse_bl1_main_start_next_image(
-        bl1_main_vector_table_from_image((bl1_main_image_t *)image_load_addr));
+        bl1_main_vector_table_from_image((struct bl1_main_image_t *)image_load_addr));
 
     rse_bl1_main_error_state(0);
     bl1_panic();

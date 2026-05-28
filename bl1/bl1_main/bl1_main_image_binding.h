@@ -27,7 +27,7 @@ extern "C" {
  *
  * @return 0 if the binding tag is found, non-zero on error
  */
-int is_binding_tag_present(const bl1_main_image_t *image);
+int is_binding_tag_present(const struct bl1_main_image_t *image);
 
 /**
  * @brief Computes a cryptographic tag for the BL2 image.
@@ -41,8 +41,7 @@ int is_binding_tag_present(const bl1_main_image_t *image);
  *
  * @return 0 on success, non-zero on error
  */
-int bl1_main_do_image_binding(bl1_main_image_t *image,
-                              uint32_t image_id);
+int bl1_main_do_image_binding(struct bl1_main_image_t *image, uint32_t image_id);
 
 /**
  * @brief Verifies the stored tag during subsequent boots.
@@ -54,7 +53,7 @@ int bl1_main_do_image_binding(bl1_main_image_t *image,
  *
  * @return 0 on success, non-zero on error
  */
-int bl1_main_validate_image_binding(bl1_main_image_t *image);
+int bl1_main_validate_image_binding(struct bl1_main_image_t *image);
 
 #ifdef __cplusplus
 }

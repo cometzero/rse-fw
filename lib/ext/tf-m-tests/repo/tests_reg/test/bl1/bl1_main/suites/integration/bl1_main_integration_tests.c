@@ -10,17 +10,17 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "bl1_main_image.h"
+#include "image.h"
 #include "flash_layout.h"
 #include "region_defs.h"
 #include "rse_bl1_main_helpers.h"
 #include "test_framework_helpers.h"
 
-extern int bl1_main_validate_image_at_addr(bl1_main_image_t *image);
+extern int bl1_main_validate_image_at_addr(struct bl1_main_image_t *image);
 
-static bl1_main_image_t test_image;
+static struct bl1_main_image_t test_image;
 
-static int setup_test_image(bl1_main_image_t **image)
+static int setup_test_image(struct bl1_main_image_t **image)
 {
     *image = &test_image;
 
@@ -54,7 +54,7 @@ static int setup_test_image(bl1_main_image_t **image)
 
 static void tfm_bl1_integration_test_5001(struct test_result_t *ret)
 {
-    bl1_main_image_t *image;
+    struct bl1_main_image_t *image;
     int rc;
 
     if (setup_test_image(&image)) {
@@ -62,7 +62,7 @@ static void tfm_bl1_integration_test_5001(struct test_result_t *ret)
         return;
     }
 
-    memset(image, 0, sizeof(bl1_main_image_t));
+    memset(image, 0, sizeof(struct bl1_main_image_t));
 
     rc = bl1_main_validate_image_at_addr(image);
     if (rc == 0) {
@@ -75,7 +75,7 @@ static void tfm_bl1_integration_test_5001(struct test_result_t *ret)
 
 static void tfm_bl1_integration_test_5002(struct test_result_t *ret)
 {
-    bl1_main_image_t *image;
+    struct bl1_main_image_t *image;
     int rc;
 
     if (setup_test_image(&image)) {
@@ -96,7 +96,7 @@ static void tfm_bl1_integration_test_5002(struct test_result_t *ret)
 
 static void tfm_bl1_integration_test_5003(struct test_result_t *ret)
 {
-    bl1_main_image_t *image;
+    struct bl1_main_image_t *image;
     int rc;
 
     if (setup_test_image(&image)) {
