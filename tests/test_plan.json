@@ -695,10 +695,6 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
         ],
         [
@@ -706,32 +702,7 @@
           "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -739,8 +710,10 @@
     "Component": "DCSU",
     "Type": "Python Framework",
     "ID": "RSE_TEST_DCSU_0002",
-    "Condition": [],
-    "Description": "Send Ready command (IMPORT_READY after reset)",
+    "Condition": [
+      "RSE_OTP_HAS_SOC_AREA"
+    ],
+    "Description": "SoC config programming flow",
     "negative": false,
     "Fuzz": false,
     "priority": {
@@ -748,42 +721,9 @@
         [
           "LCM_LCS_CM",
           "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -800,42 +740,9 @@
         [
           "LCM_LCS_CM",
           "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -852,42 +759,9 @@
         [
           "LCM_LCS_CM",
           "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -904,42 +778,9 @@
         [
           "LCM_LCS_CM",
           "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -956,42 +797,9 @@
         [
           "LCM_LCS_CM",
           "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -1008,42 +816,9 @@
         [
           "LCM_LCS_CM",
           "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -1111,10 +886,6 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
         ],
         [
@@ -1122,32 +893,7 @@
           "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -1186,18 +932,6 @@
         [
           "LCM_LCS_SE",
           "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
         ]
       ],
       "2": []
@@ -1216,42 +950,9 @@
         [
           "LCM_LCS_CM",
           "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -4570,20 +4271,7 @@
     "negative": true,
     "Fuzz": false,
     "priority": {
-      "0": [
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "0": [],
       "1": [
         [
           "LCM_LCS_DM",
@@ -5405,10 +5093,6 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
         ],
         [
@@ -5416,32 +5100,7 @@
           "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -5457,10 +5116,6 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
         ],
         [
@@ -5468,32 +5123,7 @@
           "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -5509,10 +5139,6 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
         ],
         [
@@ -5520,32 +5146,7 @@
           "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -5561,10 +5162,6 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
         ],
         [
@@ -5572,32 +5169,7 @@
           "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -5613,10 +5185,6 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
         ],
         [
@@ -5624,32 +5192,7 @@
           "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -5665,10 +5208,6 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
         ],
         [
@@ -5676,32 +5215,7 @@
           "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -6810,42 +6324,9 @@
         [
           "LCM_LCS_CM",
           "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -6862,42 +6343,9 @@
         [
           "LCM_LCS_CM",
           "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -6914,42 +6362,9 @@
         [
           "LCM_LCS_CM",
           "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -6965,43 +6380,10 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -7017,43 +6399,10 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -7069,43 +6418,10 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -7118,44 +6434,11 @@
     "negative": true,
     "Fuzz": false,
     "priority": {
-      "0": [
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "0": [],
       "1": [
         [
           "LCM_LCS_DM",
           "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
         ]
       ],
       "2": []
@@ -7173,43 +6456,10 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -7225,43 +6475,10 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -7278,42 +6495,9 @@
         [
           "LCM_LCS_CM",
           "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -7329,10 +6513,6 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
         ],
         [
@@ -7340,32 +6520,7 @@
           "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -7381,10 +6536,6 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
         ],
         [
@@ -7392,32 +6543,7 @@
           "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -7433,10 +6559,6 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
         ],
         [
@@ -7444,32 +6566,7 @@
           "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -7485,10 +6582,6 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
         ],
         [
@@ -7496,32 +6589,7 @@
           "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -7537,10 +6605,6 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
         ],
         [
@@ -7548,32 +6612,7 @@
           "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -7589,10 +6628,6 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
         ],
         [
@@ -7600,32 +6635,7 @@
           "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -9765,48 +8775,21 @@
     "Component": "Debug",
     "Type": "Python Framework",
     "ID": "RSE_TEST_DEBUG_0001",
-    "Condition": [],
+    "Condition": [
+      "PLATFORM_PSA_ADAC_SECURE_DEBUG"
+    ],
     "Description": "DCU registers have correct value after standard debug vector apply",
     "negative": false,
     "Fuzz": false,
     "priority": {
-      "0": [
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "0": [],
       "1": [
         [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
           "LCM_LCS_SE",
           "LCM_TP_MODE_TCI"
         ],
         [
           "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
           "LCM_TP_MODE_PCI"
         ]
       ],
@@ -10230,6 +9213,25 @@
     }
   },
   {
+    "Component": "HW Failure",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_HW_FAILURE_0001",
+    "Condition": [],
+    "Description": "Inject errors into every hardware failure point and ensure the results end in known errors",
+    "negative": false,
+    "Fuzz": true,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
     "Component": "Post Code",
     "Type": "Python Framework",
     "ID": "RSE_TEST_POST_CODE_0001",
@@ -10282,9 +9284,9 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0001",
+    "ID": "RSE_TEST_BOOT_0001",
     "Condition": [],
     "Description": "Test that RSE boots correctly to first mutable code",
     "negative": false,
@@ -10292,14 +9294,6 @@
     "priority": {
       "0": [],
       "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
         [
           "LCM_LCS_SE",
           "LCM_TP_MODE_TCI"
@@ -10321,9 +9315,9 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0002",
+    "ID": "RSE_TEST_BOOT_0002",
     "Condition": [],
     "Description": "Test bl1_main fails if the image copied to SRAM is not the same as the hash in ROM",
     "negative": true,
@@ -10348,9 +9342,9 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0003",
+    "ID": "RSE_TEST_BOOT_0003",
     "Condition": [],
     "Description": "Test bl1_main fails if the image copied to SRAM is not the same as the hash in OTP (No patches applied)",
     "negative": true,
@@ -10379,9 +9373,9 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0004",
+    "ID": "RSE_TEST_BOOT_0004",
     "Condition": [],
     "Description": "Test bl1_main hash check succeeds after patch is applied to ROM",
     "negative": false,
@@ -10410,9 +9404,9 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0005",
+    "ID": "RSE_TEST_BOOT_0005",
     "Condition": [],
     "Description": "Test bl1_main fails to validate signature  if protected fields are altered (Fuzz select random field to set random byte to random value)",
     "negative": true,
@@ -10441,9 +9435,9 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0006",
+    "ID": "RSE_TEST_BOOT_0006",
     "Condition": [],
     "Description": "Test bl1_main fails to validate signature if nv counter value is too low",
     "negative": true,
@@ -10472,9 +9466,9 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0007",
+    "ID": "RSE_TEST_BOOT_0007",
     "Condition": [],
     "Description": "Test bl1_main fails to validate signature if signature is altered",
     "negative": true,
@@ -10482,14 +9476,6 @@
     "priority": {
       "0": [],
       "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
         [
           "LCM_LCS_SE",
           "LCM_TP_MODE_TCI"
@@ -10503,9 +9489,9 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0008",
+    "ID": "RSE_TEST_BOOT_0008",
     "Condition": [],
     "Description": "Test bl1_main load address outside SRAM",
     "negative": true,
@@ -10534,9 +9520,9 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0009",
+    "ID": "RSE_TEST_BOOT_0009",
     "Condition": [],
     "Description": "Test bl1_main load address NULL",
     "negative": true,
@@ -10565,9 +9551,9 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0010",
+    "ID": "RSE_TEST_BOOT_0010",
     "Condition": [],
     "Description": "Test bl1_main load address + size overflows SRAM",
     "negative": true,
@@ -10596,9 +9582,9 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0011",
+    "ID": "RSE_TEST_BOOT_0011",
     "Condition": [],
     "Description": "Test bl1_main load address + size overflows uint32_t",
     "negative": true,
@@ -10627,9 +9613,9 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0012",
+    "ID": "RSE_TEST_BOOT_0012",
     "Condition": [],
     "Description": "Test bl1_main decrypt magic is randomly uniform",
     "negative": false,
@@ -10658,9 +9644,9 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0013",
+    "ID": "RSE_TEST_BOOT_0013",
     "Condition": [],
     "Description": "Test bl1_main fails to validate if rotpk does not match the rotpk hash",
     "negative": false,
@@ -10689,9 +9675,9 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0014",
+    "ID": "RSE_TEST_BOOT_0014",
     "Condition": [],
     "Description": "Test bl1_main fails to validate if rotpk_len is more than the max size",
     "negative": false,
@@ -10720,9 +9706,9 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0015",
+    "ID": "RSE_TEST_BOOT_0015",
     "Condition": [],
     "Description": "Test bl1_main fails to validate if sig_len is more than the max size",
     "negative": false,
@@ -10751,9 +9737,9 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0016",
+    "ID": "RSE_TEST_BOOT_0016",
     "Condition": [],
     "Description": "Test bl1_main fails to validate if any must_sign key signature is missing",
     "negative": true,
@@ -10782,9 +9768,9 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0017",
+    "ID": "RSE_TEST_BOOT_0017",
     "Condition": [],
     "Description": "Test bl1_main fails to validate if no signatures are present, even if all ROTPKs are might_sign",
     "negative": true,
@@ -10813,10 +9799,12 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0018",
-    "Condition": [],
+    "ID": "RSE_TEST_BOOT_0018",
+    "Condition": [
+      "TFM_BL1_MAIN_IMAGE_BINDING"
+    ],
     "Description": "Test image binding produces a valid tag",
     "negative": false,
     "Fuzz": false,
@@ -10838,15 +9826,23 @@
         [
           "LCM_LCS_SE",
           "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
         ]
       ],
       "2": []
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0019",
+    "ID": "RSE_TEST_BOOT_0019",
     "Condition": [
       "TFM_BL1_MAIN_IMAGE_BINDING"
     ],
@@ -10871,15 +9867,23 @@
         [
           "LCM_LCS_SE",
           "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
         ]
       ],
       "2": []
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0020",
+    "ID": "RSE_TEST_BOOT_0020",
     "Condition": [
       "TFM_BL1_MAIN_IMAGE_BINDING"
     ],
@@ -10910,9 +9914,9 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0021",
+    "ID": "RSE_TEST_BOOT_0021",
     "Condition": [
       "TFM_BL1_MAIN_IMAGE_BINDING"
     ],
@@ -10943,9 +9947,9 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0022",
+    "ID": "RSE_TEST_BOOT_0022",
     "Condition": [
       "TFM_BL1_MAIN_IMAGE_BINDING"
     ],
@@ -10976,9 +9980,9 @@
     }
   },
   {
-    "Component": "Bootflow",
+    "Component": "Boot",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0024",
+    "ID": "RSE_TEST_BOOT_0024",
     "Condition": [],
     "Description": "Test primary to secondary image failover if primary image fails to boot",
     "negative": false,
@@ -11009,7 +10013,7 @@
   {
     "Component": "",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_BOOTFLOW_0023",
+    "ID": "RSE_TEST_BOOT_0023",
     "Condition": [],
     "Description": "Test image binding does not verify an image if protected fields are altered",
     "negative": true,
@@ -11031,6 +10035,171 @@
         ],
         [
           "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Boot",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOT_0025",
+    "Condition": [
+      "TFM_LOAD_NS_IMAGE"
+    ],
+    "Description": "Test boot rejects an invalid runtime image signature",
+    "negative": true,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Boot",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOT_0026",
+    "Condition": [
+      "RSE_OTP_HAS_SOC_AREA or RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER"
+    ],
+    "Description": "Test boot accepts a BL2 image with a matching SoC UID",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Boot",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOT_0027",
+    "Condition": [
+      "RSE_OTP_HAS_SOC_AREA or RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER"
+    ],
+    "Description": "Test boot rejects a BL2 image with a non-matching SoC UID",
+    "negative": true,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Boot",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOT_0028",
+    "Condition": [
+      "RSE_BOOT_IN_DM_LCS"
+    ],
+    "Description": "Test that RSE boots correctly to first mutable code in DM LCS",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "Boot",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_BOOT_0029",
+    "Condition": [
+      "RSE_BOOT_IN_DM_LCS"
+    ],
+    "Description": "Test bl1_main rejects an altered BL2 signature in DM LCS",
+    "negative": true,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
           "LCM_TP_MODE_PCI"
         ]
       ],
@@ -11206,42 +10375,9 @@
         [
           "LCM_LCS_CM",
           "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -11258,42 +10394,9 @@
         [
           "LCM_LCS_CM",
           "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -11309,10 +10412,6 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
         ],
         [
@@ -11320,32 +10419,7 @@
           "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -11361,10 +10435,6 @@
       "0": [
         [
           "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
           "LCM_TP_MODE_TCI"
         ],
         [
@@ -11372,32 +10442,7 @@
           "LCM_TP_MODE_PCI"
         ]
       ],
-      "1": [
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "1": [],
       "2": []
     }
   },
@@ -11412,20 +10457,7 @@
     "negative": true,
     "Fuzz": false,
     "priority": {
-      "0": [
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "0": [],
       "1": [
         [
           "LCM_LCS_DM",
@@ -11433,22 +10465,6 @@
         ],
         [
           "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
           "LCM_TP_MODE_PCI"
         ]
       ],
@@ -11464,20 +10480,7 @@
     "negative": true,
     "Fuzz": false,
     "priority": {
-      "0": [
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_VIRGIN"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_CM",
-          "LCM_TP_MODE_PCI"
-        ]
-      ],
+      "0": [],
       "1": [
         [
           "LCM_LCS_DM",
@@ -11485,22 +10488,6 @@
         ],
         [
           "LCM_LCS_DM",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_SE",
-          "LCM_TP_MODE_PCI"
-        ],
-        [
-          "LCM_LCS_RMA",
-          "LCM_TP_MODE_TCI"
-        ],
-        [
-          "LCM_LCS_RMA",
           "LCM_TP_MODE_PCI"
         ]
       ],

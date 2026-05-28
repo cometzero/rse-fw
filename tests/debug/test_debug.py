@@ -33,13 +33,6 @@ class TestState(framework.TestState):
     request_vector: tuple[int, int, int, int]
 
 
-def _is_debug_test_enabled(state: framework.BeforeState) -> tuple[bool, str]:
-    if not hasattr(state.config, "PLATFORM_PSA_ADAC_SECURE_DEBUG"):
-        return False, "PLATFORM_PSA_ADAC_SECURE_DEBUG is not enabled in this build"
-
-    return True, ""
-
-
 def _read_register_array(probe, register_array: registers.RegisterArrayInfo) -> tuple[int, ...]:
     return struct.unpack("<4I", probe.read_memory(register_array.address, register_array.size))
 
@@ -131,7 +124,7 @@ DEBUG_TESTS = [
     framework.Test(
         id="RSE_TEST_DEBUG_0001",
         name="Certified debug request populates DCU registers",
-        is_enabled=_is_debug_test_enabled,
+        enablement_flags=["PLATFORM_PSA_ADAC_SECURE_DEBUG"],
         is_lcs_state_valid=lambda lcs_state: lcs_state.lcs == framework.LCS.LCM_LCS_SE,
         state_setup=setup_debug_test,
         companion_function=test_certified_debug_request_programs_dcu_registers,

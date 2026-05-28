@@ -181,6 +181,33 @@ def _default_is_enabled(_: BeforeState) -> tuple[bool, str]:
     return True, ""
 
 
+def _is_enablement_condition_met(condition: str, state: BeforeState) -> bool:
+    config = getattr(state, "config", None)
+    otp_state = getattr(state, "otp_state", None)
+    otp_defines = getattr(otp_state, "defines", None)
+
+    define_sources = [source for source in (config, otp_defines) if source is not None]
+    return any(
+        any(hasattr(source, flag.strip()) for source in define_sources)
+        for flag in condition.split(" or ")
+    )
+
+
+def _check_enablement_flags(
+    enablement_flags: list[str],
+    state: BeforeState,
+) -> tuple[bool, str]:
+    missing_flags = [
+        flag
+        for flag in enablement_flags
+        if not _is_enablement_condition_met(flag, state)
+    ]
+    if missing_flags:
+        return False, "Required config flag(s) not enabled: " + ", ".join(missing_flags)
+
+    return True, ""
+
+
 def _default_has_known_issue(state: BeforeState) -> tuple[bool, str]:
     return known_issue_helpers.has_known_issue(state)
 
@@ -291,6 +318,7 @@ class Test:
     name: str = ""
     desc: str | None = None
     is_lcs_state_valid: LCSStatePredicate = _default_is_lcs_state_valid
+    enablement_flags: list[str] = field(default_factory=list)
     is_enabled: TestEnabledPredicate = _default_is_enabled
     has_known_issue: KnownIssuePredicate = _default_has_known_issue
     state_setup: StateSetupFunction = _default_state_setup
@@ -301,6 +329,13 @@ class Test:
     timeout: timedelta | Callable[[], timedelta] = field(
         default_factory=lambda: timedelta(seconds=5))
     generated_test_id_prefixes: tuple[str, ...] = ()
+
+    def check_is_enabled(self, state: BeforeState) -> tuple[bool, str]:
+        enabled, disabled_reason = _check_enablement_flags(self.enablement_flags, state)
+        if not enabled:
+            return enabled, disabled_reason
+
+        return self.is_enabled(state)
 
 
 def _default_fuzz_state_setup(state: BeforeState, _rng: Random) -> BeforeState:
@@ -1563,7 +1598,7 @@ def main(requires_probe: bool = False):
                     suite_executed_tests += 1
                     _log_test_start(t)
 
-                    enabled, disabled_reason = t.is_enabled(base_state)
+                    enabled, disabled_reason = t.check_is_enabled(base_state)
                     test_has_known_issue = False
                     known_issue_message = ""
                     if not enabled:

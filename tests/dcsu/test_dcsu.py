@@ -389,12 +389,6 @@ def dcsu_0010_is_lcs_state_valid(lcs_state: framework.LCSState) -> bool:
     return True
 
 
-def dcsu_0002_is_enabled(state: framework.BeforeState) -> tuple[bool, str]:
-    if hasattr(state.otp_state.defines, "RSE_OTP_HAS_SOC_AREA"):
-        return True, ""
-
-    return False, "SoC config area is not present in this OTP layout"
-
 
 DCSU_TESTS = [
     framework.Test(
@@ -411,7 +405,7 @@ DCSU_TESTS = [
         id="RSE_TEST_DCSU_0002",
         name="SoC config programming flow",
         is_lcs_state_valid=lambda lcs_state: lcs_state == VALID_LCS_STATE,
-        is_enabled=dcsu_0002_is_enabled,
+        enablement_flags=["RSE_OTP_HAS_SOC_AREA"],
         has_known_issue=dcsu_0002_known_issue,
         state_setup=dcsu_0002_setup,
         companion_function=dcsu_0002_run,

@@ -1521,6 +1521,7 @@ PROVISIONING_TESTS = [
         id="RSE_TEST_PROVISIONING_0005",
         name="DM provisioning",
         is_lcs_state_valid=lambda lcs_state: lcs_state.lcs == framework.LCS.LCM_LCS_DM,
+        enablement_flags=["RSE_HAS_CALIPTRA"],
         has_known_issue=_dm_provisioning_known_issue,
         state_setup=provisioning_0005_setup,
         companion_function=provisioning_dm_run,
