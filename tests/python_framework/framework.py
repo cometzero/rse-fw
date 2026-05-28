@@ -752,14 +752,18 @@ def _disabled_test_result(base_state: BeforeState, reason: str) -> TestResult:
     )
 
 
-def _test_matches_requested_id(test: Test, requested_test_id: str | None) -> bool:
-    if requested_test_id is None:
+def _test_matches_requested_id(test: Test, requested_test_ids: list[str] | None) -> bool:
+    if requested_test_ids is None:
         return True
 
-    if test.id == requested_test_id:
+    if test.id in requested_test_ids:
         return True
 
-    return any(requested_test_id.startswith(prefix) for prefix in test.generated_test_id_prefixes)
+    return any(
+        requested_test_id.startswith(prefix)
+        for requested_test_id in requested_test_ids
+        for prefix in test.generated_test_id_prefixes
+    )
 
 
 def _format_elapsed_time(elapsed_seconds: float) -> str:
@@ -1207,6 +1211,12 @@ def main(requires_probe: bool = False):
 
     _assign_test_ids()
     _validate_test_ids()
+    available_test_ids = [
+        test.id
+        for test_suite in testsuites
+        for test in test_suite.tests
+        if test.id is not None
+    ]
     default_source_dir = os.path.realpath(
         os.environ.get("SOURCE_DIR", "/workspace"))
     default_build_dir = os.path.realpath(os.environ.get("BUILD_DIR",
@@ -1284,8 +1294,10 @@ def main(requires_probe: bool = False):
                         help="Only run tests for the selected LCS")
     parser.add_argument("--tp_mode", required=False, choices=[tp_mode.name for tp_mode in TP_MODE],
                         help="Only run tests for the selected TP mode")
-    parser.add_argument("--test_id", required=False,
-                        help="Only run the selected test case ID")
+    parser.add_argument("--test_id", required=False, action="append", nargs="+",
+                        choices=available_test_ids,
+                        help="Only run the selected test case ID(s). May be supplied "
+                             "more than once")
     parser.add_argument("--gdb", action="store_true",
                         help="Use scripts/gdb.sh and always show FVP output")
     parser.add_argument("--halt_on_assert", action="store_true",
@@ -1418,6 +1430,8 @@ def main(requires_probe: bool = False):
     args = parser.parse_args()
     if isinstance(args.otp_key_mask, str):
         args.otp_key_mask = arg_type_otp_key_mask(args.otp_key_mask)
+    if args.test_id is not None:
+        args.test_id = [test_id for test_ids in args.test_id for test_id in test_ids]
     if args.fuzz_budget <= timedelta():
         parser.error("--fuzz_budget must be greater than zero")
     generated_fuzz_seed = args.fuzz_seed is None
@@ -1501,11 +1515,12 @@ def main(requires_probe: bool = False):
 
     for lcs_state in start_states.keys():
         for test_suite in testsuites:
-            if not any(
-                test.is_lcs_state_valid(lcs_state)
-                and _test_matches_requested_id(test, args.test_id)
-                for test in test_suite.tests
-            ):
+            suite_tests = [
+                test for test in test_suite.tests
+                if test.is_lcs_state_valid(lcs_state)
+                and (args.test_id is None or test.id in args.test_id)
+            ]
+            if not suite_tests:
                 continue
 
             suite_executed_tests = 0
