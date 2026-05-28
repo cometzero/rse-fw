@@ -63,6 +63,7 @@ int pq_crypto_get_pub_key_hash(enum tfm_bl1_key_id_t key,
     psa_status_t status;
 
     if (hash_size < 32) {
+        FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_PQ_PUB_KEY_HASH_BUFFER_TOO_SMALL);
         return TFM_PLAT_ERR_BL1_MAIN_PQ_PUB_KEY_HASH_BUFFER_TOO_SMALL;
     }
 

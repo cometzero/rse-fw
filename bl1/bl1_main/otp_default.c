@@ -9,6 +9,7 @@
 
 #include <stdint.h>
 
+#include "fatal_error.h"
 #include "region_defs.h"
 #include "platform_error_codes.h"
 #include "tfm_plat_otp.h"
@@ -39,6 +40,7 @@ int bl1_otp_read_key(enum tfm_bl1_key_id_t key_id, uint8_t *key_buf,
         otp_id = PLAT_OTP_ID_BL1_ROTPK_0;
         break;
     default:
+        FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_OTP_READ_KEY_INVALID_ID);
         return TFM_PLAT_ERR_BL1_MAIN_OTP_READ_KEY_INVALID_ID;
     }
 
