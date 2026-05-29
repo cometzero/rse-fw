@@ -26,6 +26,10 @@
 #if defined(RSE_SKU_ENABLED) || defined(RSE_HAS_SE_DEV_SOFT_LCS)
 #include "test_bl1_rse_sku_se_dev.h"
 #endif /* RSE_SKU_ENABLED || RSE_HAS_SE_DEV_SOFT_LCS */
+#ifdef TEST_SAM_DRV
+#include "test_sam_drv.h"
+#endif /* TEST_SAM_DRV */
+
 static struct conditional_test_t provisioning_tests[] = {
     {
         .any_tp_mode = true,
@@ -565,6 +569,10 @@ void register_testsuite_extra_bl1_main(struct test_suite_t *p_test_suite)
 
     add_natdrv_atu_rse_drv_tests(p_test_suite, ARRAY_SIZE(bl1_main_extra_tests));
     add_natdrv_atu_rse_lib_tests(p_test_suite, ARRAY_SIZE(bl1_main_extra_tests));
+
+#ifdef TEST_SAM_DRV
+    add_sam_drv_tests_to_testsuite(p_test_suite, ARRAY_SIZE(bl1_main_extra_tests));
+#endif /* TEST_SAM_DRV */
 
     add_conditional_tests_to_testsuite(provisioning_tests, ARRAY_SIZE(provisioning_tests),
                                       p_test_suite, ARRAY_SIZE(bl1_main_extra_tests));

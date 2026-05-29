@@ -80,3 +80,15 @@ add_subdirectory(
     ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/drivers/kmu/tests
     ${CMAKE_CURRENT_BINARY_DIR}/drivers/tests
 )
+
+if (TEST_SAM_DRV)
+    add_subdirectory(
+        ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/drivers/sam/tests
+        ${CMAKE_CURRENT_BINARY_DIR}/sam/tests
+    )
+
+    target_link_libraries(tfm_test_suite_extra_bl1_main
+        PRIVATE
+            bl1_sam_drv_tests
+    )
+endif()
