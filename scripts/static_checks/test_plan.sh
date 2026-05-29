@@ -13,4 +13,6 @@ source ${SOURCE_DIR}/tools/util.sh
 
 setup_python_venv ${BUILD_DIR}/venv
 
-python3 ${SOURCE_DIR}/tests/validate_plan.py tests/test_plan.json tests/test_plan.schema.json
+python3 ${SOURCE_DIR}/tests/validate_plan.py \
+    ${SOURCE_DIR}/tests/test_plan.json \
+    ${SOURCE_DIR}/tests/test_plan.schema.json
