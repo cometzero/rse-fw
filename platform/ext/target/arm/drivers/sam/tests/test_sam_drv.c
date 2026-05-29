@@ -30,10 +30,20 @@
 
 #define SAM_REGISTERS(dev) ((struct sam_reg_map_t *)((dev)->cfg->base))
 
+#define SAMRRLS_IDX(event_id) ((uint32_t)(event_id) >> 3)
+#define SAMRRLS_OFF(event_id) (((uint32_t)(event_id) & 0x7UL) << 2)
+#define SAMRRLS_MASK(event_id) (0xFUL << SAMRRLS_OFF(event_id))
+
 /* Local test values */
+#define SAM_TEST_RRLS_RESPONSE_NONE_FIELD 0b0000U
+#define SAM_TEST_RRLS_COLD_RESET_FIELD 0b1000U
+#define SAM_TEST_RRLS_WARM_RESET_FIELD 0b1001U
+
 #define SAM_TEST_WATCHDOG_CLEAR_COUNT 0x0U
 #define SAM_TEST_WATCHDOG_SIMPLE_COUNT 0x7U
 #define SAM_TEST_WATCHDOG_OVERSIZED_COUNT 0x04000007U
+#define SAM_TEST_WATCHDOG_OVERSIZED_COUNT_MASKED 0x7U
+#define SAM_TEST_WATCHDOG_NMI_RESPONSE_FIELD (1UL << 26)
 #define SAM_TEST_WATCHDOG_COUNT_SAMICV_DELTA (-3)
 #define SAM_TEST_WATCHDOG_NMI_SAMICV_DELTA (-4)
 
@@ -124,6 +134,19 @@ static uint32_t get_samicv(void)
     return SAM_REGISTERS(&SAM_DEV_S)->samicv;
 }
 
+/* Read the SAMWDCIV register */
+static uint32_t get_samwdciv(void)
+{
+    return SAM_REGISTERS(&SAM_DEV_S)->samwdciv;
+}
+
+/* Read the response field for a SAM event */
+static uint32_t get_samrrls_field(enum sam_event_id_t event)
+{
+    const uint32_t reg = SAM_REGISTERS(&SAM_DEV_S)->samrrls[SAMRRLS_IDX(event)];
+    return (reg & SAMRRLS_MASK(event)) >> SAMRRLS_OFF(event);
+}
+
 /* Register expectation helpers */
 /* Check SAMICV changed by the expected delta */
 static void expect_samicv_delta(struct test_result_t *ret, uint32_t samicv_before, int32_t delta)
@@ -133,6 +156,38 @@ static void expect_samicv_delta(struct test_result_t *ret, uint32_t samicv_befor
 
     TEST_LOG("   SAMICV: expected %u, got %u\r\n", samicv_expected, samicv_after);
     TEST_ASSERT(samicv_expected == samicv_after, "Corruption detected of SAMICV");
+}
+
+/* Check the SAMWDCIV register value */
+static void expect_samwdciv(struct test_result_t *ret, uint32_t samwdciv_expected)
+{
+    const uint32_t samwdciv_after = get_samwdciv();
+
+    TEST_LOG("   SAMWDCIV: expected 0x%x, got 0x%x\r\n", samwdciv_expected, samwdciv_after);
+    TEST_ASSERT(samwdciv_expected == samwdciv_after, "Corruption detected of SAMWDCIV");
+}
+
+/* Check the SAMIM register value */
+static void expect_samim(struct test_result_t *ret, enum sam_event_id_t event, bool samim_expected)
+{
+    const uint32_t samim_value =
+        SAM_REGISTERS(&SAM_DEV_S)->samim[event >> 5] & (1UL << (event & 0x1F));
+    const bool samim_enabled = samim_value != 0U;
+
+    TEST_LOG("   SAMIM: expected %s, got %s\r\n",
+             samim_expected ? "enabled" : "disabled",
+             samim_enabled ? "enabled" : "disabled");
+    TEST_ASSERT(samim_expected == samim_enabled, "SAMIM not set correctly");
+}
+
+/* Check the SAMRRLS response field for a SAM event */
+static void expect_samrrls(struct test_result_t *ret, enum sam_event_id_t event_id,
+                           uint32_t samrrls_expected)
+{
+    const uint32_t samrrls_actual = get_samrrls_field(event_id);
+
+    TEST_LOG("   SAMRRLS: expected 0x%x, got 0x%x\r\n", samrrls_expected, samrrls_actual);
+    TEST_ASSERT(samrrls_expected == samrrls_actual, "SAMRRLS not set correctly");
 }
 
 /* Tests */
@@ -160,6 +215,7 @@ static void sam_drv_test_enable_event(struct test_result_t *ret)
                 "Unable to enable event");
 
     expect_samicv_delta(ret, samicv_before, -1);
+    expect_samim(ret, event, true);
 }
 
 /* Enable an already enabled event. SAMICV should not change */
@@ -178,6 +234,7 @@ static void sam_drv_test_enable_event_idempotent(struct test_result_t *ret)
                 "Unable to enable event");
 
     expect_samicv_delta(ret, samicv_before, 0);
+    expect_samim(ret, event, true);
 }
 
 /* Enable an invalid event. SAMICV should not change */
@@ -209,6 +266,7 @@ static void sam_drv_test_disable_event(struct test_result_t *ret)
                 "Unable to disable event");
 
     expect_samicv_delta(ret, samicv_before, 1);
+    expect_samim(ret, event, false);
 }
 
 /* Disable an already disabled event. SAMICV should not change */
@@ -230,6 +288,7 @@ static void sam_drv_test_disable_event_idempotent(struct test_result_t *ret)
                 "Unable to disable event");
 
     expect_samicv_delta(ret, samicv_before, 0);
+    expect_samim(ret, event, false);
 }
 
 /* Disable an invalid event. SAMICV should not change */
@@ -269,6 +328,7 @@ static void sam_drv_test_set_response(struct test_result_t *ret)
                     SAM_ERROR_NONE,
                 "Unable to set event response");
 
+    expect_samrrls(ret, event_id, SAM_TEST_RRLS_COLD_RESET_FIELD);
     expect_samicv_delta(ret, samicv_before, -1);
 }
 
@@ -284,6 +344,7 @@ static void sam_drv_test_clear_response(struct test_result_t *ret)
     TEST_ASSERT(sam_set_event_response(&SAM_DEV_S, event_id, response) ==
                     SAM_ERROR_NONE,
                 "Unable to set event response");
+    expect_samrrls(ret, event_id, SAM_TEST_RRLS_COLD_RESET_FIELD);
 
     const uint32_t samicv_before = get_samicv();
 
@@ -293,6 +354,7 @@ static void sam_drv_test_clear_response(struct test_result_t *ret)
                     SAM_ERROR_NONE,
                 "Unable to set event response");
 
+    expect_samrrls(ret, event_id, SAM_TEST_RRLS_RESPONSE_NONE_FIELD);
     expect_samicv_delta(ret, samicv_before, 1);
 }
 
@@ -306,6 +368,7 @@ static void sam_drv_test_set_response_idempotent(struct test_result_t *ret)
     TEST_ASSERT(sam_set_event_response(&SAM_DEV_S, event_id, response) ==
                     SAM_ERROR_NONE,
                 "Unable to set event response");
+    expect_samrrls(ret, event_id, SAM_TEST_RRLS_COLD_RESET_FIELD);
 
     const uint32_t samicv_before = get_samicv();
 
@@ -315,6 +378,7 @@ static void sam_drv_test_set_response_idempotent(struct test_result_t *ret)
                     SAM_ERROR_NONE,
                 "Unable to set event response");
 
+    expect_samrrls(ret, event_id, SAM_TEST_RRLS_COLD_RESET_FIELD);
     expect_samicv_delta(ret, samicv_before, 0);
 }
 
@@ -336,6 +400,7 @@ static void sam_drv_test_set_response_invalid_response(struct test_result_t *ret
                     SAM_ERROR_SET_EVENT_RESPONSE_INVALID_RESPONSE,
                 "Unable to set event response");
 
+    expect_samrrls(ret, event_id, SAM_TEST_RRLS_COLD_RESET_FIELD);
     expect_samicv_delta(ret, samicv_before, 0);
 }
 
@@ -357,6 +422,7 @@ static void sam_drv_test_set_response_invalid_event(struct test_result_t *ret)
                     SAM_ERROR_SET_EVENT_RESPONSE_INVALID_EVENT_ID,
                 "Unable to set event response");
 
+    expect_samrrls(ret, event_id, SAM_TEST_RRLS_COLD_RESET_FIELD);
     expect_samicv_delta(ret, samicv_before, 0);
 }
 
@@ -379,6 +445,7 @@ static void sam_drv_test_set_response_invalid_event_and_response(struct test_res
                 SAM_ERROR_SET_EVENT_RESPONSE_INVALID_EVENT_ID,
                 "Unable to set event response");
 
+    expect_samrrls(ret, event_id, SAM_TEST_RRLS_COLD_RESET_FIELD);
     expect_samicv_delta(ret, samicv_before, 0);
 }
 
@@ -393,6 +460,7 @@ static void sam_drv_test_set_response_to_another_response(struct test_result_t *
     TEST_ASSERT(sam_set_event_response(&SAM_DEV_S, event_id, first_response) ==
                     SAM_ERROR_NONE,
                 "Unable to set event response");
+    expect_samrrls(ret, event_id, SAM_TEST_RRLS_COLD_RESET_FIELD);
 
     const uint32_t samicv_before = get_samicv();
 
@@ -402,6 +470,7 @@ static void sam_drv_test_set_response_to_another_response(struct test_result_t *
                     SAM_ERROR_NONE,
                 "Unable to set event response");
 
+    expect_samrrls(ret, event_id, SAM_TEST_RRLS_WARM_RESET_FIELD);
     expect_samicv_delta(ret, samicv_before, -1);
 }
 
@@ -411,6 +480,8 @@ static void sam_drv_test_set_watchdog_count(struct test_result_t *ret)
 {
     const enum sam_response_t responses = SAM_RESPONSE_NMI;
     const uint32_t count_value = SAM_TEST_WATCHDOG_SIMPLE_COUNT;
+    const uint32_t nmi_response_field = SAM_TEST_WATCHDOG_NMI_RESPONSE_FIELD;
+    const uint32_t expected_value = count_value | nmi_response_field;
 
     sam_set_watchdog_counter_initial_value(&SAM_DEV_S, SAM_TEST_WATCHDOG_CLEAR_COUNT,
                                            SAM_RESPONSE_NONE);
@@ -421,7 +492,9 @@ static void sam_drv_test_set_watchdog_count(struct test_result_t *ret)
              count_value, response_strings[responses]);
     sam_set_watchdog_counter_initial_value(&SAM_DEV_S, count_value, responses);
 
-    /* The watchdog count and NMI response contain 4 additional 1's. */
+    expect_samwdciv(ret, expected_value);
+
+    /* The expected SAMWDCIV value contains 4 additional 1's. */
     expect_samicv_delta(ret, samicv_before, SAM_TEST_WATCHDOG_NMI_SAMICV_DELTA);
 }
 
@@ -441,6 +514,7 @@ static void sam_drv_test_set_watchdog_ignored_responses(struct test_result_t *re
              count_value);
     sam_set_watchdog_counter_initial_value(&SAM_DEV_S, count_value, responses);
 
+    expect_samwdciv(ret, count_value);
     expect_samicv_delta(ret, samicv_before, SAM_TEST_WATCHDOG_COUNT_SAMICV_DELTA);
 }
 
@@ -449,6 +523,7 @@ static void sam_drv_test_set_watchdog_oversized_count(struct test_result_t *ret)
 {
     const enum sam_response_t responses = SAM_RESPONSE_NONE;
     const uint32_t count_value = SAM_TEST_WATCHDOG_OVERSIZED_COUNT;
+    const uint32_t expected_value = SAM_TEST_WATCHDOG_OVERSIZED_COUNT_MASKED;
 
     sam_set_watchdog_counter_initial_value(&SAM_DEV_S, SAM_TEST_WATCHDOG_CLEAR_COUNT,
                                            SAM_RESPONSE_NONE);
@@ -459,6 +534,7 @@ static void sam_drv_test_set_watchdog_oversized_count(struct test_result_t *ret)
              count_value, response_strings[responses]);
     sam_set_watchdog_counter_initial_value(&SAM_DEV_S, count_value, responses);
 
+    expect_samwdciv(ret, expected_value);
     expect_samicv_delta(ret, samicv_before, SAM_TEST_WATCHDOG_COUNT_SAMICV_DELTA);
 }
 
@@ -490,11 +566,11 @@ static const struct test_t sam_drv_tests[] = {
     DEFINE_TEST(sam_drv_test_set_response_to_another_response,
                 "Change an event response and ensure SAMICV is valid"),
     DEFINE_TEST(sam_drv_test_set_watchdog_count,
-                "Set watchdog count and response and ensure SAMICV is valid"),
+                "Set watchdog count and response and ensure SAMICV and SAMWDCIV are valid"),
     DEFINE_TEST(sam_drv_test_set_watchdog_ignored_responses,
-                "Ignore cold/warm watchdog responses and ensure SAMICV is valid"),
+                "Ignore cold/warm watchdog responses and ensure SAMICV and SAMWDCIV are valid"),
     DEFINE_TEST(sam_drv_test_set_watchdog_oversized_count,
-                "Mask oversized watchdog count and ensure SAMICV is valid"),
+                "Mask oversized watchdog count and ensure SAMICV and SAMWDCIV are valid"),
 };
 
 void add_sam_drv_tests_to_testsuite(struct test_suite_t *p_ts, uint32_t ts_size)
