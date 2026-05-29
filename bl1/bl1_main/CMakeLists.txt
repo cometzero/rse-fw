@@ -237,6 +237,10 @@ add_custom_target(${BL1_MAIN_SIGNING_TARGET_NAME}_hash_bin
     SOURCES ${bin_dir}/${BL1_MAIN_OUTPUT_HASH_BIN}
 )
 
+add_dependencies(${BL1_MAIN_SIGNING_TARGET_NAME}_hash_bin
+    ${BL1_MAIN_SIGNING_TARGET_NAME}_signed_bin
+)
+
 add_custom_command(OUTPUT ${BL1_MAIN_OUTPUT_SIGNED_BIN}
     OUTPUT ${bin_dir}/${BL1_MAIN_OUTPUT_SIGNED_BIN}
     ${BL1_MAIN_OUTPUT_HASH_BIN}
