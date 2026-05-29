@@ -33,6 +33,7 @@ int is_binding_tag_present(const struct bl1_main_image_t *image)
     rc = memcmp(image->header.binding_tag, zero_tag, sizeof(zero_tag));
     if (rc == 0) {
         /* Tag is all-zero, so not present */
+        NONFATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_BINDING_TAG_NOT_PRESENT);
         return TFM_PLAT_ERR_BL1_MAIN_BINDING_TAG_NOT_PRESENT;
     } else {
         /* Tag is non-zero, so is present */
@@ -237,7 +238,7 @@ int bl1_main_do_image_binding(struct bl1_main_image_t *image, uint32_t image_id)
         st = psa_aead_update(&op,plaintext + off, block_size, out_buf, sizeof(out_buf), &out_len);
         if (st != PSA_SUCCESS) {
             rc = TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_UPDATE_FAILED;
-            FATAL_ERR(rc);
+            FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_UPDATE_FAILED);
             ERROR("psa_aead_update() failed for binding: %d\n", (int)st);
             goto fail;
         }
@@ -257,7 +258,7 @@ int bl1_main_do_image_binding(struct bl1_main_image_t *image, uint32_t image_id)
     st = psa_aead_finish(&op, out_buf, sizeof(out_buf), &out_len, (uint8_t *)local_tag, sizeof(local_tag), &tag_len);
     if (st != PSA_SUCCESS) {
         rc = TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_FINISH_FAILED;
-        FATAL_ERR(rc);
+        FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_FINISH_FAILED);
         ERROR("psa_aead_finish() failed: %d\n", (int)st);
         memset(local_tag, 0, sizeof(local_tag));
         goto fail;
@@ -277,7 +278,7 @@ int bl1_main_do_image_binding(struct bl1_main_image_t *image, uint32_t image_id)
         ERROR("Unexpected CCM tag length %u (expected 16)\n", (unsigned)tag_len);
         memset(local_tag, 0, sizeof(local_tag));
         rc = TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_INVALID_TAG_LEN;
-        FATAL_ERR(rc);
+        FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_BINDING_AEAD_ENCRYPT_INVALID_TAG_LEN);
         goto fail;
     }
 
