@@ -3595,7 +3595,7 @@
     "Type": "Python Framework",
     "ID": "RSE_TEST_DCSU_0062",
     "Condition": [],
-    "Description": "Write SOC_CONFIG_DATA after writting valid one",
+    "Description": "Write SOC_CONFIG_DATA after writing valid one",
     "negative": true,
     "Fuzz": false,
     "priority": {
@@ -8450,7 +8450,7 @@
     "Type": "Python Framework",
     "ID": "RSE_TEST_POST_CODE_0004",
     "Condition": [],
-    "Description": "Test all potentially infinite loops ouput a unique boot stage code via DCSU",
+    "Description": "Test all potentially infinite loops output a unique boot stage code via DCSU",
     "negative": false,
     "Fuzz": false,
     "priority": {
@@ -16101,7 +16101,7 @@
     "Type": "Regression",
     "ID": "RSE_TEST_REGRESSION_KEY_DERIVATION_0004",
     "Condition": [],
-    "Description": "Test setup key from derivation derivation slot size check",
+    "Description": "Test setup key from derivation slot size check",
     "negative": false,
     "Fuzz": false,
     "priority": {
