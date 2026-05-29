@@ -77,7 +77,6 @@ def _is_dm_boot_lcs(lcs_state: framework.LCSState) -> bool:
     return _is_boot_lcs(lcs_state) and lcs_state.lcs == framework.LCS.LCM_LCS_DM
 
 
-
 def setup_boot_test(state: framework.BeforeState):
     test_assert(state.config is not None,
                 "Config macros were not configured for the test")

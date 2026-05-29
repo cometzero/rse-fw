@@ -389,7 +389,6 @@ def dcsu_0010_is_lcs_state_valid(lcs_state: framework.LCSState) -> bool:
     return True
 
 
-
 DCSU_TESTS = [
     framework.Test(
         id="RSE_TEST_DCSU_0001",
