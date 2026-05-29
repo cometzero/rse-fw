@@ -21,7 +21,6 @@ target_sources(tfm_gpt
         src/gpt_defs.c
         src/io/gpt_io.c
         src/io/gpt_io_read.c
-        src/io/gpt_io_read_rw.c
         src/io/gpt_io_write.c
 )
 
