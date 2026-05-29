@@ -14,15 +14,16 @@ source ${SOURCE_DIR}/tools/util.sh
 # Set the chechpatch executable
 set_default CHECKPATCH "/opt/checkpatch/checkpatch.pl"
 
-# Directories that should be excluded from the checkpatch
+# Paths that should be excluded from the checkpatch
 # run
-CHECKPATCH_EXCLUDE_DIRS=(   \
+CHECKPATCH_EXCLUDE_PATHS=(   \
     "lib/ext/tf-m-tools"    \
     "lib/ext/mldsa-native"    \
     "lib/ext/t_cose"    \
     "lib/ext/eventlog"    \
     "interface/include/mbedtls" \
     "interface/include/tf-psa-crypto" \
+    "tests/test_plan.html" \
 )
 
 if ! test -e ${CHECKPATCH}
@@ -35,7 +36,7 @@ CHECKPATCH_LOG=$(mktemp)
 trap 'rm -f "${CHECKPATCH_LOG}"' EXIT
 
 set +e
-get_repo_changes full "${GIT_BEFORE_TAG}" "${GIT_TAG}" "${CHECKPATCH_EXCLUDE_DIRS[@]}" | \
+get_repo_changes full "${GIT_BEFORE_TAG}" "${GIT_TAG}" "${CHECKPATCH_EXCLUDE_PATHS[@]}" | \
     $CHECKPATCH \
         --terse \
         --no-tree \
