@@ -948,12 +948,17 @@ def provisioning_comms_036_run(test_state: framework.TestState):
 
         pc = execution_helpers.read_program_counter()
         expected_pc = axf_helpers.resolve_symbol("bl1_main", "tfm_hal_system_reset")
+        pc_function_name = (
+            axf_helpers.resolve_function_name_for_address_any_axf(pc)
+            if pc is not None
+            else None
+        )
         test_assert(
             pc == expected_pc,
             "Provisioning comms SP-mode validation did not halt before the "
             "post-blob reset: "
             f"got {hex(pc) if pc is not None else pc} "
-            f"({axf_helpers.resolve_function_name_for_address_any_axf(pc) if pc is not None else None})",
+            f"({pc_function_name})",
         )
 
         sp_enabled = probe.read_register("lcm", "SP_ENABLE")
