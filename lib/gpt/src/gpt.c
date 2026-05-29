@@ -68,7 +68,7 @@ static psa_status_t validate_array_lba(const uint64_t partition_array_end,
                                        const uint64_t usable_lba_start);
 static psa_status_t validate_table(struct gpt_t *table, bool is_primary);
 static psa_status_t restore_table(struct gpt_t *restore_from, bool is_primary);
-static psa_status_t sort_partition_array(const struct gpt_t *table);
+static psa_status_t sort_partition_array(struct gpt_t *primary_table);
 
 /* PUBLIC API FUNCTIONS */
 
@@ -174,7 +174,7 @@ psa_status_t gpt_entry_rename(const struct efi_guid_t *guid, const char name[GPT
     memcpy(cached_entry.name, name, GPT_ENTRY_NAME_LENGTH);
     cached_entry.name[GPT_ENTRY_NAME_LENGTH - 1] = '\0';
     cached_entry.name[GPT_ENTRY_NAME_LENGTH - 2] = '\0';
-    return write_entry(cached_index, &cached_entry);
+    return write_entry(primary_table, cached_index, &cached_entry);
 }
 
 psa_status_t gpt_entry_change_type(const struct efi_guid_t *guid, const struct efi_guid_t *type)
@@ -208,7 +208,7 @@ psa_status_t gpt_entry_change_type(const struct efi_guid_t *guid, const struct e
 
     cached_entry.partition_type = *type;
 
-    return write_entry(cached_index, &cached_entry);
+    return write_entry(primary_table, cached_index, &cached_entry);
 }
 
 psa_status_t gpt_attr_add(const struct efi_guid_t *guid, const uint64_t attr)
@@ -240,7 +240,7 @@ psa_status_t gpt_attr_add(const struct efi_guid_t *guid, const uint64_t attr)
 
     cached_entry.attr |= attr;
 
-    return write_entry(cached_index, &cached_entry);
+    return write_entry(primary_table, cached_index, &cached_entry);
 }
 
 psa_status_t gpt_attr_remove(const struct efi_guid_t *guid, const uint64_t attr)
@@ -272,7 +272,7 @@ psa_status_t gpt_attr_remove(const struct efi_guid_t *guid, const uint64_t attr)
 
     cached_entry.attr &= ~(attr);
 
-    return write_entry(cached_index, &cached_entry);
+    return write_entry(primary_table, cached_index, &cached_entry);
 }
 
 psa_status_t gpt_attr_set(const struct efi_guid_t *guid, const uint64_t attr)
@@ -299,7 +299,7 @@ psa_status_t gpt_attr_set(const struct efi_guid_t *guid, const uint64_t attr)
 
     cached_entry.attr = attr;
 
-    return write_entry(cached_index, &cached_entry);
+    return write_entry(primary_table, cached_index, &cached_entry);
 }
 
 psa_status_t gpt_entry_move(const struct efi_guid_t *guid,
@@ -435,7 +435,7 @@ psa_status_t gpt_entry_create(const struct efi_guid_t *type,
     new_entry.unique_guid = *guid;
 
     /* Write the new entry and update the header */
-    ret = write_entry(primary_table->num_used_partitions++, &new_entry);
+    ret = write_entry(primary_table, primary_table->num_used_partitions++, &new_entry);
     if (ret != PSA_SUCCESS) {
         --primary_table->num_used_partitions;
         return ret;
@@ -446,7 +446,7 @@ psa_status_t gpt_entry_create(const struct efi_guid_t *type,
      */
     if (is_write_buffered()) {
         /* flush_lba_buf will update the header */
-        ret = flush_lba_buf();
+        ret = flush_lba_buf(primary_table);
     } else {
         ret = update_header(primary_table, primary_table->num_used_partitions);
     }
@@ -587,8 +587,21 @@ psa_status_t gpt_entry_remove(const struct efi_guid_t *guid)
 
     /* Update the header after flash changes */
     ret = update_header(primary_table, primary_table->num_used_partitions);
+    if (ret != PSA_SUCCESS) {
+        return ret;
+    }
 
-    return ret;
+    if (get_backup_gpt_lba() != 0) {
+        struct gpt_t backup_table;
+
+        swap_headers(&primary_table->header, &backup_table.header);
+        ret = write_header_to_flash(&backup_table);
+        if (ret != PSA_SUCCESS) {
+            return ret;
+        }
+    }
+
+    return write_header_to_flash(primary_table);
 }
 
 psa_status_t gpt_validate(bool is_primary)
@@ -605,7 +618,14 @@ psa_status_t gpt_validate(bool is_primary)
     psa_status_t ret;
 
     if (is_write_buffered()) {
-        ret = flush_lba_buf();
+        /* A table should be cached */
+        struct gpt_t *primary_table;
+        ret = read_table(&primary_table, true);
+        if (ret != PSA_SUCCESS) {
+            return ret;
+        }
+
+        ret = flush_lba_buf(primary_table);
         if (ret != PSA_SUCCESS) {
             return ret;
         }
@@ -649,7 +669,14 @@ psa_status_t gpt_restore(bool is_primary)
     psa_status_t ret;
 
     if (is_write_buffered()) {
-        ret = flush_lba_buf();
+        /* A table should be cached */
+        struct gpt_t *primary_table;
+        ret = read_table(&primary_table, true);
+        if (ret != PSA_SUCCESS) {
+            return ret;
+        }
+
+        ret = flush_lba_buf(primary_table);
         if (ret != PSA_SUCCESS) {
             return ret;
         }
@@ -723,7 +750,7 @@ psa_status_t gpt_defragment(void)
         prev_end = entry.end + 1;
 
         /* Write the entry change */
-        ret = write_entry(i, &entry);
+        ret = write_entry(primary_table, i, &entry);
         if (ret != PSA_SUCCESS) {
             return ret;
         }
@@ -734,7 +761,7 @@ psa_status_t gpt_defragment(void)
      * or not may not be flushed
      */
     if (is_write_buffered()) {
-        return flush_lba_buf();
+        return flush_lba_buf(primary_table);
     }
 
     return update_header(primary_table, primary_table->num_used_partitions);
@@ -865,7 +892,14 @@ psa_status_t gpt_uninit(void)
     if (flash_driver) {
         /* Flush the in-memory buffer */
         if (is_write_buffered()) {
-            ret = flush_lba_buf();
+            /* A table should be cached to be in this scenario */
+            struct gpt_t *primary_table;
+            ret = read_table(&primary_table, true);
+            if (ret != PSA_SUCCESS) {
+                return ret;
+            }
+
+            ret = flush_lba_buf(primary_table);
         }
 
         /* Uninitialise driver if function provided */
@@ -1105,7 +1139,7 @@ static psa_status_t move_partition(const struct efi_guid_t *guid,
     cached_entry.start = start;
     cached_entry.end = end;
 
-    return write_entry(cached_index, &cached_entry);
+    return write_entry(primary_table, cached_index, &cached_entry);
 }
 
 /* Move a single LBAs data to somewhere else */
@@ -1503,32 +1537,32 @@ static int64_t bsearch_index(const uint64_t arr[], uint32_t len, uint64_t key)
     return -1;
 }
 
-/* Sorts the partition array for the given table by the start LBA for each
+/* Sorts the partition array for the given primary GPT by the start LBA for each
  * partition. This makes defragmentation easier.
  */
-static psa_status_t sort_partition_array(const struct gpt_t *table)
+static psa_status_t sort_partition_array(struct gpt_t *primary_table)
 {
-    if (table->num_used_partitions == 0) {
-        assert(table->num_used_partitions > 0);
+    if (primary_table->num_used_partitions == 0) {
+        assert(primary_table->num_used_partitions > 0);
         return PSA_ERROR_INVALID_ARGUMENT;
     }
     /* To avoid as much I/O as possible, the LBA's for each entry are sorted in
      * memory and then the entries rearranged on flash after
      */
-    uint64_t lba_arr[table->num_used_partitions];
+    uint64_t lba_arr[primary_table->num_used_partitions];
     psa_status_t ret;
 
-    for (uint32_t i = 0; i < table->num_used_partitions; ++i) {
+    for (uint32_t i = 0; i < primary_table->num_used_partitions; ++i) {
         struct gpt_entry_t entry;
 
-        ret = read_entry_from_flash(table, i, &entry);
+        ret = read_entry_from_flash(primary_table, i, &entry);
         if (ret != PSA_SUCCESS) {
             return ret;
         }
         lba_arr[i] = entry.start;
     }
 
-    qsort(lba_arr, table->num_used_partitions, sizeof(uint64_t), cmp_u64);
+    qsort(lba_arr, primary_table->num_used_partitions, sizeof(uint64_t), cmp_u64);
 
     /* Now read and place the entries in the correct spot, starting with the
      * first. Each entry is dealt with as it is encountered. When an entry is
@@ -1537,19 +1571,19 @@ static psa_status_t sort_partition_array(const struct gpt_t *table)
      */
     struct gpt_entry_t saved_entry = {0};
     struct gpt_entry_t curr_entry;
-    uint8_t handled_indices[table->num_used_partitions];
+    uint8_t handled_indices[primary_table->num_used_partitions];
 
-    memset(handled_indices, 0, table->num_used_partitions);
+    memset(handled_indices, 0, primary_table->num_used_partitions);
 
-    ret = read_entry_from_flash(table, 0, &curr_entry);
+    ret = read_entry_from_flash(primary_table, 0, &curr_entry);
     if (ret != PSA_SUCCESS) {
         return ret;
     }
 
-    for (uint32_t i = 0; i < table->num_used_partitions; ++i) {
+    for (uint32_t i = 0; i < primary_table->num_used_partitions; ++i) {
         const int64_t new_index = bsearch_index(
                 lba_arr,
-                table->num_used_partitions,
+                primary_table->num_used_partitions,
                 curr_entry.start);
         if (new_index < 0) {
             ERROR("Encountered unknown partition entry!\n");
@@ -1557,8 +1591,8 @@ static psa_status_t sort_partition_array(const struct gpt_t *table)
         }
 
         /* For final entry, just write it out */
-        if (i == table->num_used_partitions - 1) {
-            ret = write_entry((uint32_t)new_index, &curr_entry);
+        if (i == primary_table->num_used_partitions - 1) {
+            ret = write_entry(primary_table, (uint32_t)new_index, &curr_entry);
             if (ret != PSA_SUCCESS) {
                 return ret;
             }
@@ -1566,7 +1600,7 @@ static psa_status_t sort_partition_array(const struct gpt_t *table)
         }
 
         /* Replace the entry in the new_index place with the current entry */
-        ret = read_entry_from_flash(table, (uint32_t)new_index, &saved_entry);
+        ret = read_entry_from_flash(primary_table, (uint32_t)new_index, &saved_entry);
         if (ret != PSA_SUCCESS) {
             return ret;
         }
@@ -1581,22 +1615,22 @@ static psa_status_t sort_partition_array(const struct gpt_t *table)
             handled_indices[new_index] = 1;
             uint32_t next_entry = 0;
 
-            while (next_entry < table->num_used_partitions &&
+            while (next_entry < primary_table->num_used_partitions &&
                    handled_indices[next_entry]) {
                 ++next_entry;
             }
 
-            if (next_entry == table->num_used_partitions) {
+            if (next_entry == primary_table->num_used_partitions) {
                 /* Done everything */
                 break;
             }
 
-            ret = read_entry_from_flash(table, next_entry, &saved_entry);
+            ret = read_entry_from_flash(primary_table, next_entry, &saved_entry);
             if (ret != PSA_SUCCESS) {
                 return ret;
             }
         } else {
-            ret = write_entry((uint32_t)new_index, &curr_entry);
+            ret = write_entry(primary_table, (uint32_t)new_index, &curr_entry);
             if (ret != PSA_SUCCESS) {
                 return ret;
             }

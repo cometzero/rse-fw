@@ -40,7 +40,7 @@ void set_write_buffered(bool buffered)
     write_buffered = buffered;
 }
 
-psa_status_t flush_lba_buf(void)
+psa_status_t flush_lba_buf(struct gpt_t *primary_table)
 {
     /* Prevent recursive calls, as the various writes below may attempt to
      * flush, particularly those making multiple writes
@@ -53,14 +53,7 @@ psa_status_t flush_lba_buf(void)
     in_flush = true;
     set_write_buffered(false);
     psa_status_t ret = PSA_SUCCESS;
-    struct gpt_t *primary_table;
     uint64_t cached_lba = get_cached_lba();
-
-    ret = read_table(&primary_table, true);
-    if (ret != PSA_SUCCESS) {
-        in_flush = false;
-        return ret;
-    }
 
     /* Commit to flash what is in the buffer. Also update the backup table if
      * the cached LBA was part of the primary table (or vise-versa)
@@ -75,12 +68,14 @@ psa_status_t flush_lba_buf(void)
     } else if (cached_lba >= primary_table->header.array_lba &&
             cached_lba <= partition_array_last_lba(primary_table)) {
         /* Primary array entry. Write to backup and primary array */
-        ret = write_entries_to_flash(cached_lba - primary_table->header.array_lba);
+        ret = write_entries_to_flash(primary_table,
+                cached_lba - primary_table->header.array_lba);
     } else if (get_gpt_array_lba(false) != 0 &&
             get_gpt_array_lba(false) <= cached_lba &&
             cached_lba <= get_gpt_array_lba(false) + array_size - 1) {
         /* Backup array entry. Write to backup and primary array */
-        ret = write_entries_to_flash(cached_lba - get_gpt_array_lba(false));
+        ret = write_entries_to_flash(primary_table,
+                cached_lba - get_gpt_array_lba(false));
     } else {
         /* Some other LBA is cached, possibly data. Write it anyway */
         ret = write_to_flash(cached_lba, false);
@@ -114,22 +109,22 @@ psa_status_t write_to_flash(uint64_t lba, bool skip_erase)
     return PSA_SUCCESS;
 }
 
-psa_status_t write_entries_to_flash(uint32_t lbas_into_array)
+psa_status_t write_entries_to_flash(struct gpt_t *primary_table, uint32_t lbas_into_array)
 {
     psa_status_t ret;
-    struct gpt_t *table;
     bool lba_dirty = false;
 
     /* First, update the entirety of the backup table, partition array then header */
+    struct gpt_t backup_table;
     if (get_backup_gpt_lba() == 0) {
         WARN("Backup GPT location unknown!\n");
     } else {
-        ret = read_table(&table, false);
-        if (ret != PSA_SUCCESS || table->header.array_lba == 0) {
+        swap_headers(&(primary_table->header), &(backup_table.header));
+        if (backup_table.header.array_lba == 0) {
             WARN("Cannot update backup GPT!\n");
         } else {
             /* All information needed to update the backup table known */
-            ret = write_entry_and_header(table, lbas_into_array);
+            ret = write_entry_and_header(&backup_table, lbas_into_array);
             if (ret != PSA_SUCCESS) {
                 return ret;
             }
@@ -143,35 +138,30 @@ psa_status_t write_entries_to_flash(uint32_t lbas_into_array)
          * updating the backup header by reading the backup partition entry array
          * for the CRC calculation
          */
-        ret = read_from_flash(table->header.array_lba + lbas_into_array);
+        ret = read_from_flash(backup_table.header.array_lba + lbas_into_array);
         if (ret != PSA_SUCCESS) {
             WARN("Cannot update primary GPT!\n");
             return ret;
         }
     }
 
-    ret = read_table(&table, true);
-    if (ret != PSA_SUCCESS || table->header.array_lba == 0) {
+    /* Now do the primary */
+    if (primary_table->header.array_lba == 0) {
         WARN("Cannot update primary GPT!\n");
         ret = PSA_ERROR_STORAGE_FAILURE;
     } else {
         /* All information needed to update the primary table known */
-        ret = write_entry_and_header(table, lbas_into_array);
+        ret = write_entry_and_header(primary_table, lbas_into_array);
     }
 
     return ret;
 }
 
-psa_status_t write_entry(uint32_t                  array_index,
+psa_status_t write_entry(struct gpt_t             *primary_table,
+                         uint32_t                  array_index,
                          const struct gpt_entry_t *entry)
 {
-    struct gpt_t *primary_table;
     uint8_t *lba_buf = get_lba_buf();
-    psa_status_t ret = read_table(&primary_table, true);
-
-    if (ret != PSA_SUCCESS) {
-        return ret;
-    }
 
     /* Use this for a very simple, very dumb buffering heuristic. Flush every
      * time an LBA's worth of entries have been written (flush every nth
@@ -182,7 +172,7 @@ psa_status_t write_entry(uint32_t                  array_index,
     /* First, ensure the entry is part of the buffered block. In most cases,
      * this will be a no-op
      */
-    ret = read_from_flash(partition_entry_lba(primary_table, array_index));
+    psa_status_t ret = read_from_flash(partition_entry_lba(primary_table, array_index));
 
     if (ret != PSA_SUCCESS) {
         return ret;
@@ -199,7 +189,8 @@ psa_status_t write_entry(uint32_t                  array_index,
         num_writes = 0;
         set_write_buffered(false);
 
-        ret = write_entries_to_flash(get_cached_lba() - primary_table->header.array_lba);
+        ret = write_entries_to_flash(primary_table,
+                get_cached_lba() - primary_table->header.array_lba);
         if (ret != PSA_SUCCESS) {
             return ret;
         }
@@ -262,7 +253,7 @@ static psa_status_t write_headers_to_flash(struct gpt_t *primary_table)
         struct gpt_t backup_gpt = *primary_table;
 
         /* Always write to the backup first. */
-        swap_headers(&table->header, &backup_gpt.header);
+        swap_headers(&primary_table->header, &backup_gpt.header);
 
         const psa_status_t ret = write_header_to_flash(&backup_gpt);
         if (ret != PSA_SUCCESS) {

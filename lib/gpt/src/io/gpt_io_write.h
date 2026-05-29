@@ -43,10 +43,12 @@ psa_status_t update_header(struct gpt_t *table, uint32_t num_partitions);
 /**
  * \brief Flushes the in-memory LBA buffer to flash.
  *
+ * \param[in,out] primary_table primary GPT table whose header may be updated
+ *
  * \retval PSA_SUCCESS Success.
  * \retval PSA_ERROR_STORAGE_FAILURE I/O error.
  */
-psa_status_t flush_lba_buf(void);
+psa_status_t flush_lba_buf(struct gpt_t *primary_table);
 
 /**
  * \brief Writes the in-memory LBA buffer to a flash LBA.
@@ -66,12 +68,13 @@ psa_status_t write_to_flash(uint64_t lba, bool skip_erase);
  * This should only be used when it is certain that the cached lba is part of
  * either the primary or backup partition array
  *
+ * \param[in,out] primary_table primary GPT table whose header may be updated
  * \param[in] lbas_into_array Offset, in LBAs, into the partition entry array.
  *
  * \retval PSA_SUCCESS Success.
  * \retval PSA_ERROR_STORAGE_FAILURE I/O error.
  */
-psa_status_t write_entries_to_flash(uint32_t lbas_into_array);
+psa_status_t write_entries_to_flash(struct gpt_t *primary_table, uint32_t lbas_into_array);
 
 /**
  * \brief Writes a GPT partition entry to flash or the in-memory LBA buffer.
@@ -80,13 +83,15 @@ psa_status_t write_entries_to_flash(uint32_t lbas_into_array);
  * to both the primary and backup partition entry arrays ocassionally. When the
  * buffer is flushed, the header is updated.
  *
+ * \param[in,out] primary_table primary GPT table whose header may be updated
  * \param[in] array_index Index of the partition entry in the array.
  * \param[in] entry Partition entry to write.
  *
  * \retval PSA_SUCCESS Success.
  * \retval PSA_ERROR_STORAGE_FAILURE I/O error.
  */
-psa_status_t write_entry(uint32_t                  array_index,
+psa_status_t write_entry(struct gpt_t             *primary_gpt,
+                         uint32_t                  array_index,
                          const struct gpt_entry_t *entry);
 
 /**

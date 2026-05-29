@@ -14,6 +14,7 @@
 
 #include "io/gpt_io.h"
 #include "io/gpt_io_read.h"
+#include "io/gpt_io_write.h"
 #include "psa/error.h"
 #include "gpt_defs.h"
 #include "gpt_flash.h"
@@ -47,8 +48,15 @@ psa_status_t read_from_flash(uint64_t required_lba)
     uint64_t cached_lba = get_cached_lba();
 
     if (required_lba != cached_lba) {
-        if (is_write_buffered() && cached_lba != 0) {
-            psa_status_t ret = flush_lba_buf();
+        if (is_write_buffered() && cached_lba != 0 && cached_gpt_read) {
+            psa_status_t ret;
+            if (cached_gpt_primary) {
+                ret = flush_lba_buf(&cached_gpt);
+            } else {
+                struct gpt_t primary_gpt = cached_gpt;
+                swap_headers(&(cached_gpt.header), &(primary_gpt.header));
+                ret = flush_lba_buf(&primary_gpt);
+            }
 
             if (ret != PSA_SUCCESS) {
                 return ret;
