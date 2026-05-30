@@ -317,15 +317,7 @@ enum tfm_plat_err_t rse_chip_output_data_setup_key(void)
     enum tfm_plat_err_t err;
     uint32_t soc_family_id;
 
-#if defined(RSE_OTP_HAS_SOC_AREA) || defined(RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER)
-    err = get_soc_family_id_from_otp(&soc_family_id);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
-    }
-#else
-    assert(0);
-    soc_family_id = 0;
-#endif
+    dcsu_read_soc_family_id(&DCSU_DEV_S, &soc_family_id);
 
     /* This key is used for the CMAC operation and is derived from KMASTER */
     err = rse_setup_export_key((const uint8_t *)"KEXPORT_CM", sizeof("KEXPORT_CM"),
