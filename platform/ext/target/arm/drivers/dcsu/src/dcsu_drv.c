@@ -895,6 +895,13 @@ void dcsu_read_boot_info(struct dcsu_dev_t *dev, uint32_t *value)
     *value = p_dcsu->boot_info;
 }
 
+void dcsu_read_soc_family_id(struct dcsu_dev_t *dev, uint32_t *value)
+{
+    const struct _dcsu_reg_map_t *p_dcsu = (struct _dcsu_reg_map_t *)dev->cfg->base;
+
+    *value = p_dcsu->soc_family_id;
+}
+
 static enum dcsu_error_t __dcsu_import_ready(struct dcsu_dev_t *dev, bool block)
 {
     return tx_command_send(dev, DCSU_TX_COMMAND_READY_FOR_IMPORT, 0, 0, block);

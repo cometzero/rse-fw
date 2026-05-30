@@ -358,6 +358,16 @@ void dcsu_write_boot_info(struct dcsu_dev_t *dev, uint32_t value);
 void dcsu_read_boot_info(struct dcsu_dev_t *dev, uint32_t *value);
 
 /**
+ * \brief This function reads the DCSU SoC Family ID register
+ *
+ * \note The register is meant to be written by the DMA ICS on boot
+ *
+ * \param[in]  dev       The DCSU device structure.
+ * \param[out] value     The boot info value read.
+ */
+void dcsu_read_soc_family_id(struct dcsu_dev_t *dev, uint32_t *value);
+
+/**
  * \brief This function uninitializes the DCSU
  *
  * \param[in]  dev        The DCSU device structure.
