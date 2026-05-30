@@ -38,15 +38,15 @@ extern "C" {
 #endif /* __ALIGNED */
 
 __PACKED_STRUCT __ALIGNED(4) _dcsu_reg_map_t {
-__IOM uint32_t soc_unique_id[2];
-            /*!< offset: 0x000 - 0x004 (RW)
+__IOM uint32_t soc_unique_id[3];
+            /*!< offset: 0x000 - 0x008 (RW)
              *   SoC Unique ID value.
              *   This register is written once at boot time by the DMA which copy the value from the SoC area OTP fields of RSE OTP.
              *   This register is Write Once from the Control APB after the write it becomes __IM.
              *   This register is __OM to the Diagnostics APB.
              */
-__IOM uint32_t soc_family_id[2];
-            /*!< offset: 0x008 - 0x00C (RW)
+__IOM uint32_t soc_family_id;
+            /*!< offset: 0x00C (RW)
              *   SoC Family ID value.
              *   This register is written once at boot time by the DMA which copy the value from the SoC area OTP fields of RSE OTP.
              *   This register is Write Once from the Control APB after the write it becomes __IM.
