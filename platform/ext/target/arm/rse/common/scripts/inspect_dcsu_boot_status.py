@@ -43,13 +43,15 @@ REGISTER_CANDIDATES = {
         "DCSU_Diagnostics_Registers.SOC_UNIQUE_ID1",
         "DCSU_Diagnostics_Registers.SOC_UNIQUE_ID[1]",
     ),
-    "soc_family_id": (
-        "SOC_FAMILY_ID",
+    "soc_unique_id_top": (
         "SOC_FAMILY_ID0",
-        "soc_family_id",
-        "soc_family_id[0]",
-        "DCSU_Diagnostics_Registers.SOC_FAMILY_ID",
+        "soc_family_id0",
         "DCSU_Diagnostics_Registers.SOC_FAMILY_ID0",
+    ),
+    "soc_family_id": (
+        "SOC_FAMILY_ID1",
+        "soc_family_id1",
+        "DCSU_Diagnostics_Registers.SOC_FAMILY_ID1",
     ),
     "soc_serial_number_lo": (
         "SOC_SERIAL_NUMBER0",
@@ -121,7 +123,7 @@ except ModuleNotFoundError as exc:
 
 @dataclass(frozen=True)
 class BootSnapshot:
-    soc_unique_id: int
+    soc_unique_id_words: tuple[int, int, int]
     soc_family_id: int
     soc_serial_number: int
     boot_info: int
@@ -557,12 +559,26 @@ def read_register_pair(
     return low_word | (high_word << 32)
 
 
+def read_register_triple(
+    probe: test_probe.Probe,
+    low_register_kind: str,
+    mid_register_kind: str,
+    high_register_kind: str,
+) -> tuple[int, int, int]:
+    return (
+        read_named_register(probe, low_register_kind),
+        read_named_register(probe, mid_register_kind),
+        read_named_register(probe, high_register_kind),
+    )
+
+
 def read_snapshot(probe: test_probe.Probe) -> BootSnapshot:
     return BootSnapshot(
-        soc_unique_id=read_register_pair(
+        soc_unique_id_words=read_register_triple(
             probe,
             "soc_unique_id_lo",
             "soc_unique_id_hi",
+            "soc_unique_id_top",
         ),
         soc_family_id=read_named_register(probe, "soc_family_id"),
         soc_serial_number=read_register_pair(
@@ -649,8 +665,9 @@ def format_status(
     lines.extend(
         (
             f"  SoC UID         : 0x"
-            f"{decoded.snapshot.soc_unique_id >> 32:08x}_"
-            f"{decoded.snapshot.soc_unique_id & 0xFFFFFFFF:08x}",
+            f"{decoded.snapshot.soc_unique_id_words[2]:08x}_"
+            f"{decoded.snapshot.soc_unique_id_words[1]:08x}_"
+            f"{decoded.snapshot.soc_unique_id_words[0]:08x}",
             f"  SoC family ID   : 0x{decoded.snapshot.soc_family_id:08x}",
             f"  IEEE ECID       : 0x"
             f"{decoded.snapshot.soc_serial_number >> 32:08x}_"
