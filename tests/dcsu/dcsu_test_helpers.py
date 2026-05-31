@@ -86,5 +86,4 @@ def submit_blob(blob, wait_for_import_ready: bool = True):
         if status != dcsu_protocol.dcsu_tx_message_error.DCSU_TX_MSG_RESP_SUCCESS:
             return status
 
-    status = dcsu_protocol.complete_import()
-    return status
+    return dcsu_protocol.complete_import()

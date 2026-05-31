@@ -23,6 +23,7 @@ import test_framework.flash_image as flash_image_helpers
 import test_framework.axf as axf_helpers
 import test_framework.probe as probe_module
 import test_framework.execution as execution
+import test_framework.registers as registers
 from . import synthetic_states
 from enum import Enum, IntEnum
 from tfm_tools import c_include
@@ -210,6 +211,42 @@ def _default_has_known_issue(state: BeforeState) -> tuple[bool, str]:
 
 def _clone_before_state(state: BeforeState) -> BeforeState:
     return copy.deepcopy(state)
+
+
+def _soc_id_area(otp_state):
+    if hasattr(otp_state.defines, "RSE_OTP_HAS_SOC_AREA"):
+        return otp_state.soc.soc_id_area
+    if hasattr(otp_state.header, "soc_id_area"):
+        return otp_state.header.soc_id_area
+    return otp_state.soc.soc_id_area
+
+
+def _simulate_dma_ics_dcsu_reg_copies(state: BeforeState):
+    probe = get_probe()
+    if probe is None:
+        return
+
+    family_id = _soc_id_area(state.otp_state).family_id.to_bytes()
+    if not any(family_id):
+        return
+
+    family_id_value = int.from_bytes(family_id, "little")
+    address = registers.DCSU_SOC_FAMILY_ID.address
+
+    try:
+        probe.write_memory(address, family_id_value.to_bytes(4, "little"))
+    except Exception as err:
+        raise RuntimeError(
+            "Unable to simulate DMA-ICS DCSU register copies for "
+            f"SoC family ID at 0x{address:08x}: {err}"
+        ) from err
+
+    logging.info(
+        "Simulated DMA-ICS DCSU register copy for SoC family ID at 0x%08x "
+        "with value 0x%08x",
+        address,
+        family_id_value,
+    )
 
 
 def arg_type_timedelta(arg: str) -> timedelta:
@@ -1047,6 +1084,7 @@ def run_test(
             args=args,
             timeout=_get_restart_timeout(timeout, current_probe),
         )
+        _simulate_dma_ics_dcsu_reg_copies(requested_state)
         running_state = requested_state
         pending_reset = False
         execution_restarted = True
@@ -1054,6 +1092,7 @@ def run_test(
         if current_probe and requested_state == current_execution_state:
             try:
                 current_probe.trigger_reset(probe_module.ResetType.POR)
+                _simulate_dma_ics_dcsu_reg_copies(requested_state)
                 execution.set_execution_timeout(
                     execution_context,
                     _get_restart_timeout(timeout, current_probe),
@@ -1067,6 +1106,7 @@ def run_test(
                     args=args,
                     timeout=_get_restart_timeout(timeout, current_probe),
                 )
+                _simulate_dma_ics_dcsu_reg_copies(requested_state)
                 running_state = requested_state
             execution_restarted = True
         else:
@@ -1078,6 +1118,7 @@ def run_test(
                 args=args,
                 timeout=_get_restart_timeout(timeout, current_probe),
             )
+            _simulate_dma_ics_dcsu_reg_copies(requested_state)
             running_state = requested_state
             execution_restarted = True
         pending_reset = False
