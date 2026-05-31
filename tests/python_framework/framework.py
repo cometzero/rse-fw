@@ -911,6 +911,32 @@ def _log_summary(context: str, total_tests: int, executed_tests: int, passed_tes
     print(f"Test Result: {result}")
 
 
+def _format_exception_chain(err: Exception) -> list[str]:
+    messages: list[str] = []
+    current: BaseException | None = err
+    seen: set[int] = set()
+
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        messages.append(f"{type(current).__name__}: {current}")
+        if current.__cause__ is not None:
+            current = current.__cause__
+        elif not current.__suppress_context__ and current.__context__ is not None:
+            current = current.__context__
+        else:
+            current = None
+
+    messages.reverse()
+    return messages
+
+
+def _print_framework_exception(err: Exception):
+    print(ansi_colors.red("ERROR: test framework aborted:"))
+    for index, line in enumerate(_format_exception_chain(err)):
+        prefix = "  " if index == 0 else "    caused by: "
+        print(ansi_colors.red(f"{prefix}{line}"))
+
+
 def _load_otp_config(args) -> OTP_config:
     if args.otp_config_file and os.path.isfile(args.otp_config_file):
         return OTP_config.from_config_file(args.otp_config_file)
@@ -1728,9 +1754,16 @@ def main(requires_probe: bool = False):
                         print(ansi_colors.cyan(f"  {teardown_result.message}"))
             except Exception as e:
                 if execution_context is not None:
-                    execution.terminate_execution(
-                        execution_context, AfterState)
-                raise (e)
+                    try:
+                        execution.terminate_execution(
+                            execution_context, AfterState)
+                        execution_context = None
+                    except Exception as terminate_error:
+                        terminate_error.__context__ = e
+                        _print_framework_exception(terminate_error)
+                        return 1
+                _print_framework_exception(e)
+                return 1
             finally:
                 current_test_suite = None
                 if execution_context is not None:
