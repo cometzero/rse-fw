@@ -445,7 +445,7 @@ static enum psa_attest_err_t attest_add_hash_algo_claim(struct attest_token_enco
     }
 
     err = tfm_attest_hal_get_platform_hash_algo(&size, &buf);
-    if (err != TFM_PLAT_ERR_SUCCESS && buf == NULL) {
+    if (err != TFM_PLAT_ERR_SUCCESS || buf == NULL) {
         return PSA_ATTEST_ERR_GENERAL;
     }
 
@@ -775,7 +775,7 @@ psa_status_t initial_attest_get_token(const void *challenge_buf, size_t challeng
     struct q_useful_buf_c completed_token;
 
     if (challenge_buf == NULL || token_buf == NULL || token_size == NULL) {
-        return PSA_ATTEST_ERR_INVALID_INPUT;
+        return PSA_ERROR_INVALID_ARGUMENT;
     }
 
     challenge.ptr = challenge_buf;
