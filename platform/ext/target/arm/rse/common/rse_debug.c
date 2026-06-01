@@ -291,8 +291,19 @@ static enum tfm_plat_err_t record_rse_debug_opened(void)
 
 static enum tfm_plat_err_t set_debug_vector(uint32_t *debug_vector)
 {
+#ifdef RSE_SUBPLATFORM_OVERRIDE_DEBUG_STATE_HOOKS
+    enum tfm_plat_err_t err;
+#endif /* RSE_SUBPLATFORM_OVERRIDE_DEBUG_STATE_HOOKS */
+
     INFO("Setting DCUs to this vector: %08X_%08X_%08X_%08X\n",
          debug_vector[3], debug_vector[2], debug_vector[1], debug_vector[0]);
+
+#ifdef RSE_SUBPLATFORM_OVERRIDE_DEBUG_STATE_HOOKS
+    err = subplatform_pre_set_debug_state(debug_vector);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+#endif /* RSE_SUBPLATFORM_OVERRIDE_DEBUG_STATE_HOOKS */
 
     return (enum tfm_plat_err_t)lcm_dcu_set_enabled(&LCM_DEV_S, (uint8_t *)debug_vector);
 }

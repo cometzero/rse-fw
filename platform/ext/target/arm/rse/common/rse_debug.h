@@ -68,6 +68,22 @@ enum tfm_plat_err_t handle_early_rse_debug_req(void);
 enum tfm_plat_err_t subplatform_override_debug_state(uint32_t *override);
 
 /**
+ * @brief Allow a sub-platform PAL to inspect the final DCU state.
+ *
+ * The hook receives the final DCU vector after the active request, LCM
+ * baseline, and any platform override have been combined, immediately before
+ * the final state is programmed into the LCM.
+ *
+ * @param[in] debug_vector Pointer to the final LCM DCU vector. The vector
+ *                         contains `LCM_DCU_WIDTH_IN_BYTES` bytes.
+ *
+ * @retval TFM_PLAT_ERR_SUCCESS The hook completed successfully.
+ * @retval Other values         The sub-platform-specific hook failed and the
+ *                              LCM DCU state was not programmed.
+ */
+enum tfm_plat_err_t subplatform_pre_set_debug_state(const uint32_t *debug_vector);
+
+/**
  * @brief Determine whether a debug request must be handled through the BL1
  *        reset flow.
  *
