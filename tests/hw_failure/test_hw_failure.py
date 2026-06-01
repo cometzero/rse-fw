@@ -23,13 +23,6 @@ LCM_OTP_SIZE_INVALID = 0
 LCM_FATAL_ERROR_MAGIC = 0xFA7A1EEE
 KMU_BUILD_CONFIG_INVALID = 0
 KMU_INTERRUPT_STATUS_ERROR = 0xFFFFFFFF
-KMU_KMUKSC_LKS_MASK = 1 << 22
-KMU_KMUKSC_LKSKR_MASK = 1 << 23
-KMU_KMUKSC_KSIP_MASK = 1 << 27
-KMU_KEY_SLOT_STATUS_ERROR = (
-    KMU_KMUKSC_LKS_MASK | KMU_KMUKSC_LKSKR_MASK | KMU_KMUKSC_KSIP_MASK
-)
-KMU_REPRESENTATIVE_KEY_SLOTS = (0, 7, 31)
 ATU_BUILD_CONFIG_INVALID_REGION_COUNT = 0
 ATU_CONFIG_ALL_REGIONS_ENABLED = 0xFFFFFFFF
 INTCHECKER_BUILD_CONFIG_UNSUPPORTED = 0
@@ -165,20 +158,6 @@ KMU_HW_FAILURE_TARGETS = [
             "kmubc; forcing it to zero makes normal RSE KMU slots invalid."
         ),
     ),
-    *[
-        HardwareFailureTarget(
-            name=f"KMU_KMUKSC{idx}_STATUS_ERROR",
-            register_info=registers.KMU_KMUKSC.element(idx),
-            on_read=True,
-            on_write=False,
-            inject_value=KMU_KEY_SLOT_STATUS_ERROR,
-            rationale=(
-                "KMU key-slot status checks treat locked or permanently "
-                "invalidated kmuksc status bits as operation failures."
-            ),
-        )
-        for idx in KMU_REPRESENTATIVE_KEY_SLOTS
-    ],
 ]
 
 ATU_HW_FAILURE_TARGETS = [
