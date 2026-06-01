@@ -505,7 +505,7 @@ enum tfm_plat_err_t rse_setup_dak_seed(void)
 #endif /* PLATFORM_PSA_ADAC_SECURE_DEBUG */
 
     plat_err = setup_hardware_key_or_zero_key(
-        (enum rse_kmu_slot_id_t)KMU_HW_SLOT_GUK, &input_slot, &key_buf);
+        (enum rse_kmu_slot_id_t)KMU_HW_SLOT_HUK, &input_slot, &key_buf);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         return plat_err;
     }
