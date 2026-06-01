@@ -495,13 +495,10 @@ enum tfm_plat_err_t rse_setup_dak_seed(void)
     const uint32_t *key_buf;
 #ifdef PLATFORM_PSA_ADAC_SECURE_DEBUG
     const boot_state_include_mask_t boot_state_config =
-        RSE_BOOT_STATE_INCLUDE_LCS | RSE_BOOT_STATE_INCLUDE_TP_MODE |
-        RSE_BOOT_STATE_INCLUDE_BL1_HASH | RSE_BOOT_STATE_INCLUDE_REPROVISIONING_BITS |
-        RSE_BOOT_STATE_INCLUDE_DCU_STATE;
+        RSE_BOOT_STATE_INCLUDE_LCS | RSE_BOOT_STATE_INCLUDE_DCU_STATE;
 #else
     const boot_state_include_mask_t boot_state_config =
-        RSE_BOOT_STATE_INCLUDE_LCS | RSE_BOOT_STATE_INCLUDE_TP_MODE |
-        RSE_BOOT_STATE_INCLUDE_BL1_HASH | RSE_BOOT_STATE_INCLUDE_REPROVISIONING_BITS;
+        RSE_BOOT_STATE_INCLUDE_LCS;
 #endif /* PLATFORM_PSA_ADAC_SECURE_DEBUG */
 
     plat_err = setup_hardware_key_or_zero_key(
