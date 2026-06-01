@@ -22,6 +22,11 @@ IGNORED_REGISTER_WRITEBACK_WARNINGS = {
 }
 
 
+def _is_missing_breakpoint_error(error: ValueError) -> bool:
+    message = str(error)
+    return "bptId" in message and "does not exist" in message
+
+
 def _get_unused_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(("127.0.0.1", 0))
@@ -349,7 +354,15 @@ class Backend:
     def remove_breakpoint(self, break_point):
         with self._iris_lock:
             if hasattr(break_point, "number") and hasattr(self.rse_target, "remove_bpt"):
-                self.rse_target.remove_bpt(break_point.number)
+                try:
+                    self.rse_target.remove_bpt(break_point.number)
+                except ValueError as e:
+                    if not _is_missing_breakpoint_error(e):
+                        raise
+                    logger.debug(
+                        "Ignoring stale IRIS breakpoint id %s during removal",
+                        break_point.number,
+                    )
 
     def halt_execution(self):
         with self._iris_lock:
