@@ -385,11 +385,12 @@ BOOT_TESTS = [
         enablement_flags=["RSE_OTP_HAS_SOC_AREA or RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER"],
         state_setup=setup_boot_with_mismatching_bl2_soc_uid,
         companion_function=test_boot_rejects_mismatching_bl2_soc_uid,
+        has_known_issue=lambda _: (False, ""),
         timeout=timedelta(seconds=40),
     ),
     framework.Test(
         id="RSE_TEST_BOOT_0028",
-        name="RSE boots correctly to first mutable code in DM LCS",
+        name="RSE boots correctly in DM LCS",
         is_lcs_state_valid=_is_dm_boot_lcs,
         enablement_flags=["RSE_BOOT_IN_DM_LCS"],
         state_setup=setup_boot_test,
