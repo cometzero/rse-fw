@@ -789,7 +789,7 @@ set(RSE_BL1_PLATFORM_COMMON_SOURCES
     ./platform_shared_measurement_data.c
     ./rse_soc_uid.c
     $<$<BOOL:${RSE_ENABLE_ROM_SELF_TESTS}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_boot_self_tests.c>
-    ${CMAKE_CURRENT_SOURCE_DIR}/rse_chip_output_data.c
+    $<$<BOOL:${RSE_ENABLE_CHIP_OUTPUT_DATA}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_chip_output_data.c>
     ${CMAKE_CURRENT_SOURCE_DIR}/bl1/sku_se_dev.c
     $<$<BOOL:${RSE_PROVISION_RSE_ID}>:${CMAKE_CURRENT_SOURCE_DIR}/rse_get_rse_id.c>
     ${CMAKE_CURRENT_SOURCE_DIR}/provisioning/bundle/rse_provisioning_blob_library.c
