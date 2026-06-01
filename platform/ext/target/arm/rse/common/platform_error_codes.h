@@ -224,7 +224,7 @@ enum tfm_plat_err_t {
     TFM_PLAT_ERR_COD_DMA_ICS_HASH_COMPUTE_FAILED,
     TFM_PLAT_ERR_COD_MAC_COMPUTE_FAILED,
     /* RSE SOC FAMILY ID error codes */
-    TFM_PLAT_ERR_SOC_FAMILY_ID_NOT_GENERATED,
+    TFM_PLAT_ERR_SOC_FAMILY_ID_NOT_VALID,
     /* RSE IEEE-ECID error codes */
     TFM_PLAT_ERR_IEEE_ECID_NOT_GENERATED,
     /* RSE key derivation error codes */
