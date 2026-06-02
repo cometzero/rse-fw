@@ -180,22 +180,73 @@ def _give_terminal_to_child_process_group(
     return terminal_fd, terminal_process_group
 
 
-def _restore_terminal_process_group(execution_context: ExecutionContext):
-    if execution_context.terminal_fd is None or execution_context.terminal_process_group is None:
+def _restore_terminal_process_group_fd(terminal_fd: int | None,
+                                       terminal_process_group: int | None):
+    if terminal_fd is None or terminal_process_group is None:
         return
 
     previous_sigttou_handler = signal.getsignal(signal.SIGTTOU)
     try:
         signal.signal(signal.SIGTTOU, signal.SIG_IGN)
-        os.tcsetpgrp(execution_context.terminal_fd,
-                     execution_context.terminal_process_group)
+        os.tcsetpgrp(terminal_fd, terminal_process_group)
     except OSError:
         logger.debug(
             "Failed to restore terminal foreground process group", exc_info=True)
     finally:
         signal.signal(signal.SIGTTOU, previous_sigttou_handler)
+
+
+def _restore_terminal_process_group(execution_context: ExecutionContext):
+    _restore_terminal_process_group_fd(
+        execution_context.terminal_fd,
+        execution_context.terminal_process_group,
+    )
+    if execution_context.terminal_fd is not None:
         execution_context.terminal_fd = None
         execution_context.terminal_process_group = None
+
+
+def _wait_for_process_exit(pid: int, timeout: float) -> bool:
+    deadline = time.monotonic() + timeout
+
+    while time.monotonic() < deadline:
+        try:
+            waited_pid, _ = os.waitpid(pid, os.WNOHANG)
+        except ChildProcessError:
+            return True
+
+        if waited_pid != 0:
+            return True
+
+        time.sleep(0.1)
+
+    return False
+
+
+def _terminate_started_process(pid: int,
+                               child_process_group: int | None,
+                               terminal_fd: int | None,
+                               terminal_process_group: int | None):
+    _restore_terminal_process_group_fd(terminal_fd, terminal_process_group)
+
+    try:
+        process_group = child_process_group or os.getpgid(pid)
+        os.killpg(process_group, signal.SIGTERM)
+    except ProcessLookupError:
+        _wait_for_process_exit(pid, 0.1)
+        return
+
+    if _wait_for_process_exit(pid, 15):
+        return
+
+    try:
+        os.killpg(process_group, signal.SIGKILL)
+    except ProcessLookupError:
+        return
+
+    if not _wait_for_process_exit(pid, 5):
+        logger.warning("Process group %s did not exit after SIGKILL",
+                       process_group)
 
 
 def set_execution_timeout(execution_context: ExecutionContext, timeout: timedelta):
@@ -313,25 +364,47 @@ def start_execution(test_name: str,
             "process_group": 0,
         }
 
-    process = subprocess.Popen(
-        [run_script],
-        cwd=source_dir,
-        env=env,
-        stdin=None,
-        stdout=None if show_fvp_output else subprocess.DEVNULL,
-        stderr=None if show_fvp_output else subprocess.DEVNULL,
-        shell=False,
-        **popen_kwargs,
-    )
-    terminal_fd, terminal_process_group = _give_terminal_to_child_process_group(
-        process)
-    try:
-        child_process_group = os.getpgid(process.pid)
-    except ProcessLookupError:
-        child_process_group = None
+    def _start_process():
+        process = subprocess.Popen(
+            [run_script],
+            cwd=source_dir,
+            env=env,
+            stdin=None,
+            stdout=None if show_fvp_output else subprocess.DEVNULL,
+            stderr=None if show_fvp_output else subprocess.DEVNULL,
+            shell=False,
+            **popen_kwargs,
+        )
+        terminal_fd, terminal_process_group = _give_terminal_to_child_process_group(
+            process)
+        try:
+            child_process_group = os.getpgid(process.pid)
+        except ProcessLookupError:
+            child_process_group = None
 
-    if probe and args is not None:
-        probe.setup_from_args(args)
+        return process, child_process_group, terminal_fd, terminal_process_group
+
+    for attempt in range(2):
+        process, child_process_group, terminal_fd, terminal_process_group = (
+            _start_process()
+        )
+
+        if probe is None or args is None:
+            break
+
+        try:
+            probe.setup_from_args(args)
+            break
+        except TimeoutError:
+            _terminate_started_process(
+                process.pid,
+                child_process_group,
+                terminal_fd,
+                terminal_process_group,
+            )
+            if attempt == 1:
+                raise
+            logger.warning("Timed out connecting to IRIS; restarting FVP once")
 
     otp_out_file_path = _get_otp_output_file_path(
         source_dir, probe, otp_file_path)
@@ -563,16 +636,11 @@ def terminate_execution(execution_context: ExecutionContext,
     if probe:
         probe.disconnect()
 
-    try:
-        process_group = execution_context.child_process_group or os.getpgid(
-            execution_context.pid)
-        os.killpg(process_group, signal.SIGTERM)
-    except ProcessLookupError:
-        pass
-
-    try:
-        os.waitpid(execution_context.pid, 0)
-    except ChildProcessError:
-        pass
+    _terminate_started_process(
+        execution_context.pid,
+        execution_context.child_process_group,
+        execution_context.terminal_fd,
+        execution_context.terminal_process_group,
+    )
 
     return state
