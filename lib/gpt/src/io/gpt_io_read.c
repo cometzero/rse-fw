@@ -9,7 +9,8 @@
  * Implementation of read I/O functionality
  */
 
-#include <inttypes.h>
+#include <stdint.h>
+#include <stdbool.h>
 #include <string.h>
 
 #include "io/gpt_io.h"

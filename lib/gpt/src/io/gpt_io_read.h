@@ -9,7 +9,7 @@
  */
 
 #include <stdbool.h>
-#include <inttypes.h>
+#include <stdint.h>
 
 #include "psa/error.h"
 #include "gpt_defs.h"

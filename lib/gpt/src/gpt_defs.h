@@ -12,7 +12,7 @@
 #define __TFM_GPT_DEFS_H__
 
 #include <stdbool.h>
-#include <inttypes.h>
+#include <stdint.h>
 
 #include "psa/error.h"
 #include "gpt.h"

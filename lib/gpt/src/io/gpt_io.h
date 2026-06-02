@@ -11,7 +11,7 @@
 #ifndef __TFM_GPT_IO_H__
 #define __TFM_GPT_IO_H__
 
-#include <inttypes.h>
+#include <stdint.h>
 
 #include "gpt_defs.h"
 #include "gpt_flash.h"

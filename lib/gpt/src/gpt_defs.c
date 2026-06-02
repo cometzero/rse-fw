@@ -12,6 +12,7 @@
 #include "gpt_defs.h"
 
 #include <string.h>
+#include <stdint.h>
 
 #include "io/gpt_io_read.h"
 #include "psa/error.h"

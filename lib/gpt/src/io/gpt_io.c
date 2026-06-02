@@ -9,7 +9,10 @@
  * Implementation of common I/O functionality
  */
 
+#include <stdint.h>
+
 #include "io/gpt_io.h"
+#include "gpt_flash.h"
 
 /* The flash driver, used to perform I/O */
 static struct gpt_flash_driver_t *plat_flash_driver = NULL;

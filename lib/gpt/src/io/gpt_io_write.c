@@ -10,8 +10,7 @@
  */
 
 #include <stdbool.h>
-#include <stdlib.h>
-#include <inttypes.h>
+#include <stdint.h>
 #include <string.h>
 
 #include "io/gpt_io.h"
