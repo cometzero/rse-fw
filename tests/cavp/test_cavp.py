@@ -49,6 +49,7 @@ DEFAULT_REPEAT_COUNT = 3
 DEFAULT_BRIDGE_START_TIMEOUT_SECONDS = 120.0
 DEFAULT_SHUTDOWN_TIMEOUT_SECONDS = 30.0
 DEFAULT_REQUEST_TIMEOUT_MARGIN_SECONDS = 30.0
+DEFAULT_VECTOR_DIR = Path(__file__).resolve().parent / "vectors"
 
 
 @dataclass(frozen=True)
@@ -62,30 +63,81 @@ class CAVPTestError(RuntimeError):
     pass
 
 
-CAVP_TEST_VECTORS = [
-    CAVPTestVector(
-        name="SHA256",
-        input=(
-            "010000000100000001000000020000000200000001000000"
-            "414200000200000020000000"
-        ),
-        expected_output=(
-            "000000000000000001000000020000002000000001000000"
-            "38164FBD17603D73F696B8B4D72664D735BB6A7C88577687FD2AE33FD6964153"
-        ),
-    ),
-    CAVPTestVector(
-        name="SHA256",
-        input=(
-            "010000000100000001000000020000000500000001000000"
-            "48656c6c6f0000000200000020000000"
-        ),
-        expected_output=(
-            "000000000000000001000000020000002000000001000000"
-            "185F8DB32271FE25F561A6FC938B2E264306EC304EDA518007D1764826381969"
-        ),
-    ),
-]
+def _load_cavp_vector_file(
+    vector_file: Path,
+    suite_filter: set[str] | None,
+    algorithm_filter: set[str] | None,
+) -> list[CAVPTestVector]:
+    with vector_file.open("r", encoding="utf-8") as json_file:
+        manifest = json.load(json_file)
+
+    raw_vectors = manifest.get("vectors")
+    if not isinstance(raw_vectors, list):
+        raise CAVPTestError(f"{vector_file} does not contain a vectors list")
+
+    vectors = []
+    for idx, raw_vector in enumerate(raw_vectors, start=1):
+        if not isinstance(raw_vector, dict):
+            raise CAVPTestError(f"{vector_file} vector {idx} is not an object")
+
+        suite = raw_vector.get("suite", "")
+        algorithm = raw_vector.get("algorithm", "")
+        if suite_filter and suite not in suite_filter:
+            continue
+        if algorithm_filter and algorithm not in algorithm_filter:
+            continue
+
+        try:
+            vectors.append(CAVPTestVector(
+                name=str(raw_vector["name"]),
+                input=str(raw_vector["input"]),
+                expected_output=str(raw_vector["expected_output"]),
+            ))
+        except KeyError as exc:
+            raise CAVPTestError(
+                f"{vector_file} vector {idx} is missing {exc.args[0]}"
+            ) from exc
+
+    return vectors
+
+
+def _vector_files(vector_path: Path) -> list[Path]:
+    if vector_path.is_file():
+        return [vector_path]
+    if not vector_path.is_dir():
+        raise CAVPTestError(f"{vector_path} is not a vector file or directory")
+
+    vector_files = sorted(
+        path for path in vector_path.iterdir()
+        if path.is_file() and path.suffix == ".json"
+    )
+    if not vector_files:
+        raise CAVPTestError(f"{vector_path} does not contain JSON vectors")
+
+    return vector_files
+
+
+def _load_cavp_vectors(vector_path: Path, suite_filter: set[str] | None,
+                       algorithm_filter: set[str] | None) -> list[CAVPTestVector]:
+    vectors = []
+
+    for vector_file in _vector_files(vector_path):
+        vectors.extend(_load_cavp_vector_file(
+            vector_file,
+            suite_filter,
+            algorithm_filter,
+        ))
+
+    if not vectors:
+        raise CAVPTestError(f"No CAVP vectors selected from {vector_path}")
+
+    return vectors
+
+
+def _filter_set(values: list[str]) -> set[str] | None:
+    if not values:
+        return None
+    return set(values)
 
 
 def find_repo_root(start: Path) -> Path:
@@ -246,6 +298,14 @@ def _add_args(parser: argparse.ArgumentParser):
                         action=argparse.BooleanOptionalAction,
                         default=False,
                         help="Show FVP stdout/stderr while the CAVP test runs")
+    parser.add_argument("--vector_path", type=Path,
+                        default=DEFAULT_VECTOR_DIR,
+                        help=("JSON vector file or directory containing "
+                              "offline CAVP test vector files"))
+    parser.add_argument("--suite", action="append", default=[],
+                        help="Run only vectors from this suite")
+    parser.add_argument("--algorithm", action="append", default=[],
+                        help="Run only vectors for this algorithm")
 
 
 def main():
@@ -257,6 +317,11 @@ def main():
     _add_args(parser)
     args, runner_args = parser.parse_known_args()
     runner_args = _filter_runner_args(runner_args)
+    test_vectors = _load_cavp_vectors(
+        args.vector_path,
+        _filter_set(args.suite),
+        _filter_set(args.algorithm),
+    )
     if args.request_timeout is None:
         args.request_timeout = (
             _case_timeout_from_runner_args(runner_args) +
@@ -280,7 +345,7 @@ def main():
     logger.info("Starting CAVP FVP runner: %s", " ".join(command))
     process = subprocess.Popen(command, cwd=source_dir)
     shutdown_sent = False
-    total_cases = len(CAVP_TEST_VECTORS)
+    total_cases = len(test_vectors)
     passed_cases = 0
     failed_cases = []
     try:
@@ -297,7 +362,7 @@ def main():
         )
         logger.info("CAVP bridge is ready")
 
-        for case_id, test_vector in enumerate(CAVP_TEST_VECTORS, start=1):
+        for case_id, test_vector in enumerate(test_vectors, start=1):
             logger.info(
                 "%s CAVP %s vector %u/%u",
                 ansi_colors.yellow("RUN"),
