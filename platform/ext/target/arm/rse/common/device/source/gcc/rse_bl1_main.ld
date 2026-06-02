@@ -36,173 +36,90 @@ ENTRY(Reset_Handler)
 SECTIONS
 {
 #ifdef TFM_BL1_MAIN_ENABLE_MLDSA
-
     /* MLDSA data: copied from FLASH to MLDSA_RAM at startup */
     .mldsa_data : ALIGN(4)
     {
-        __mldsa_data_start__ = .;
         *libmldsa_native.a:*(.data*)
-        __mldsa_data_end__ = .;
+        . = ALIGN(4);
     } > MLDSA_RAM AT> FLASH
-    __mldsa_data_load__ = LOADADDR(.mldsa_data);
 
     /* MLDSA BSS: zeroed at startup */
     .mldsa_bss (NOLOAD) :
     {
-        __mldsa_bss_start__ = .;
         *libmldsa_native.a:*(.bss*)
         *libmldsa_native.a:*(COMMON)
-        __mldsa_bss_end__ = .;
+        . = ALIGN(4);
     } > MLDSA_RAM
-
 #endif
+
     .text (READONLY) :
     {
         KEEP(*(.vectors))
         __Vectors_End = .;
         __Vectors_Size = __Vectors_End - __Vectors;
-        __end__ = .;
 
         *(.text*)
 
-        . = ALIGN(4);
-        /* preinit data */
-        PROVIDE_HIDDEN (__preinit_array_start = .);
-        KEEP(*(.preinit_array))
-        PROVIDE_HIDDEN (__preinit_array_end = .);
-
-        . = ALIGN(4);
-        /* init data */
-        PROVIDE_HIDDEN (__init_array_start = .);
-        KEEP(*(SORT(.init_array.*)))
-        KEEP(*(.init_array))
-        PROVIDE_HIDDEN (__init_array_end = .);
-
-        . = ALIGN(4);
-        /* finit data */
-        PROVIDE_HIDDEN (__fini_array_start = .);
-        KEEP(*(SORT(.fini_array.*)))
-        KEEP(*(.fini_array))
-        PROVIDE_HIDDEN (__fini_array_end = .);
-
-        /* .copy.table
-         * To copy multiple ROM to RAM sections,
-         * define etext2/data2_start/data2_end and
-         * define __STARTUP_COPY_MULTIPLE in startup file */
+        /* .copy.table */
         . = ALIGN(4);
         __copy_table_start__ = .;
-        LONG (__etext)
-        LONG (__data_start__)
-        LONG ((__data_end__ - __data_start__) / 4)
-        LONG (DEFINED(__etext2) ? __etext2 : 0)
-        LONG (DEFINED(__data2_start__) ? __data2_start__ : 0)
-        LONG (DEFINED(__data2_start__) ? ((__data2_end__ - __data2_start__) / 4) : 0)
+        LONG (LOADADDR(.data))
+        LONG (ADDR(.data))
+        LONG (SIZEOF(.data) / 4)
 
 #ifdef TFM_BL1_MAIN_ENABLE_MLDSA
         /* MLDSA data */
-        LONG (__mldsa_data_load__)
-        LONG (__mldsa_data_start__)
-        LONG ((__mldsa_data_end__ - __mldsa_data_start__) / 4)
+        LONG (LOADADDR(.mldsa_data))
+        LONG (ADDR(.mldsa_data))
+        LONG (SIZEOF(.mldsa_data) / 4)
 #endif
-
         __copy_table_end__ = .;
 
-        /* .zero.table
-         * To clear multiple BSS sections,
-         * uncomment .zero.table and,
-         * define __STARTUP_CLEAR_BSS_MULTIPLE in startup file */
+        /* .zero.table */
         . = ALIGN(4);
         __zero_table_start__ = .;
-        LONG (__bss_start__)
-        LONG ((__bss_end__ - __bss_start__) / 4)
-        LONG (DEFINED(__bss2_start__) ? __bss2_start__ : 0)
-        LONG (DEFINED(__bss2_start__) ? ((__bss2_end__ - __bss2_start__) / 4) : 0)
+        LONG (ADDR(.bss))
+        LONG (SIZEOF(.bss) / 4)
 
 #ifdef TFM_BL1_MAIN_ENABLE_MLDSA
         /* MLDSA BSS */
-        LONG (__mldsa_bss_start__)
-        LONG ((__mldsa_bss_end__ - __mldsa_bss_start__) / 4)
+        LONG (ADDR(.mldsa_bss))
+        LONG (SIZEOF(.mldsa_bss) / 4)
 #endif
         __zero_table_end__ = .;
 
-        KEEP(*(.init))
-        KEEP(*(.fini))
-
-        /* .ctors */
-        *crtbegin.o(.ctors)
-        *crtbegin?.o(.ctors)
-        *(EXCLUDE_FILE(*crtend?.o *crtend.o) .ctors)
-        *(SORT(.ctors.*))
-        *(.ctors)
-
-        /* .dtors */
-         *crtbegin.o(.dtors)
-         *crtbegin?.o(.dtors)
-         *(EXCLUDE_FILE(*crtend?.o *crtend.o) .dtors)
-         *(SORT(.dtors.*))
-         *(.dtors)
-
         *(.rodata*)
-
-        KEEP(*(.eh_frame*))
     } > FLASH
+    ASSERT(SIZEOF(.data) % 4 == 0, ".data section size must be a multiple of 4 for processing in 32b words")
+    ASSERT(SIZEOF(.bss) % 4 == 0, ".bss section size must be a multiple of 4 for processing in 32b words")
 
-    __exidx_start = .;
-    .ARM.exidx :
-    {
-        *(.ARM.exidx* .gnu.linkonce.armexidx.*)
-    } > FLASH
-    __exidx_end = .;
-
-    PROVIDE(__etext = LOADADDR(.data));
+#ifdef TFM_BL1_MAIN_ENABLE_MLDSA
+    ASSERT(SIZEOF(.mldsa_data) % 4 == 0, ".mldsa_data section size must be a multiple of 4 for processing in 32b words")
+    ASSERT(SIZEOF(.mldsa_bss) % 4 == 0, ".mldsa_bss section size must be a multiple of 4 for processing in 32b words")
+#endif
 
     . = BL1_MAIN_DATA_START;
-    Image$$BL1_MAIN_ER_DATA_START$$Base = .;
     .data : ALIGN(4)
     {
-        __data_start__ = .;
-        __got_start__ = .;
-        *(.got)
-        *(.got*)
-        *(.rel*)
-        __got_end__ = .;
-
-        *(vtable)
         *(.data*)
-
-        KEEP(*(.jcr*))
         . = ALIGN(4);
-        /* All data end */
-        __data_end__ = .;
+    } > RAM AT > FLASH
 
-    } > RAM AT> FLASH
-    Image$$ER_DATA$$Base = ADDR(.data);
-
-    .bss :
+    .bss : ALIGN(4)
     {
-        . = ALIGN(4);
-        __bss_start__ = .;
         *(.bss*)
         *(COMMON)
         . = ALIGN(4);
-        __bss_end__ = .;
     } > RAM
-
-    bss_size = __bss_end__ - __bss_start__;
 
     .msp_stack : ALIGN(32)
     {
         . += __msp_stack_size__;
     } > RAM
+
     Image$$ARM_LIB_STACK$$ZI$$Base = ADDR(.msp_stack);
     Image$$ARM_LIB_STACK$$ZI$$Limit = ADDR(.msp_stack) + SIZEOF(.msp_stack);
-
-    . = ALIGN(8);
-    __end__ = .;
-    PROVIDE(end = .);
+    __stack = Image$$ARM_LIB_STACK$$ZI$$Limit;
 
     /* No .heap section and associated symbols */
-
-    PROVIDE(__stack = Image$$ARM_LIB_STACK$$ZI$$Limit);
-    Image$$BL1_MAIN_ER_DATA_LIMIT$$Base = .;
 }

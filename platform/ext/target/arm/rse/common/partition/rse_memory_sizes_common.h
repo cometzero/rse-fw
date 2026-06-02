@@ -89,10 +89,6 @@
 #define BL1_LOADER_MSP_STACK_SIZE (0x800)
 #endif
 
-#ifndef BL1_LOADER_HEAP_SIZE
-#define BL1_LOADER_HEAP_SIZE (0x0)
-#endif
-
 #ifndef BL1_LOADER_DATA_SIZE
 #define BL1_LOADER_DATA_SIZE (0x1000) /* 4 KiB */
 #endif
@@ -115,6 +111,7 @@
 #ifndef BL2_HEAP_SIZE
 #define BL2_HEAP_SIZE           (0x0001000)
 #endif
+
 #ifndef BL2_MSP_HEAP_SIZE
 #define BL2_MSP_STACK_SIZE      (0x0002000)
 #endif
