@@ -36,8 +36,8 @@ def _get_unused_port() -> int:
 class Backend:
     name = "iris"
     setup_time = timedelta(minutes=1)
-    IRIS_PORT_TIMEOUT_SECONDS = 10
-    IRIS_PORT_POLL_INTERVAL_SECONDS = 0.1
+    IRIS_CONNECT_TIMEOUT_SECONDS = 180.0
+    IRIS_CONNECT_POLL_INTERVAL_SECONDS = 0.1
 
     def __init__(self):
         self._iris_lock = threading.Lock()
@@ -68,7 +68,9 @@ class Backend:
         )
 
     def setup_from_args(self, args, initialize_cpus: bool = True):
-        while (True):
+        deadline = time.monotonic() + self.IRIS_CONNECT_TIMEOUT_SECONDS
+
+        while True:
             try:
                 self.model: iris.debug.Model = iris.debug.NetworkModel(
                     args.iris_host, args.iris_port)
@@ -76,7 +78,14 @@ class Backend:
                             args.iris_host, args.iris_port)
                 break
             except iris.error.IrisError:
-                pass
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(
+                        f"Timed out after {self.IRIS_CONNECT_TIMEOUT_SECONDS:g}s "
+                        "waiting for "
+                        f"IRIS at {args.iris_host}:{args.iris_port}"
+                    )
+                time.sleep(self.IRIS_CONNECT_POLL_INTERVAL_SECONDS)
+
         rse_targets = [m.instance_name[:-4]
                        for m in self.model.get_target_info() if m.instance_name[-7:] == "rse.cpu"]
 
