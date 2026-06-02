@@ -9045,11 +9045,87 @@
   {
     "Component": "HW Failure",
     "Type": "Python Framework",
-    "ID": "RSE_TEST_HW_FAILURE_0001",
+    "ID": "RSE_TEST_HW_FAILURE_ALL_0001",
     "Condition": [],
     "Description": "Inject errors into every hardware failure point and ensure the results end in known errors",
-    "negative": false,
-    "Fuzz": true,
+    "negative": true,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "HW Failure",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_HW_FAILURE_LCM_0001",
+    "Condition": [],
+    "Description": "Discover LCM hardware failure injection points",
+    "negative": true,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "HW Failure",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_HW_FAILURE_KMU_0001",
+    "Condition": [],
+    "Description": "Discover KMU hardware failure injection points",
+    "negative": true,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "HW Failure",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_HW_FAILURE_ATU_0001",
+    "Condition": [],
+    "Description": "Discover ATU hardware failure injection points",
+    "negative": true,
+    "Fuzz": false,
+    "priority": {
+      "0": [],
+      "1": [
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "HW Failure",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_HW_FAILURE_INTCHECKER_0001",
+    "Condition": [],
+    "Description": "Discover integrity checker hardware failure injection points",
+    "negative": true,
+    "Fuzz": false,
     "priority": {
       "0": [],
       "1": [

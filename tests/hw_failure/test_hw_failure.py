@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import sys
-
 from dataclasses import dataclass, replace
 from datetime import timedelta
 
@@ -29,7 +28,6 @@ INTCHECKER_BUILD_CONFIG_UNSUPPORTED = 0
 INTCHECKER_INTERRUPT_STATUS_ERROR = 0x4
 
 GENERATED_TEST_ID_PREFIX = "RSE_TEST_HW_FAILURE_GENERATED_"
-DISCOVERY_TEST_ID = "RSE_TEST_HW_FAILURE_0001"
 ROM_EXIT_FUNCTION = execution_helpers.FunctionDefinition(
     "bl1_main",
     "boot_jump_to_next_image",
@@ -221,7 +219,7 @@ HW_FAILURE_TARGETS = [
     *INTCHECKER_HW_FAILURE_TARGETS,
 ]
 
-_generated_tests_added = False
+_generated_tests_added: set[str] = set()
 
 
 def _is_hw_failure_lcs(lcs_state: framework.LCSState) -> bool:
@@ -326,10 +324,14 @@ def _select_backtrace_frame(frame: str) -> str:
     return candidates[0]
 
 
-def _discover_hw_failure_hits(_test_state: framework.TestState):
+def _discover_hw_failure_hits(
+    _test_state: framework.TestState,
+    enabled_targets: list[HardwareFailureTarget],
+    discovery_test_id: str,
+):
     global _generated_tests_added
 
-    if _generated_tests_added:
+    if discovery_test_id in _generated_tests_added:
         return test_passed("Hardware failure tests were already generated")
 
     probe = framework.get_probe()
@@ -338,7 +340,7 @@ def _discover_hw_failure_hits(_test_state: framework.TestState):
     terminal_breakpoints = []
     rom_exit_breakpoint = None
 
-    for target in HW_FAILURE_TARGETS:
+    for target in enabled_targets:
         try:
             watchpoints[target] = _register_watchpoint(probe, target)
         except Exception as exc:
@@ -410,7 +412,7 @@ def _discover_hw_failure_hits(_test_state: framework.TestState):
         )
 
     generated_tests = []
-    for target in HW_FAILURE_TARGETS:
+    for target in enabled_targets:
         target_records = hit_records.get(target, [])
         for hit_index, record in enumerate(target_records, start=1):
             if not record.is_rom_hit:
@@ -422,12 +424,13 @@ def _discover_hw_failure_hits(_test_state: framework.TestState):
                     record.access_pc,
                     record.access_occurrence,
                     record.backtrace,
+                    discovery_test_id,
                 )
             )
 
     if generated_tests:
         framework.add_tests_to_current_suite(*generated_tests)
-        _generated_tests_added = True
+        _generated_tests_added.add(discovery_test_id)
 
     hit_counts = {target: len(records)
                   for target, records in hit_records.items()}
@@ -437,13 +440,13 @@ def _discover_hw_failure_hits(_test_state: framework.TestState):
     )
     if hit_counts:
         message += "; observed hits: " + ", ".join(
-            f"{target.name}={hit_counts[target]}" for target in HW_FAILURE_TARGETS
+            f"{target.name}={hit_counts[target]}" for target in enabled_targets
             if target in hit_counts
         )
         message += "; ROM hits: " + ", ".join(
             f"{target.name}={
                 sum(1 for record in hit_records[target] if record.is_rom_hit)}"
-            for target in HW_FAILURE_TARGETS
+            for target in enabled_targets
             if target in hit_records
         )
     if skipped_targets:
@@ -533,6 +536,7 @@ def _make_generated_test(
     access_pc: int | None,
     access_occurrence: int | None,
     backtrace: tuple[str, ...],
+    discovery_test_id: str,
 ) -> framework.Test:
     hit = HardwareFailureHit(target, hit_index, access_pc,
                              access_occurrence, backtrace)
@@ -547,15 +551,83 @@ def _make_generated_test(
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(minutes=4),
+        generated_test_id_prefixes=(discovery_test_id,),
     )
+
+
+def _is_requested_test_id(test_id: str, _state: framework.BeforeState):
+    args = framework.get_args()
+    if args is None or args.test_id is None:
+        return False, "Disabled unless requested by test ID"
+
+    return test_id in args.test_id, "Disabled unless requested by test ID"
 
 
 HW_FAILURE_TESTS = [
     framework.Test(
-        id=DISCOVERY_TEST_ID,
+        id="RSE_TEST_HW_FAILURE_ALL_0001",
         name="Discover hardware failure injection points",
         is_lcs_state_valid=_is_hw_failure_lcs,
-        companion_function=_discover_hw_failure_hits,
+        companion_function=lambda test_state: _discover_hw_failure_hits(
+            test_state, HW_FAILURE_TARGETS, "RSE_TEST_HW_FAILURE_ALL_0001"
+        ),
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(minutes=4),
+        generated_test_id_prefixes=(GENERATED_TEST_ID_PREFIX,),
+    ),
+    framework.Test(
+        id="RSE_TEST_HW_FAILURE_LCM_0001",
+        name="Discover LCM hardware failure injection points",
+        is_lcs_state_valid=_is_hw_failure_lcs,
+        is_enabled=lambda state: _is_requested_test_id(
+            "RSE_TEST_HW_FAILURE_LCM_0001", state),
+        companion_function=lambda test_state: _discover_hw_failure_hits(
+            test_state, LCM_HW_FAILURE_TARGETS, "RSE_TEST_HW_FAILURE_LCM_0001"
+        ),
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(minutes=4),
+        generated_test_id_prefixes=(GENERATED_TEST_ID_PREFIX,),
+    ),
+    framework.Test(
+        id="RSE_TEST_HW_FAILURE_KMU_0001",
+        name="Discover KMU hardware failure injection points",
+        is_lcs_state_valid=_is_hw_failure_lcs,
+        is_enabled=lambda state: _is_requested_test_id(
+            "RSE_TEST_HW_FAILURE_KMU_0001", state),
+        companion_function=lambda test_state: _discover_hw_failure_hits(
+            test_state, KMU_HW_FAILURE_TARGETS, "RSE_TEST_HW_FAILURE_KMU_0001"
+        ),
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(minutes=4),
+        generated_test_id_prefixes=(GENERATED_TEST_ID_PREFIX,),
+    ),
+    framework.Test(
+        id="RSE_TEST_HW_FAILURE_ATU_0001",
+        name="Discover ATU hardware failure injection points",
+        is_lcs_state_valid=_is_hw_failure_lcs,
+        is_enabled=lambda state: _is_requested_test_id(
+            "RSE_TEST_HW_FAILURE_ATU_0001", state),
+        companion_function=lambda test_state: _discover_hw_failure_hits(
+            test_state, ATU_HW_FAILURE_TARGETS, "RSE_TEST_HW_FAILURE_ATU_0001"
+        ),
+        reset_on_success=True,
+        reset_on_failure=True,
+        timeout=timedelta(minutes=4),
+        generated_test_id_prefixes=(GENERATED_TEST_ID_PREFIX,),
+    ),
+    framework.Test(
+        id="RSE_TEST_HW_FAILURE_INTCHECKER_0001",
+        name="Discover integrity checker hardware failure injection points",
+        is_lcs_state_valid=_is_hw_failure_lcs,
+        is_enabled=lambda state: _is_requested_test_id(
+            "RSE_TEST_HW_FAILURE_INTCHECKER_0001", state),
+        companion_function=lambda test_state: _discover_hw_failure_hits(
+            test_state, INTCHECKER_HW_FAILURE_TARGETS,
+            "RSE_TEST_HW_FAILURE_INTCHECKER_0001"
+        ),
         reset_on_success=True,
         reset_on_failure=True,
         timeout=timedelta(minutes=4),
