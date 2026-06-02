@@ -239,13 +239,6 @@ HW_FAILURE_TARGETS = [
 _generated_tests_added: set[str] = set()
 
 
-def _is_hw_failure_lcs(lcs_state: framework.LCSState) -> bool:
-    return (
-        lcs_state.lcs == framework.LCS.LCM_LCS_SE
-        and lcs_state.tp_mode == framework.TP_MODE.LCM_TP_MODE_TCI
-    )
-
-
 def _suite_execution_setup(_execution_context):
     return test_passed()
 
@@ -665,7 +658,6 @@ def _make_generated_test(
         id=f"{GENERATED_TEST_ID_PREFIX}{target.name}_{hit.hit_index:04d}",
         name=f"Inject {target.name} hardware failure at hit {hit.hit_index}",
         desc=f"{target.rationale} {_format_short_backtrace(backtrace)}",
-        is_lcs_state_valid=_is_hw_failure_lcs,
         companion_function=lambda _test_state, hit=hit: _inject_hw_failure(
             hit),
         reset_on_success=True,
@@ -687,7 +679,6 @@ HW_FAILURE_TESTS = [
     framework.Test(
         id="RSE_TEST_HW_FAILURE_ALL_0001",
         name="Discover hardware failure injection points",
-        is_lcs_state_valid=_is_hw_failure_lcs,
         companion_function=lambda test_state: _discover_hw_failure_hits(
             test_state, HW_FAILURE_TARGETS, "RSE_TEST_HW_FAILURE_ALL_0001"
         ),
@@ -699,7 +690,6 @@ HW_FAILURE_TESTS = [
     framework.Test(
         id="RSE_TEST_HW_FAILURE_LCM_0001",
         name="Discover LCM hardware failure injection points",
-        is_lcs_state_valid=_is_hw_failure_lcs,
         is_enabled=lambda state: _is_requested_test_id(
             "RSE_TEST_HW_FAILURE_LCM_0001", state),
         companion_function=lambda test_state: _discover_hw_failure_hits(
@@ -713,7 +703,6 @@ HW_FAILURE_TESTS = [
     framework.Test(
         id="RSE_TEST_HW_FAILURE_KMU_0001",
         name="Discover KMU hardware failure injection points",
-        is_lcs_state_valid=_is_hw_failure_lcs,
         is_enabled=lambda state: _is_requested_test_id(
             "RSE_TEST_HW_FAILURE_KMU_0001", state),
         companion_function=lambda test_state: _discover_hw_failure_hits(
@@ -727,7 +716,6 @@ HW_FAILURE_TESTS = [
     framework.Test(
         id="RSE_TEST_HW_FAILURE_ATU_0001",
         name="Discover ATU hardware failure injection points",
-        is_lcs_state_valid=_is_hw_failure_lcs,
         is_enabled=lambda state: _is_requested_test_id(
             "RSE_TEST_HW_FAILURE_ATU_0001", state),
         companion_function=lambda test_state: _discover_hw_failure_hits(
@@ -741,7 +729,6 @@ HW_FAILURE_TESTS = [
     framework.Test(
         id="RSE_TEST_HW_FAILURE_INTCHECKER_0001",
         name="Discover integrity checker hardware failure injection points",
-        is_lcs_state_valid=_is_hw_failure_lcs,
         is_enabled=lambda state: _is_requested_test_id(
             "RSE_TEST_HW_FAILURE_INTCHECKER_0001", state),
         companion_function=lambda test_state: _discover_hw_failure_hits(

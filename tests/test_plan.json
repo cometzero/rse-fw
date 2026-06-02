@@ -9051,11 +9051,44 @@
     "negative": true,
     "Fuzz": false,
     "priority": {
-      "0": [],
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
       "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
         [
           "LCM_LCS_SE",
           "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
         ]
       ],
       "2": []
@@ -9070,11 +9103,44 @@
     "negative": true,
     "Fuzz": false,
     "priority": {
-      "0": [],
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
       "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
         [
           "LCM_LCS_SE",
           "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
         ]
       ],
       "2": []
@@ -9089,11 +9155,44 @@
     "negative": true,
     "Fuzz": false,
     "priority": {
-      "0": [],
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
       "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
         [
           "LCM_LCS_SE",
           "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
         ]
       ],
       "2": []
@@ -9108,11 +9207,44 @@
     "negative": true,
     "Fuzz": false,
     "priority": {
-      "0": [],
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
       "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
         [
           "LCM_LCS_SE",
           "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
         ]
       ],
       "2": []
@@ -9127,11 +9259,44 @@
     "negative": true,
     "Fuzz": false,
     "priority": {
-      "0": [],
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
       "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
         [
           "LCM_LCS_SE",
           "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
         ]
       ],
       "2": []
