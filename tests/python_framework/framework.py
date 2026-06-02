@@ -177,10 +177,6 @@ def _default_state_setup(state: BeforeState) -> BeforeState:
     return state
 
 
-def _default_is_enabled(_: BeforeState) -> tuple[bool, str]:
-    return True, ""
-
-
 def _is_enablement_condition_met(condition: str, state: BeforeState) -> bool:
     config = getattr(state, "config", None)
     otp_state = getattr(state, "otp_state", None)
@@ -319,7 +315,7 @@ class Test:
     desc: str | None = None
     is_lcs_state_valid: LCSStatePredicate = _default_is_lcs_state_valid
     enablement_flags: list[str] = field(default_factory=list)
-    is_enabled: TestEnabledPredicate = _default_is_enabled
+    is_enabled: TestEnabledPredicate | None = None
     has_known_issue: KnownIssuePredicate = _default_has_known_issue
     state_setup: StateSetupFunction = _default_state_setup
     companion_function: CompanionFunction | None = default_companion_function
@@ -334,6 +330,9 @@ class Test:
         enabled, disabled_reason = _check_enablement_flags(self.enablement_flags, state)
         if not enabled:
             return enabled, disabled_reason
+
+        if self.is_enabled is None:
+            return True, ""
 
         return self.is_enabled(state)
 

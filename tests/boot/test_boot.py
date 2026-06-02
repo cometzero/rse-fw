@@ -41,20 +41,6 @@ def _valid_signature_lcs(lcs_state: framework.LCSState) -> bool:
     )
 
 
-def _valid_non_dm_signature_lcs(lcs_state: framework.LCSState) -> bool:
-    return (
-        _valid_signature_lcs(lcs_state)
-        and lcs_state.lcs != framework.LCS.LCM_LCS_DM
-    )
-
-
-def _valid_dm_signature_lcs(lcs_state: framework.LCSState) -> bool:
-    return (
-        _valid_signature_lcs(lcs_state)
-        and lcs_state.lcs == framework.LCS.LCM_LCS_DM
-    )
-
-
 def _is_boot_lcs(lcs_state: framework.LCSState) -> bool:
     return (
         lcs_state.tp_mode in (
@@ -69,12 +55,21 @@ def _is_boot_lcs(lcs_state: framework.LCSState) -> bool:
     )
 
 
-def _is_non_dm_boot_lcs(lcs_state: framework.LCSState) -> bool:
-    return _is_boot_lcs(lcs_state) and lcs_state.lcs != framework.LCS.LCM_LCS_DM
+def _is_boot_in_dm_lcs_enabled(state: framework.BeforeState) -> tuple[bool, str]:
+    if (
+        state.lcs == framework.LCS.LCM_LCS_DM
+        and not hasattr(state.config, "RSE_BOOT_IN_DM_LCS")
+    ):
+        return False, "RSE_BOOT_IN_DM_LCS is not enabled in this build"
+
+    return True, ""
 
 
-def _is_dm_boot_lcs(lcs_state: framework.LCSState) -> bool:
-    return _is_boot_lcs(lcs_state) and lcs_state.lcs == framework.LCS.LCM_LCS_DM
+def _is_runtime_boot_test_enabled(state: framework.BeforeState) -> tuple[bool, str]:
+    if framework.get_args().stop_at_fmc:
+        return False, "--stop_at_fmc is incompatible with loading runtime images"
+
+    return _is_boot_in_dm_lcs_enabled(state)
 
 
 def setup_boot_test(state: framework.BeforeState):
@@ -326,16 +321,18 @@ def validate_boot_validates_synthetic_binding_tag(
 BOOT_TESTS = [
     framework.Test(
         id="RSE_TEST_BOOT_0001",
-        name="RSE boots correctly to first mutable code outside DM LCS",
-        is_lcs_state_valid=_is_non_dm_boot_lcs,
+        name="RSE boots correctly to first mutable code",
+        is_lcs_state_valid=_is_boot_lcs,
+        is_enabled=_is_boot_in_dm_lcs_enabled,
         state_setup=setup_boot_test,
         companion_function=test_boot_reaches_idle_thread,
         timeout=timedelta(seconds=40),
     ),
     framework.Test(
         id="RSE_TEST_BOOT_0007",
-        name="BL1 main rejects a BL2 image with an altered signature outside DM LCS",
-        is_lcs_state_valid=_valid_non_dm_signature_lcs,
+        name="BL1 main rejects a BL2 image with an altered signature",
+        is_lcs_state_valid=_valid_signature_lcs,
+        is_enabled=_is_boot_in_dm_lcs_enabled,
         state_setup=setup_boot_with_invalid_bl2_signature,
         companion_function=test_boot_rejects_invalid_bl2_signature,
         timeout=timedelta(seconds=40),
@@ -345,6 +342,7 @@ BOOT_TESTS = [
         name="Image binding produces a valid tag",
         is_lcs_state_valid=_is_boot_lcs,
         enablement_flags=["TFM_BL1_MAIN_IMAGE_BINDING"],
+        is_enabled=_is_boot_in_dm_lcs_enabled,
         state_setup=setup_boot_writes_binding_tag,
         companion_function=test_boot_reaches_idle_thread,
         validate_final_state=validate_boot_writes_binding_tag,
@@ -355,6 +353,7 @@ BOOT_TESTS = [
         name="Image binding verifies a synthetic tag",
         is_lcs_state_valid=_is_boot_lcs,
         enablement_flags=["TFM_BL1_MAIN_IMAGE_BINDING"],
+        is_enabled=_is_boot_in_dm_lcs_enabled,
         state_setup=setup_boot_validates_synthetic_binding_tag,
         companion_function=test_boot_reaches_idle_thread,
         validate_final_state=validate_boot_validates_synthetic_binding_tag,
@@ -364,7 +363,7 @@ BOOT_TESTS = [
         id="RSE_TEST_BOOT_0025",
         name="Boot rejects an invalid runtime image signature",
         is_lcs_state_valid=_valid_signature_lcs,
-        enablement_flags=["TFM_LOAD_NS_IMAGE"],
+        is_enabled=_is_runtime_boot_test_enabled,
         state_setup=setup_boot_with_invalid_runtime_signature,
         companion_function=test_boot_rejects_invalid_runtime_signature,
         timeout=timedelta(seconds=40),
@@ -374,6 +373,7 @@ BOOT_TESTS = [
         name="Boot accepts a BL2 image with a matching SoC UID",
         is_lcs_state_valid=_is_boot_lcs,
         enablement_flags=["RSE_OTP_HAS_SOC_AREA or RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER"],
+        is_enabled=_is_boot_in_dm_lcs_enabled,
         state_setup=setup_boot_with_matching_bl2_soc_uid,
         companion_function=test_boot_reaches_idle_thread,
         timeout=timedelta(seconds=40),
@@ -383,27 +383,10 @@ BOOT_TESTS = [
         name="Boot rejects a BL2 image with a non-matching SoC UID",
         is_lcs_state_valid=_is_boot_lcs,
         enablement_flags=["RSE_OTP_HAS_SOC_AREA or RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER"],
+        is_enabled=_is_boot_in_dm_lcs_enabled,
         state_setup=setup_boot_with_mismatching_bl2_soc_uid,
         companion_function=test_boot_rejects_mismatching_bl2_soc_uid,
         has_known_issue=lambda _: (False, ""),
-        timeout=timedelta(seconds=40),
-    ),
-    framework.Test(
-        id="RSE_TEST_BOOT_0028",
-        name="RSE boots correctly in DM LCS",
-        is_lcs_state_valid=_is_dm_boot_lcs,
-        enablement_flags=["RSE_BOOT_IN_DM_LCS"],
-        state_setup=setup_boot_test,
-        companion_function=test_boot_reaches_idle_thread,
-        timeout=timedelta(seconds=40),
-    ),
-    framework.Test(
-        id="RSE_TEST_BOOT_0029",
-        name="BL1 main rejects a BL2 image with an altered signature in DM LCS",
-        is_lcs_state_valid=_valid_dm_signature_lcs,
-        enablement_flags=["RSE_BOOT_IN_DM_LCS"],
-        state_setup=setup_boot_with_invalid_bl2_signature,
-        companion_function=test_boot_rejects_invalid_bl2_signature,
         timeout=timedelta(seconds=40),
     ),
 ]

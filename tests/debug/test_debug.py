@@ -125,7 +125,10 @@ DEBUG_TESTS = [
         id="RSE_TEST_DEBUG_0001",
         name="Certified debug request populates DCU registers",
         enablement_flags=["PLATFORM_PSA_ADAC_SECURE_DEBUG"],
-        is_lcs_state_valid=lambda lcs_state: lcs_state.lcs == framework.LCS.LCM_LCS_SE,
+        is_lcs_state_valid=lambda lcs_state: lcs_state.lcs in [
+            framework.LCS.LCM_LCS_SE,
+            framework.LCS.LCM_LCS_DM,
+        ],
         state_setup=setup_debug_test,
         companion_function=test_certified_debug_request_programs_dcu_registers,
         timeout=timedelta(seconds=30),
