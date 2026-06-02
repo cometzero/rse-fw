@@ -380,6 +380,11 @@ enum tfm_plat_err_t handle_early_rse_debug_req(void)
         return err;
     }
 
+    err = get_default_debug_vector(default_debug_vector);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        return err;
+    }
+
     if (pending_debug_req &&
         request_opens_new_rse_debug(requested_debug_vector,
                                     default_debug_vector)) {
@@ -400,11 +405,6 @@ enum tfm_plat_err_t handle_early_rse_debug_req(void)
         return (enum tfm_plat_err_t)lcm_err;
     }
 #endif /* RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION */
-
-    err = get_default_debug_vector(default_debug_vector);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
-    }
 
     combine_debug_vectors((const uint32_t *)default_debug_vector, debug_vector);
 
