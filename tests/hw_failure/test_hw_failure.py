@@ -10,6 +10,7 @@ from __future__ import annotations
 import sys
 from dataclasses import dataclass, replace
 from datetime import timedelta
+from enum import Enum
 
 import test_framework.framework as framework
 import test_framework.helpers.execution as execution_helpers
@@ -51,15 +52,25 @@ class HardwareFailureTarget:
     on_write: bool
     inject_value: int
     rationale: str
+    injections_per_run: int = 1
+
+
+@dataclass
+class HardwareFailureAccess:
+    hit_index: int
+    access_pc: int | None = None
+    access_occurrence: int | None = None
+    backtrace: tuple[str, ...] = ()
 
 
 @dataclass
 class HardwareFailureHit:
     target: HardwareFailureTarget
-    hit_index: int
-    access_pc: int | None = None
-    access_occurrence: int | None = None
-    backtrace: tuple[str, ...] = ()
+    accesses: tuple[HardwareFailureAccess, ...]
+
+    @property
+    def hit_index(self) -> int:
+        return self.accesses[0].hit_index
 
 
 @dataclass(frozen=True)
@@ -68,6 +79,11 @@ class HardwareFailureHitRecord:
     access_occurrence: int | None
     is_rom_hit: bool
     backtrace: tuple[str, ...]
+
+
+class HardwareFailureAdvanceResult(Enum):
+    ACCESS_HIT = 1
+    TERMINAL_HIT = 2
 
 
 LCM_HW_FAILURE_TARGETS = [
@@ -209,6 +225,7 @@ INTCHECKER_HW_FAILURE_TARGETS = [
             "outside the expected done or comparison-failure bits as operation "
             "failures."
         ),
+        injections_per_run=2,
     ),
 ]
 
@@ -324,6 +341,67 @@ def _select_backtrace_frame(frame: str) -> str:
     return candidates[0]
 
 
+def _make_access(hit_index: int, record: HardwareFailureHitRecord):
+    return HardwareFailureAccess(
+        hit_index=hit_index,
+        access_pc=record.access_pc,
+        access_occurrence=record.access_occurrence,
+        backtrace=record.backtrace,
+    )
+
+
+def _iter_target_accesses(
+    target_records: list[HardwareFailureHitRecord],
+):
+    for hit_index, record in enumerate(target_records, start=1):
+        if not record.is_rom_hit:
+            continue
+
+        yield _make_access(hit_index, record)
+
+
+def _select_injection_accesses(
+    target: HardwareFailureTarget,
+    accesses: tuple[HardwareFailureAccess, ...],
+    start_index: int,
+) -> tuple[HardwareFailureAccess, ...]:
+    selected_accesses = [accesses[start_index]]
+    selected_access_indices = [start_index]
+    selected_access_pcs = {accesses[start_index].access_pc}
+
+    for access_index, access in enumerate(accesses[start_index + 1:],
+                                          start=start_index + 1):
+        if len(selected_accesses) >= target.injections_per_run:
+            break
+
+        if access.access_pc in selected_access_pcs:
+            continue
+
+        if access.access_occurrence is None:
+            replay_access = access
+        else:
+            previous_access_index = selected_access_indices[-1]
+            previous_occurrences = sum(
+                1 for previous_access in accesses[:previous_access_index + 1]
+                if previous_access.access_pc == access.access_pc
+            )
+            replay_access = replace(
+                access,
+                access_occurrence=(
+                    access.access_occurrence - previous_occurrences
+                ),
+            )
+
+        selected_accesses.append(replay_access)
+        selected_access_indices.append(access_index)
+        selected_access_pcs.add(access.access_pc)
+
+    if len(selected_accesses) != target.injections_per_run:
+        return ()
+
+    return tuple(selected_accesses)
+
+
 def _discover_hw_failure_hits(
     _test_state: framework.TestState,
     enabled_targets: list[HardwareFailureTarget],
@@ -414,16 +492,21 @@ def _discover_hw_failure_hits(
     generated_tests = []
     for target in enabled_targets:
         target_records = hit_records.get(target, [])
-        for hit_index, record in enumerate(target_records, start=1):
-            if not record.is_rom_hit:
+        target_accesses = tuple(_iter_target_accesses(target_records))
+
+        for access_index, _access in enumerate(target_accesses):
+            injection_accesses = _select_injection_accesses(
+                target,
+                target_accesses,
+                access_index,
+            )
+            if not injection_accesses:
                 continue
+
             generated_tests.append(
                 _make_generated_test(
                     target,
-                    hit_index,
-                    record.access_pc,
-                    record.access_occurrence,
-                    record.backtrace,
+                    injection_accesses,
                     discovery_test_id,
                 )
             )
@@ -455,26 +538,38 @@ def _discover_hw_failure_hits(
     return test_passed(message)
 
 
-def _advance_to_pre_access_hit(probe, hit: HardwareFailureHit):
-    if hit.access_pc is None or hit.access_occurrence is None:
+def _advance_to_pre_access_hit(
+    probe,
+    target: HardwareFailureTarget,
+    access: HardwareFailureAccess,
+    terminal_breakpoints=(),
+):
+    if access.access_pc is None or access.access_occurrence is None:
         return framework.TestResult(
             framework.Result.TEST_SKIPPED,
-            f"{hit.target.name}: no access PC recorded for hit {hit.hit_index}",
+            f"{target.name}: no access PC recorded for hit {access.hit_index}",
         )
 
     breakpoint = None
     observed_hits = 0
     try:
-        breakpoint = probe.breakpoint(hit.access_pc)
-        while observed_hits < hit.access_occurrence:
+        breakpoint = probe.breakpoint(access.access_pc)
+        while observed_hits < access.access_occurrence:
             hit_breakpoints = execution_helpers.resume_execution(
                 block_until_breakpoint=True)
+            if any(
+                terminal_breakpoint is not None
+                and _any_breakpoint_matches(hit_breakpoints, terminal_breakpoint)
+                for terminal_breakpoint in terminal_breakpoints
+            ):
+                return HardwareFailureAdvanceResult.TERMINAL_HIT
+
             if _any_breakpoint_matches(hit_breakpoints, breakpoint):
                 observed_hits += 1
     finally:
         _remove_breakpoints(probe, [breakpoint])
 
-    return None
+    return HardwareFailureAdvanceResult.ACCESS_HIT
 
 
 def _advance_to_post_access_hit(probe, hit: HardwareFailureHit):
@@ -501,49 +596,74 @@ def _advance_to_post_access_hit(probe, hit: HardwareFailureHit):
     return None
 
 
-def _inject_hw_failure(hit: HardwareFailureHit):
-    probe = framework.get_probe()
-
-    if _is_pre_access_replay_supported(hit.target):
-        result = _advance_to_pre_access_hit(probe, hit)
-    else:
-        result = _advance_to_post_access_hit(probe, hit)
-    if result is not None:
-        return result
-
+def _write_hw_failure_register(probe, target: HardwareFailureTarget):
     try:
         probe.write_register_no_verify(
-            hit.target.register_info.component,
-            hit.target.register_info.name,
-            hit.target.inject_value,
+            target.register_info.component,
+            target.register_info.name,
+            target.inject_value,
         )
     except Exception as exc:
         return framework.TestResult(
             framework.Result.TEST_SKIPPED,
-            f"{hit.target.name}: injection unsupported ({exc})",
+            f"{target.name}: injection unsupported ({exc})",
         )
 
+    return None
+
+
+def _inject_hw_failure(hit: HardwareFailureHit):
+    probe = framework.get_probe()
+
+    if _is_pre_access_replay_supported(hit.target):
+        terminal_breakpoints = _add_terminal_breakpoints()
+        try:
+            for access_index, access in enumerate(hit.accesses):
+                result = _advance_to_pre_access_hit(
+                    probe,
+                    hit.target,
+                    access,
+                    terminal_breakpoints if access_index > 0 else (),
+                )
+                if isinstance(result, framework.TestResult):
+                    return result
+                if result == HardwareFailureAdvanceResult.TERMINAL_HIT:
+                    break
+
+                result = _write_hw_failure_register(probe, hit.target)
+                if result is not None:
+                    return result
+        finally:
+            _remove_breakpoints(probe, terminal_breakpoints)
+    else:
+        result = _advance_to_post_access_hit(probe, hit)
+        if result is not None:
+            return result
+
+        result = _write_hw_failure_register(probe, hit.target)
+        if result is not None:
+            return result
+
     execution_helpers.run_until_error_state()
+    injected_hits = ", ".join(str(access.hit_index)
+                              for access in hit.accesses)
     return test_passed(
-        f"Injected {hit.target.name} hit {
-            hit.hit_index}: {hit.target.rationale}"
+        f"Injected {hit.target.name} hit(s) {
+            injected_hits}: {hit.target.rationale}"
     )
 
 
 def _make_generated_test(
     target: HardwareFailureTarget,
-    hit_index: int,
-    access_pc: int | None,
-    access_occurrence: int | None,
-    backtrace: tuple[str, ...],
+    accesses: tuple[HardwareFailureAccess, ...],
     discovery_test_id: str,
 ) -> framework.Test:
-    hit = HardwareFailureHit(target, hit_index, access_pc,
-                             access_occurrence, backtrace)
+    hit = HardwareFailureHit(target, accesses)
+    backtrace = accesses[0].backtrace
 
     return framework.Test(
-        id=f"{GENERATED_TEST_ID_PREFIX}{target.name}_{hit_index:04d}",
-        name=f"Inject {target.name} hardware failure at hit {hit_index}",
+        id=f"{GENERATED_TEST_ID_PREFIX}{target.name}_{hit.hit_index:04d}",
+        name=f"Inject {target.name} hardware failure at hit {hit.hit_index}",
         desc=f"{target.rationale} {_format_short_backtrace(backtrace)}",
         is_lcs_state_valid=_is_hw_failure_lcs,
         companion_function=lambda _test_state, hit=hit: _inject_hw_failure(
