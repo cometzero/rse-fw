@@ -1,3 +1,9 @@
+/*
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+ */
+
 enum psa_error_t_enum {
     PSA_ERROR_SUCCESS = 0x00000000,
     PSA_ERROR_PROGRAMMER_ERROR = 0xFFFFFF7F,
