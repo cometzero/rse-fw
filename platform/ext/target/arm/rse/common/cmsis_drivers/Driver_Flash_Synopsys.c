@@ -19,7 +19,6 @@
 #include <stdint.h>
 #include "platform_base_address.h"
 #include "flash_layout.h"
-#include "synopsys_dwc_ssi_drv.h"
 #include "Driver_Flash_Common.h"
 #include "spi_mt25q128a_flash_lib.h"
 #include "synopsys_dwc_ssi_cfg.h"

@@ -7,7 +7,6 @@
 #include "Driver_Flash_Common.h"
 #include "cmsis_driver_config.h"
 
-#include "synopsys_dwc_ssi_drv.h"
 #include "synopsys_dwc_ssi_cmd.h"
 #include "RTE_Device.h"
 
