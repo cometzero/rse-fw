@@ -9564,6 +9564,14 @@
       "0": [],
       "1": [
         [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
           "LCM_LCS_SE",
           "LCM_TP_MODE_TCI"
         ],
