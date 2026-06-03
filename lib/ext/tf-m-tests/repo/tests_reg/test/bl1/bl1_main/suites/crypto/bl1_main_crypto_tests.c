@@ -147,7 +147,7 @@ static void sha256_vector_test(struct test_result_t *ret,
     psa_status_t status;
 
     for (vec_idx = 0; vec_idx < vec_am; vec_idx++) {
-        TEST_LOG("  > Vector %d of %d\r", vec_idx + 1, vec_am);
+        TEST_LOG("  > Vector %d of %d\n", vec_idx + 1, vec_am);
         const struct sha256_test_vector_t * const vec = vecs + vec_idx;
         status = psa_hash_compute(PSA_ALG_SHA_256,
                                   vec->message, vec->len,
@@ -263,7 +263,7 @@ static void aes_256_vector_test(struct test_result_t *ret,
     int rc;
 
     for (vec_idx = 0; vec_idx < vec_am; vec_idx++) {
-        TEST_LOG("  > Vector %d of %d\r", vec_idx + 1, vec_am);
+        TEST_LOG("  > Vector %d of %d\n", vec_idx + 1, vec_am);
         const struct aes256_ctr_test_vector_t * const vec = vecs + vec_idx;
 
         assert(sizeof(plaintext_out) >= vec->len);
