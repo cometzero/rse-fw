@@ -349,13 +349,6 @@ def start_execution(test_name: str,
     else:
         env["NO_PERSISTENT_DATA_PRELOAD"] = "1"
 
-    probe = get_probe()
-    if probe:
-        # Probe-driven tests control target execution themselves, so the run
-        # wrapper must keep the model alive until the framework tears it down.
-        env["PROBE_RUN"] = "1"
-        env |= probe.get_env(start_paused, args)
-
     popen_kwargs = {
         "start_new_session": True,
     }
@@ -364,11 +357,20 @@ def start_execution(test_name: str,
             "process_group": 0,
         }
 
+    probe = get_probe()
+
     def _start_process():
+        process_env = env.copy()
+        if probe:
+            # Probe-driven tests control target execution themselves, so the run
+            # wrapper must keep the model alive until the framework tears it down.
+            process_env["PROBE_RUN"] = "1"
+            process_env |= probe.get_env(start_paused, args)
+
         process = subprocess.Popen(
             [run_script],
             cwd=source_dir,
-            env=env,
+            env=process_env,
             stdin=None,
             stdout=None if show_fvp_output else subprocess.DEVNULL,
             stderr=None if show_fvp_output else subprocess.DEVNULL,

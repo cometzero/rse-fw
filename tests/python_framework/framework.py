@@ -740,8 +740,11 @@ def _halt_on_assert(args, current_probe, phase: str):
                 "  GDB mode is enabled. Use the GDB port printed by scripts/gdb.sh."))
 
     if hasattr(args, "iris_host") and hasattr(args, "iris_port"):
+        iris_port = args.iris_port
+        if iris_port == 0 and hasattr(current_probe, "iris_port"):
+            iris_port = current_probe.iris_port
         print(ansi_colors.yellow(f"  IRIS server: {
-              args.iris_host}:{args.iris_port}"))
+              args.iris_host}:{iris_port}"))
         print(ansi_colors.yellow("  Attach with Arm DS or another IRIS client."))
 
     print(ansi_colors.yellow(

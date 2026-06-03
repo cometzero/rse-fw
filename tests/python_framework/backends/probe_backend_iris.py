@@ -42,22 +42,28 @@ class Backend:
     def __init__(self):
         self._iris_lock = threading.Lock()
         self._cached_is_running = False
+        self.iris_port = 0
 
     def get_env(self, start_paused: bool, args=None) -> dict[str, str]:
         env = {"IRIS": "1"}
         if start_paused:
             env["IRIS_START_PAUSED"] = "1"
         if args is not None:
-            env["IRIS_PORT"] = str(args.iris_port)
+            iris_port = args.iris_port
+            if iris_port == 0:
+                iris_port = _get_unused_port()
+
+            self.iris_port = iris_port
+            env["IRIS_PORT"] = str(iris_port)
         return env
 
     def add_args_to_parser(self, parser):
         parser.add_argument(
             "--iris_port",
             dest="iris_port",
-            help="port to connect to IRIS on",
+            help="port to connect to IRIS on (default: auto-select per FVP launch)",
             type=int,
-            default=_get_unused_port(),
+            default=0,
         )
         parser.add_argument("--iris_host", dest="iris_host",
                             help="host to connect to IRIS on", default="localhost")
@@ -69,20 +75,23 @@ class Backend:
 
     def setup_from_args(self, args, initialize_cpus: bool = True):
         deadline = time.monotonic() + self.IRIS_CONNECT_TIMEOUT_SECONDS
+        iris_port = args.iris_port
+        if iris_port == 0:
+            iris_port = self.iris_port
 
         while True:
             try:
                 self.model: iris.debug.Model = iris.debug.NetworkModel(
-                    args.iris_host, args.iris_port)
+                    args.iris_host, iris_port)
                 logger.info("Connected to IRIS at %s:%s",
-                            args.iris_host, args.iris_port)
+                            args.iris_host, iris_port)
                 break
             except iris.error.IrisError:
                 if time.monotonic() >= deadline:
                     raise TimeoutError(
                         f"Timed out after {self.IRIS_CONNECT_TIMEOUT_SECONDS:g}s "
                         "waiting for "
-                        f"IRIS at {args.iris_host}:{args.iris_port}"
+                        f"IRIS at {args.iris_host}:{iris_port}"
                     )
                 time.sleep(self.IRIS_CONNECT_POLL_INTERVAL_SECONDS)
 
