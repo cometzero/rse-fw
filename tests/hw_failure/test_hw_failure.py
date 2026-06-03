@@ -29,10 +29,6 @@ INTCHECKER_BUILD_CONFIG_UNSUPPORTED = 0
 INTCHECKER_INTERRUPT_STATUS_ERROR = 0x4
 
 GENERATED_TEST_ID_PREFIX = "RSE_TEST_HW_FAILURE_GENERATED_"
-ROM_EXIT_FUNCTION = execution_helpers.FunctionDefinition(
-    "bl1_main",
-    "boot_jump_to_next_image",
-)
 ROM_AXF_NAMES = (
     "bl1_loader",
     "bl1_main",
@@ -291,10 +287,6 @@ def _add_terminal_breakpoints():
     ]
 
 
-def _add_rom_exit_breakpoint():
-    return execution_helpers.add_breakpoint_from_func_name(ROM_EXIT_FUNCTION)
-
-
 def _register_watchpoint(probe, target: HardwareFailureTarget):
     return probe.memory_watchpoint(
         target.register_info.address,
@@ -332,6 +324,15 @@ def _select_backtrace_frame(frame: str) -> str:
                 return candidate
 
     return candidates[0]
+
+
+def _is_rom_backtrace(backtrace: tuple[str, ...]) -> bool:
+    return any(
+        candidate.startswith(f"{axf_name}:")
+        for frame in backtrace
+        for candidate in frame.split(" or ")
+        for axf_name in ROM_AXF_NAMES
+    )
 
 
 def _make_access(hit_index: int, record: HardwareFailureHitRecord):
@@ -409,7 +410,6 @@ def _discover_hw_failure_hits(
     watchpoints = {}
     skipped_targets = []
     terminal_breakpoints = []
-    rom_exit_breakpoint = None
 
     for target in enabled_targets:
         try:
@@ -427,8 +427,6 @@ def _discover_hw_failure_hits(
 
     hit_records = {target: [] for target in watchpoints}
     terminal_breakpoints = _add_terminal_breakpoints()
-    rom_exit_breakpoint = _add_rom_exit_breakpoint()
-    rom_exited = rom_exit_breakpoint is None
 
     try:
         while True:
@@ -457,16 +455,10 @@ def _discover_hw_failure_hits(
                         HardwareFailureHitRecord(
                             access_pc=access_pc,
                             access_occurrence=access_occurrence,
-                            is_rom_hit=not rom_exited,
+                            is_rom_hit=_is_rom_backtrace(backtrace),
                             backtrace=backtrace,
                         )
                     )
-
-            if (
-                rom_exit_breakpoint is not None
-                and _any_breakpoint_matches(hit_breakpoints, rom_exit_breakpoint)
-            ):
-                rom_exited = True
 
             if any(
                 breakpoint is not None
@@ -479,7 +471,6 @@ def _discover_hw_failure_hits(
             probe,
             list(watchpoints.values())
             + terminal_breakpoints
-            + [rom_exit_breakpoint],
         )
 
     generated_tests = []
