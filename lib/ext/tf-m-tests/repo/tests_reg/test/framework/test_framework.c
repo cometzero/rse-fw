@@ -11,27 +11,36 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define TEST_LOG_COLOR(COLOR, ...)   \
+    do {                             \
+        TEST_LOG("\33[%dm", COLOR);  \
+        TEST_LOG(__VA_ARGS__);       \
+        TEST_LOG("\33[%dm", DEFAULT);\
+    } while (0)
+
 static void test_failed(const struct test_result_t *ret, const char *name)
 {
-    printf_set_color(RED);
     if (ret->info_msg != 0) {
         TEST_LOG("  %s", ret->info_msg);
         if (ret->filename != 0) {
-            TEST_LOG(" (Failed at %s:%d)\r\n", ret->filename, ret->line);
+            TEST_LOG_COLOR(RED, " (Failed at %s:%d)", ret->filename, ret->line);
+            TEST_LOG("\n");
         }
     } else {
         if (ret->filename != 0) {
-            TEST_LOG("  Failed at %s:%d\r\n", ret->filename, ret->line);
+            TEST_LOG_COLOR(RED, "  Failed at %s:%d", ret->filename, ret->line);
+            TEST_LOG("\n");
         }
     }
 
-    TEST_LOG("  TEST: %s - FAILED!\r\n", name);
+    TEST_LOG_COLOR(RED, "  TEST: %s - FAILED!", name);
+    TEST_LOG("\n");
 }
 
 static void print_error(const char *err_msg)
 {
-    printf_set_color(RED);
-    TEST_LOG("Error ( %s )\r\n", err_msg);
+    TEST_LOG_COLOR(RED, "Error ( %s )", err_msg);
+    TEST_LOG("\n");
 }
 
 const char *test_err_to_str(enum test_suite_err_t err)
@@ -59,9 +68,10 @@ enum test_suite_err_t run_test(const char *suite_type, struct test_suite_t test_
     uint32_t i;
     enum test_suite_err_t retval = TEST_SUITE_ERR_NO_ERROR;
 
-    printf_set_color(YELLOW);
-    TEST_LOG("\r\n#### Execute test suites for the %s area ####\r\n",
-             suite_type);
+    TEST_LOG("\n");
+    TEST_LOG_COLOR(YELLOW, "#### Execute test suites for the %s area ####",
+                   suite_type);
+    TEST_LOG("\n");
 
     /* Executes test suites */
     for (i = 0; test_suites[i].freg != NULL; i++) {
@@ -73,24 +83,23 @@ enum test_suite_err_t run_test(const char *suite_type, struct test_suite_t test_
     }
 
     /* Prints test suites summary */
-    printf_set_color(YELLOW);
-    TEST_LOG("\r\n*** %s test suites summary ***\r\n", suite_type);
+    TEST_LOG("\n");
+    TEST_LOG_COLOR(YELLOW, "*** %s test suites summary ***", suite_type);
+    TEST_LOG("\n");
     for (i = 0; test_suites[i].freg != NULL; i++) {
-        printf_set_color(DEFAULT);
         TEST_LOG("Test suite '%s' has", test_suites[i].name);
         if (test_suites[i].val == TEST_PASSED) {
-            printf_set_color(GREEN);
-            TEST_LOG(" PASSED\r\n");
+            TEST_LOG_COLOR(GREEN, " PASSED");
         } else {
-            printf_set_color(RED);
-            TEST_LOG(" FAILED\r\n");
+            TEST_LOG_COLOR(RED, " FAILED");
             retval = TEST_SUITE_ERR_TEST_FAILED;
         }
+        TEST_LOG("\n");
     }
 
-    printf_set_color(YELLOW);
-    TEST_LOG("\r\n*** End of %s test suites ***\r\n", suite_type);
-    printf_set_color(DEFAULT);
+    TEST_LOG("\n");
+    TEST_LOG_COLOR(YELLOW, "*** End of %s test suites ***", suite_type);
+    TEST_LOG("\n");
 
     return retval;
 }
@@ -152,8 +161,8 @@ enum test_suite_err_t run_testsuite(struct test_suite_t *test_suite)
         return TEST_SUITE_ERR_INVALID_DATA;
     }
 
-    printf_set_color(YELLOW);
-    TEST_LOG("Running Test Suite %s...\r\n", test_suite->name);
+    TEST_LOG_COLOR(YELLOW, "Running Test Suite %s...", test_suite->name);
+    TEST_LOG("\n");
 
     /* Sets pointer to the first test */
     p_test = test_suite->test_list;
@@ -165,8 +174,7 @@ enum test_suite_err_t run_testsuite(struct test_suite_t *test_suite)
             return TEST_SUITE_ERR_INVALID_TEST_DATA;
         }
 
-        printf_set_color(DEFAULT);
-        TEST_LOG("> Executing '%s' \r\n  Description: '%s'\r\n",
+        TEST_LOG("> Executing '%s' \n  Description: '%s'\n",
                  p_test->name, p_test->desc);
 
         /* Sets the default value before the test */
@@ -178,12 +186,11 @@ enum test_suite_err_t run_testsuite(struct test_suite_t *test_suite)
             test_failed(&ret, p_test->name);
             failed_tests++;
         } else if (ret.val == TEST_SKIPPED) {
-            printf_set_color(DEFAULT);
-            TEST_LOG("  TEST: %s - SKIPPED!\r\n", p_test->name);
+            TEST_LOG("  TEST: %s - SKIPPED!\n", p_test->name);
             skipped_tests++;
         } else {
-            printf_set_color(GREEN);
-            TEST_LOG("  TEST: %s - PASSED!\r\n", p_test->name);
+            TEST_LOG_COLOR(GREEN, "  TEST: %s - PASSED!", p_test->name);
+            TEST_LOG("\n");
         }
 
         /* Sets pointer to the next test */
@@ -191,23 +198,21 @@ enum test_suite_err_t run_testsuite(struct test_suite_t *test_suite)
     }
 
     if (failed_tests != 0) {
-        printf_set_color(DEFAULT);
-        TEST_LOG("Number of failed tests: %d of %d\r\n",
+        TEST_LOG("Number of failed tests: %d of %d\n",
                  failed_tests, test_suite->list_size);
     }
     if (skipped_tests != 0) {
-        printf_set_color(DEFAULT);
-        TEST_LOG("Number of skipped tests: %d of %d\r\n",
+        TEST_LOG("Number of skipped tests: %d of %d\n",
                  skipped_tests, test_suite->list_size);
     }
 
     if (failed_tests == 0) {
-        printf_set_color(GREEN);
-        TEST_LOG("TESTSUITE PASSED!\r\n");
+        TEST_LOG_COLOR(GREEN, "TESTSUITE PASSED!");
+        TEST_LOG("\n");
         test_suite->val = TEST_PASSED;
     } else {
-        printf_set_color(RED);
-        TEST_LOG("TESTSUITE FAILED!\r\n");
+        TEST_LOG_COLOR(RED, "TESTSUITE FAILED!");
+        TEST_LOG("\n");
         test_suite->val = TEST_FAILED;
     }
 
