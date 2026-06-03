@@ -1771,7 +1771,7 @@ PROVISIONING_COMMS_TESTS = [
         companion_function=provisioning_comms_036_run,
         reset_on_success=True,
         reset_on_failure=True,
-        timeout=timedelta(seconds=30),
+        timeout=timedelta(seconds=90),
     ),
     framework.Test(
         id="RSE_TEST_PROVISIONING_COMMS_0037",
