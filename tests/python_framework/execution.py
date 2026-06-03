@@ -373,7 +373,7 @@ def start_execution(test_name: str,
             env=process_env,
             stdin=None,
             stdout=None if show_fvp_output else subprocess.DEVNULL,
-            stderr=None if show_fvp_output else subprocess.DEVNULL,
+            stderr=None,
             shell=False,
             **popen_kwargs,
         )
