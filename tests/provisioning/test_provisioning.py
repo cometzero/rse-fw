@@ -753,6 +753,8 @@ def provisioning_comms_041_run(test_state: framework.TestState):
             _get_expected_error_code(
                 "TFM_PLAT_ERR_PROVISIONING_INVALID_MESSAGE_SEQUENCING"),
             _get_expected_error_code(
+                "TFM_PLAT_ERR_PROVISIONING_INVALID_BLOB_PERSONALIZATION"),
+            _get_expected_error_code(
                 "TFM_PLAT_ERR_PROVISIONING_INVALID_SP_MODE"),
             _get_expected_error_code(
                 "TFM_PLAT_ERR_PROVISIONING_INVALID_TP_MODE"),
