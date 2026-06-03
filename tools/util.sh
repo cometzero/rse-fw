@@ -308,7 +308,7 @@ set_default LOG_PATH ${LOG_DIR}/log.txt
 export LOG_PATH
 if ! test -e ${LOG_PATH}
 then
-    log_cmd echo "Logging to ${LOG_PATH}"
+    echo "Logging to ${LOG_PATH}"
 fi
 
 set_default CODE_COVERAGE_INFO_FILE "${RUN_DIR}/coverage.info"
