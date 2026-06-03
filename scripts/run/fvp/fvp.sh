@@ -446,6 +446,7 @@ FVP_ARGS="${FVP_ARGS} ${RSE_EXTRA_FVP_ARGS}"
 
 start_iris_trace_capture() {
     local trace_log="${LOG_DIR}/iris_trace.log"
+    local ready_file="${LOG_DIR}/iris_trace.ready"
     local capture_args=()
     local target
 
@@ -472,16 +473,45 @@ EOF
     fi
 
     echo "Starting IRIS trace capture on 127.0.0.1:${IRIS_PORT}"
+    rm -f "${ready_file}"
     setup_python_venv "${BUILD_DIR}/venv" "${SOURCE_DIR}"
     ensure_native_trace_decoder
     "${BUILD_DIR}/venv/bin/python3" \
         "${SOURCE_DIR}/scripts/code_coverage/capture_iris_trace.py" \
         --port "${IRIS_PORT}" \
         --coverage-xml "${CODE_COVERAGE_XML_FILE}" \
+        --ready-file "${ready_file}" \
         "${capture_args[@]}" \
         > >(tee -a "${trace_log}") \
         2> >(tee -a "${trace_log}" >&2) &
     IRIS_TRACE_PID="$!"
+}
+
+wait_for_iris_trace_capture() {
+    local ready_file="${LOG_DIR}/iris_trace.ready"
+
+    if test -z "${IRIS_TRACE_PID:-}"
+    then
+        return 0
+    fi
+
+    for _ in $(seq 1 300)
+    do
+        if test -e "${ready_file}"
+        then
+            return 0
+        fi
+        if ! kill -0 "${IRIS_TRACE_PID}" &>/dev/null
+        then
+            echo "IRIS trace capture exited before becoming ready" >&2
+            wait "${IRIS_TRACE_PID}"
+            return 1
+        fi
+        sleep 0.1
+    done
+
+    echo "Timed out waiting for IRIS trace capture to become ready" >&2
+    return 1
 }
 
 echo "====================== Starting output ======================"
@@ -561,6 +591,7 @@ popd > /dev/null
 if test -n "${TRACE:-}"
 then
     start_iris_trace_capture
+    wait_for_iris_trace_capture
 fi
 
 if ! test -z "${COMPANION_SCRIPT}"

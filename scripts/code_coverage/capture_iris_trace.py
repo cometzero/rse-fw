@@ -116,6 +116,10 @@ def parse_args() -> argparse.Namespace:
         metavar="SRC:DST:SIZE",
         help="Ignored for raw trace capture. Kept for compatibility.",
     )
+    parser.add_argument(
+        "--ready-file",
+        help="File to create once trace capture is attached and ready.",
+    )
     parser.add_argument("--verbose", "-v", action="count", default=0,
                         help="Increase logging verbosity.")
     args = parser.parse_args()
@@ -542,7 +546,8 @@ class IrisTraceSession:
             self.args.buffer_size,
         )
 
-    def _ec_trace_data(self, esId=None, fields=None, time_value=None, sInstId=None, syncEc=False, **kwargs):
+    def _ec_trace_data(self, esId=None, fields=None, time_value=None,
+                       sInstId=None, syncEc=False, **kwargs):
         try:
             del esId, time_value, sInstId, syncEc, kwargs
             if SHUTDOWN_REQUESTED.is_set():
@@ -618,6 +623,15 @@ def combine_pc_hits(sessions: list[IrisTraceSession]) -> collections.Counter[int
     return combined
 
 
+def signal_ready(ready_file: str | None) -> None:
+    if ready_file is None:
+        return
+
+    ready_path = Path(ready_file)
+    ready_path.parent.mkdir(parents=True, exist_ok=True)
+    ready_path.write_text("ready\n", encoding="utf-8")
+
+
 def main() -> int:
     args = parse_args()
     log_path = configure_logging(args.verbose, args)
@@ -645,6 +659,8 @@ def main() -> int:
                 model.run(blocking=False)
             else:
                 LOGGER.info("Waiting for an external controller to start execution")
+
+            signal_ready(args.ready_file)
 
             wait_for_shutdown_request(args.poll_interval, sessions)
 
