@@ -42,7 +42,7 @@ enum caliptra_mailbox_error_t caliptra_stash_measurement(struct caliptra_dev_t *
 
     if ((dev == NULL) || (measurement == NULL) || (context == NULL) ||
         (measurement_size != CALIPTRA_HASH_SIZE)) {
-        return CALIPTRA_ERROR_INVALID_ARGUMENT;
+        return CALIPTRA_ERROR_STASH_MEASUREMENT_INVALID_ARGUMENT;
     }
 
     struct {

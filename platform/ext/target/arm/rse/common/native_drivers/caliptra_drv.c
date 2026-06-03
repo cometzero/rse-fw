@@ -307,7 +307,7 @@ enum caliptra_error_t caliptra_is_available(struct caliptra_dev_t *caliptra_dev,
     uint32_t caliptra_sku_enable;
 
     if ((caliptra_dev == NULL) || (is_enabled == NULL)) {
-        return CALIPTRA_ERROR_INVALID_ARGUMENT;
+        return CALIPTRA_ERROR_ISAVAILABLE_INVALID_ARGUMENT;
     }
 
     err = lcm_otp_read(&LCM_DEV_S, CALIPTRA_OTP_SKU_ENABLE_OFFSET,
@@ -341,7 +341,7 @@ enum caliptra_error_t caliptra_init(struct caliptra_dev_t *caliptra_dev)
     uint32_t timeout = MAX_TIMEOUT_ITER;
 
     if (caliptra_dev == NULL) {
-        return CALIPTRA_ERROR_INVALID_ARGUMENT;
+        return CALIPTRA_ERROR_INIT_INVALID_ARGUMENT;
     }
 
     p_caliptra = (struct _caliptra_ss_reg_map_t *)caliptra_dev->cfg->ss_base;
@@ -351,7 +351,7 @@ enum caliptra_error_t caliptra_init(struct caliptra_dev_t *caliptra_dev)
 
     while ((p_caliptra->status_0 & SS_INIT_STAT_MASK) != SS_INIT_STAT_MASK) {
         if (--timeout == 0) {
-                return CALIPTRA_ERROR_FATAL_ERROR;
+                return CALIPTRA_ERROR_INIT_TIMEOUT;
         }
     }
 
@@ -364,19 +364,19 @@ enum caliptra_error_t caliptra_mailbox_send_cmd(struct caliptra_dev_t *dev,
                                                 uint8_t *dataout, size_t *dataout_len)
 {
     struct _caliptra_core_reg_map_t *p_caliptra = NULL;
-    enum caliptra_error_t err = CALIPTRA_ERROR_FATAL_ERROR;
+    enum caliptra_error_t err;
     uint32_t checksum  = 0;
     uint32_t timeout = 0;
     uint32_t initial_mbox_fsm_ps = 0;
 
     if ((dev == NULL) || (datain == NULL) || (dataout == NULL) || (dataout_len == NULL)) {
-        return CALIPTRA_ERROR_INVALID_ARGUMENT;
+        return CALIPTRA_ERROR_SEND_CMD_INVALID_ARGUMENT;
     }
 
     p_caliptra = (struct _caliptra_core_reg_map_t *)dev->cfg->core_base;
 
     if (dev->is_initialized == false) {
-        return CALIPTRA_ERROR_NOT_INITIALIZED;
+        return CALIPTRA_ERROR_SEND_CMD_NOT_INITIALIZED;
     }
 
     initial_mbox_fsm_ps = (p_caliptra->mailbox.status >> MBOX_FSM_PS_SHIFT) & MBOX_FSM_PS_VALUE;
@@ -398,7 +398,7 @@ enum caliptra_error_t caliptra_mailbox_send_cmd(struct caliptra_dev_t *dev,
     while (((p_caliptra->mailbox.status >> MBOX_FSM_PS_SHIFT) & MBOX_FSM_PS_VALUE)
            != MBOX_RDY_FOR_DLEN) {
         if (--timeout == 0) {
-                err = CALIPTRA_ERROR_MAILBOX_TIMEOUT;
+                err = CALIPTRA_ERROR_MAILBOX_SEND_CMD_WRITE_COMMAND_TIMEOUT;
                 goto exit;
         }
     }
@@ -411,7 +411,7 @@ enum caliptra_error_t caliptra_mailbox_send_cmd(struct caliptra_dev_t *dev,
     while (((p_caliptra->mailbox.status >> MBOX_FSM_PS_SHIFT) & MBOX_FSM_PS_VALUE)
            != MBOX_RDY_FOR_DATA) {
         if (--timeout == 0) {
-                err = CALIPTRA_ERROR_MAILBOX_TIMEOUT;
+                err = CALIPTRA_ERROR_MAILBOX_SEND_CMD_WRITE_DLEN_TIMEOUT;
                 goto exit;
         }
     }
@@ -426,7 +426,7 @@ enum caliptra_error_t caliptra_mailbox_send_cmd(struct caliptra_dev_t *dev,
     timeout = MAX_TIMEOUT_ITER;
     while (((p_caliptra->mailbox.status >> MBOX_STATUS_SHIFT) & MBOX_STATUS_VALUE) == CMD_BUSY) {
         if (--timeout == 0) {
-                err = CALIPTRA_ERROR_MAILBOX_TIMEOUT;
+                err = CALIPTRA_ERROR_MAILBOX_SEND_CMD_WRITE_EXECUTE_TIMEOUT;
                 goto exit;
         }
     }
@@ -435,7 +435,7 @@ enum caliptra_error_t caliptra_mailbox_send_cmd(struct caliptra_dev_t *dev,
     case DATA_READY:
         /* Returned response must contain at least a checksum */
         if (p_caliptra->mailbox.dlen < sizeof(uint32_t)) {
-            err = CALIPTRA_ERROR_MAILBOX_MALFORMED_RESPONSE;
+            err = CALIPTRA_ERROR_MAILBOX_SEND_CMD_MALFORMED_RESPONSE;
             goto exit;
         }
 
@@ -458,7 +458,7 @@ enum caliptra_error_t caliptra_mailbox_send_cmd(struct caliptra_dev_t *dev,
             /* FIXME: overwrite secret data with random values using LFSR */
             memset(dataout, 0, *dataout_len);
             *dataout_len = 0;
-            err = CALIPTRA_ERROR_MAILBOX_MALFORMED_RESPONSE;
+            err = CALIPTRA_ERROR_MAILBOX_SEND_CMD_WRONG_CHECKSUM;
             goto exit;
         }
 
@@ -494,7 +494,7 @@ exit:
     while (((p_caliptra->mailbox.status >> MBOX_FSM_PS_SHIFT) & MBOX_FSM_PS_VALUE) != MBOX_IDLE) {
         if (--timeout == 0) {
                 p_caliptra->mailbox.unlock = 1;
-                err = CALIPTRA_ERROR_MAILBOX_TIMEOUT;
+                err = CALIPTRA_ERROR_MAILBOX_SEND_CMD_FORCED_UNLOCK_TIMEOUT;
                 break;
         }
     }
