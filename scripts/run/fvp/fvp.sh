@@ -528,9 +528,8 @@ then
         IRIS_PORT=$(get_unused_port)
     elif port_is_in_use "${IRIS_PORT}"
     then
-        new_port=$(get_unused_port)
-        echo "IRIS port ${IRIS_PORT} is in use, using IRIS_PORT=${new_port}"
-        IRIS_PORT=${new_port}
+        echo "ERROR: IRIS port ${IRIS_PORT} is already in use" >&2
+        exit 1
     fi
 
     FVP_ARGS="${FVP_ARGS} \
