@@ -16,8 +16,6 @@ target_sources(tfm_test_suite_extra_bl1_main
         ./test_state_transitions.c
         ./test_bl1_rse_kmu_keys.c
         $<$<BOOL:${TEST_BL1_MAIN_CAVP}>:${CMAKE_SOURCE_DIR}/lib/ext/cavp/repo/target/src/cavp_target_shim.c>
-        $<$<BOOL:${TEST_BL1_MAIN_CAVP}>:${CMAKE_SOURCE_DIR}/lib/ext/cavp/repo/target/src/cavp_target_tests.c>
-        $<$<BOOL:${TEST_BL1_MAIN_CAVP}>:${CMAKE_SOURCE_DIR}/lib/ext/cavp/repo/serialization/src/serialization.c>
         $<$<OR:$<BOOL:${RSE_SKU_ENABLED}>,$<BOOL:${RSE_HAS_SE_DEV_SOFT_LCS}>>:${CMAKE_CURRENT_SOURCE_DIR}/test_bl1_rse_sku_se_dev.c>
         ../rse_test_common.c
 )
@@ -28,8 +26,6 @@ target_include_directories(tfm_test_suite_extra_bl1_main
         ${CMAKE_CURRENT_SOURCE_DIR}/..
         ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/rse/common/provisioning
         $<$<BOOL:${TEST_BL1_MAIN_CAVP}>:${CMAKE_SOURCE_DIR}/lib/ext/cavp/repo/target/src>
-        $<$<BOOL:${TEST_BL1_MAIN_CAVP}>:${CMAKE_SOURCE_DIR}/lib/ext/cavp/repo/target/include>
-        $<$<BOOL:${TEST_BL1_MAIN_CAVP}>:${CMAKE_SOURCE_DIR}/lib/ext/cavp/repo/serialization/include>
 )
 
 target_link_libraries(tfm_test_suite_extra_bl1_main
@@ -39,6 +35,7 @@ target_link_libraries(tfm_test_suite_extra_bl1_main
         driver_kmu_tests
         bl1_common_tests
         bl1_native_driver_tests
+        $<$<BOOL:${TEST_BL1_MAIN_CAVP}>:cavp_target_tests>
 )
 
 if (RSE_HAS_SE_DEV_SOFT_LCS)

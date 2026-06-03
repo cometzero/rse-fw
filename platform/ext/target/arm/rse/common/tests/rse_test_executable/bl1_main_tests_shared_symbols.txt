@@ -106,6 +106,8 @@ psa_aead_update_ad
 psa_aead_update
 psa_aead_finish
 psa_aead_abort
+psa_aead_encrypt
+psa_aead_decrypt
 psa_cipher_abort
 psa_cipher_decrypt_setup
 psa_cipher_finish

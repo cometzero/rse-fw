@@ -56,6 +56,10 @@ endif()
 
 add_subdirectory(lib/ext)
 
+if(TEST_BL1_MAIN_CAVP)
+    add_subdirectory(lib/ext/cavp/repo/target)
+endif()
+
 if(BL2)
     add_subdirectory(bl2)
 endif()
