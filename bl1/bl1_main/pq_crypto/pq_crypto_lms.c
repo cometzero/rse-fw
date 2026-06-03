@@ -75,7 +75,7 @@ int pq_crypto_get_pub_key_hash(enum tfm_bl1_key_id_t key,
 
     status = psa_hash_compute((psa_algorithm_t)TFM_BL1_HASH_ALG_SHA256,
                               key_buf, sizeof(key_buf),
-                              hash, sizeof(hash), hash_length);
+                              hash, hash_size, hash_length);
     if (status != PSA_SUCCESS) {
         FATAL_ERR(TFM_PLAT_ERR_BL1_MAIN_PQ_PUB_KEY_HASH_COMPUTE_FAILED);
         return TFM_PLAT_ERR_BL1_MAIN_PQ_PUB_KEY_HASH_COMPUTE_FAILED;
