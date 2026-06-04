@@ -228,6 +228,9 @@ def _simulate_dma_ics_dcsu_reg_copies(state: BeforeState):
     if probe is None:
         return
 
+    if not hasattr(state.config, "RSE_ENABLE_CHIP_OUTPUT_DATA"):
+        return
+
     family_id = _soc_id_area(state.otp_state).family_id.to_bytes()
     if not any(family_id):
         return
