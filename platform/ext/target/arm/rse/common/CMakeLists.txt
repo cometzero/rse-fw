@@ -362,6 +362,8 @@ target_include_directories(platform_s
         soft_crc
         ${PLATFORM_DIR}/ext/target/arm/drivers/dcsu/include
         ${PLATFORM_DIR}/ext/target/arm/drivers/dcsu/default_config
+        host_drivers/ni_710ae
+        host_drivers/ni_710ae/discovery
         ${PLATFORM_DIR}/ext/common/scmi
         ${PLATFORM_DIR}/ext/common/scmi/protocols
     PRIVATE
@@ -696,6 +698,8 @@ if (BL2)
             ./cc3xx
             bl2/cc3xx
             ${RSE_SUBPLATFORM_PAL_CONFIG_DIR}
+            ./host_drivers/ni_710ae
+            ./host_drivers/ni_710ae/discovery
         PRIVATE
             ${PLATFORM_DIR}/..
             $<$<BOOL:${MCUBOOT_IMAGE_BINDING}>:${CMAKE_CURRENT_SOURCE_DIR}/image_binding>
