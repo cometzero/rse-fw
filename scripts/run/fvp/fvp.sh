@@ -185,6 +185,14 @@ get_rse_test_sram_offset() {
     printf '0x%x' "$((16#${vector_addr} - 16#${vm0_base}))"
 }
 
+get_rse_rom_layout_value() {
+    local macro_name="$1"
+
+    "${SOURCE_DIR}/scripts/build/get_rse_rom_layout_value.py" \
+        "${BUILD_DIR}/build-spe/compile_commands.json" \
+        "${macro_name}"
+}
+
 # Apply a parameter to every discovered RSE instance
 # Usage: rse_add_param_all "<suffix>" "<value>"
 # Example: rse_add_param_all "unmapped_range.warn_on_reads" "1"
@@ -258,22 +266,12 @@ persistent_data_preload_enabled() {
 }
 
 get_persistent_data_sram_offset() {
-    case "$(parse_from_cmakecache RSE_USE_OTP_EMULATION_IN_SRAM)" in
-        ON|TRUE|True|true|1)
-            if test "${SIC}" != "OFF"; then
-                printf '%s\n' "0x9c00"
-            else
-                printf '%s\n' "0x79c00"
-            fi
-            ;;
-        *)
-            if test "${SIC}" != "OFF"; then
-                printf '%s\n' "0xdc00"
-            else
-                printf '%s\n' "0x7dc00"
-            fi
-            ;;
-    esac
+    local persistent_data_sram_offset
+
+    persistent_data_sram_offset="$(
+        get_rse_rom_layout_value "PERSISTENT_DATA_BASE - VM1_BASE_S"
+    )" || return 1
+    printf '0x%x\n' "$((persistent_data_sram_offset))"
 }
 
 configure_one_rse() {
