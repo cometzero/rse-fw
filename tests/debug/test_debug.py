@@ -8,6 +8,7 @@
 import struct
 import sys
 
+from copy import deepcopy
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from pathlib import Path
@@ -20,8 +21,9 @@ from test_framework.helpers.output_helpers import test_assert, test_passed
 from tfm_tools.c_macro import C_macro
 
 RSE_DEBUG_REQUEST_COOKIE = 0xD3B09C00
+RSE_DEBUG_HAS_BEEN_OPENED_AT_LEAST_ONCE = 0x00020000
 
-DEBUG_REQUEST_VECTOR = (0x00000000, 0x00000001, 0x00000000, 0x00000000)
+DEBUG_REQUEST_VECTOR = (0x00000001, 0x00000000, 0x00000000, 0x00000000)
 DCU_PAIRS_PER_WORD = 16
 DCU_PARITY_ENABLED_MASK = 0x55555555
 DCU_PARITY_DISABLED_MASK = 0xAAAAAAAA
@@ -166,7 +168,7 @@ def _setup_persistent_debug_request(state: framework.BeforeState) -> framework.B
 
 def setup_debug_suite(_execution_context):
     execution_helpers.run_until_function(
-        execution_helpers.FunctionDefinition("bl1_main", "main"),
+        execution_helpers.FunctionDefinition("bl1_loader", "main"),
     )
 
     return test_passed()
@@ -215,6 +217,19 @@ def test_certified_debug_request_programs_dcu_registers(test_state: TestState):
     return test_passed()
 
 
+def validate_debug_request_final_state(
+    test_state: TestState,
+    after_state: framework.AfterState,
+):
+    device_status = after_state.otp_state.header.device_status.get_value()
+    if device_status == RSE_DEBUG_HAS_BEEN_OPENED_AT_LEAST_ONCE:
+        expected_after_state = deepcopy(after_state)
+        expected_after_state.otp_state.header.device_status.set_value(0)
+        return framework.default_validate_final_state(test_state, expected_after_state)
+
+    return framework.default_validate_final_state(test_state, after_state)
+
+
 DEBUG_TESTS = [
     framework.Test(
         id="RSE_TEST_DEBUG_0001",
@@ -226,6 +241,7 @@ DEBUG_TESTS = [
         ],
         state_setup=setup_debug_test,
         companion_function=test_certified_debug_request_programs_dcu_registers,
+        validate_final_state=validate_debug_request_final_state,
         timeout=timedelta(seconds=30),
     ),
 ]
