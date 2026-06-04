@@ -1036,6 +1036,18 @@ def _load_persistent_data_state(args, region_defines_config):
 def _load_compile_metadata(args) -> tuple[str, list[str], list[str]]:
     compiler = c_include.get_compiler(args.compile_commands_file, "otp_lcm.c")
     includes = c_include.get_includes(args.compile_commands_file, "otp_lcm.c")
+    try:
+        measurement_includes = c_include.get_includes(
+            args.compile_commands_file,
+            "tfm_plat_boot_measurement.c",
+        )
+        includes.extend(
+            include
+            for include in measurement_includes
+            if include not in includes
+        )
+    except IndexError:
+        pass
     defines = [
         define.replace('\\"', '"')
         for define in c_include.get_defines(args.compile_commands_file, "otp_lcm.c")
