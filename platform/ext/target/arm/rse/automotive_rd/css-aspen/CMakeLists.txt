@@ -160,6 +160,10 @@ target_sources(platform_bl2
         $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_metadata.c>
         $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_private_metadata.c>
         $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${PLATFORM_DIR}/ext/target/arm/rse/common/soft_crc/soft_crc.c>
+        ni_710ae_lib.c
+        ni_710ae_nci_apu_config.c
+        ${PLATFORM_DIR}/ext/target/arm/rse/common/host_drivers/ni_710ae/apu/ni_710ae_apu_drv.c
+        ${PLATFORM_DIR}/ext/target/arm/rse/common/host_drivers/ni_710ae/discovery/ni_710ae_discovery_drv.c
 )
 
 target_include_directories(platform_bl2

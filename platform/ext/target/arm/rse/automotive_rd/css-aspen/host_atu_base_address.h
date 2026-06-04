@@ -263,6 +263,41 @@
 /* Systop PIK ATU size */
 #define HOST_SYSTOP_PIK_SIZE              ALIGN_UP(0x10000U, RSE_ATU_PAGE_SIZE)
 
+/* SMD NCI base address */
+#define HOST_SMD_NCI_PHYS_BASE            UINT64_C(0x20000d3020000)
+/* SMD NCI size */
+#define HOST_SMD_NCI_SIZE                 ALIGN_UP(0x40000, RSE_ATU_PAGE_SIZE)
+
+/* SYSCTRL NCI base address */
+#define HOST_SYSCTRL_NCI_PHYS_BASE        UINT64_C(0x11000000)
+/* SYSCTRL NCI size */
+#define HOST_SYSCTRL_NCI_SIZE             ALIGN_UP(0x40000, RSE_ATU_PAGE_SIZE)
+
+/* Peripheral Block NCI base address */
+#define HOST_PERIPHERAL_BLOCK_NCI_PHYS_BASE  UINT64_C(0x12000000)
+/* Peripheral Block NCI size */
+#define HOST_PERIPHERAL_BLOCK_NCI_SIZE  ALIGN_UP(0x400000, RSE_ATU_PAGE_SIZE)
+
+/* DSU Cluster0 NCI base address */
+#define HOST_DSU_CLUSTER0_NCI_PHYS_BASE  UINT64_C(0x140E20000)
+/* DSU Cluster0 NCI size */
+#define HOST_DSU_CLUSTER0_NCI_SIZE       ALIGN_UP(0x400000, RSE_ATU_PAGE_SIZE)
+
+/* DSU Cluster1 NCI base address */
+#define HOST_DSU_CLUSTER1_NCI_PHYS_BASE  UINT64_C(0x144E20000)
+/* DSU Cluster1 NCI size */
+#define HOST_DSU_CLUSTER1_NCI_SIZE       ALIGN_UP(0x400000, RSE_ATU_PAGE_SIZE)
+
+/* DSU Cluster2 NCI base address */
+#define HOST_DSU_CLUSTER2_NCI_PHYS_BASE  UINT64_C(0x148E20000)
+/* DSU Cluster2 NCI size */
+#define HOST_DSU_CLUSTER2_NCI_SIZE       ALIGN_UP(0x400000, RSE_ATU_PAGE_SIZE)
+
+/* DSU Cluster3 NCI base address */
+#define HOST_DSU_CLUSTER3_NCI_PHYS_BASE  UINT64_C(0x14CE20000)
+/* DSU Cluster3 NCI size */
+#define HOST_DSU_CLUSTER3_NCI_SIZE       ALIGN_UP(0x400000, RSE_ATU_PAGE_SIZE)
+
 /* ATU region mapping to access Protected Storage */
 #define HOST_FLASH0_PS_BASE        (0x8000060000000ULL + RSE_FLASH_IMG_SIZE)
 #define HOST_FLASH0_PS_SIZE        RSE_FLASH_PS_SIZE

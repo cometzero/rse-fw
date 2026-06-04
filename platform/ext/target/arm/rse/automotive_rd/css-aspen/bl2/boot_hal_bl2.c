@@ -21,6 +21,7 @@
 #include "fwu_private_metadata.h"
 #include "host_base_address.h"
 #include "mhu_v3_x.h"
+#include "ni_710ae_lib.h"
 #include "platform_base_address.h"
 #include "platform_regs.h"
 #include "rse_expansion_regs.h"
@@ -43,6 +44,8 @@
 #define RCC_DRAM_PRELOAD_HANDSHAKE_REG_ADDR  0xA0000400UL
 #define RCC_DRAM_PRELOAD_CMN_CFG_DONE_VAL    0x1UL
 #define RCC_DRAM_PRELOAD_ACK_VAL             0x11UL
+
+#define FWK_ARRAY_SIZE(A) (sizeof(A) / sizeof((A)[0]))
 
 extern struct flash_area flash_map[];
 extern const int flash_map_entry_num;
@@ -311,6 +314,69 @@ int32_t boot_platform_post_init(void)
     return result;
 }
 
+/**
+ * @brief Program an NCI region using RSE ATU mapping.
+ *
+ * This helper function configures an RSE ATU window to map the given physical
+ * NCI region, invokes the provided programming routine, and then releases
+ * the ATU mapping.
+ *
+ * @param name         Name of the NCI region used for logging.
+ * @param phys_base    Physical base address of the NCI region.
+ * @param size         Size of the NCI region to be mapped.
+ * @param program_nci  Callback function to program the mapped NCI.
+ *
+ * @return ATU_ERR_NONE on success, or an ATU error code on failure.
+ */
+static enum atu_error_t program_nci_region(
+    const char *name,
+    uint64_t phys_base,
+    size_t size,
+    ni710ae_status_t (*program_nci)(uintptr_t log_addr, size_t size))
+{
+    enum atu_error_t atu_err;
+    uint32_t log_addr;
+    ni710ae_status_t nci_status;
+    uint32_t mapped_size;
+
+    BOOT_LOG_INF("BL2: [NI710AE] Starting NI710AE element: %s", name);
+
+    atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S,
+                                             phys_base,
+                                             size,
+                                             ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+                                             &log_addr,
+                                             &mapped_size);
+    if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU init failed (0x%x) for %s NCI window",
+                     (unsigned int)atu_err, name);
+        return atu_err;
+    }
+
+    BOOT_LOG_INF("BL2: [NI710AE] Starting NCI discovery: %s", name);
+
+    nci_status = program_nci((uintptr_t)log_addr, size);
+    if (nci_status != NI710AE_STATUS_SUCCESS) {
+        BOOT_LOG_ERR(
+            "BL2: [NI710AE] NCI discovery program failed (0x%x) for %s",
+            nci_status, name);
+        (void)atu_rse_free_addr(&ATU_LIB_S, log_addr);
+        return ATU_ERR_UNKNOWN;
+    }
+
+    BOOT_LOG_INF("BL2: [NI710AE] NCI discovery programming successful: %s",
+                 name);
+
+    atu_err = atu_rse_free_addr(&ATU_LIB_S, log_addr);
+    if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU free failed (0x%x) for %s NCI window",
+                     (unsigned int)atu_err, name);
+        return atu_err;
+    }
+
+    return ATU_ERR_NONE;
+}
+
 /*
  * Last function called before jumping to runtime. Used for final setup and
  * cleanup.
@@ -326,6 +392,7 @@ static int boot_platform_finish(void)
     uint32_t scmi_pd_attributes;
     uint8_t scmi_pd_name[SCMI_POWER_DOMAIN_NAME_LEN];
     uint32_t scmi_pd_state_get;
+    enum atu_error_t atu_err;
 
     BOOT_LOG_DBG("BL2: AP power domain id = %d.", scmi_pd_id);
 
@@ -369,6 +436,59 @@ static int boot_platform_finish(void)
         } while (rd_val != RCC_DRAM_PRELOAD_ACK_VAL);
     }
 #endif
+
+    /* Sysctrl NI-710AE Discovery Programming */
+    atu_err = program_nci_region("SYSCTRL",
+                                 HOST_SYSCTRL_NCI_PHYS_BASE,
+                                 HOST_SYSCTRL_NCI_SIZE,
+                                 program_sysctrl_nci);
+    if (atu_err != ATU_ERR_NONE) {
+        return 1;
+    }
+
+    /* Peripheral block NI-710AE Discovery Programming */
+    atu_err = program_nci_region("Peripheral Block",
+                                 HOST_PERIPHERAL_BLOCK_NCI_PHYS_BASE,
+                                 HOST_PERIPHERAL_BLOCK_NCI_SIZE,
+                                 program_peripheral_nci);
+    if (atu_err != ATU_ERR_NONE) {
+        return 1;
+    }
+
+    /* DSU Cluster-0 to Cluster-3 NI-710AE discovery programming */
+    static const struct {
+        const char *name;
+        uint64_t phys_base;
+        size_t size;
+    } dsu_clusters[] = {
+        { "DSU Cluster0", HOST_DSU_CLUSTER0_NCI_PHYS_BASE,
+          HOST_DSU_CLUSTER0_NCI_SIZE },
+        { "DSU Cluster1", HOST_DSU_CLUSTER1_NCI_PHYS_BASE,
+          HOST_DSU_CLUSTER1_NCI_SIZE },
+        { "DSU Cluster2", HOST_DSU_CLUSTER2_NCI_PHYS_BASE,
+          HOST_DSU_CLUSTER2_NCI_SIZE },
+        { "DSU Cluster3", HOST_DSU_CLUSTER3_NCI_PHYS_BASE,
+          HOST_DSU_CLUSTER3_NCI_SIZE },
+    };
+
+    for (uint32_t i = 0; i < FWK_ARRAY_SIZE(dsu_clusters); i++) {
+        atu_err = program_nci_region(dsu_clusters[i].name,
+                                     dsu_clusters[i].phys_base,
+                                     dsu_clusters[i].size,
+                                     program_dsu_nci);
+        if (atu_err != ATU_ERR_NONE) {
+            return 1;
+        }
+    }
+
+    /* SMD NI-710AE Discovery Programming */
+    atu_err = program_nci_region("SMD",
+                                 HOST_SMD_NCI_PHYS_BASE,
+                                 HOST_SMD_NCI_SIZE,
+                                 program_smd_nci);
+    if (atu_err != ATU_ERR_NONE) {
+        return 1;
+    }
 
     /*
      * Send SCMI command to SI CL0 to indicate that the RSE initialization is
