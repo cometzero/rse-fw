@@ -19,14 +19,16 @@
 
 #include "rse_sam_config.h"
 
-/* Local test macros */
-#define TEST_ASSERT(cond, msg) \
-    do {                       \
-        if (!(cond)) {         \
-            TEST_FAIL(msg);    \
-            return;            \
-        }                      \
-    } while (0)
+/* Local test helpers */
+static bool test_assert(struct test_result_t *ret, bool cond, const char *msg)
+{
+    if (!cond) {
+        TEST_FAIL(msg);
+        return false;
+    }
+
+    return true;
+}
 
 #define SAM_REGISTERS(dev) ((struct sam_reg_map_t *)((dev)->cfg->base))
 
@@ -155,7 +157,9 @@ static void expect_samicv_delta(struct test_result_t *ret, uint32_t samicv_befor
     const uint32_t samicv_expected = samicv_before + delta;
 
     TEST_LOG("   SAMICV: expected %u, got %u\r\n", samicv_expected, samicv_after);
-    TEST_ASSERT(samicv_expected == samicv_after, "Corruption detected of SAMICV");
+    if (!test_assert(ret, samicv_expected == samicv_after, "Corruption detected of SAMICV")) {
+        return;
+    }
 }
 
 /* Check the SAMWDCIV register value */
@@ -164,7 +168,10 @@ static void expect_samwdciv(struct test_result_t *ret, uint32_t samwdciv_expecte
     const uint32_t samwdciv_after = get_samwdciv();
 
     TEST_LOG("   SAMWDCIV: expected 0x%x, got 0x%x\r\n", samwdciv_expected, samwdciv_after);
-    TEST_ASSERT(samwdciv_expected == samwdciv_after, "Corruption detected of SAMWDCIV");
+    if (!test_assert(ret, samwdciv_expected == samwdciv_after,
+                     "Corruption detected of SAMWDCIV")) {
+        return;
+    }
 }
 
 /* Check the SAMIM register value */
@@ -177,7 +184,9 @@ static void expect_samim(struct test_result_t *ret, enum sam_event_id_t event, b
     TEST_LOG("   SAMIM: expected %s, got %s\r\n",
              samim_expected ? "enabled" : "disabled",
              samim_enabled ? "enabled" : "disabled");
-    TEST_ASSERT(samim_expected == samim_enabled, "SAMIM not set correctly");
+    if (!test_assert(ret, samim_expected == samim_enabled, "SAMIM not set correctly")) {
+        return;
+    }
 }
 
 /* Check the SAMRRLS response field for a SAM event */
@@ -187,7 +196,9 @@ static void expect_samrrls(struct test_result_t *ret, enum sam_event_id_t event_
     const uint32_t samrrls_actual = get_samrrls_field(event_id);
 
     TEST_LOG("   SAMRRLS: expected 0x%x, got 0x%x\r\n", samrrls_expected, samrrls_actual);
-    TEST_ASSERT(samrrls_expected == samrrls_actual, "SAMRRLS not set correctly");
+    if (!test_assert(ret, samrrls_expected == samrrls_actual, "SAMRRLS not set correctly")) {
+        return;
+    }
 }
 
 /* Tests */
@@ -196,7 +207,9 @@ static void expect_samrrls(struct test_result_t *ret, enum sam_event_id_t event_
 /* Initialize the SAM driver */
 static void sam_drv_test_init(struct test_result_t *ret)
 {
-    TEST_ASSERT(sam_init(&SAM_DEV_S) == SAM_ERROR_NONE, "SAM initialisation failed!");
+    if (!test_assert(ret, sam_init(&SAM_DEV_S) == SAM_ERROR_NONE, "SAM initialisation failed!")) {
+        return;
+    }
 }
 
 /* SAMIM tests */
@@ -205,14 +218,18 @@ static void sam_drv_test_enable_event(struct test_result_t *ret)
 {
     const enum rse_sam_event_id_t event = RSE_SAM_EVENT_EXTERNAL_SENSOR_15;
 
-    TEST_ASSERT(sam_disable_event(&SAM_DEV_S, event) == SAM_ERROR_NONE,
-                "Unable to disable event");
+    if (!test_assert(ret, sam_disable_event(&SAM_DEV_S, event) == SAM_ERROR_NONE,
+                     "Unable to disable event")) {
+        return;
+    }
 
     const uint32_t samicv_before = get_samicv();
 
     TEST_LOG(" > attempting to enable event: %s\r\n", event_strings[event]);
-    TEST_ASSERT(sam_enable_event(&SAM_DEV_S, event) == SAM_ERROR_NONE,
-                "Unable to enable event");
+    if (!test_assert(ret, sam_enable_event(&SAM_DEV_S, event) == SAM_ERROR_NONE,
+                     "Unable to enable event")) {
+        return;
+    }
 
     expect_samicv_delta(ret, samicv_before, -1);
     expect_samim(ret, event, true);
@@ -224,14 +241,18 @@ static void sam_drv_test_enable_event_idempotent(struct test_result_t *ret)
     const enum rse_sam_event_id_t event = RSE_SAM_EVENT_EXTERNAL_SENSOR_15;
 
     TEST_LOG(" > attempting to enable event: %s\r\n", event_strings[event]);
-    TEST_ASSERT(sam_enable_event(&SAM_DEV_S, event) == SAM_ERROR_NONE,
-                "Unable to enable event");
+    if (!test_assert(ret, sam_enable_event(&SAM_DEV_S, event) == SAM_ERROR_NONE,
+                     "Unable to enable event")) {
+        return;
+    }
 
     const uint32_t samicv_before = get_samicv();
 
     TEST_LOG(" > attempting to enable event again: %s\r\n", event_strings[event]);
-    TEST_ASSERT(sam_enable_event(&SAM_DEV_S, event) == SAM_ERROR_NONE,
-                "Unable to enable event");
+    if (!test_assert(ret, sam_enable_event(&SAM_DEV_S, event) == SAM_ERROR_NONE,
+                     "Unable to enable event")) {
+        return;
+    }
 
     expect_samicv_delta(ret, samicv_before, 0);
     expect_samim(ret, event, true);
@@ -245,8 +266,12 @@ static void sam_drv_test_enable_invalid_event(struct test_result_t *ret)
     const uint32_t samicv_before = get_samicv();
 
     TEST_LOG(" > attempting to enable event: %s\r\n", event_strings[event]);
-    TEST_ASSERT(sam_enable_event(&SAM_DEV_S, event) == SAM_ERROR_ENABLE_EVENT_INVALID_EVENT_ID,
-                "Unable to enable event");
+    if (!test_assert(ret,
+                     sam_enable_event(&SAM_DEV_S, event) ==
+                         SAM_ERROR_ENABLE_EVENT_INVALID_EVENT_ID,
+                     "Unable to enable event")) {
+        return;
+    }
 
     expect_samicv_delta(ret, samicv_before, 0);
 }
@@ -256,14 +281,18 @@ static void sam_drv_test_disable_event(struct test_result_t *ret)
 {
     const enum rse_sam_event_id_t event = RSE_SAM_EVENT_EXTERNAL_SENSOR_15;
 
-    TEST_ASSERT(sam_enable_event(&SAM_DEV_S, event) == SAM_ERROR_NONE,
-                "Unable to enable event");
+    if (!test_assert(ret, sam_enable_event(&SAM_DEV_S, event) == SAM_ERROR_NONE,
+                     "Unable to enable event")) {
+        return;
+    }
 
     const uint32_t samicv_before = get_samicv();
 
     TEST_LOG(" > attempting to disable event: %s\r\n", event_strings[event]);
-    TEST_ASSERT(sam_disable_event(&SAM_DEV_S, event) == SAM_ERROR_NONE,
-                "Unable to disable event");
+    if (!test_assert(ret, sam_disable_event(&SAM_DEV_S, event) == SAM_ERROR_NONE,
+                     "Unable to disable event")) {
+        return;
+    }
 
     expect_samicv_delta(ret, samicv_before, 1);
     expect_samim(ret, event, false);
@@ -274,18 +303,24 @@ static void sam_drv_test_disable_event_idempotent(struct test_result_t *ret)
 {
     const enum rse_sam_event_id_t event = RSE_SAM_EVENT_EXTERNAL_SENSOR_15;
 
-    TEST_ASSERT(sam_enable_event(&SAM_DEV_S, event) == SAM_ERROR_NONE,
-                "Unable to enable event");
+    if (!test_assert(ret, sam_enable_event(&SAM_DEV_S, event) == SAM_ERROR_NONE,
+                     "Unable to enable event")) {
+        return;
+    }
 
     TEST_LOG(" > attempting to disable event: %s\r\n", event_strings[event]);
-    TEST_ASSERT(sam_disable_event(&SAM_DEV_S, event) == SAM_ERROR_NONE,
-                "Unable to disable event");
+    if (!test_assert(ret, sam_disable_event(&SAM_DEV_S, event) == SAM_ERROR_NONE,
+                     "Unable to disable event")) {
+        return;
+    }
 
     const uint32_t samicv_before = get_samicv();
 
     TEST_LOG(" > attempting to disable event again: %s\r\n", event_strings[event]);
-    TEST_ASSERT(sam_disable_event(&SAM_DEV_S, event) == SAM_ERROR_NONE,
-                "Unable to disable event");
+    if (!test_assert(ret, sam_disable_event(&SAM_DEV_S, event) == SAM_ERROR_NONE,
+                     "Unable to disable event")) {
+        return;
+    }
 
     expect_samicv_delta(ret, samicv_before, 0);
     expect_samim(ret, event, false);
@@ -299,8 +334,12 @@ static void sam_drv_test_disable_invalid_event(struct test_result_t *ret)
     const uint32_t samicv_before = get_samicv();
 
     TEST_LOG(" > attempting to disable event: %s\r\n", event_strings[event]);
-    TEST_ASSERT(sam_disable_event(&SAM_DEV_S, event) == SAM_ERROR_DISABLE_EVENT_INVALID_EVENT_ID,
-                "Unable to disable event");
+    if (!test_assert(ret,
+                     sam_disable_event(&SAM_DEV_S, event) ==
+                         SAM_ERROR_DISABLE_EVENT_INVALID_EVENT_ID,
+                     "Unable to disable event")) {
+        return;
+    }
 
     expect_samicv_delta(ret, samicv_before, 0);
 }
@@ -316,17 +355,24 @@ static void sam_drv_test_set_response(struct test_result_t *ret)
     const enum sam_event_id_t event_id = SAM_EVENT_WATCHDOG_TIMER;
     const enum sam_response_t response = SAM_RESPONSE_COLD_RESET;
     const enum sam_response_t clear_response = SAM_RESPONSE_NONE;
-    TEST_ASSERT(sam_set_event_response(&SAM_DEV_S, event_id, clear_response) ==
-                    SAM_ERROR_NONE,
-                "Unable to set event response");
+
+    if (!test_assert(ret,
+                     sam_set_event_response(&SAM_DEV_S, event_id, clear_response) ==
+                         SAM_ERROR_NONE,
+                     "Unable to set event response")) {
+        return;
+    }
 
     const uint32_t samicv_before = get_samicv();
 
     TEST_LOG(" > attempting to set event: %s -> response: %s\r\n",
              event_id_strings[event_id], response_strings[response]);
-    TEST_ASSERT(sam_set_event_response(&SAM_DEV_S, event_id, response) ==
-                    SAM_ERROR_NONE,
-                "Unable to set event response");
+    if (!test_assert(ret,
+                     sam_set_event_response(&SAM_DEV_S, event_id, response) ==
+                         SAM_ERROR_NONE,
+                     "Unable to set event response")) {
+        return;
+    }
 
     expect_samrrls(ret, event_id, SAM_TEST_RRLS_COLD_RESET_FIELD);
     expect_samicv_delta(ret, samicv_before, -1);
@@ -341,18 +387,24 @@ static void sam_drv_test_clear_response(struct test_result_t *ret)
 
     TEST_LOG(" > attempting to set event: %s -> response: %s\r\n",
              event_id_strings[event_id], response_strings[response]);
-    TEST_ASSERT(sam_set_event_response(&SAM_DEV_S, event_id, response) ==
-                    SAM_ERROR_NONE,
-                "Unable to set event response");
+    if (!test_assert(ret,
+                     sam_set_event_response(&SAM_DEV_S, event_id, response) ==
+                         SAM_ERROR_NONE,
+                     "Unable to set event response")) {
+        return;
+    }
     expect_samrrls(ret, event_id, SAM_TEST_RRLS_COLD_RESET_FIELD);
 
     const uint32_t samicv_before = get_samicv();
 
     TEST_LOG(" > attempting to set event: %s -> response: %s\r\n",
              event_id_strings[event_id], response_strings[clear_response]);
-    TEST_ASSERT(sam_set_event_response(&SAM_DEV_S, event_id, clear_response) ==
-                    SAM_ERROR_NONE,
-                "Unable to set event response");
+    if (!test_assert(ret,
+                     sam_set_event_response(&SAM_DEV_S, event_id, clear_response) ==
+                         SAM_ERROR_NONE,
+                     "Unable to set event response")) {
+        return;
+    }
 
     expect_samrrls(ret, event_id, SAM_TEST_RRLS_RESPONSE_NONE_FIELD);
     expect_samicv_delta(ret, samicv_before, 1);
@@ -363,20 +415,27 @@ static void sam_drv_test_set_response_idempotent(struct test_result_t *ret)
 {
     const enum sam_event_id_t event_id = SAM_EVENT_WATCHDOG_TIMER;
     const enum sam_response_t response = SAM_RESPONSE_COLD_RESET;
+
     TEST_LOG(" > attempting to set event: %s -> response: %s\r\n",
              event_id_strings[event_id], response_strings[response]);
-    TEST_ASSERT(sam_set_event_response(&SAM_DEV_S, event_id, response) ==
-                    SAM_ERROR_NONE,
-                "Unable to set event response");
+    if (!test_assert(ret,
+                     sam_set_event_response(&SAM_DEV_S, event_id, response) ==
+                         SAM_ERROR_NONE,
+                     "Unable to set event response")) {
+        return;
+    }
     expect_samrrls(ret, event_id, SAM_TEST_RRLS_COLD_RESET_FIELD);
 
     const uint32_t samicv_before = get_samicv();
 
     TEST_LOG(" > attempting to set event: %s -> response: %s\r\n",
              event_id_strings[event_id], response_strings[response]);
-    TEST_ASSERT(sam_set_event_response(&SAM_DEV_S, event_id, response) ==
-                    SAM_ERROR_NONE,
-                "Unable to set event response");
+    if (!test_assert(ret,
+                     sam_set_event_response(&SAM_DEV_S, event_id, response) ==
+                         SAM_ERROR_NONE,
+                     "Unable to set event response")) {
+        return;
+    }
 
     expect_samrrls(ret, event_id, SAM_TEST_RRLS_COLD_RESET_FIELD);
     expect_samicv_delta(ret, samicv_before, 0);
@@ -388,17 +447,24 @@ static void sam_drv_test_set_response_invalid_response(struct test_result_t *ret
     const enum sam_event_id_t event_id = SAM_EVENT_WATCHDOG_TIMER;
     const enum sam_response_t response = SAM_RESPONSE_COLD_RESET;
     const enum sam_response_t invalid_response = SAM_RESPONSE_ACTION_MAX + 1;
-    TEST_ASSERT(sam_set_event_response(&SAM_DEV_S, event_id, response) ==
-                    SAM_ERROR_NONE,
-                "Unable to set event response");
+
+    if (!test_assert(ret,
+                     sam_set_event_response(&SAM_DEV_S, event_id, response) ==
+                         SAM_ERROR_NONE,
+                     "Unable to set event response")) {
+        return;
+    }
 
     const uint32_t samicv_before = get_samicv();
 
     TEST_LOG(" > attempting to set event: %s -> response: INVALID\r\n",
              event_id_strings[event_id]);
-    TEST_ASSERT(sam_set_event_response(&SAM_DEV_S, event_id, invalid_response) ==
-                    SAM_ERROR_SET_EVENT_RESPONSE_INVALID_RESPONSE,
-                "Unable to set event response");
+    if (!test_assert(ret,
+                     sam_set_event_response(&SAM_DEV_S, event_id, invalid_response) ==
+                         SAM_ERROR_SET_EVENT_RESPONSE_INVALID_RESPONSE,
+                     "Unable to set event response")) {
+        return;
+    }
 
     expect_samrrls(ret, event_id, SAM_TEST_RRLS_COLD_RESET_FIELD);
     expect_samicv_delta(ret, samicv_before, 0);
@@ -410,17 +476,24 @@ static void sam_drv_test_set_response_invalid_event(struct test_result_t *ret)
     const enum sam_event_id_t event_id = SAM_EVENT_WATCHDOG_TIMER;
     const enum sam_event_id_t invalid_event_id = SAM_EVENT_ID_MAX + 1;
     const enum sam_response_t response = SAM_RESPONSE_COLD_RESET;
-    TEST_ASSERT(sam_set_event_response(&SAM_DEV_S, event_id, response) ==
-                    SAM_ERROR_NONE,
-                "Unable to set event response");
+
+    if (!test_assert(ret,
+                     sam_set_event_response(&SAM_DEV_S, event_id, response) ==
+                         SAM_ERROR_NONE,
+                     "Unable to set event response")) {
+        return;
+    }
 
     const uint32_t samicv_before = get_samicv();
 
     TEST_LOG(" > attempting to set event: INVALID -> response: %s\r\n",
              response_strings[response]);
-    TEST_ASSERT(sam_set_event_response(&SAM_DEV_S, invalid_event_id, response) ==
-                    SAM_ERROR_SET_EVENT_RESPONSE_INVALID_EVENT_ID,
-                "Unable to set event response");
+    if (!test_assert(ret,
+                     sam_set_event_response(&SAM_DEV_S, invalid_event_id, response) ==
+                         SAM_ERROR_SET_EVENT_RESPONSE_INVALID_EVENT_ID,
+                     "Unable to set event response")) {
+        return;
+    }
 
     expect_samrrls(ret, event_id, SAM_TEST_RRLS_COLD_RESET_FIELD);
     expect_samicv_delta(ret, samicv_before, 0);
@@ -433,17 +506,24 @@ static void sam_drv_test_set_response_invalid_event_and_response(struct test_res
     const enum sam_event_id_t invalid_event_id = SAM_EVENT_ID_MAX + 1;
     const enum sam_response_t response = SAM_RESPONSE_COLD_RESET;
     const enum sam_response_t invalid_response = SAM_RESPONSE_ACTION_MAX + 1;
-    TEST_ASSERT(sam_set_event_response(&SAM_DEV_S, event_id, response) ==
-                    SAM_ERROR_NONE,
-                "Unable to set event response");
+
+    if (!test_assert(ret,
+                     sam_set_event_response(&SAM_DEV_S, event_id, response) ==
+                         SAM_ERROR_NONE,
+                     "Unable to set event response")) {
+        return;
+    }
 
     const uint32_t samicv_before = get_samicv();
 
     TEST_LOG(" > attempting to set event: INVALID -> response: INVALID\r\n");
-    TEST_ASSERT(sam_set_event_response(&SAM_DEV_S, invalid_event_id, invalid_response) ==
-                /* EVENT ID error is checked returned first */
-                SAM_ERROR_SET_EVENT_RESPONSE_INVALID_EVENT_ID,
-                "Unable to set event response");
+    if (!test_assert(ret,
+                     sam_set_event_response(&SAM_DEV_S, invalid_event_id, invalid_response) ==
+                         /* EVENT ID error is checked returned first */
+                         SAM_ERROR_SET_EVENT_RESPONSE_INVALID_EVENT_ID,
+                     "Unable to set event response")) {
+        return;
+    }
 
     expect_samrrls(ret, event_id, SAM_TEST_RRLS_COLD_RESET_FIELD);
     expect_samicv_delta(ret, samicv_before, 0);
@@ -455,20 +535,27 @@ static void sam_drv_test_set_response_to_another_response(struct test_result_t *
     const enum sam_event_id_t event_id = SAM_EVENT_WATCHDOG_TIMER;
     const enum sam_response_t first_response = SAM_RESPONSE_COLD_RESET;
     const enum sam_response_t second_response = SAM_RESPONSE_WARM_RESET;
+
     TEST_LOG(" > attempting to set event: %s -> response: %s\r\n",
              event_id_strings[event_id], response_strings[first_response]);
-    TEST_ASSERT(sam_set_event_response(&SAM_DEV_S, event_id, first_response) ==
-                    SAM_ERROR_NONE,
-                "Unable to set event response");
+    if (!test_assert(ret,
+                     sam_set_event_response(&SAM_DEV_S, event_id, first_response) ==
+                         SAM_ERROR_NONE,
+                     "Unable to set event response")) {
+        return;
+    }
     expect_samrrls(ret, event_id, SAM_TEST_RRLS_COLD_RESET_FIELD);
 
     const uint32_t samicv_before = get_samicv();
 
     TEST_LOG(" > attempting to set event: %s -> response: %s\r\n",
              event_id_strings[event_id], response_strings[second_response]);
-    TEST_ASSERT(sam_set_event_response(&SAM_DEV_S, event_id, second_response) ==
-                    SAM_ERROR_NONE,
-                "Unable to set event response");
+    if (!test_assert(ret,
+                     sam_set_event_response(&SAM_DEV_S, event_id, second_response) ==
+                         SAM_ERROR_NONE,
+                     "Unable to set event response")) {
+        return;
+    }
 
     expect_samrrls(ret, event_id, SAM_TEST_RRLS_WARM_RESET_FIELD);
     expect_samicv_delta(ret, samicv_before, -1);
@@ -509,8 +596,7 @@ static void sam_drv_test_set_watchdog_ignored_responses(struct test_result_t *re
 
     const uint32_t samicv_before = get_samicv();
 
-    TEST_LOG(" > attempting to set watchdog initial counter value: %d -> response: "
-             "COLD_RESET | WARM_RESET\r\n",
+    TEST_LOG(" > attempting to set watchdog initial count_value: %d -> response: COLD_RESET | WARM_RESET\r\n",
              count_value);
     sam_set_watchdog_counter_initial_value(&SAM_DEV_S, count_value, responses);
 
