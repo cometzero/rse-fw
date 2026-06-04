@@ -195,8 +195,7 @@ def _read_gpt_partition_location(
             size=(last_lba - first_lba + 1) * _GPT_LBA_SIZE,
         )
 
-    raise ValueError(f"GPT flash image did not contain a {
-                     partition_name} partition")
+    return None
 
 
 def _is_fip_image(flash_state: bytes, flash_offset: int) -> bool:
@@ -239,6 +238,10 @@ def _runtime_partition_size(context: FlashImageContext) -> int:
 
 def _resolve_bl2_location(flash_state: bytes) -> ImageLocation:
     context = _require_flash_image_context()
+    direct_location = _read_gpt_partition_location(flash_state, "RSE_BL2_A")
+    if direct_location is not None:
+        return direct_location
+
     gpt_fip_location = _read_gpt_partition_location(flash_state, "FIP_A")
     fip_offset = 0 if gpt_fip_location is None else gpt_fip_location.offset
     if context.bl2_uuid is not None and _is_fip_image(flash_state, fip_offset):
@@ -249,6 +252,10 @@ def _resolve_bl2_location(flash_state: bytes) -> ImageLocation:
 
 def _resolve_runtime_location(flash_state: bytes) -> ImageLocation:
     context = _require_flash_image_context()
+    direct_location = _read_gpt_partition_location(flash_state, "TFM_S_A")
+    if direct_location is not None:
+        return direct_location
+
     gpt_fip_location = _read_gpt_partition_location(flash_state, "FIP_A")
     fip_offset = 0 if gpt_fip_location is None else gpt_fip_location.offset
     if context.runtime_uuid is not None and _is_fip_image(flash_state, fip_offset):
