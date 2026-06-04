@@ -10,20 +10,25 @@ import sys
 
 from dataclasses import dataclass, replace
 from datetime import timedelta
+from pathlib import Path
 
 import test_framework.axf as axf_helpers
 import test_framework.framework as framework
 import test_framework.helpers.execution as execution_helpers
 import test_framework.registers as registers
 from test_framework.helpers.output_helpers import test_assert, test_passed
+from tfm_tools.c_macro import C_macro
 
 RSE_DEBUG_REQUEST_COOKIE = 0xD3B09C00
 
 DEBUG_REQUEST_VECTOR = (0x00000000, 0x00000001, 0x00000000, 0x00000000)
+DCU_PAIRS_PER_WORD = 16
+DCU_PARITY_ENABLED_MASK = 0x55555555
+DCU_PARITY_DISABLED_MASK = 0xAAAAAAAA
 EXPECTED_DCU_LOCK = (
-    0x01000055,
-    0x01405400,
-    0x00000100,
+    0x00000000,
+    0x00000000,
+    0x00000000,
     0x00000000,
 )
 
@@ -31,26 +36,93 @@ EXPECTED_DCU_LOCK = (
 @dataclass
 class TestState(framework.TestState):
     request_vector: tuple[int, int, int, int]
+    dcu_config: "DcuConfig"
+
+
+@dataclass(frozen=True)
+class DcuConfig:
+    parity_enabled: bool
+    parity_pair_count: int
 
 
 def _read_register_array(probe, register_array: registers.RegisterArrayInfo) -> tuple[int, ...]:
     return struct.unpack("<4I", probe.read_memory(register_array.address, register_array.size))
 
 
-def _decode_dcu_enabled(raw_words: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
-    return (
-        raw_words[0] & 0x55555555,
-        raw_words[1] & 0x55555555,
-        raw_words[2] & 0x55555555,
-        raw_words[3],
+def _resolve_rse_debug_config_h_file(args) -> str:
+    for include_dir in args.compile_includes:
+        candidate = Path(include_dir) / "rse_debug_config.h"
+        if candidate.is_file():
+            return str(candidate)
+
+    raise FileNotFoundError("RSE debug config was not found in compile includes")
+
+def _load_dcu_config() -> DcuConfig:
+    args = framework.get_args()
+    config = C_macro.from_h_file(
+        _resolve_rse_debug_config_h_file(args),
+        args.compile_includes,
+        args.compile_defines,
+    )
+
+    return DcuConfig(
+        parity_enabled=hasattr(config, "LCM_DCU_PARITY"),
+        parity_pair_count=int(getattr(config, "LCM_DCU_PAIR_COUNT", "0"), 0),
     )
 
 
-def _encode_dcu_word(word: int, word_index: int) -> int:
-    if word_index == 3:
-        return word
+def _dcu_pairs_per_word(word_index: int, dcu_config: DcuConfig) -> int:
+    if not dcu_config.parity_enabled:
+        return 0
 
-    disabled_mask = 0xAAAAAAAA
+    pairs_before_word = word_index * DCU_PAIRS_PER_WORD
+
+    if dcu_config.parity_pair_count <= pairs_before_word:
+        return 0
+
+    return min(dcu_config.parity_pair_count - pairs_before_word,
+               DCU_PAIRS_PER_WORD)
+
+
+def _dcu_enabled_mask(word_index: int, dcu_config: DcuConfig) -> int:
+    if not dcu_config.parity_enabled:
+        return 0xFFFFFFFF
+
+    dcu_pairs = _dcu_pairs_per_word(word_index, dcu_config)
+    enabled_non_paired_bit_mask = (0xFFFFFFFF << (dcu_pairs * 2)) & 0xFFFFFFFF
+
+    return (
+        enabled_non_paired_bit_mask
+        | (~enabled_non_paired_bit_mask & DCU_PARITY_ENABLED_MASK)
+    )
+
+
+def _dcu_disabled_mask(word_index: int, dcu_config: DcuConfig) -> int:
+    if not dcu_config.parity_enabled:
+        return 0
+
+    dcu_pairs = _dcu_pairs_per_word(word_index, dcu_config)
+    disabled_non_paired_bit_mask = (0xFFFFFFFF << (dcu_pairs * 2)) & 0xFFFFFFFF
+
+    return ~disabled_non_paired_bit_mask & DCU_PARITY_DISABLED_MASK
+
+
+def _decode_dcu_enabled(
+    raw_words: tuple[int, int, int, int],
+    dcu_config: DcuConfig,
+) -> tuple[int, int, int, int]:
+    return tuple(
+        raw_words[idx] & _dcu_enabled_mask(idx, dcu_config)
+        for idx in range(registers.LCM_DCU_EN.word_count)
+    )
+
+
+def _encode_dcu_word(
+    word: int,
+    word_index: int,
+    dcu_config: DcuConfig,
+) -> int:
+    disabled_mask = _dcu_disabled_mask(word_index, dcu_config)
     parity_disable_mask = ((disabled_mask >> 1) & ~word) << 1
     return word | parity_disable_mask
 
@@ -87,6 +159,7 @@ def setup_debug_test(state: framework.BeforeState):
     return state, TestState.from_before_state(
         state,
         request_vector=DEBUG_REQUEST_VECTOR,
+        dcu_config=_load_dcu_config(),
     )
 
 
@@ -100,9 +173,11 @@ def test_certified_debug_request_programs_dcu_registers(test_state: TestState):
     final_enabled_raw = _read_register_array(probe, registers.LCM_DCU_EN)
     final_lock = _read_register_array(probe, registers.LCM_DCU_LOCK)
 
-    initial_enabled = _decode_dcu_enabled(initial_enabled_raw)
+    initial_enabled = _decode_dcu_enabled(initial_enabled_raw,
+                                          test_state.dcu_config)
     expected_enabled_raw = tuple(
-        _encode_dcu_word(initial_enabled[idx] | test_state.request_vector[idx], idx)
+        _encode_dcu_word(initial_enabled[idx] | test_state.request_vector[idx],
+                         idx, test_state.dcu_config)
         for idx in range(registers.LCM_DCU_EN.word_count)
     )
 
