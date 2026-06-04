@@ -1,25 +1,21 @@
-##################
-Trusted Firmware-M
-##################
+######
+RSE-FW
+######
 
-.. image:: https://scan.coverity.com/projects/22164/badge.svg
-   :alt: Coverity Scan Build Status
-   :target: https://scan.coverity.com/projects/trusted-firmware-m-35b064f0-65c2-4afb-9ba9-24aa432fb7fa
-
-The Trusted Firmware-M software implementation contained in this project is
-designed to be a reference implementation of the
-`Platform Security Architecture`_ (PSA) for `ARMv7-M and Armv8-M`_.
+This repository contains an implementation of the RSE firmware stack,
+based on the TF-M project.
 
 ###########
 Quick Links
 ###########
 
-.. Note::
-    This git contains the source code for Trusted Firmware-M. It is primarily
-    hosted at `git.trustedfirmware.org`_ with a read-only mirror available on
-    `GitHub`_.
+.. note::
+   The upstream firmware on which this repository is based is hosted on
+   `git.trustedfirmware.org`_, with a read-only mirror available on
+   `GitHub`_.
 
-All official reference material can be found in the `Trusted Firmware-M documentation`_.
+Official reference material is available in the
+`Trusted Firmware-M documentation`_.
 
 * `ARMv7-M and Armv8-M`_
 * `ARMv8-M Architecture`_
@@ -33,12 +29,6 @@ All official reference material can be found in the `Trusted Firmware-M document
 * `Contribution guidelines`_
 * `trustedfirmware.org`_
 
-####################
-Feedback and support
-####################
-Feedback can be submitted via email to the
-`TF-M mailing list <tf-m@lists.trustedfirmware.org>`__.
-
 .. _License: https://trustedfirmware-m.readthedocs.io/en/latest/contributing/lic.html
 .. _Contribution guidelines: https://trustedfirmware-m.readthedocs.io/en/latest/contributing/contributing_process.html
 .. _Build instructions: https://trustedfirmware-m.readthedocs.io/en/latest/building/tfm_build_instruction.html
@@ -48,11 +38,11 @@ Feedback can be submitted via email to the
 .. _ARMv8-M Architecture: https://developer.arm.com/docs/100688/latest/an-introduction-to-the-armv8-m-architecture
 .. _Platform Security Architecture: https://www.arm.com/why-arm/architecture/platform-security-architecture
 .. _PSA certified: https://www.psacertified.org/
-.. _Trusted Firmware-M documentation: `Documentation home`_
+.. _Trusted Firmware-M documentation: https://trustedfirmware-m.readthedocs.io/en/latest/index.html
 .. _Documentation home: https://trustedfirmware-m.readthedocs.io/en/latest/index.html
 .. _trustedfirmware.org: https://www.trustedfirmware.org
 .. _Release notes: https://trustedfirmware-m.readthedocs.io/en/latest/releases/index.html
-.. _git.trustedfirmware.org: https://git.trustedfirmware.org/
+.. _git.trustedfirmware.org: https://git.trustedfirmware.org/TF-M/trusted-firmware-m.git
 .. _GitHub: https://github.com/TrustedFirmware-M
 
 *Copyright (c) 2017-2026, Arm Limited. All rights reserved.*
