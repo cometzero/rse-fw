@@ -91,9 +91,11 @@ def setup_debug_test(state: framework.BeforeState):
 
 
 def test_certified_debug_request_programs_dcu_registers(test_state: TestState):
+    probe = framework.get_probe()
+
     initial_enabled_raw = _read_register_array(probe, registers.LCM_DCU_EN)
 
-    execution_helpers.run_until_idle()
+    execution_helpers.run_until_idle_state()
 
     final_enabled_raw = _read_register_array(probe, registers.LCM_DCU_EN)
     final_lock = _read_register_array(probe, registers.LCM_DCU_LOCK)
