@@ -25,12 +25,6 @@ DEBUG_REQUEST_VECTOR = (0x00000000, 0x00000001, 0x00000000, 0x00000000)
 DCU_PAIRS_PER_WORD = 16
 DCU_PARITY_ENABLED_MASK = 0x55555555
 DCU_PARITY_DISABLED_MASK = 0xAAAAAAAA
-EXPECTED_DCU_LOCK = (
-    0x00000000,
-    0x00000000,
-    0x00000000,
-    0x00000000,
-)
 
 
 @dataclass
@@ -43,6 +37,7 @@ class TestState(framework.TestState):
 class DcuConfig:
     parity_enabled: bool
     parity_pair_count: int
+    high_value_dcu_mask: tuple[int, int, int, int]
 
 
 def _read_register_array(probe, register_array: registers.RegisterArrayInfo) -> tuple[int, ...]:
@@ -57,6 +52,11 @@ def _resolve_rse_debug_config_h_file(args) -> str:
 
     raise FileNotFoundError("RSE debug config was not found in compile includes")
 
+
+def _cmake_bool_enabled(value: str | None) -> bool:
+    return value in ("1", "ON", "TRUE", "YES")
+
+
 def _load_dcu_config() -> DcuConfig:
     args = framework.get_args()
     config = C_macro.from_h_file(
@@ -64,10 +64,28 @@ def _load_dcu_config() -> DcuConfig:
         args.compile_includes,
         args.compile_defines,
     )
+    cmake_cache = args.provisioning_cmake_cache
+    high_value_auth_enabled = _cmake_bool_enabled(
+        cmake_cache.get("RSE_ENABLE_HIGH_VALUE_DCU_AUTHENTICATION")
+    )
+
+    if high_value_auth_enabled:
+        high_value_dcu_mask = tuple(
+            int(word, 0)
+            for word in cmake_cache["RSE_HIGH_VALUE_DCU_MASK"].split(";")
+        )
+    else:
+        high_value_dcu_mask = (0, 0, 0, 0)
+
+    test_assert(
+        len(high_value_dcu_mask) == registers.LCM_DCU_EN.word_count,
+        "High-value DCU mask width does not match LCM DCU width",
+    )
 
     return DcuConfig(
         parity_enabled=hasattr(config, "LCM_DCU_PARITY"),
         parity_pair_count=int(getattr(config, "LCM_DCU_PAIR_COUNT", "0"), 0),
+        high_value_dcu_mask=high_value_dcu_mask,
     )
 
 
@@ -188,9 +206,9 @@ def test_certified_debug_request_programs_dcu_registers(test_state: TestState):
         f" got {_format_words(final_enabled_raw)}",
     )
     test_assert(
-        final_lock == EXPECTED_DCU_LOCK,
+        final_lock == test_state.dcu_config.high_value_dcu_mask,
         "LCM DCU lock registers mismatch:"
-        f" expected {_format_words(EXPECTED_DCU_LOCK)},"
+        f" expected {_format_words(test_state.dcu_config.high_value_dcu_mask)},"
         f" got {_format_words(final_lock)}",
     )
 
