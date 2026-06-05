@@ -296,8 +296,12 @@ configure_one_rse() {
 
         provisioning_message_sram_offset="0x5000"
     else
-        set_default VMADDRWIDTH 19
-        provisioning_message_sram_offset="0x60000"
+        if test "${VMADDRWIDTH}" = "18"; then
+            provisioning_message_sram_offset="0x20000"
+        else
+            set_default VMADDRWIDTH 19
+            provisioning_message_sram_offset="0x60000"
+        fi
     fi
 
     # Ensure VMADDRWIDTH is set to selected default
