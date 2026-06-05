@@ -62,6 +62,13 @@ SECTIONS
     ASSERT(SIZEOF(.data) % 4 == 0, ".data section size must be a multiple of 4 for processing in 32b words")
     ASSERT(SIZEOF(.bss) % 4 == 0, ".bss section size must be a multiple of 4 for processing in 32b words")
 
+    .ARM.exidx :
+    {
+        __exidx_start = .;
+        *(.ARM.exidx* .gnu.linkonce.armexidx.*)
+        __exidx_end = .;
+    } > FLASH
+
     . = BL1_LOADER_DATA_START;
     .data : ALIGN(4)
     {

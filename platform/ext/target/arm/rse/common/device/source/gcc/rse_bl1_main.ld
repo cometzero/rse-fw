@@ -98,6 +98,13 @@ SECTIONS
     ASSERT(SIZEOF(.mldsa_bss) % 4 == 0, ".mldsa_bss section size must be a multiple of 4 for processing in 32b words")
 #endif
 
+    .ARM.exidx :
+    {
+        __exidx_start = .;
+        *(.ARM.exidx* .gnu.linkonce.armexidx.*)
+        __exidx_end = .;
+    } > FLASH
+
     . = BL1_MAIN_DATA_START;
     .data : ALIGN(4)
     {
@@ -105,14 +112,14 @@ SECTIONS
         . = ALIGN(4);
     } > RAM AT > FLASH
 
-    .bss : ALIGN(4)
+    .bss (NOLOAD) : ALIGN(4)
     {
         *(.bss*)
         *(COMMON)
         . = ALIGN(4);
     } > RAM
 
-    .msp_stack : ALIGN(32)
+    .msp_stack (NOLOAD) : ALIGN(32)
     {
         . += __msp_stack_size__;
     } > RAM

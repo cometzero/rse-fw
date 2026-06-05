@@ -43,10 +43,7 @@ SECTIONS
 
         *(.text*)
 
-        /* .copy.table
-         * To copy multiple ROM to RAM sections,
-         * define etext2/data2_start/data2_end and
-         * define __STARTUP_COPY_MULTIPLE in startup file */
+        /* .copy.table */
         . = ALIGN(4);
         __copy_table_start__ = .;
         LONG (LOADADDR(.data))
@@ -54,10 +51,7 @@ SECTIONS
         LONG (SIZEOF(.data) / 4)
         __copy_table_end__ = .;
 
-        /* .zero.table
-         * To clear multiple BSS sections,
-         * uncomment .zero.table and,
-         * define __STARTUP_CLEAR_BSS_MULTIPLE in startup file */
+        /* .zero.table */
         . = ALIGN(4);
         __zero_table_start__ = .;
         LONG (ADDR(.bss))
@@ -69,6 +63,13 @@ SECTIONS
     ASSERT(SIZEOF(.data) % 4 == 0, ".data section size must be a multiple of 4 for processing in 32b words")
     ASSERT(SIZEOF(.bss) % 4 == 0, ".bss section size must be a multiple of 4 for processing in 32b words")
 
+    .ARM.exidx :
+    {
+        __exidx_start = .;
+        *(.ARM.exidx* .gnu.linkonce.armexidx.*)
+        __exidx_end = .;
+    } > FLASH
+
     . = BL1_MAIN_DATA_START;
     Image$$BL1_MAIN_ER_DATA_START$$Base = .;
     .data : ALIGN(4)
@@ -79,21 +80,21 @@ SECTIONS
         /* All data end */
     } > RAM AT > FLASH
 
-    .bss : ALIGN(4)
+    .bss (NOLOAD) : ALIGN(4)
     {
         *(.bss*)
         *(COMMON)
         . = ALIGN(4);
     } > RAM
 
-    .msp_stack : ALIGN(32)
+    .msp_stack (NOLOAD) : ALIGN(32)
     {
         . += __msp_stack_size__;
     } > RAM
     Image$$ARM_LIB_STACK$$ZI$$Base = ADDR(.msp_stack);
     Image$$ARM_LIB_STACK$$ZI$$Limit = ADDR(.msp_stack) + SIZEOF(.msp_stack);
 
-    .heap : ALIGN(8)
+    .heap (NOLOAD) : ALIGN(8)
     {
         . = ALIGN(8);
         __end__ = .;
