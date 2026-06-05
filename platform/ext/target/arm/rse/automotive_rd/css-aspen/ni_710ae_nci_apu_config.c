@@ -11,7 +11,6 @@
 #include <stdint.h>
 #include <string.h>
 
-#define STATIC_MEMORY_SIZE_FOR_NCI_DISCOVERY 180U
 #define FWK_ARRAY_SIZE(A) (sizeof(A) / sizeof((A)[0]))
 
 #define NI710AE_PERIPHERAL_ID0_OFFSET  0xFE0U
@@ -34,10 +33,19 @@
         (perm0_), (perm1_), (perm2_), (perm3_)            \
     }
 
+/*
+ * Maximum discovery tree usage observed per NI-710AE instance:
+ *
+ * SMD NCI        : 41 nodes
+ * SYSCTRL NCI    : 29 nodes
+ * Peripheral NCI : 16 nodes
+ * DSU NCI        : 20 nodes
+ *
+ * The discovery pool is reused for each discovery run.
+ */
+#define STATIC_MEMORY_SIZE_FOR_NCI_DISCOVERY 64U
 static struct ni710ae_discovery_tree_t
     discovery_mem_pool[STATIC_MEMORY_SIZE_FOR_NCI_DISCOVERY];
-
-static uint16_t memory_index;
 
 enum smd_amni_ids {
     SMD_AMNI_AP_EXP = 0,
@@ -357,7 +365,6 @@ static void init_discovery_root(struct ni710ae_discovery_tree_t *root)
 static void reset_discovery_state(void)
 {
     memset(discovery_mem_pool, 0, sizeof(discovery_mem_pool));
-    memory_index = 0U;
 }
 
 static ni710ae_status_t discover_nci(
@@ -366,6 +373,8 @@ static ni710ae_status_t discover_nci(
     struct ni710ae_discovery_tree_t *discovery_tree)
 {
     uint32_t part_number;
+    uint16_t memory_index = 0U;
+
 
     if (periph_size < (NI710AE_PERIPHERAL_ID0_OFFSET + sizeof(uint32_t))) {
         return NI710AE_ERR_INVALID_ARG;
