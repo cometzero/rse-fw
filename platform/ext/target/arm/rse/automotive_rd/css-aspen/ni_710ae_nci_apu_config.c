@@ -39,6 +39,313 @@ static struct ni710ae_discovery_tree_t
 
 static uint16_t memory_index;
 
+enum smd_amni_ids {
+    SMD_AMNI_AP_EXP = 0,
+    SMD_AMNI_SI_RSEMM,
+    SMD_AMNI_SI_RSEMHU,
+    SMD_AMNI_SI_PCMHU,
+    SMD_AMNI_SMB_EXP,
+    SMD_AMNI_SMB_SRAM,
+    SMD_AMNI_SMD_AHB2AXI,
+};
+
+static const struct ni_710ae_apu_subregion_configs smd_ap_expansion[] = {
+    {
+        .base_addr = 0x0000000000000000ULL,
+        .end_addr = 0x000000001B5FFFFFULL,
+        .br = NCI_BACKGROUND,
+        .region = 0U,
+        NCI_ENTITY_CFG(
+            NCI_ID_0_VALID | NCI_ID_1_VALID | NCI_ID_2_VALID | NCI_ID_3_VALID,
+            NI710AE_APU_ID_AP,
+            NI710AE_APU_ID_RSE,
+            NI710AE_APU_ID_SI,
+            NI710AE_APU_ID_SMB_EXP,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_SEC_RW),
+    },
+    {
+        .base_addr = 0x000000001B6C0000ULL,
+        .end_addr = 0x00000000FFFFFFFFULL,
+        .br = NCI_BACKGROUND,
+        .region = 1U,
+        NCI_ENTITY_CFG(
+            NCI_ID_0_VALID | NCI_ID_1_VALID | NCI_ID_2_VALID | NCI_ID_3_VALID,
+            NI710AE_APU_ID_AP,
+            NI710AE_APU_ID_RSE,
+            NI710AE_APU_ID_SI,
+            NI710AE_APU_ID_SMB_EXP,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_SEC_RW),
+    },
+    {
+        .base_addr = 0x00000140000000ULL,
+        .end_addr = 0x00000FFFFFFFFFULL,
+        .br = NCI_BACKGROUND,
+        .region = 2U,
+        NCI_ENTITY_CFG(
+            NCI_ID_0_VALID | NCI_ID_1_VALID | NCI_ID_2_VALID | NCI_ID_3_VALID,
+            NI710AE_APU_ID_AP,
+            NI710AE_APU_ID_RSE,
+            NI710AE_APU_ID_SI,
+            NI710AE_APU_ID_SMB_EXP,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_SEC_RW),
+    },
+};
+
+static const struct ni_710ae_apu_subregion_configs smd_expansion[] = {
+    {
+        .base_addr = 0x020000D8000000ULL,
+        .end_addr = 0x020000DFFFFFFFULL,
+        .br = NCI_BACKGROUND,
+        .region = 0U,
+        NCI_ENTITY_CFG(
+            NCI_ID_1_VALID | NCI_ID_2_VALID,
+            NCI_ID_UNASSIGNED,
+            NI710AE_APU_ID_RSE,
+            NI710AE_APU_ID_SI,
+            NCI_ID_UNASSIGNED,
+            NCI_ID_PERMISSION_UNASSIGNED,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_ID_PERMISSION_UNASSIGNED),
+    },
+};
+
+static const struct ni_710ae_apu_subregion_configs smd_sram[] = {
+    {
+        .base_addr = 0x02000060000000ULL,
+        .end_addr = 0x020000600FFFFFULL,
+        .br = NCI_BACKGROUND,
+        .region = 0U,
+        NCI_ENTITY_CFG(
+            NCI_ID_1_VALID | NCI_ID_2_VALID | NCI_ID_3_VALID,
+            NI710AE_APU_ID_AP,
+            NI710AE_APU_ID_RSE,
+            NI710AE_APU_ID_SI,
+            NI710AE_APU_ID_SMB_EXP,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_SEC_RW),
+    },
+};
+
+static const struct ni_710ae_component_apu_config ni_710ae_smd_apu_cfg[] = {
+    {
+        .component_id = SMD_AMNI_AP_EXP,
+        .component_type = NI710AE_NODE_TYPE_AMNI,
+        .regions = smd_ap_expansion,
+        .apu_subregion_count = FWK_ARRAY_SIZE(smd_ap_expansion),
+    },
+    {
+        .component_id = SMD_AMNI_SMB_EXP,
+        .component_type = NI710AE_NODE_TYPE_AMNI,
+        .regions = smd_expansion,
+        .apu_subregion_count = FWK_ARRAY_SIZE(smd_expansion),
+    },
+    {
+        .component_id = SMD_AMNI_SMB_SRAM,
+        .component_type = NI710AE_NODE_TYPE_AMNI,
+        .regions = smd_sram,
+        .apu_subregion_count = FWK_ARRAY_SIZE(smd_sram),
+    },
+};
+
+enum sysctrl_amni_ids {
+    DMC_000 = 0,
+    DMC_001,
+    DMC_002,
+    DMC_003,
+    DMC_004,
+    DMC_005,
+    DMC_006,
+    DMC_007,
+    GIC_PROG_AXI_IF,
+    STM_MST_AXI_IF,
+};
+
+static const struct ni_710ae_apu_subregion_configs sysctrl_nci_amni_gic[] = {
+    /* GIC programming interface */
+    {
+        .base_addr = 0x0020000000ULL,
+        .end_addr =  0x0027FFFFFFULL,
+        .br = NCI_BACKGROUND,
+        .region = 0U,
+        NCI_ENTITY_CFG(
+            NCI_ID_0_VALID | NCI_ID_1_VALID | NCI_ID_2_VALID | NCI_ID_3_VALID,
+            NI710AE_APU_ID_SMB_EXP,
+            NI710AE_APU_ID_RSE,
+            NI710AE_APU_ID_SI,
+            NI710AE_APU_ID_AP,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_ALL_PERM),
+    },
+};
+
+static const struct ni_710ae_component_apu_config
+    ni_710ae_sysctrl_apu_config[] = {
+         {
+            .component_id = GIC_PROG_AXI_IF,
+            .component_type = NI710AE_NODE_TYPE_AMNI,
+            .regions = sysctrl_nci_amni_gic,
+            .apu_subregion_count = FWK_ARRAY_SIZE(sysctrl_nci_amni_gic),
+        },
+};
+
+enum peripheral_asni_ids {
+    FMU_UNUSED = 0,
+    PERIPHERAL_AXI_IF,
+};
+
+static const struct ni_710ae_apu_subregion_configs
+peripheral_nci_asni[] = {
+    /*
+     * The region names below describe the peripheral function of each window.
+     * The AP is intentionally granted full access to all peripheral regions,
+     * while access permissions for other requesters are controlled through the
+     * corresponding NCI_ENTITY_CFG() entries.
+    */
+    /* Shared SRAM */
+    {
+        .base_addr = 0x0000000000ULL,
+        .end_addr =  0x0007FFFFFFULL,
+        .br = NCI_BACKGROUND,
+        .region = 0U,
+        NCI_ENTITY_CFG(
+            NCI_ID_0_VALID | NCI_ID_1_VALID | NCI_ID_2_VALID | NCI_ID_3_VALID,
+            NI710AE_APU_ID_SMB_EXP,
+            NI710AE_APU_ID_RSE,
+            NI710AE_APU_ID_SI,
+            NI710AE_APU_ID_AP,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_ALL_PERM),
+    },
+    /* REFCLK and Secure/Non-secure GTimer block */
+    {
+        .base_addr = 0x001A800000ULL,
+        .end_addr =  0x001A86FFFFULL,
+        .br = NCI_BACKGROUND,
+        .region = 1U,
+        NCI_ENTITY_CFG(
+            NCI_ID_0_VALID | NCI_ID_1_VALID | NCI_ID_2_VALID | NCI_ID_3_VALID,
+            NI710AE_APU_ID_SMB_EXP,
+            NI710AE_APU_ID_RSE,
+            NI710AE_APU_ID_SI,
+            NI710AE_APU_ID_AP,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_ALL_PERM),
+    },
+    /* Secure G timer */
+    {
+        .base_addr = 0x001A820000ULL,
+        .end_addr  = 0x001A82FFFFULL,
+        .br = NCI_FOREGROUND,
+        .region = 2U,
+        NCI_ENTITY_CFG(
+            NCI_ID_0_VALID | NCI_ID_1_VALID | NCI_ID_2_VALID | NCI_ID_3_VALID,
+            NI710AE_APU_ID_SMB_EXP,
+            NI710AE_APU_ID_RSE,
+            NI710AE_APU_ID_SI,
+            NI710AE_APU_ID_AP,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_ALL_PERM),
+    },
+    /* Secure/Non-secure UART and WatchDog block */
+    {
+        .base_addr = 0x001A400000ULL,
+        .end_addr =  0x001A49FFFFULL,
+        .br = NCI_BACKGROUND,
+        .region = 3U,
+        NCI_ENTITY_CFG(
+            NCI_ID_0_VALID | NCI_ID_1_VALID | NCI_ID_2_VALID | NCI_ID_3_VALID,
+            NI710AE_APU_ID_SMB_EXP,
+            NI710AE_APU_ID_RSE,
+            NI710AE_APU_ID_SI,
+            NI710AE_APU_ID_AP,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_ALL_PERM),
+    },
+    /* Secure watchdog */
+    {
+        .base_addr = 0x001A460000ULL,
+        .end_addr  = 0x001A49FFFFULL,
+        .br = NCI_FOREGROUND,
+        .region = 4U,
+        NCI_ENTITY_CFG(
+            NCI_ID_0_VALID | NCI_ID_1_VALID | NCI_ID_2_VALID | NCI_ID_3_VALID,
+            NI710AE_APU_ID_SMB_EXP,
+            NI710AE_APU_ID_RSE,
+            NI710AE_APU_ID_SI,
+            NI710AE_APU_ID_AP,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_ALL_PERM),
+    },
+    /* Secure UART */
+    {
+        .base_addr = 0x001A410000ULL,
+        .end_addr  = 0x001A41FFFFULL,
+        .br = NCI_FOREGROUND,
+        .region = 5U,
+        NCI_ENTITY_CFG(
+            NCI_ID_0_VALID | NCI_ID_1_VALID | NCI_ID_2_VALID | NCI_ID_3_VALID,
+            NI710AE_APU_ID_SMB_EXP,
+            NI710AE_APU_ID_RSE,
+            NI710AE_APU_ID_SI,
+            NI710AE_APU_ID_AP,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_ALL_PERM),
+    },
+    /* System ID */
+    {
+        .base_addr = 0x001A4A0000ULL,
+        .end_addr  = 0x001A4AFFFFULL,
+        .br = NCI_BACKGROUND,
+        .region = 6U,
+        NCI_ENTITY_CFG(
+            NCI_ID_0_VALID | NCI_ID_1_VALID | NCI_ID_2_VALID | NCI_ID_3_VALID,
+            NI710AE_APU_ID_SMB_EXP,
+            NI710AE_APU_ID_RSE,
+            NI710AE_APU_ID_SI,
+            NI710AE_APU_ID_AP,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_SEC_RW,
+            NCI_ALL_PERM),
+    },
+};
+
+static const struct ni_710ae_component_apu_config
+ni_710ae_peripheral_apu_cfg[] = {
+    {
+        .component_id = PERIPHERAL_AXI_IF,
+        .component_type = NI710AE_NODE_TYPE_ASNI,
+        .regions = peripheral_nci_asni,
+        .apu_subregion_count = FWK_ARRAY_SIZE(peripheral_nci_asni),
+    },
+};
+
 static void init_discovery_root(struct ni710ae_discovery_tree_t *root)
 {
     memset(root, 0, sizeof(*root));
@@ -85,7 +392,7 @@ static ni710ae_status_t discover_nci(
         0U);
 }
 
-static ni710ae_status_t __attribute__((unused)) nci_discover_and_program_apu(
+static ni710ae_status_t nci_discover_and_program_apu(
     uintptr_t nci_addr,
     size_t periph_size,
     const struct ni_710ae_component_apu_config *cfg,
@@ -109,23 +416,53 @@ static ni710ae_status_t __attribute__((unused)) nci_discover_and_program_apu(
 
 ni710ae_status_t program_sysctrl_nci(uintptr_t nci_addr, size_t periph_size)
 {
-    struct ni710ae_discovery_tree_t discovery_tree;
+    ni710ae_status_t status;
 
-    return discover_nci(nci_addr, periph_size, &discovery_tree);
+    status = nci_discover_and_program_apu(
+        nci_addr,
+        periph_size,
+        ni_710ae_sysctrl_apu_config,
+        (uint16_t)FWK_ARRAY_SIZE(ni_710ae_sysctrl_apu_config));
+
+    if (status == NI710AE_STATUS_SUCCESS) {
+        BOOT_LOG_INF("BL2: NCI Sysctrl APU programming successful");
+    }
+
+    return status;
 }
 
 ni710ae_status_t program_peripheral_nci(uintptr_t nci_addr, size_t periph_size)
 {
-    struct ni710ae_discovery_tree_t discovery_tree;
+    ni710ae_status_t status;
 
-    return discover_nci(nci_addr, periph_size, &discovery_tree);
+    status = nci_discover_and_program_apu(
+        nci_addr,
+        periph_size,
+        ni_710ae_peripheral_apu_cfg,
+        (uint16_t)FWK_ARRAY_SIZE(ni_710ae_peripheral_apu_cfg));
+
+    if (status == NI710AE_STATUS_SUCCESS) {
+        BOOT_LOG_INF("BL2: NCI Peripheral APU programming successful");
+    }
+
+    return status;
 }
 
 ni710ae_status_t program_smd_nci(uintptr_t nci_addr, size_t periph_size)
 {
-    struct ni710ae_discovery_tree_t discovery_tree;
+    ni710ae_status_t status;
 
-    return discover_nci(nci_addr, periph_size, &discovery_tree);
+    status = nci_discover_and_program_apu(
+        nci_addr,
+        periph_size,
+        ni_710ae_smd_apu_cfg,
+        (uint16_t)FWK_ARRAY_SIZE(ni_710ae_smd_apu_cfg));
+
+    if (status == NI710AE_STATUS_SUCCESS) {
+        BOOT_LOG_INF("BL2: NCI SMD APU programming successful");
+    }
+
+    return status;
 }
 
 ni710ae_status_t program_dsu_nci(uintptr_t nci_addr, size_t periph_size)

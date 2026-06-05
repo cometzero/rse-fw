@@ -437,7 +437,7 @@ static int boot_platform_finish(void)
     }
 #endif
 
-    /* Sysctrl NI-710AE Discovery Programming */
+    /* Sysctrl NI-710AE Discovery/APU Programming */
     atu_err = program_nci_region("SYSCTRL",
                                  HOST_SYSCTRL_NCI_PHYS_BASE,
                                  HOST_SYSCTRL_NCI_SIZE,
@@ -446,7 +446,7 @@ static int boot_platform_finish(void)
         return 1;
     }
 
-    /* Peripheral block NI-710AE Discovery Programming */
+    /* Peripheral block NI-710AE Discovery/APU Programming */
     atu_err = program_nci_region("Peripheral Block",
                                  HOST_PERIPHERAL_BLOCK_NCI_PHYS_BASE,
                                  HOST_PERIPHERAL_BLOCK_NCI_SIZE,
@@ -481,7 +481,7 @@ static int boot_platform_finish(void)
         }
     }
 
-    /* SMD NI-710AE Discovery Programming */
+    /* SMD NI-710AE Discovery/APU Programming */
     atu_err = program_nci_region("SMD",
                                  HOST_SMD_NCI_PHYS_BASE,
                                  HOST_SMD_NCI_SIZE,
