@@ -380,7 +380,11 @@ configure_one_rse() {
     fvp_add_param_if_exists "${rse_prefix}.rom.raw_image" "${BUILD_DIR}/bin/rom.bin"
 
     # Caliptra parameters
-    fvp_add_param_if_exists "${rse_prefix}.caliptra_ss.caliptra_core.rom_path" "${SOURCE_DIR}/scripts/run/fvp/arm/rse/common/caliptra/caliptra-rom.bin"
+    set_default CALIPTRA_ROM_IMAGE "${BUILD_DIR}/bin/caliptra-rom-with-log.bin"
+    if ! test -e "${CALIPTRA_ROM_IMAGE}"; then
+        CALIPTRA_ROM_IMAGE="${BUILD_DIR}/bin/caliptra-rom.bin"
+    fi
+    fvp_add_param_if_exists "${rse_prefix}.caliptra_ss.caliptra_core.rom_path" "${CALIPTRA_ROM_IMAGE}"
     fvp_add_param_if_exists "${rse_prefix}.caliptra_ss.ignore_OTP" "0"
 }
 

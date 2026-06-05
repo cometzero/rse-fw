@@ -112,6 +112,13 @@ add_custom_command(OUTPUT ${PERSISTENT_DATA_PRELOAD_BIN}
                 --persistent_data_output_file=${PERSISTENT_DATA_PRELOAD_BIN}
 )
 
+if (RSE_HAS_CALIPTRA)
+    add_subdirectory(
+        ${CMAKE_SOURCE_DIR}/lib/ext/caliptra-sw
+        ${CMAKE_CURRENT_BINARY_DIR}/caliptra
+    )
+endif()
+
 #========================= Platform region defs ===============================#
 
 target_include_directories(platform_region_defs
