@@ -21237,6 +21237,162 @@
     }
   },
   {
+    "Component": "PLL",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_PLL_0005",
+    "Condition": [],
+    "Description": "Test PLL error persistent data flag is set if the subplatform Post-PLL setup fails",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "PLL",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_PLL_0006",
+    "Condition": [],
+    "Description": "Test ILCU clock dividers and muxes are set correctly",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
+    "Component": "PLL",
+    "Type": "Python Framework",
+    "ID": "RSE_TEST_PLL_0007",
+    "Condition": [],
+    "Description": "Test ILCU clock dividers and muxes are reset to their default configuration (reflclk) upon cold reset",
+    "negative": false,
+    "Fuzz": false,
+    "priority": {
+      "0": [
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_VIRGIN"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_CM",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "1": [
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_DM",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_SE",
+          "LCM_TP_MODE_PCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_TCI"
+        ],
+        [
+          "LCM_LCS_RMA",
+          "LCM_TP_MODE_PCI"
+        ]
+      ],
+      "2": []
+    }
+  },
+  {
     "Component": "Interrupts",
     "Type": "Python Framework",
     "ID": "RSE_TEST_INTERRUPTS_0001",
