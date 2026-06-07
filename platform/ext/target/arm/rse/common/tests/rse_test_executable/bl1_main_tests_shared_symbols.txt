@@ -1,3 +1,4 @@
+tfm_vprintf
 copy_and_decrypt_image
 bl1_main_validate_image_at_addr
 bl1_image_copy_to_sram
