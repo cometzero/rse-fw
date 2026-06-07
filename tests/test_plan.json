@@ -10106,7 +10106,7 @@
     }
   },
   {
-    "Component": "",
+    "Component": "Boot",
     "Type": "Python Framework",
     "ID": "RSE_TEST_BOOT_0023",
     "Condition": [],
