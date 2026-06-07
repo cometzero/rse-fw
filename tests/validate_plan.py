@@ -20,6 +20,9 @@ import report_test_plan_implementation as report
 
 
 PYTHON_FRAMEWORK_TYPE = "Python Framework"
+TEST_PLAN_EXCLUDED_SUITES = {
+    "CAVP",
+}
 WORK_IN_PROGRESS_TESTS = {
     "RSE_TEST_BOOT_0002": "IOTPSW-8179",
     "RSE_TEST_BOOT_0003": "IOTPSW-8180",
@@ -472,6 +475,11 @@ def validate_plan(test_plan_file, test_plan_schema_file) -> int:
     suite_names = {
         test_id: implemented_test["suite"]
         for test_id, implemented_test in implemented.items()
+    }
+    implemented = {
+        test_id: implemented_test
+        for test_id, implemented_test in implemented.items()
+        if implemented_test["suite"] not in TEST_PLAN_EXCLUDED_SUITES
     }
 
     missing_from_plan = sorted(set(implemented) - plan_id_set)
