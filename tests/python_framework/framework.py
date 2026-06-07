@@ -1601,8 +1601,7 @@ def main(requires_probe: bool = False):
                                 or os.path.join(default_run_dir, "coverage", "coverage.xml")),
         help="Cobertura XML output file written directly by the capture process.",
     )
-
-    if (requires_probe):
+    if requires_probe and not list_all_tests_requested:
         current_probe = probe_module.probe_from_argument_parser(parser)
         probe_module.set_probe(current_probe)
     else:
