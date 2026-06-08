@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 import json
 import logging
+import os
 from pathlib import Path
 import sys
 
@@ -21,8 +22,10 @@ from test_framework.helpers.output_helpers import test_failed, test_passed
 
 try:
     import cavp_bridge
+    import cavp_server
 except ImportError:
     import tests.cavp.cavp_bridge as cavp_bridge
+    import tests.cavp.cavp_server as cavp_server
 
 
 logger = logging.getLogger(Path(__file__).stem)
@@ -30,7 +33,12 @@ logger = logging.getLogger(Path(__file__).stem)
 DEFAULT_VECTOR_DIR = Path(__file__).resolve().parent / "vectors"
 DEFAULT_CASE_TIMEOUT_SECONDS = cavp_bridge.DEFAULT_CASE_TIMEOUT_SECONDS
 DEFAULT_POLL_INTERVAL_SECONDS = cavp_bridge.DEFAULT_POLL_INTERVAL_SECONDS
+DEFAULT_ONLINE_TCP_HOST = "0.0.0.0"
+DEFAULT_ONLINE_TCP_PORT = 9010
+ONLINE_TEST_TIMEOUT_SECONDS = 24 * 60 * 60
 SUITE_SETUP_TIMEOUT_SECONDS = 120
+CAVP_ONLINE_TEST_ID = "RSE_TEST_CAVP_ONLINE"
+CAVP_BUILD_FLAG = "TEST_BL1_MAIN_CAVP"
 
 _cavp_bridge: cavp_bridge.CAVPBridge | None = None
 
@@ -49,8 +57,29 @@ class CAVPTestState(framework.TestState):
     test_vectors: list[CAVPTestVector]
 
 
+@dataclass
+class CAVPOnlineTestState(framework.TestState):
+    endpoint: cavp_server.CAVPEndpoint
+
+
 class CAVPTestError(RuntimeError):
     pass
+
+
+def _env_positive_int(name: str, default: int) -> int:
+    raw_value = os.environ.get(name)
+    if raw_value is None:
+        return default
+
+    try:
+        value = int(raw_value, 0)
+    except ValueError as exc:
+        raise CAVPTestError(f"{name} must be a positive integer") from exc
+
+    if value <= 0:
+        raise CAVPTestError(f"{name} must be a positive integer")
+
+    return value
 
 
 def _load_cavp_vector_file(
@@ -203,6 +232,19 @@ def setup_cavp_test(algorithm: str):
     return setup
 
 
+def setup_cavp_online_test(state: framework.BeforeState):
+    host = os.environ.get("CAVP_TCP_HOST", DEFAULT_ONLINE_TCP_HOST)
+    port = _env_positive_int("CAVP_TCP_PORT", DEFAULT_ONLINE_TCP_PORT)
+    os.environ.setdefault("CAVP_TCP_PORT", str(port))
+    return state, CAVPOnlineTestState.from_before_state(
+        state,
+        endpoint=cavp_server.CAVPEndpoint(
+            address=(host, port),
+            description=f"{host}:{port}",
+        ),
+    )
+
+
 def cavp_test_timeout(algorithm: str):
     def timeout():
         return timedelta(
@@ -211,6 +253,35 @@ def cavp_test_timeout(algorithm: str):
         )
 
     return timeout
+
+
+def _is_cmake_cache_flag_enabled(flag: str) -> bool:
+    cmake_cache = framework.get_args().provisioning_cmake_cache
+    return cmake_cache.get(flag, "").upper() in ("1", "ON", "TRUE", "YES", "Y")
+
+
+def _is_cavp_build_enabled(_state: framework.BeforeState):
+    if not _is_cmake_cache_flag_enabled(CAVP_BUILD_FLAG):
+        return False, f"Required CMake flag not enabled: {CAVP_BUILD_FLAG}"
+
+    return True, ""
+
+
+def _is_online_test_selected(_state: framework.BeforeState):
+    if framework.get_args().test_id is None:
+        return False, (
+            f"Select {CAVP_ONLINE_TEST_ID} with --test_id to run online CAVP"
+        )
+
+    return True, ""
+
+
+def _is_online_cavp_enabled(state: framework.BeforeState):
+    enabled, reason = _is_cavp_build_enabled(state)
+    if not enabled:
+        return enabled, reason
+
+    return _is_online_test_selected(state)
 
 
 def test_cavp_algorithm(test_state: CAVPTestState):
@@ -233,7 +304,7 @@ def test_cavp_algorithm(test_state: CAVPTestState):
             total_cases,
         )
         try:
-            response = cavp_bridge.response_to_json(
+            response = cavp_server.response_to_json(
                 _cavp_bridge.execute_case(cavp_bridge.CAVPRequest(
                     payload=bytes.fromhex(test_vector.input),
                 ))
@@ -272,12 +343,44 @@ def test_cavp_algorithm(test_state: CAVPTestState):
     return test_passed()
 
 
+def test_cavp_online(test_state: CAVPOnlineTestState):
+    if _cavp_bridge is None:
+        return test_failed("CAVP bridge was not configured")
+
+    logger.setLevel(logging.INFO)
+    cavp_server.logger.setLevel(logging.INFO)
+
+    def log_server_ready(endpoint: cavp_server.CAVPEndpoint):
+        port = endpoint.address[1]
+        logger.info("CAVP online server ready: listening on %s",
+                    endpoint.description)
+        logger.info(
+            "Stop the server with: python3 tests/cavp/cavp_send_vector.py "
+            "--tcp_port %u --shutdown",
+            port,
+        )
+        logger.info(
+            "Send vectors with: python3 tests/cavp/cavp_send_vector.py "
+            "--tcp_port %u --data <hex>",
+            port,
+        )
+
+    cavp_server.CAVPServer(
+        _cavp_bridge,
+        test_state.endpoint,
+        ready_callback=log_server_ready,
+    ).serve_forever()
+
+    logger.info("CAVP online bridge stopped")
+    return test_passed()
+
+
 CAVP_TESTS = [
     framework.Test(
         id="RSE_TEST_CAVP_SHA2_256",
         name="CAVP SHA2-256 vectors",
-        enablement_flags=["TEST_BL1_MAIN_CAVP"],
         is_lcs_state_valid=is_cavp_lcs_state,
+        is_enabled=_is_cavp_build_enabled,
         state_setup=setup_cavp_test("SHA2-256"),
         companion_function=test_cavp_algorithm,
         validate_final_state=None,
@@ -288,14 +391,26 @@ CAVP_TESTS = [
     framework.Test(
         id="RSE_TEST_CAVP_AES_CCM",
         name="CAVP AES-CCM vectors",
-        enablement_flags=["TEST_BL1_MAIN_CAVP"],
         is_lcs_state_valid=is_cavp_lcs_state,
+        is_enabled=_is_cavp_build_enabled,
         state_setup=setup_cavp_test("AES-CCM"),
         companion_function=test_cavp_algorithm,
         validate_final_state=None,
         reset_on_success=False,
         reset_on_failure=False,
         timeout=cavp_test_timeout("AES-CCM"),
+    ),
+    framework.Test(
+        id=CAVP_ONLINE_TEST_ID,
+        name="CAVP online bridge",
+        is_lcs_state_valid=is_cavp_lcs_state,
+        is_enabled=_is_online_cavp_enabled,
+        state_setup=setup_cavp_online_test,
+        companion_function=test_cavp_online,
+        validate_final_state=None,
+        reset_on_success=False,
+        reset_on_failure=False,
+        timeout=timedelta(seconds=ONLINE_TEST_TIMEOUT_SECONDS),
     ),
 ]
 
@@ -333,8 +448,27 @@ def get_suites(test_names: list[str] | None = None):
     ]
 
 
+def _online_test_requested() -> bool:
+    if "--list-all-tests" in sys.argv[1:]:
+        return True
+
+    return any(
+        arg == CAVP_ONLINE_TEST_ID
+        or arg == f"--test_id={CAVP_ONLINE_TEST_ID}"
+        for arg in sys.argv[1:]
+    )
+
+
 def add_tests_to_suite():
     for test_suite in get_suites():
+        if not _online_test_requested():
+            test_suite = replace(
+                test_suite,
+                tests=[
+                    test for test in test_suite.tests
+                    if test.id != CAVP_ONLINE_TEST_ID
+                ],
+            )
         framework.add_test_suite(test_suite)
 
 

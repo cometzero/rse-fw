@@ -81,8 +81,6 @@ rse_create_otp_config = "rse_scripts.create_otp_config:main"
 rse_create_persistent_data_preload = "rse_scripts.create_persistent_data_preload:main"
 rse_inspect_dcsu_boot_status = "rse_scripts.inspect_dcsu_boot_status:main"
 rse_check_bl1_diagnostic_outputs = "rse_scripts.check_bl1_diagnostic_outputs:main"
-rse_cavp_bridge = "tests.cavp.cavp_bridge:main"
-rse_cavp_fvp_runner = "tests.cavp.cavp_fvp_runner:main"
 rse_cavp_send_vector = "tests.cavp.cavp_send_vector:main"
 
 [tool.setuptools]

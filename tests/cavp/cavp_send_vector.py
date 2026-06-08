@@ -13,12 +13,13 @@ import socket
 import sys
 
 try:
-    import cavp_bridge
+    import cavp_server
 except ImportError:
-    import tests.cavp.cavp_bridge as cavp_bridge
+    import tests.cavp.cavp_server as cavp_server
 
 
 DEFAULT_TCP_HOST = "127.0.0.1"
+DEFAULT_TCP_PORT = 9010
 DEFAULT_REQUEST_TIMEOUT_SECONDS = 30.0
 
 
@@ -26,7 +27,7 @@ def _request_from_args(args) -> dict:
     if args.shutdown:
         if args.json is not None or args.input is not None or args.data is not None:
             raise ValueError("--shutdown must not be combined with vector input")
-        return {"command": cavp_bridge.SHUTDOWN_COMMAND}
+        return {"command": cavp_server.SHUTDOWN_COMMAND}
 
     if args.json is not None:
         try:
@@ -62,8 +63,8 @@ def send_request_tcp(host: str, port: int, request: dict,
                      timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS) -> dict:
     """Send one CAVP request to the TCP bridge and return its response."""
     with socket.create_connection((host, port), timeout=timeout) as client:
-        cavp_bridge.send_json(client, request)
-        response = cavp_bridge.receive_json(client, max_message_size)
+        cavp_server.send_json(client, request)
+        response = cavp_server.receive_json(client, max_message_size)
 
     if response is None:
         raise RuntimeError("bridge closed the connection without a response")
@@ -92,9 +93,10 @@ def main():
         description="Send one CAVP vector to the CAVP bridge",
     )
     parser.add_argument("--tcp_host", default=DEFAULT_TCP_HOST,
-                        help="TCP host exposed by cavp_bridge.py")
-    parser.add_argument("--tcp_port", type=_positive_int, required=True,
-                        help="TCP port exposed by cavp_bridge.py")
+                        help="TCP host exposed by test_cavp.py online mode")
+    parser.add_argument("--tcp_port", type=_positive_int,
+                        default=DEFAULT_TCP_PORT,
+                        help="TCP port exposed by test_cavp.py online mode")
     parser.add_argument("--input", default=None,
                         help="Hex input field sent to the bridge")
     parser.add_argument("--data", default=None,
@@ -104,7 +106,7 @@ def main():
     parser.add_argument("--shutdown", action="store_true",
                         help="Ask the bridge to end CAVP testing and exit")
     parser.add_argument("--max_message_size", type=_positive_int,
-                        default=cavp_bridge.DEFAULT_MAX_MESSAGE_SIZE,
+                        default=cavp_server.DEFAULT_MAX_MESSAGE_SIZE,
                         help="Maximum length-prefixed JSON response size")
     parser.add_argument("--request_timeout", type=_positive_float,
                         default=DEFAULT_REQUEST_TIMEOUT_SECONDS,

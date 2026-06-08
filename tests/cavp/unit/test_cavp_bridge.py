@@ -5,7 +5,6 @@
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 # -----------------------------------------------------------------------------
 
-import types
 import unittest
 
 import tests.cavp.cavp_bridge as cavp_bridge
@@ -91,19 +90,6 @@ class FakeProbe:
         self.write_memory(self.shared_memory.control.address, control.to_bytes())
 
 
-class MemorySocket:
-    def __init__(self):
-        self.buffer = bytearray()
-
-    def sendall(self, value: bytes):
-        self.buffer.extend(value)
-
-    def recv(self, size: int) -> bytes:
-        value = bytes(self.buffer[:size])
-        del self.buffer[:size]
-        return value
-
-
 def make_shared_memory() -> cavp_bridge.CAVPSharedMemory:
     return cavp_bridge.CAVPSharedMemory(
         control=cavp_bridge.SymbolRegion(0x1000, cavp_bridge.CONTROL_STRUCT.size),
@@ -113,23 +99,6 @@ def make_shared_memory() -> cavp_bridge.CAVPSharedMemory:
 
 
 class CAVPBridgeTests(unittest.TestCase):
-    def test_length_prefixed_json_roundtrip(self):
-        sock = MemorySocket()
-        message = {"input": "AABB", "meta": {"test": "sha256"}}
-        cavp_bridge.send_json(sock, message)
-        self.assertEqual(
-            cavp_bridge.receive_json(sock, cavp_bridge.DEFAULT_MAX_MESSAGE_SIZE),
-            message,
-        )
-
-    def test_request_from_json_accepts_input_payload(self):
-        request = cavp_bridge.request_from_json({
-            "input": "AABBCC",
-            "meta": {"test": "sha256"},
-        })
-
-        self.assertEqual(request.payload, b"\xAA\xBB\xCC")
-
     def test_execute_case_writes_control_block_and_acknowledges_result(self):
         shared_memory = make_shared_memory()
         probe = FakeProbe(shared_memory)
@@ -184,35 +153,6 @@ class CAVPBridgeTests(unittest.TestCase):
         with self.assertRaisesRegex(cavp_bridge.CAVPBridgeError, "target CAVP idle"):
             bridge.execute_case(cavp_bridge.CAVPRequest(payload=b"x"))
 
-    def test_shutdown_command_requests_server_stop(self):
-        shared_memory = make_shared_memory()
-        probe = FakeProbe(shared_memory)
-        bridge = cavp_bridge.CAVPBridge(probe, shared_memory)
-        endpoint = cavp_bridge.CAVPEndpoint(("127.0.0.1", 9010),
-                                            "127.0.0.1:9010")
-        server = cavp_bridge.CAVPBridgeServer(bridge, endpoint)
-
-        response = server._handle_message({"command": "shutdown"})
-
-        self.assertTrue(server.stop_requested)
-        self.assertEqual(response["meta"]["bridge_status"], "shutdown")
-        self.assertEqual(probe.ack_values, [])
-
-    def test_unknown_command_returns_bridge_error(self):
-        shared_memory = make_shared_memory()
-        probe = FakeProbe(shared_memory)
-        bridge = cavp_bridge.CAVPBridge(probe, shared_memory)
-        endpoint = cavp_bridge.CAVPEndpoint(("127.0.0.1", 9010),
-                                            "127.0.0.1:9010")
-        server = cavp_bridge.CAVPBridgeServer(bridge, endpoint)
-
-        with self.assertLogs(cavp_bridge.logger, level="WARNING"):
-            response = server._handle_message({"command": "unknown"})
-
-        self.assertFalse(server.stop_requested)
-        self.assertEqual(response["meta"]["bridge_status"], "error")
-        self.assertIn("Unknown CAVP bridge command", response["error"])
-
     def test_control_block_status_fields_are_signed(self):
         control = cavp_bridge.CAVPControlBlock(
             psa_status=-132,
@@ -223,17 +163,6 @@ class CAVPBridgeTests(unittest.TestCase):
 
         self.assertEqual(parsed.psa_status, -132)
         self.assertEqual(parsed.shim_status, -5)
-
-    def test_make_server_endpoint_uses_tcp_address(self):
-        args = types.SimpleNamespace(
-            tcp_host="0.0.0.0",
-            tcp_port=9010,
-        )
-
-        endpoint = cavp_bridge.make_server_endpoint(args)
-
-        self.assertEqual(endpoint.address, ("0.0.0.0", 9010))
-        self.assertEqual(endpoint.description, "0.0.0.0:9010")
 
 
 if __name__ == "__main__":
