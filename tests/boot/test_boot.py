@@ -321,7 +321,7 @@ def validate_boot_validates_synthetic_binding_tag(
 BOOT_TESTS = [
     framework.Test(
         id="RSE_TEST_BOOT_0001",
-        name="RSE boots correctly to first mutable code",
+        name="Test that RSE boots correctly to first mutable code",
         is_lcs_state_valid=_is_boot_lcs,
         is_enabled=_is_boot_in_dm_lcs_enabled,
         state_setup=setup_boot_test,
@@ -330,7 +330,7 @@ BOOT_TESTS = [
     ),
     framework.Test(
         id="RSE_TEST_BOOT_0007",
-        name="BL1 main rejects a BL2 image with an altered signature",
+        name="Test bl1_main fails to validate signature if signature is altered",
         is_lcs_state_valid=_valid_signature_lcs,
         is_enabled=_is_boot_in_dm_lcs_enabled,
         state_setup=setup_boot_with_invalid_bl2_signature,
@@ -339,7 +339,7 @@ BOOT_TESTS = [
     ),
     framework.Test(
         id="RSE_TEST_BOOT_0018",
-        name="Image binding produces a valid tag",
+        name="Test image binding produces a valid tag",
         is_lcs_state_valid=_is_boot_lcs,
         enablement_flags=["TFM_BL1_MAIN_IMAGE_BINDING"],
         is_enabled=_is_boot_in_dm_lcs_enabled,
@@ -350,7 +350,7 @@ BOOT_TESTS = [
     ),
     framework.Test(
         id="RSE_TEST_BOOT_0019",
-        name="Image binding verifies a synthetic tag",
+        name="Test image binding verifies a synthetic tag",
         is_lcs_state_valid=_is_boot_lcs,
         enablement_flags=["TFM_BL1_MAIN_IMAGE_BINDING"],
         is_enabled=_is_boot_in_dm_lcs_enabled,
@@ -361,7 +361,7 @@ BOOT_TESTS = [
     ),
     framework.Test(
         id="RSE_TEST_BOOT_0025",
-        name="Boot rejects an invalid runtime image signature",
+        name="Test boot rejects an invalid runtime image signature",
         is_lcs_state_valid=_valid_signature_lcs,
         is_enabled=_is_runtime_boot_test_enabled,
         state_setup=setup_boot_with_invalid_runtime_signature,
@@ -370,7 +370,7 @@ BOOT_TESTS = [
     ),
     framework.Test(
         id="RSE_TEST_BOOT_0026",
-        name="Boot accepts a BL2 image with a matching SoC UID",
+        name="Test boot accepts a BL2 image with a matching SoC UID",
         is_lcs_state_valid=_is_boot_lcs,
         enablement_flags=["RSE_OTP_HAS_SOC_AREA or RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER"],
         is_enabled=_is_boot_in_dm_lcs_enabled,
@@ -380,7 +380,7 @@ BOOT_TESTS = [
     ),
     framework.Test(
         id="RSE_TEST_BOOT_0027",
-        name="Boot rejects a BL2 image with a non-matching SoC UID",
+        name="Test boot rejects a BL2 image with a non-matching SoC UID",
         is_lcs_state_valid=_is_boot_lcs,
         enablement_flags=["RSE_OTP_HAS_SOC_AREA or RSE_OTP_HAS_SOC_ID_AREA_IN_HEADER"],
         is_enabled=_is_boot_in_dm_lcs_enabled,
