@@ -1082,6 +1082,7 @@ def _build_start_states(
     provisioning_message_config: Provisioning_message_config,
     provisioning_config: Provisioning_config,
     region_defines_config: C_macro,
+    skip_provisioning: bool = False,
 ) -> dict[LCSState, BeforeState]:
     return synthetic_states.build_start_states(
         args,
@@ -1090,6 +1091,7 @@ def _build_start_states(
         provisioning_message_config,
         provisioning_config,
         region_defines_config,
+        skip_provisioning,
     )
 
 
@@ -1371,7 +1373,10 @@ def run_fuzz_test(
     )
 
 
-def main(requires_probe: bool = False):
+def main(
+    requires_probe: bool = False,
+    skip_provisioning: bool = False,
+):
     import argparse
     global current_test_suite, parsed_args
 
@@ -1452,8 +1457,8 @@ def main(requires_probe: bool = False):
     default_fuzz_budget = arg_type_timedelta(
         os.environ.get("FUZZ_BUDGET") or "5m")
 
-    def _default_if_not_listing(value):
-        if list_all_tests_requested:
+    def _default_if_not_provisioning(value):
+        if list_all_tests_requested or skip_provisioning:
             return None
         return value
 
@@ -1548,29 +1553,26 @@ def main(requires_probe: bool = False):
                         default=os.path.join(default_source_dir,
                                              "platform", "include", "tfm_boot_measurement.h"))
     parser.add_argument("--cm_provisioning_blob",
-                        type=arg_type_input_filepath,
                         required=False,
-                        default=_default_if_not_listing(
+                        default=_default_if_not_provisioning(
                             _default_provisioning_blob_path(default_build_dir, "cm")))
     parser.add_argument("--dm_provisioning_blob",
-                        type=arg_type_input_filepath,
                         required=False,
-                        default=_default_if_not_listing(
+                        default=_default_if_not_provisioning(
                             _default_provisioning_blob_path(default_build_dir, "dm")))
     parser.add_argument("--tp_mode_provisioning_blob",
-                        type=arg_type_input_filepath,
                         required=False,
-                        default=_default_if_not_listing(
+                        default=_default_if_not_provisioning(
                             _default_provisioning_blob_path(default_build_dir, "tp_mode")))
     parser.add_argument("--cm_provisioning_key",
                         type=arg_type_bytes,
                         required=False,
-                        default=_default_if_not_listing(
+                        default=_default_if_not_provisioning(
                             os.path.join(default_build_dir, "bin", "keys", "kprov_cm.bin")))
     parser.add_argument("--dm_provisioning_key",
                         type=arg_type_bytes,
                         required=False,
-                        default=_default_if_not_listing(
+                        default=_default_if_not_provisioning(
                             os.path.join(default_build_dir, "bin", "keys", "kprov_dm.bin")))
     parser.add_argument("--tfm_s_axf_file",
                         required=False,
@@ -1651,26 +1653,34 @@ def main(requires_probe: bool = False):
         args.cmake_cache_file)
     args.provisioning_message_config = provisioning_message_config
     args.provisioning_config = provisioning_config
-    with open(args.cm_provisioning_blob, "rb") as cm_blob_file:
-        args.cm_provisioning_blob = provisioning_helpers.load_provisioning_blob(
-            cm_blob_file.read(),
-            provisioning_message_config,
-        )
-        args.cm_provisioning_blob.provisioning_code_elf = default_cm_provisioning_code_elf
-    with open(args.dm_provisioning_blob, "rb") as dm_blob_file:
-        args.dm_provisioning_blob = provisioning_helpers.load_provisioning_blob(
-            dm_blob_file.read(),
-            provisioning_message_config,
-        )
-        args.dm_provisioning_blob.provisioning_code_elf = default_dm_provisioning_code_elf
-    with open(args.tp_mode_provisioning_blob, "rb") as tp_mode_blob_file:
-        args.tp_mode_provisioning_blob = provisioning_helpers.load_provisioning_blob(
-            tp_mode_blob_file.read(),
-            provisioning_message_config,
-        )
-        args.tp_mode_provisioning_blob.provisioning_code_elf = (
-            default_tp_mode_provisioning_code_elf
-        )
+    if not skip_provisioning:
+        args.cm_provisioning_blob = arg_type_input_filepath(
+            args.cm_provisioning_blob)
+        args.dm_provisioning_blob = arg_type_input_filepath(
+            args.dm_provisioning_blob)
+        args.tp_mode_provisioning_blob = arg_type_input_filepath(
+            args.tp_mode_provisioning_blob)
+
+        with open(args.cm_provisioning_blob, "rb") as cm_blob_file:
+            args.cm_provisioning_blob = provisioning_helpers.load_provisioning_blob(
+                cm_blob_file.read(),
+                provisioning_message_config,
+            )
+            args.cm_provisioning_blob.provisioning_code_elf = default_cm_provisioning_code_elf
+        with open(args.dm_provisioning_blob, "rb") as dm_blob_file:
+            args.dm_provisioning_blob = provisioning_helpers.load_provisioning_blob(
+                dm_blob_file.read(),
+                provisioning_message_config,
+            )
+            args.dm_provisioning_blob.provisioning_code_elf = default_dm_provisioning_code_elf
+        with open(args.tp_mode_provisioning_blob, "rb") as tp_mode_blob_file:
+            args.tp_mode_provisioning_blob = provisioning_helpers.load_provisioning_blob(
+                tp_mode_blob_file.read(),
+                provisioning_message_config,
+            )
+            args.tp_mode_provisioning_blob.provisioning_code_elf = (
+                default_tp_mode_provisioning_code_elf
+            )
 
     default_otp_state = execution.otp_config_from_bytes(args.otp_image)
 
@@ -1684,6 +1694,7 @@ def main(requires_probe: bool = False):
                 provisioning_message_config,
                 provisioning_config,
                 region_defines_config,
+                skip_provisioning,
             ),
             args,
         )

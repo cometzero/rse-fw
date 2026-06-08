@@ -146,6 +146,7 @@ def build_start_states(
     provisioning_message_config,
     provisioning_config,
     region_defines_config,
+    skip_provisioning: bool = False,
 ) -> dict[LCSState, BeforeState]:
     global _args
     global _persistent_data_state
@@ -155,8 +156,32 @@ def build_start_states(
     global _provisioning_blobs
 
     _args = args
-    _persistent_data_state = persistent_data_state
+    _persistent_data_state = None if skip_provisioning else persistent_data_state
     _region_defines_config = region_defines_config
+
+    if skip_provisioning:
+        lcs_state = LCSState(LCS.LCM_LCS_CM, TP_MODE.LCM_TP_MODE_VIRGIN)
+        _otp_states = {lcs_state: default_otp_state}
+        _provisioning_blobs = {lcs_state: None}
+        _reference_start_states = {
+            lcs_state: BeforeState(
+                otp_state=copy.deepcopy(default_otp_state),
+                flash_state=args.flash_state,
+                bl2_image=_clone_bl1_image(args.bl2_image),
+                rse_runtime_image=_clone_mcuboot_image(args.rse_runtime_image),
+                provisioning_message=None,
+                config=copy.deepcopy(region_defines_config),
+                lcs=lcs_state.lcs,
+                tp_mode=lcs_state.tp_mode,
+                persistent_data_state=None,
+            ),
+        }
+        otp_helpers.set_reference_start_states(_reference_start_states)
+
+        return {
+            lcs_state: _clone_before_state(before_state)
+            for lcs_state, before_state in _reference_start_states.items()
+        }
 
     cm_message = provisioning_helpers.extract_provisioning_message(
         args.cm_provisioning_blob,
