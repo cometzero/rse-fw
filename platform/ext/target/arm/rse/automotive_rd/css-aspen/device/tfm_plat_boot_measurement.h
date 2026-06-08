@@ -29,6 +29,9 @@ enum boot_measurement_slot_t {
                                                  */
 };
 
+/* Define AP BL2 as the boot measurement slot */
+#define BOOT_MEASUREMENT_SLOT_AP BOOT_MEASUREMENT_SLOT_AP_BL2
+
 /* Default size for `sw_type` string borrowed from definition
    in `rse_boot_measurement_metadata_t` */
 extern char boot_measurement_sw_type[BOOT_MEASUREMENT_SLOT_DM_ROTPK_3 + 1][10];
