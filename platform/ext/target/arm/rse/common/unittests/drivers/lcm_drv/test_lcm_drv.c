@@ -513,6 +513,7 @@ void test_lcm_dcu_get_enabled(uint32_t p_val_offset,
 
 TEST_CASE(0x1u, 0x00u, 0x00u, LCM_ERROR_DCU_SET_ENABLED_INVALID_ALIGNMENT)
 TEST_CASE(0x0u, 0xF0u, 0x0Fu, LCM_ERROR_DCU_CHECK_MASK_MISMATCH)
+TEST_CASE(0x0u, 0xFFu, 0x02u, LCM_ERROR_DCU_SET_ENABLED_INVALID_PARITY)
 TEST_CASE(0x0u, 0x0Fu, 0x05u, LCM_ERROR_NONE)
 void test_lcm_dcu_set_enabled(uint32_t p_val_offset, uint8_t dcu_disable_mask,
                               uint8_t dcu_en, enum lcm_error_t expected_err)
