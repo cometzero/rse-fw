@@ -24,6 +24,19 @@
 
 #define DPE_PLATFORM_CERT_ID 0x200
 
+/*
+ * Use the platform-specific boot measurement slot if available.
+ * Otherwise, fall back to BOOT_MEASUREMENT_SLOT_RT_2 to preserve
+ * compatibility with existing platforms.
+ */
+#if !defined(BOOT_MEASUREMENT_SLOT_AP) && !defined(BOOT_MEASUREMENT_SLOT_RT_2)
+#error "One of BOOT_MEASUREMENT_SLOT_AP or BOOT_MEASUREMENT_SLOT_RT_2 must be defined"
+#endif
+
+#ifndef BOOT_MEASUREMENT_SLOT_AP
+#define BOOT_MEASUREMENT_SLOT_AP BOOT_MEASUREMENT_SLOT_RT_2
+#endif
+
 /**
  * \struct boot_measurement_data
  *
@@ -256,12 +269,12 @@ static bool plat_cond(uint8_t slot)
 {
     return slot >= BOOT_MEASUREMENT_SLOT_RT_0 &&
            slot <= BOOT_MEASUREMENT_SLOT_MAX &&
-           slot != BOOT_MEASUREMENT_SLOT_RT_2;
+           slot != BOOT_MEASUREMENT_SLOT_AP;
 }
 
 static bool ap_cond(uint8_t slot)
 {
-    return slot == BOOT_MEASUREMENT_SLOT_RT_2; /* FIXME: This may vary */
+    return slot == BOOT_MEASUREMENT_SLOT_AP;
 }
 
 dpe_error_t derive_boot_data_contexts(int rot_ctx_handle,

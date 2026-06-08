@@ -48,6 +48,13 @@ At initialization, DPE completes the following tasks:
 - Shares the initial context handle, corresponding to the newly-created child
   context, with the first client (AP BL1), via a platform-specific mechanism.
 
+### Measurements
+
+The DPE derives AP-side boot-data contexts from the platform AP boot measurement
+slot. Either specifiy a slot by defining `BOOT_MEASUREMENT_SLOT_AP` in the
+platform's boot-measurement header, or else it will default to the legacy
+`BOOT_MEASUREMENT_SLOT_RT_2`.
+
 ### Context management
 
 The internal DICE contexts are referred to by clients of the DPE service using
