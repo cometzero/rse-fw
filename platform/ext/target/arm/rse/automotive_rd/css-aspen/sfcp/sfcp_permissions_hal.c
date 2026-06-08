@@ -188,6 +188,15 @@ enum tfm_plat_err_t comms_permissions_service_check(psa_handle_t handle, const p
             goto out_err;
         }
 #endif /* TFM_PARTITION_FIRMWARE_UPDATE */
+#ifdef TFM_PARTITION_DPE
+    case TFM_DPE_SERVICE_HANDLE:
+        switch(type) {
+        case PSA_IPC_CALL:
+            return TFM_PLAT_ERR_SUCCESS;
+        default:
+            goto out_err;
+        }
+#endif /* TFM_PARTITION_DPE */
     default:
         goto out_err;
     }
