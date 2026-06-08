@@ -894,6 +894,85 @@ def _format_elapsed_time(elapsed_seconds: float) -> str:
     return f"{elapsed_seconds:.2f}s"
 
 
+def _format_duration(duration: timedelta) -> str:
+    total_seconds = duration.total_seconds()
+    if total_seconds < 60:
+        return _format_elapsed_time(total_seconds)
+
+    whole_seconds = int(total_seconds)
+    fractional_seconds = total_seconds - whole_seconds
+    days, remainder = divmod(whole_seconds, 24 * 60 * 60)
+    hours, remainder = divmod(remainder, 60 * 60)
+    minutes, seconds = divmod(remainder, 60)
+
+    parts = []
+    if days:
+        parts.append(f"{days}d")
+    if hours:
+        parts.append(f"{hours}h")
+    if minutes:
+        parts.append(f"{minutes}m")
+    if seconds or fractional_seconds:
+        if fractional_seconds:
+            parts.append(f"{seconds + fractional_seconds:.2f}s")
+        else:
+            parts.append(f"{seconds}s")
+
+    return " ".join(parts)
+
+
+def _estimated_test_runtime(test: Test, args) -> timedelta:
+    if isinstance(test, FuzzTest):
+        return args.fuzz_budget
+
+    return _resolve_timeout(test.timeout)
+
+
+def _iter_initial_scheduled_tests(
+    selected_start_states: dict[LCSState, BeforeState],
+    args,
+):
+    for lcs_state in selected_start_states.keys():
+        for test_suite in testsuites:
+            suite_tests = [
+                test for test in test_suite.tests
+                if test.is_lcs_state_valid(lcs_state)
+                and (args.test_id is None or test.id in args.test_id)
+            ]
+            if not suite_tests:
+                continue
+
+            for test in test_suite.tests:
+                if (
+                    test.is_lcs_state_valid(lcs_state)
+                    and _test_matches_requested_id(test, args.test_id)
+                ):
+                    yield lcs_state, test_suite, test
+
+
+def _log_initial_test_plan(selected_start_states: dict[LCSState, BeforeState], args):
+    scheduled_tests = list(_iter_initial_scheduled_tests(selected_start_states, args))
+    estimated_runtime = sum(
+        (_estimated_test_runtime(test, args)
+         for _lcs_state, _test_suite, test in scheduled_tests),
+        timedelta(),
+    )
+    lcs_state_count = len(selected_start_states)
+    print(ansi_colors.yellow("Test Run Plan:"))
+    print(
+        ansi_colors.normal(
+            f"  {len(scheduled_tests)} test executions scheduled "
+            f"across {lcs_state_count} States."
+        )
+    )
+    print(
+        ansi_colors.normal(
+            "  Estimated runtime from timeouts: "
+            f"{_format_duration(estimated_runtime)}"
+        )
+    )
+
+
 def _log_test_result(test: Test, result: TestResult, elapsed_seconds: float | None = None):
     test_name = f"{_get_test_name(test)} ({_get_test_id(test)})"
     if result.message:
@@ -1699,6 +1778,7 @@ def main(
             args,
         )
     )
+    _log_initial_test_plan(start_states, args)
 
     failed_tests = 0
     executed_tests = 0
