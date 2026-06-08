@@ -138,6 +138,7 @@ class OTP_config:
         pickle.dump(self, file)
 
     def set_value_from_bytes(self, b):
+        invalid_regions = []
         self.header.set_value_from_bytes(b[:self.header._size])
 
         for r in self.region_names[1:-1]:
@@ -146,11 +147,18 @@ class OTP_config:
             size = getattr(self.header, "{}_area_info".format(r)
                            ).size.get_value()
 
-            if (offset and size):
+            if offset + size > int(self.RSE_OTP_SIZE, 0):
+                invalid_regions.append(r)
+                setattr(self, r, None)
+            elif (offset and size):
                 getattr(self, r).set_value_from_bytes(b[offset:offset + size])
 
         offset = self.header.dynamic_area_info.offset.get_value()
         self.dynamic.set_value_from_bytes(b[offset:offset+self.dynamic._size])
+
+        if invalid_regions:
+            raise ValueError("Regions {} overflow OTP size, OTP cannot be constructed"
+                             .format(invalid_regions))
 
     def to_bytes(self):
         b = self.header.to_bytes()

@@ -125,7 +125,11 @@ def otp_config_from_bytes(otp_bytes: bytes) -> OTP_config:
         raise RuntimeError("OTP config template has not been configured")
 
     otp_config = copy.deepcopy(otp_config_template)
-    otp_config.set_value_from_bytes(otp_bytes)
+    try:
+        otp_config.set_value_from_bytes(otp_bytes)
+    except ValueError as e:
+        logger.warning(e)
+        logger.debug(otp_config.header)
     return otp_config
 
 
