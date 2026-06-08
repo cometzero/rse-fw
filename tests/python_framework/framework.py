@@ -37,7 +37,6 @@ from tfm_tools.arg_utils import (
     arg_type_input_filepath,
 )
 from datetime import timedelta, datetime
-import time
 import test_framework.helpers.execution as execution_helpers
 from test_framework.helpers import (
     ansi_colors,
@@ -806,13 +805,12 @@ def _log_test_start(test: Test):
     print(ansi_colors.normal(message))
 
 
-def _log_fuzz_iteration(test: FuzzTest, iteration: int, elapsed_seconds: float, budget: timedelta):
-    used = min(elapsed_seconds, budget.total_seconds())
+def _log_fuzz_iteration(test: FuzzTest, iteration: int, elapsed_time: timedelta, budget: timedelta):
+    used = min(elapsed_time, budget)
     print(
         ansi_colors.normal(
             f"> Fuzz iteration {iteration} for '{_get_test_name(test)}' "
-            f"[{_format_elapsed_time(
-                used)}/{_format_elapsed_time(budget.total_seconds())}]"
+            f"[{used}/{budget}]"
         )
     )
 
@@ -864,7 +862,7 @@ def _collect_available_tests(args) -> dict[str, dict[str, object]]:
 
 def _write_json_summary(output_path: str, summary: dict[str, object]) -> None:
     with open(output_path, "w", encoding="utf-8") as summary_file:
-        json.dump(summary, summary_file, indent=2)
+        json.dump(summary, summary_file, indent=2, default=str)
         summary_file.write("\n")
 
 
@@ -888,39 +886,6 @@ def _list_available_tests(args) -> int:
 
     print(ansi_colors.green(f"Total unique test IDs: {len(test_entries)}"))
     return 0
-
-
-def _format_elapsed_time(elapsed_seconds: float) -> str:
-    return f"{elapsed_seconds:.2f}s"
-
-
-def _format_duration(duration: timedelta) -> str:
-    total_seconds = duration.total_seconds()
-    if total_seconds < 60:
-        return _format_elapsed_time(total_seconds)
-
-    whole_seconds = int(total_seconds)
-    fractional_seconds = total_seconds - whole_seconds
-    days, remainder = divmod(whole_seconds, 24 * 60 * 60)
-    hours, remainder = divmod(remainder, 60 * 60)
-    minutes, seconds = divmod(remainder, 60)
-
-    parts = []
-    if days:
-        parts.append(f"{days}d")
-    if hours:
-        parts.append(f"{hours}h")
-    if minutes:
-        parts.append(f"{minutes}m")
-    if seconds or fractional_seconds:
-        if fractional_seconds:
-            parts.append(f"{seconds + fractional_seconds:.2f}s")
-        else:
-            parts.append(f"{seconds}s")
-
-    return " ".join(parts)
-
-
 def _estimated_test_runtime(test: Test, args) -> timedelta:
     if isinstance(test, FuzzTest):
         return args.fuzz_budget
@@ -968,12 +933,12 @@ def _log_initial_test_plan(selected_start_states: dict[LCSState, BeforeState], a
     print(
         ansi_colors.normal(
             "  Estimated runtime from timeouts: "
-            f"{_format_duration(estimated_runtime)}"
+            f"{estimated_runtime}"
         )
     )
 
 
-def _log_test_result(test: Test, result: TestResult, elapsed_seconds: float | None = None):
+def _log_test_result(test: Test, result: TestResult, elapsed_time: timedelta | None = None):
     test_name = f"{_get_test_name(test)} ({_get_test_id(test)})"
     if result.message:
         match result.result:
@@ -1003,8 +968,8 @@ def _log_test_result(test: Test, result: TestResult, elapsed_seconds: float | No
         Result.TEST_KNOWN_ISSUE_NOT_OBSERVED: ansi_colors.red,
     }[result.result]
     elapsed_suffix = ""
-    if elapsed_seconds is not None:
-        elapsed_suffix = f" [{_format_elapsed_time(elapsed_seconds)}]"
+    if elapsed_time is not None:
+        elapsed_suffix = f" [{elapsed_time}]"
     print(colorize(f"  TEST: {test_name} - {status_text}{elapsed_suffix}"))
 
 
@@ -1391,16 +1356,15 @@ def run_fuzz_test(
     current_probe,
 ) -> tuple[TestResult, execution.ExecutionContext | None, BeforeState, bool, bool]:
     budget = args.fuzz_budget
-    budget_seconds = budget.total_seconds()
-    fuzz_started_at = time.monotonic()
+    fuzz_started_at = datetime.now()
     random_seed = _derive_fuzz_test_seed(args.fuzz_seed, test)
     fuzz_random = Random(random_seed)
     completed_iterations = 0
     last_result = TestResult(Result.TEST_PASSED, "")
 
     while True:
-        elapsed_before_iteration = time.monotonic() - fuzz_started_at
-        if elapsed_before_iteration >= budget_seconds:
+        elapsed_before_iteration = datetime.now() - fuzz_started_at
+        if elapsed_before_iteration >= budget:
             break
         _log_fuzz_iteration(test, completed_iterations + 1,
                             elapsed_before_iteration, budget)
@@ -1846,7 +1810,7 @@ def main(
                     if not enabled:
                         result = _disabled_test_result(
                             base_state, disabled_reason)
-                        elapsed_seconds = None
+                        elapsed_time = None
                     else:
                         test_has_known_issue, known_issue_message = t.has_known_issue(
                             base_state)
@@ -1854,7 +1818,7 @@ def main(
                             test_has_known_issue = False
                             known_issue_message = ""
                         ran_enabled_test = True
-                        started_at = time.monotonic()
+                        started_at = datetime.now()
                         if isinstance(t, FuzzTest):
                             (
                                 result,
@@ -1891,14 +1855,14 @@ def main(
                                 test_suite.suite_execution_setup is not None
                                 and (pending_reset or execution_context is None)
                             )
-                        elapsed_seconds = time.monotonic() - started_at
+                        elapsed_time = datetime.now() - started_at
                         result = _transform_known_issue_result(
                             result,
                             test_has_known_issue,
                             known_issue_message,
                         )
 
-                    _log_test_result(t, result, elapsed_seconds)
+                    _log_test_result(t, result, elapsed_time)
                     json_summary["tests"].append({
                         "id": _get_test_id(t),
                         "name": _get_test_name(t),
@@ -1907,7 +1871,7 @@ def main(
                         "tp_mode": lcs_state.tp_mode.name,
                         "result": result.result.value,
                         "message": result.message,
-                        "elapsed_seconds": elapsed_seconds,
+                        "elapsed_time": elapsed_time,
                     })
                     if result.result == Result.TEST_FAILED:
                         failed_tests += 1
