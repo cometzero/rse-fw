@@ -16,6 +16,8 @@ from collections import Counter
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 
+import report_test_plan_implementation as report
+
 
 PYTHON_FRAMEWORK_TYPE = "Python Framework"
 WORK_IN_PROGRESS_TESTS = {
@@ -283,6 +285,19 @@ def _implemented_tests():
     return implemented, generated_prefixes
 
 
+def _implemented_test_metadata(implemented: dict) -> dict[str, dict[str, object]]:
+    import test_framework.framework as framework
+
+    return {
+        test_id: {
+            "test_name": implemented_test["test"].name,
+            "suite_name": implemented_test["suite"],
+            "is_fuzz_test": isinstance(implemented_test["test"], framework.FuzzTest),
+        }
+        for test_id, implemented_test in implemented.items()
+    }
+
+
 def _load_json(json_file):
     try:
         return json.load(json_file)
@@ -479,8 +494,17 @@ def validate_plan(test_plan_file, test_plan_schema_file) -> int:
         test_id: f"{suite_names[test_id]}, {WORK_IN_PROGRESS_TESTS[test_id]}"
         for test_id in implemented_work_in_progress
     }
+    implemented_metadata = _implemented_test_metadata(implemented)
     condition_mismatches = _find_condition_mismatches(implemented, plan_entries)
     state_mismatches = _find_state_mismatches(implemented, plan_entries)
+    description_mismatches = report._find_description_mismatches(
+        plan_entries,
+        implemented_metadata,
+    )
+    fuzz_mismatches = report._find_fuzz_mismatches(
+        plan_entries,
+        implemented_metadata,
+    )
 
     _print_message_group("ERROR", "duplicate test IDs in the plan", duplicate_plan_ids)
     _print_message_group(
@@ -508,6 +532,8 @@ def validate_plan(test_plan_file, test_plan_schema_file) -> int:
     )
     _print_lines("ERROR", "condition mismatches", condition_mismatches)
     _print_lines("ERROR", "enabled-state mismatches", state_mismatches)
+    _print_lines("ERROR", "description mismatches", description_mismatches)
+    _print_lines("ERROR", "fuzz mismatches", fuzz_mismatches)
 
     if (
         duplicate_plan_ids
@@ -517,6 +543,8 @@ def validate_plan(test_plan_file, test_plan_schema_file) -> int:
         or work_in_progress_missing_from_plan
         or condition_mismatches
         or state_mismatches
+        or description_mismatches
+        or fuzz_mismatches
     ):
         return 1
 
