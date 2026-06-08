@@ -669,7 +669,10 @@ def _is_requested_test_id(test_id: str, _state: framework.BeforeState):
 HW_FAILURE_TESTS = [
     framework.Test(
         id="RSE_TEST_HW_FAILURE_ALL_0001",
-        name="Discover hardware failure injection points",
+        name=(
+            "Inject errors into every hardware failure point and ensure the results "
+            "end in known errors"
+        ),
         companion_function=lambda test_state: _discover_hw_failure_hits(
             test_state, HW_FAILURE_TARGETS, "RSE_TEST_HW_FAILURE_ALL_0001"
         ),
