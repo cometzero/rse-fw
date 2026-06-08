@@ -18,6 +18,8 @@ static int32_t get_locality_from_irq_source(uint32_t irq_source)
         return LOCALITY_AP_S;
     case MAILBOX_IRQ_1:
         return LOCALITY_AP_NS;
+    case MAILBOX_IRQ_2:
+        return LOCALITY_AP_S;
     default:
         return LOCALITY_NONE;
     }
