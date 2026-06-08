@@ -1547,7 +1547,7 @@ PROVISIONING_TESTS = [
 PROVISIONING_COMMS_TESTS = [
     framework.Test(
         id="RSE_TEST_PROVISIONING_COMMS_0001",
-        name="Reject plain-data message type",
+        name="Test plain data type message is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=provisioning_comms_001_setup,
         companion_function=provisioning_comms_001_run,
@@ -1557,7 +1557,7 @@ PROVISIONING_COMMS_TESTS = [
     ),
     framework.Test(
         id="RSE_TEST_PROVISIONING_COMMS_0002",
-        name="Reject authenticated-plain message type",
+        name="Test authenticated plain data type message is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=provisioning_comms_002_setup,
         companion_function=provisioning_comms_002_run,
@@ -1567,7 +1567,7 @@ PROVISIONING_COMMS_TESTS = [
     ),
     framework.Test(
         id="RSE_TEST_PROVISIONING_COMMS_0003",
-        name="Reject certificate message type",
+        name="Test certificate type message is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=provisioning_comms_003_setup,
         companion_function=provisioning_comms_003_run,
@@ -1577,7 +1577,7 @@ PROVISIONING_COMMS_TESTS = [
     ),
     framework.FuzzTest(
         id="RSE_TEST_PROVISIONING_COMMS_0004",
-        name="Fuzz invalid top-level message types are rejected",
+        name="Test all invalid types are rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_CM_PROVISIONING_STATES,
         state_setup=provisioning_comms_004_setup,
         companion_function=provisioning_comms_004_run,
@@ -1677,7 +1677,7 @@ PROVISIONING_COMMS_TESTS = [
     ),
     framework.Test(
         id="RSE_TEST_PROVISIONING_COMMS_0029",
-        name="Test blob with TP mode 0b11 is rejected",
+        name="Test blob with set TP mode 0b11 is rejected",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_TP_MODE_STATES,
         state_setup=provisioning_comms_tp_mode_rejection_setup,
         companion_function=provisioning_comms_029_run,
@@ -1687,7 +1687,7 @@ PROVISIONING_COMMS_TESTS = [
     ),
     framework.Test(
         id="RSE_TEST_PROVISIONING_COMMS_0030",
-        name="Test blob with TP mode unset does not set TP mode",
+        name="Test blob with TP mode should not be set does not net TP mode",
         is_lcs_state_valid=lambda lcs_state: lcs_state in VALID_TP_MODE_STATES,
         state_setup=provisioning_comms_tp_mode_rejection_setup,
         companion_function=provisioning_comms_030_run,

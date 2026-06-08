@@ -5205,7 +5205,7 @@
     "Type": "Python Framework",
     "ID": "RSE_TEST_PROVISIONING_COMMS_0006",
     "Condition": [],
-    "Description": "Test blob signature size > max value is rejected (N.B SAR is wrong here currently)",
+    "Description": "Test blob signature size > max value is rejected",
     "negative": true,
     "Fuzz": false,
     "priority": {
@@ -5228,7 +5228,7 @@
     "Type": "Python Framework",
     "ID": "RSE_TEST_PROVISIONING_COMMS_0007",
     "Condition": [],
-    "Description": "Test blob signature size >= blob size(- ?) is rejected",
+    "Description": "Test blob signature size >= blob size is rejected",
     "negative": true,
     "Fuzz": false,
     "priority": {
@@ -6405,9 +6405,9 @@
     "Type": "Python Framework",
     "ID": "RSE_TEST_PROVISIONING_COMMS_0041",
     "Condition": [],
-    "Description": "Test with altered authenticated data is rejected (fuzz)",
+    "Description": "Test with altered authenticated data is rejected",
     "negative": true,
-    "Fuzz": false,
+    "Fuzz": true,
     "priority": {
       "0": [
         [
