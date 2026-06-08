@@ -11,7 +11,6 @@ import argparse
 import datetime
 import json
 import os
-import re
 import subprocess
 import sys
 
@@ -20,10 +19,8 @@ from pathlib import Path
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-REPO_ROOT = SCRIPT_DIR.parent
 PYTHON_FRAMEWORK_TYPE = "Python Framework"
 REGRESSION_TYPE = "Regression"
-ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*m")
 UNSPECIFIED_COMPONENT = "<unspecified>"
 
 
@@ -41,18 +38,6 @@ def _parse_args():
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
-        "--all-py",
-        type=Path,
-        default=SCRIPT_DIR / "all.py",
-        help="Path to tests/all.py",
-    )
-    parser.add_argument(
-        "--test-plan",
-        type=Path,
-        default=SCRIPT_DIR / "test_plan.json",
-        help="Path to test_plan.json",
-    )
-    parser.add_argument(
         "--show-missing",
         action="store_true",
         help="Print test IDs missing from either side of the comparison",
@@ -68,10 +53,6 @@ def _parse_args():
         ),
     )
     return parser.parse_args()
-
-
-def _strip_ansi(line: str) -> str:
-    return ANSI_ESCAPE_RE.sub("", line)
 
 
 def _load_plan_entries(
@@ -121,82 +102,8 @@ def _load_plan_entries(
     return plan_entries, components, regression_count
 
 
-def _git_sha1(repo_root: Path) -> str:
-    result = subprocess.run(
-        ["git", "rev-parse", "HEAD"],
-        check=True,
-        capture_output=True,
-        text=True,
-        cwd=repo_root,
-    )
-    return result.stdout.strip()
-
-
-def _default_python_executable(repo_root: Path) -> Path:
-    venv_python = repo_root / "build" / "venv" / "bin" / "python3"
-    if venv_python.exists():
-        return venv_python
-
-    return Path(sys.executable)
-
-
-def _collect_listed_tests(
-    all_py_path: Path,
-) -> dict[str, dict[str, str]]:
-    repo_root = all_py_path.resolve().parent.parent
-    runner = _default_python_executable(repo_root)
-    env = os.environ.copy()
-    existing_pythonpath = env.get("PYTHONPATH", "")
-    env["PYTHONPATH"] = str(repo_root)
-    if existing_pythonpath:
-        env["PYTHONPATH"] += os.pathsep + existing_pythonpath
-
-    cmd = [str(runner), "-m", "tests.all", "--list-all-tests"]
-    result = subprocess.run(
-        cmd,
-        check=True,
-        capture_output=True,
-        cwd=repo_root,
-        env=env,
-        text=True,
-    )
-
-    test_entries = {}
-    current_test_id = None
-    total_unique = None
-
-    for raw_line in result.stdout.splitlines():
-        line = _strip_ansi(raw_line.rstrip())
-        if line.startswith("  ") and ": " in line and not line.startswith("    "):
-            test_id, test_name = line.strip().split(": ", maxsplit=1)
-            current_test_id = test_id
-            test_entries[current_test_id] = {
-                "test_name": test_name,
-                "suite_name": "",
-            }
-            continue
-
-        if line.startswith("    suite: "):
-            if current_test_id is None:
-                raise ValueError("Encountered suite line before a test ID line")
-            test_entries[current_test_id]["suite_name"] = line.split(": ", maxsplit=1)[
-                1
-            ]
-            continue
-
-        if line.startswith("Total unique test IDs: "):
-            total_unique = int(line.rsplit(" ", maxsplit=1)[1])
-
-    if total_unique is None:
-        raise ValueError("Failed to parse total test count from tests/all.py output")
-
-    if total_unique != len(test_entries):
-        raise ValueError(
-            f"Parsed {len(test_entries)} tests from tests/all.py, "
-            f"but it reported {total_unique}"
-        )
-
-    return test_entries
+def _ci_sha1() -> str | None:
+    return os.environ.get("CI_COMMIT_SHA")
 
 
 def _collect_implemented_test_metadata() -> dict[str, dict[str, object]]:
@@ -276,13 +183,13 @@ def _normalize_description(value: str) -> str:
 
 def _find_description_mismatches(
     plan_entries: dict[str, dict],
-    listed_tests: dict[str, dict[str, str]],
+    implemented_tests: dict[str, dict[str, object]],
 ) -> list[str]:
     mismatches = []
 
-    for test_id in sorted(set(plan_entries) & set(listed_tests)):
+    for test_id in sorted(set(plan_entries) & set(implemented_tests)):
         plan_description = plan_entries[test_id].get("Description", "")
-        implemented_description = listed_tests[test_id]["test_name"]
+        implemented_description = implemented_tests[test_id]["test_name"]
 
         if _normalize_description(plan_description) != _normalize_description(
             implemented_description
@@ -319,15 +226,13 @@ def _find_fuzz_mismatches(
 
 def main() -> int:
     args = _parse_args()
-    repo_root = args.all_py.resolve().parent.parent
 
     plan_entries, planned_by_component, regression_count = _load_plan_entries(
-        args.test_plan
+        SCRIPT_DIR / "test_plan.json"
     )
-    listed_tests = _collect_listed_tests(args.all_py)
     implemented_tests = _collect_implemented_test_metadata()
 
-    listed_ids = set(listed_tests)
+    listed_ids = set(implemented_tests)
     planned_ids = set(plan_entries)
 
     implemented_in_plan = sorted(planned_ids & listed_ids)
@@ -337,21 +242,22 @@ def main() -> int:
         test_id: plan_entries[test_id]["Component"]
         for test_id in missing_from_implementation
     }
-    description_mismatches = _find_description_mismatches(plan_entries, listed_tests)
+    description_mismatches = _find_description_mismatches(plan_entries, implemented_tests)
     fuzz_mismatches = _find_fuzz_mismatches(plan_entries, implemented_tests)
 
     implemented_by_component = Counter(
         plan_entries[test_id]["Component"] for test_id in implemented_in_plan
     )
     generated_at = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
-    sha1 = _git_sha1(repo_root)
+    sha1 = _ci_sha1()
 
     print()
     print("Test plan implementation report")
     print("===============================")
     print()
     print(f"Generated at                   : {generated_at}")
-    print(f"rse_fw SHA1                    : {sha1}")
+    if sha1:
+        print(f"rse_fw SHA1                    : {sha1}")
     print(f"Planned Python Framework tests : {len(planned_ids)}")
     print(f"Planned Regression tests       : {regression_count}")
     print(f"Implemented via tests/all.py   : {len(listed_ids)}")
