@@ -58,11 +58,13 @@ def _parse_args():
         help="Print test IDs missing from either side of the comparison",
     )
     parser.add_argument(
-        "--show-description-mismatches",
+        "--show-mismatches",
+        dest="show_mismatches",
         action="store_true",
         help=(
             "Print tests where test_plan.json Description differs from the "
-            "test description returned by tests/all.py --list-all-tests"
+            "test description returned by tests/all.py --list-all-tests, "
+            "and report Fuzz plan entries that are not implemented as FuzzTest"
         ),
     )
     return parser.parse_args()
@@ -197,6 +199,34 @@ def _collect_listed_tests(
     return test_entries
 
 
+def _collect_implemented_test_metadata() -> dict[str, dict[str, object]]:
+    import tests.all as all_tests
+    import test_framework.framework as framework
+
+    framework.testsuites.clear()
+
+    for test_module in all_tests._get_test_modules():
+        for test_suite in test_module.get_suites():
+            framework.add_test_suite(test_suite)
+
+    framework._assign_test_ids()
+    framework._validate_test_ids()
+
+    metadata = {}
+    for test_suite in framework.testsuites:
+        for test in test_suite.tests:
+            if test.id is None:
+                continue
+
+            metadata[test.id] = {
+                "test_name": test.name,
+                "suite_name": test_suite.name,
+                "is_fuzz_test": isinstance(test, framework.FuzzTest),
+            }
+
+    return metadata
+
+
 def _print_component_summary(
     planned_by_component: Counter[str],
     implemented_by_component: Counter[str],
@@ -264,6 +294,29 @@ def _find_description_mismatches(
     return mismatches
 
 
+def _find_fuzz_mismatches(
+    plan_entries: dict[str, dict],
+    implemented_tests: dict[str, dict[str, object]],
+) -> list[str]:
+    mismatches = []
+
+    for test_id in sorted(set(plan_entries) & set(implemented_tests)):
+        planned_fuzz = plan_entries[test_id].get("Fuzz", False)
+        implemented_fuzz = implemented_tests[test_id]["is_fuzz_test"]
+
+        if planned_fuzz and not implemented_fuzz:
+            mismatches.append(
+                f"{test_id}: plan has Fuzz=true but implemented test is not a FuzzTest"
+            )
+
+        if not planned_fuzz and implemented_fuzz:
+            mismatches.append(
+                f"{test_id}: plan has Fuzz=false but implemented test is a FuzzTest"
+            )
+
+    return mismatches
+
+
 def main() -> int:
     args = _parse_args()
     repo_root = args.all_py.resolve().parent.parent
@@ -272,6 +325,7 @@ def main() -> int:
         args.test_plan
     )
     listed_tests = _collect_listed_tests(args.all_py)
+    implemented_tests = _collect_implemented_test_metadata()
 
     listed_ids = set(listed_tests)
     planned_ids = set(plan_entries)
@@ -284,6 +338,7 @@ def main() -> int:
         for test_id in missing_from_implementation
     }
     description_mismatches = _find_description_mismatches(plan_entries, listed_tests)
+    fuzz_mismatches = _find_fuzz_mismatches(plan_entries, implemented_tests)
 
     implemented_by_component = Counter(
         plan_entries[test_id]["Component"] for test_id in implemented_in_plan
@@ -303,8 +358,9 @@ def main() -> int:
     print(f"Implemented and in plan        : {len(implemented_in_plan)}")
     print(f"Planned but not implemented    : {len(missing_from_implementation)}")
     print(f"Implemented but not in plan    : {len(missing_from_plan)}")
-    if args.show_description_mismatches:
+    if args.show_mismatches:
         print(f"Description mismatches         : {len(description_mismatches)}")
+        print(f"Fuzz mismatches                : {len(fuzz_mismatches)}")
     print()
 
     _print_component_summary(planned_by_component, implemented_by_component)
@@ -317,9 +373,14 @@ def main() -> int:
         )
         _print_test_id_group("Implemented but not in plan", missing_from_plan)
 
-    if args.show_description_mismatches and description_mismatches:
+    if args.show_mismatches and description_mismatches:
         print(f"\nERROR: Description mismatches ({len(description_mismatches)}):")
         for line in description_mismatches:
+            print(f"  {line}")
+
+    if args.show_mismatches and fuzz_mismatches:
+        print(f"\nERROR: Fuzz mismatches ({len(fuzz_mismatches)}):")
+        for line in fuzz_mismatches:
             print(f"  {line}")
 
     return 0
