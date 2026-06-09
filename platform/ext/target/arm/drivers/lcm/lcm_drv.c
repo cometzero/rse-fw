@@ -1151,20 +1151,21 @@ enum lcm_error_t lcm_dcu_set_enabled(struct lcm_dev_t *dev, uint8_t *val)
         return err;
     }
 
-    for (idx = 0; idx < LCM_DCU_WIDTH_IN_BYTES / sizeof(uint32_t); idx++) {
 #ifdef LCM_DCU_PARITY
-        const uint32_t disable_mask = get_disabled_mask(idx);
-        /* Disable mask has the parity bits for bit pairs set. The caller
-         * provides logical DCU enables and must not set raw parity bits.
-         */
-        if ((disable_mask & p_val_word[idx]) != 0) {
+    for (idx = 0; idx < LCM_DCU_WIDTH_IN_BYTES / sizeof(uint32_t); idx++) {
+        if ((get_disabled_mask(idx) & p_val_word[idx]) != 0) {
             FATAL_ERR(LCM_ERROR_DCU_SET_ENABLED_INVALID_PARITY);
             return LCM_ERROR_DCU_SET_ENABLED_INVALID_PARITY;
         }
+    }
+#endif /* LCM_DCU_PARITY */
 
+    for (idx = 0; idx < LCM_DCU_WIDTH_IN_BYTES / sizeof(uint32_t); idx++) {
+#ifdef LCM_DCU_PARITY
+        const uint32_t disable_mask = get_disabled_mask(idx);
         const uint32_t parity_disable_mask = ((uint32_t)(disable_mask >> 1) & ~p_val_word[idx]) << 1;
-        const uint32_t p_val_word_scratch = p_val_word[idx] | parity_disable_mask;
-        p_val_word[idx] = p_val_word_scratch;
+
+        p_val_word[idx] |= parity_disable_mask;
 #endif /* LCM_DCU_PARITY */
         p_lcm->dcu_en[idx] = p_val_word[idx];
     }
