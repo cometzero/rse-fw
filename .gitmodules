@@ -50,7 +50,7 @@
 [submodule "lib/ext/caliptra-sw/repo"]
 	path = lib/ext/caliptra-sw/repo
 	url = ../ext/caliptra-sw
-	branch = main
+	branch = rse_integration-rom-2.1.1
 [submodule "lib/ext/cavp/repo"]
 	path = lib/ext/cavp/repo
 	url = ../cavp_shim
