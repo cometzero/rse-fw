@@ -11,6 +11,7 @@
 #include "bootutil/bootutil_log.h"
 #include "bootutil/image.h"
 #include "device_definition.h"
+#include "fih.h"
 #include "fip_parser.h"
 #include "flash_layout.h"
 #include "fwu_hal_bl2.h"
@@ -23,6 +24,7 @@
 #include "rse_rotpk_policy.h"
 #include "tfm_builtin_key_ids.h"
 #include "tfm_plat_defs.h"
+#include "tfm_plat_nv_counters.h"
 #include "tlv.h"
 
 #ifdef MCUBOOT_ENCRYPT_RSA
@@ -59,6 +61,62 @@ extern const int flash_map_entry_num;
 extern int flash_area_driver_init(void);
 
 static uint8_t mbedtls_mem_buf[BL2_MBEDTLS_MEM_BUF_LEN];
+
+static int rse_ap_bl2_read_otp_security_counter(uint32_t *security_cnt)
+{
+    enum tfm_plat_err_t err;
+    enum tfm_nv_counter_t nv_counter;
+
+    if (security_cnt == NULL) {
+        return -1;
+    }
+
+    nv_counter = (enum tfm_nv_counter_t)(PLAT_NV_COUNTER_BL2_0 +
+                                         RSE_FIRMWARE_AP_BL2_ID);
+    if (nv_counter >= PLAT_NV_COUNTER_BL2_MAX) {
+        BOOT_LOG_ERR("AP_BL2: invalid rollback counter mapping");
+        return -1;
+    }
+
+    err = tfm_plat_read_nv_counter(nv_counter, sizeof(*security_cnt),
+                                   (uint8_t *)security_cnt);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        BOOT_LOG_ERR("AP_BL2: rollback counter read failed: %d", err);
+        return -1;
+    }
+
+    return 0;
+}
+
+static int rse_ap_bl2_validate_security_counter(const struct image_header *hdr,
+                                                const uint8_t *img_base)
+{
+    uint32_t tlv_off = 0;
+    uint16_t tlv_len = 0;
+    uint32_t security_cnt = 0;
+    uint32_t existing_cnt = 0;
+
+    if ((rse_find_tlv_by_type(hdr, img_base, true, IMAGE_TLV_SEC_CNT,
+                              &tlv_off, &tlv_len) != RSE_TLV_FOUND) ||
+        (tlv_len != sizeof(security_cnt))) {
+        BOOT_LOG_ERR("AP_BL2: security counter TLV missing/invalid");
+        return -1;
+    }
+
+    memcpy(&security_cnt, img_base + tlv_off, sizeof(security_cnt));
+
+    if (rse_ap_bl2_read_otp_security_counter(&existing_cnt) != 0) {
+        return -1;
+    }
+
+    if (FIH_COND_CHECK(security_cnt < existing_cnt)) {
+        BOOT_LOG_ERR("AP_BL2: security counter %u lower than OTP value %u",
+                     security_cnt, existing_cnt);
+        return -1;
+    }
+
+    return 0;
+}
 
 static void memclear_inbounds(void *base, size_t size_in_bytes)
 {
@@ -988,7 +1046,11 @@ static int rse_ap_bl2_validate_loaded_image(const struct image_header *hdr)
         return -1;
     }
 
-    BOOT_LOG_INF("AP_BL2: hash + signature validation passed");
+    if (rse_ap_bl2_validate_security_counter(hdr, img_base) != 0) {
+        return -1;
+    }
+
+    BOOT_LOG_INF("AP_BL2: hash + signature + rollback validation passed");
     return 0;
 }
 
