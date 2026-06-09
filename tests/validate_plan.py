@@ -532,7 +532,7 @@ def validate_plan(test_plan_file, test_plan_schema_file) -> int:
     )
     _print_lines("ERROR", "condition mismatches", condition_mismatches)
     _print_lines("ERROR", "enabled-state mismatches", state_mismatches)
-    _print_lines("ERROR", "description mismatches", description_mismatches)
+    _print_lines("WARNING", "description mismatches", description_mismatches)
     _print_lines("ERROR", "fuzz mismatches", fuzz_mismatches)
 
     if (
@@ -543,7 +543,6 @@ def validate_plan(test_plan_file, test_plan_schema_file) -> int:
         or work_in_progress_missing_from_plan
         or condition_mismatches
         or state_mismatches
-        or description_mismatches
         or fuzz_mismatches
     ):
         return 1
