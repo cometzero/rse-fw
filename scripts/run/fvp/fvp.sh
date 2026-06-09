@@ -447,7 +447,7 @@ set_default SIC "$(parse_from_cmakecache RSE_XIP)"
 
 configure_rse_diagnostics
 configure_rse_instances
-FVP_ARGS="${FVP_ARGS} ${RSE_EXTRA_FVP_ARGS}"
+FVP_ARGS="${FVP_ARGS} ${RSE_EXTRA_FVP_ARGS} ${RSE_USER_FVP_ARGS}"
 
 start_iris_trace_capture() {
     local trace_log="${LOG_DIR}/iris_trace.log"
