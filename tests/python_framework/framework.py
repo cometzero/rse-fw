@@ -886,6 +886,8 @@ def _list_available_tests(args) -> int:
 
     print(ansi_colors.green(f"Total unique test IDs: {len(test_entries)}"))
     return 0
+
+
 def _estimated_test_runtime(test: Test, args) -> timedelta:
     if isinstance(test, FuzzTest):
         return args.fuzz_budget
