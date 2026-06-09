@@ -502,7 +502,20 @@ def validate_plan(test_plan_file, test_plan_schema_file) -> int:
         test_id: f"{suite_names[test_id]}, {WORK_IN_PROGRESS_TESTS[test_id]}"
         for test_id in implemented_work_in_progress
     }
+    _, planned_by_component, regression_count = report._plan_entries_from_test_plan(
+        test_plan,
+        test_plan_file.name,
+    )
     implemented_metadata = _implemented_test_metadata(implemented)
+    print(
+        report.format_summary(
+            plan_entries,
+            planned_by_component,
+            regression_count,
+            implemented_metadata,
+        ),
+        end="",
+    )
     condition_mismatches = _find_condition_mismatches(implemented, plan_entries)
     state_mismatches = _find_state_mismatches(implemented, plan_entries)
     description_mismatches = report._find_description_mismatches(

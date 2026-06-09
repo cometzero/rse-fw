@@ -11,7 +11,6 @@ import argparse
 import datetime
 import json
 import os
-import subprocess
 import sys
 
 from collections import Counter
@@ -55,14 +54,12 @@ def _parse_args():
     return parser.parse_args()
 
 
-def _load_plan_entries(
-    test_plan_path: Path,
+def _plan_entries_from_test_plan(
+    test_plan,
+    test_plan_name: str,
 ) -> tuple[dict[str, dict], Counter[str], int]:
-    with test_plan_path.open("r", encoding="utf-8") as test_plan_file:
-        test_plan = json.load(test_plan_file)
-
     if not isinstance(test_plan, list):
-        raise ValueError(f"{test_plan_path} must contain a JSON array")
+        raise ValueError(f"{test_plan_name} must contain a JSON array")
 
     plan_entries = {}
     components = Counter()
@@ -70,7 +67,7 @@ def _load_plan_entries(
 
     for index, entry in enumerate(test_plan, start=1):
         if not isinstance(entry, dict):
-            raise ValueError(f"{test_plan_path}:{index}: plan entry must be an object")
+            raise ValueError(f"{test_plan_name}:{index}: plan entry must be an object")
 
         if entry.get("Type") == REGRESSION_TYPE:
             regression_count += 1
@@ -83,12 +80,12 @@ def _load_plan_entries(
 
         if not isinstance(test_id, str) or not test_id:
             raise ValueError(
-                f"{test_plan_path}:{index}: plan entry is missing a string ID"
+                f"{test_plan_name}:{index}: plan entry is missing a string ID"
             )
 
         if not isinstance(component, str):
             raise ValueError(
-                f"{test_plan_path}:{index}: plan entry is missing a Component"
+                f"{test_plan_name}:{index}: plan entry is missing a Component"
             )
 
         if not component:
@@ -100,6 +97,15 @@ def _load_plan_entries(
         components[component] += 1
 
     return plan_entries, components, regression_count
+
+
+def _load_plan_entries(
+    test_plan_path: Path,
+) -> tuple[dict[str, dict], Counter[str], int]:
+    with test_plan_path.open("r", encoding="utf-8") as test_plan_file:
+        test_plan = json.load(test_plan_file)
+
+    return _plan_entries_from_test_plan(test_plan, str(test_plan_path))
 
 
 def _ci_sha1() -> str | None:
@@ -134,27 +140,30 @@ def _collect_implemented_test_metadata() -> dict[str, dict[str, object]]:
     return metadata
 
 
-def _print_component_summary(
+def _format_component_summary(
     planned_by_component: Counter[str],
     implemented_by_component: Counter[str],
-):
+) -> str:
     component_names = sorted(planned_by_component)
+    lines = [
+        "Per-component implementation summary:",
+        (
+            f"{'Component':<24} {'Planned':>7} {'Implemented':>11} "
+            f"{'Missing':>7} {'Coverage':>9}"
+        ),
+    ]
 
-    print("Per-component implementation summary:")
-    print(
-        f"{'Component':<24} {'Planned':>7} {'Implemented':>11} "
-        f"{'Missing':>7} {'Coverage':>9}"
-    )
     for component in component_names:
         planned = planned_by_component[component]
         implemented = implemented_by_component[component]
         missing = planned - implemented
         coverage = 100.0 * implemented / planned if planned else 0.0
-        print(
+        lines.append(
             f"{component:<24} {planned:>7} {implemented:>11} "
             f"{missing:>7} {coverage:>8.1f}%"
         )
-    print()
+
+    return "\n".join(lines) + "\n\n"
 
 
 def _print_test_id_group(title: str, test_ids: list[str]):
@@ -224,6 +233,48 @@ def _find_fuzz_mismatches(
     return mismatches
 
 
+def format_summary(
+    plan_entries: dict[str, dict],
+    planned_by_component: Counter[str],
+    regression_count: int,
+    implemented_tests: dict[str, dict[str, object]],
+) -> str:
+    listed_ids = set(implemented_tests)
+    planned_ids = set(plan_entries)
+    implemented_in_plan = sorted(planned_ids & listed_ids)
+    missing_from_implementation = sorted(planned_ids - listed_ids)
+    missing_from_plan = sorted(listed_ids - planned_ids)
+    generated_at = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
+    sha1 = _ci_sha1()
+    implemented_by_component = Counter(
+        plan_entries[test_id]["Component"] for test_id in implemented_in_plan
+    )
+    lines = [
+        "",
+        "Test plan implementation report",
+        "===============================",
+        "",
+        f"Generated at                   : {generated_at}",
+    ]
+
+    if sha1:
+        lines.append(f"rse_fw SHA1                    : {sha1}")
+    lines.extend(
+        [
+            f"Planned Python Framework tests : {len(planned_ids)}",
+            f"Planned Regression tests       : {regression_count}",
+            f"Implemented via tests/all.py   : {len(listed_ids)}",
+            f"Implemented and in plan        : {len(implemented_in_plan)}",
+            f"Planned but not implemented    : {len(missing_from_implementation)}",
+            f"Implemented but not in plan    : {len(missing_from_plan)}",
+            "",
+            _format_component_summary(planned_by_component, implemented_by_component),
+        ]
+    )
+
+    return "\n".join(lines)
+
+
 def main() -> int:
     args = _parse_args()
 
@@ -244,32 +295,19 @@ def main() -> int:
     }
     description_mismatches = _find_description_mismatches(plan_entries, implemented_tests)
     fuzz_mismatches = _find_fuzz_mismatches(plan_entries, implemented_tests)
-
-    implemented_by_component = Counter(
-        plan_entries[test_id]["Component"] for test_id in implemented_in_plan
+    print(
+        format_summary(
+            plan_entries,
+            planned_by_component,
+            regression_count,
+            implemented_tests,
+        ),
+        end="",
     )
-    generated_at = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
-    sha1 = _ci_sha1()
-
-    print()
-    print("Test plan implementation report")
-    print("===============================")
-    print()
-    print(f"Generated at                   : {generated_at}")
-    if sha1:
-        print(f"rse_fw SHA1                    : {sha1}")
-    print(f"Planned Python Framework tests : {len(planned_ids)}")
-    print(f"Planned Regression tests       : {regression_count}")
-    print(f"Implemented via tests/all.py   : {len(listed_ids)}")
-    print(f"Implemented and in plan        : {len(implemented_in_plan)}")
-    print(f"Planned but not implemented    : {len(missing_from_implementation)}")
-    print(f"Implemented but not in plan    : {len(missing_from_plan)}")
     if args.show_mismatches:
         print(f"Description mismatches         : {len(description_mismatches)}")
         print(f"Fuzz mismatches                : {len(fuzz_mismatches)}")
-    print()
-
-    _print_component_summary(planned_by_component, implemented_by_component)
+        print()
 
     if args.show_missing:
         _print_test_id_group_with_metadata(
@@ -280,12 +318,12 @@ def main() -> int:
         _print_test_id_group("Implemented but not in plan", missing_from_plan)
 
     if args.show_mismatches and description_mismatches:
-        print(f"\nERROR: Description mismatches ({len(description_mismatches)}):")
+        print(f"ERROR: Description mismatches ({len(description_mismatches)}):")
         for line in description_mismatches:
             print(f"  {line}")
 
     if args.show_mismatches and fuzz_mismatches:
-        print(f"\nERROR: Fuzz mismatches ({len(fuzz_mismatches)}):")
+        print(f"ERROR: Fuzz mismatches ({len(fuzz_mismatches)}):")
         for line in fuzz_mismatches:
             print(f"  {line}")
 
