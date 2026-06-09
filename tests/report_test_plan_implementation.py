@@ -293,6 +293,10 @@ def main() -> int:
         test_id: plan_entries[test_id]["Component"]
         for test_id in missing_from_implementation
     }
+    missing_from_plan_names = {
+        test_id: str(implemented_tests[test_id]["test_name"])
+        for test_id in missing_from_plan
+    }
     description_mismatches = _find_description_mismatches(plan_entries, implemented_tests)
     fuzz_mismatches = _find_fuzz_mismatches(plan_entries, implemented_tests)
     print(
@@ -315,7 +319,11 @@ def main() -> int:
             missing_from_implementation,
             missing_from_implementation_components,
         )
-        _print_test_id_group("Implemented but not in plan", missing_from_plan)
+        _print_test_id_group_with_metadata(
+            "Implemented but not in plan",
+            missing_from_plan,
+            missing_from_plan_names,
+        )
 
     if args.show_mismatches and description_mismatches:
         print(f"ERROR: Description mismatches ({len(description_mismatches)}):")
