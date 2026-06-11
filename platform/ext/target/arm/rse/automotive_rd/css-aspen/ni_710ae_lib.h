@@ -35,7 +35,7 @@ struct ni_710ae_component_apu_config {
     uint16_t component_type;
     uint16_t component_id;
     const struct ni_710ae_apu_subregion_configs *regions;
-    uint16_t apu_subregion_count;
+    size_t apu_subregion_count;
 };
 
 /**

@@ -218,7 +218,7 @@ enum ni710ae_err_t ni710ae_discovery_walk(
     size_t periph_size,
     struct ni710ae_discovery_tree_t *memory_pool,
     uint16_t *memory_index,
-    uint16_t max_node_count,
+    size_t max_node_count,
     uint8_t depth)
 {
     uint16_t type = 0U;

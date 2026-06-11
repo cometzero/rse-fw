@@ -45,8 +45,6 @@
 #define RCC_DRAM_PRELOAD_CMN_CFG_DONE_VAL    0x1UL
 #define RCC_DRAM_PRELOAD_ACK_VAL             0x11UL
 
-#define FWK_ARRAY_SIZE(A) (sizeof(A) / sizeof((A)[0]))
-
 extern struct flash_area flash_map[];
 extern const int flash_map_entry_num;
 extern ARM_DRIVER_FLASH AP_FLASH_DEV_NAME;
@@ -471,7 +469,7 @@ static int boot_platform_finish(void)
           HOST_DSU_CLUSTER3_NCI_SIZE },
     };
 
-    for (uint32_t i = 0; i < FWK_ARRAY_SIZE(dsu_clusters); i++) {
+    for (uint32_t i = 0; i < ARRAY_SIZE(dsu_clusters); i++) {
         atu_err = program_nci_region(dsu_clusters[i].name,
                                      dsu_clusters[i].phys_base,
                                      dsu_clusters[i].size,
