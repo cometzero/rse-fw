@@ -11,6 +11,7 @@ project("Bootloader" VERSION 0.1.0 LANGUAGES C ASM)
 
 set(BL2_CC3XX_DRIVER_PATH
     ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx
+    CACHE PATH "BL2 CC3XX Crypto driver path"
 )
 
 ############################### BL2_CRYPTO_CONFIG ##############################

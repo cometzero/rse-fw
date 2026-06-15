@@ -209,7 +209,7 @@ set(CC3XX_TARGET_PREFIX crypto_service_)
 set(CC3XX_DRIVER_API_TARGET ${CC3XX_TARGET_PREFIX}cc3xx_psa_driver_api)
 set(CC3XX_PLATFORM_INTERFACE platform_s)
 add_subdirectory(
-    ${CMAKE_SOURCE_DIR}/platform/ext/target/arm/drivers/cc3xx/repo/vendor/arm/cc3xx
+    ${CC3XX_DRIVER_PATH}
     ${CMAKE_CURRENT_BINARY_DIR}/${CC3XX_TARGET_PREFIX}cc3xx
 )
 
