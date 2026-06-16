@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
-#-------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------
 
 import clang.cindex as cl
 import struct
@@ -17,30 +17,30 @@ import sys
 import ast
 
 import logging
-logger = logging.getLogger("TF-M.{}".format(__name__))
-
 import argparse
 import tfm_tools.c_include
+
+logger = logging.getLogger("TF-M.{}".format(__name__))
 
 pad = 4
 
 format_chars = {
-    'uint8_t'     : 'B',
-    'uint16_t'    : 'H',
-    'uint32_t'    : 'I',
-    'uint64_t'    : 'Q',
-    'bool'        : '?',
-    '_Bool'       : '?',
-    'char'        : 'b',
-    'short'       : 'H',
-    'int'         : 'I',
-    'long'        : 'I',
-    'long long'   : 'Q',
-    'uintptr_t'   : 'I',
-    'size_t'      : 'I',
-    'float'       : 'f',
-    'double'      : 'd',
-    'long double' : 'd',
+    'uint8_t': 'B',
+    'uint16_t': 'H',
+    'uint32_t': 'I',
+    'uint64_t': 'Q',
+    'bool': '?',
+    '_Bool': '?',
+    'char': 'b',
+    'short': 'H',
+    'int': 'I',
+    'long': 'I',
+    'long long': 'Q',
+    'uintptr_t': 'I',
+    'size_t': 'I',
+    'float': 'f',
+    'double': 'd',
+    'long double': 'd',
 }
 
 _SOURCE_CACHE = {}
@@ -51,7 +51,11 @@ _ALIGNMENT_RES = [
     re.compile(r"\b__aligned\s*\(\s*([^)]+?)\s*\)"),
     re.compile(r"__attribute__\s*\(\(\s*aligned\s*\(\s*([^)]+?)\s*\)\s*\)\)"),
 ]
-_PACKED_RE = re.compile(r"\b__PACKED\b|__attribute__\s*\(\(\s*packed(?:\s*,\s*aligned\s*\(\s*1\s*\))?\s*\)\)|\bpacked\b")
+_PACKED_RE = re.compile(
+    r"\b__PACKED\b|"
+    r"__attribute__\s*\(\(\s*packed(?:\s*,\s*aligned\s*\(\s*1\s*\))?\s*\)\)|"
+    r"\bpacked\b"
+)
 
 
 def _align_up(value, alignment):
@@ -160,6 +164,7 @@ def _apply_field_attrs(field, cursor):
     field._field_packed = _parse_packed_attr(_get_cursor_source(cursor))
     return field
 
+
 def get_compiler_system_includes(compiler):
     """Return include directories discovered from the compiler's verbose search list.
 
@@ -211,33 +216,35 @@ def get_compiler_system_includes(compiler):
 
 
 def _c_struct_or_union_from_cl_cursor(cursor, name, f):
-        def is_field(x):
-            if x.kind == cl.CursorKind.FIELD_DECL:
-                return True
-            if x.kind in [cl.CursorKind.STRUCT_DECL, cl.CursorKind.UNION_DECL]:
-                return True
-            return False
+    def is_field(x):
+        if x.kind == cl.CursorKind.FIELD_DECL:
+            return True
+        if x.kind in [cl.CursorKind.STRUCT_DECL, cl.CursorKind.UNION_DECL]:
+            return True
+        return False
 
-        fields = [c for c in cursor.get_children() if is_field(c)]
-        packed  = True if [c for c in cursor.get_children() if c.kind == cl.CursorKind.PACKED_ATTR] else False
+    fields = [c for c in cursor.get_children() if is_field(c)]
+    packed = bool([c for c in cursor.get_children() if c.kind == cl.CursorKind.PACKED_ATTR])
 
-        c_type = cursor.spelling
+    c_type = cursor.spelling
 
-        fields = [_c_from_cl_cursor(f) for f in fields]
-        fields = [f for f in fields if f.get_size() != 0]
+    fields = [_c_from_cl_cursor(f) for f in fields]
+    fields = [f for f in fields if f.get_size() != 0]
 
-        duplicate_types = Counter([f.c_type for f in fields if not isinstance(f, C_variable)])
-        duplicate_types = [k for k,v in duplicate_types.items() if v > 1]
-        fields = [f for f in fields if f.c_type not in duplicate_types or f.name != ""]
+    duplicate_types = Counter([f.c_type for f in fields if not isinstance(f, C_variable)])
+    duplicate_types = [k for k, v in duplicate_types.items() if v > 1]
+    fields = [f for f in fields if f.c_type not in duplicate_types or f.name != ""]
 
-        explicit_alignment = _parse_explicit_alignment(_get_cursor_source(cursor).split("{", 1)[0])
+    explicit_alignment = _parse_explicit_alignment(_get_cursor_source(cursor).split("{", 1)[0])
 
-        return f(name, c_type, fields, packed, explicit_alignment)
+    return f(name, c_type, fields, packed, explicit_alignment)
+
 
 def _pad_lines(text, size):
     lines = text.split("\n")
-    lines = [" " * size + l for l in lines]
+    lines = [" " * size + line for line in lines]
     return "\n".join(lines)
+
 
 def _c_struct_or_union_get_value_str(self, struct_or_union):
     string = "{\n"
@@ -253,26 +260,28 @@ def _c_struct_or_union_get_value_str(self, struct_or_union):
     string += "\n}"
     return string
 
+
 def _c_struct_or_union_str(self, struct_or_union):
-        string = ""
-        string += "{} ".format(struct_or_union)
-        string += "__attribute__((packed)) " if self._packed else ""
-        string += "{} ".format(self.c_type) if self.c_type != "" else ""
-        string += "{\n"
+    string = ""
+    string += "{} ".format(struct_or_union)
+    string += "__attribute__((packed)) " if self._packed else ""
+    string += "{} ".format(self.c_type) if self.c_type != "" else ""
+    string += "{\n"
 
-        fields_string = "\n".join([_pad_lines(str(f), pad) for f in self._fields])
-        string += fields_string
+    fields_string = "\n".join([_pad_lines(str(f), pad) for f in self._fields])
+    string += fields_string
 
-        if string[-1] != "\n":
-            string += "\n"
+    if string[-1] != "\n":
+        string += "\n"
 
-        string += "}"
-        string += " {}".format(self.name) if self.name != "" else ""
-        string += ";"
-        return string
+    string += "}"
+    string += " {}".format(self.name) if self.name != "" else ""
+    string += ";"
+    return string
+
 
 def _c_struct_or_union_get_field_strings(self):
-    field_strings=[]
+    field_strings = []
 
     for f in self._fields:
         name_format = "{}.".format(self.name) if self.name != "" else ""
@@ -280,11 +289,13 @@ def _c_struct_or_union_get_field_strings(self):
 
     return field_strings
 
+
 def _c_struct_or_union_field_to_bytes(field):
     if isinstance(field, C_variable):
         return field._get_format_string(), field.get_value()
     else:
         return _binary_format_string(field.get_size()), field.to_bytes()
+
 
 def _c_struct_or_union_get_next_in_path(self, field_path):
     field_separator = "."
@@ -308,6 +319,7 @@ def _c_struct_or_union_get_next_in_path(self, field_path):
                 continue
     raise KeyError
 
+
 def _c_struct_or_union_get_direct_members(self):
     subfields = []
     for f in self._fields:
@@ -316,6 +328,7 @@ def _c_struct_or_union_get_direct_members(self):
         subfields += _c_struct_or_union_get_direct_members(f)
 
     return [f for f in self._fields if f.name] + subfields
+
 
 def _c_struct_or_union_get_field(self, field_path):
     fields = [f for f in self._fields if f.name == field_path[:len(f.name)]]
@@ -331,34 +344,37 @@ def _c_struct_or_union_get_field(self, field_path):
 def _binary_format_string(size):
     return "{}s".format(size)
 
+
 class C_enum:
     def __init__(self, name, c_type, members):
         self.name = name.replace("enum", "").lstrip()
         self._members = members
-        self.dict = {m.name:m for m in self._members}
-        self.__dict__.update({m.name:m for m in self._members})
+        self.dict = {m.name: m for m in self._members}
+        self.__dict__.update({m.name: m for m in self._members})
 
     @staticmethod
-    def from_h_file(h_file, name, compiler, includes = [], defines = []):
-        return _c_from_h_file(h_file, name, compiler, includes, defines, C_enum, cl.CursorKind.ENUM_DECL)
+    def from_h_file(h_file, name, compiler, includes=[], defines=[]):
+        return _c_from_h_file(h_file, name, compiler, includes, defines,
+                              C_enum, cl.CursorKind.ENUM_DECL)
 
     @staticmethod
     def from_cl_cursor(cursor, name=""):
         definition = cursor.get_definition()
-        assert(definition.kind == cl.CursorKind.ENUM_DECL)
+        assert definition.kind == cl.CursorKind.ENUM_DECL
 
         max_value = max([x.enum_value for x in definition.get_children()])
-        if (max_value <= 2^8):
+        if max_value <= 2 ^ 8:
             c_type = 'uint8_t'
-        elif (max_value <= 2^16):
+        elif max_value <= 2 ^ 16:
             c_type = 'uint16_t'
         else:
             c_type = 'uint32_t'
 
-        members = [C_enum_member(x.spelling, c_type, x.enum_value) for x in definition.get_children()]
+        members = [
+            C_enum_member(x.spelling, c_type, x.enum_value) for x in definition.get_children()
+        ]
         members = [m for m in members if m.name[0] != '_']
         return C_enum(cursor.spelling, c_type, members)
-
 
     def __str__(self):
         pad = 4
@@ -378,13 +394,14 @@ class C_enum:
         string += "};"
         return string
 
+
 class C_enum_member:
     def __init__(self, name, c_type, value):
         self.name = name
         self.c_type = c_type
         self.value = value
         self._format_string = self._get_format_string()
-        self._size = struct.calcsize(self._get_format_string());
+        self._size = struct.calcsize(self._get_format_string())
 
     def _get_format_string(self):
         return format_chars[self.c_type]
@@ -404,12 +421,15 @@ class C_enum_member:
     def __repr__(self):
         return self.name
 
+
 class C_array:
     def __init__(self, name, c_type, members, alignment=None):
         self.name = name
         self.c_type = c_type
         self._members = members
-        self._alignment = alignment if alignment is not None else (members[0].get_alignment() if members else 1)
+        self._alignment = (
+            alignment if alignment is not None else (members[0].get_alignment() if members else 1)
+        )
         self._field_alignment = None
         self._field_packed = False
 
@@ -423,11 +443,12 @@ class C_array:
         self._size = sum(member.get_size() for member in self._members)
 
     @staticmethod
-    def from_h_file(h_file, name, compiler, includes = [], defines = []):
-        return _c_from_h_file(h_file, name, compiler, includes, defines, C_array, cl.CursorKind.TYPE_DECL)
+    def from_h_file(h_file, name, compiler, includes=[], defines=[]):
+        return _c_from_h_file(h_file, name, compiler, includes, defines,
+                              C_array, cl.CursorKind.TYPE_DECL)
 
     @staticmethod
-    def from_cl_cursor(cursor, name="", dimensions = []):
+    def from_cl_cursor(cursor, name="", dimensions=[]):
         c_type = cursor.type.spelling
         c_type = c_type.replace("unsigned", "")
         c_type = c_type.replace("volatile", "")
@@ -439,14 +460,17 @@ class C_array:
             dimensions = [0 if d == "]" else int(d.replace("]", "")) for d in dimensions]
         c_type = c_type.strip()
 
-        assert(len(dimensions) > 0)
+        assert len(dimensions) > 0
 
-        if (len(dimensions) > 1):
-            f = lambda x:C_array.from_cl_cursor(cursor, x, dimensions[1:])
+        if len(dimensions) > 1:
+            def f(x):
+                return C_array.from_cl_cursor(cursor, x, dimensions[1:])
         elif c_type not in format_chars.keys():
-            f = lambda x:_c_from_cl_cursor(list(cursor.get_children())[0].get_definition(), x)
+            def f(x):
+                return _c_from_cl_cursor(list(cursor.get_children())[0].get_definition(), x)
         else:
-            f = lambda x:C_variable(x, c_type)
+            def f(x):
+                return C_variable(x, c_type)
 
         members = [f(name + "_{}".format(i)) for i in range(dimensions[0])]
 
@@ -468,17 +492,20 @@ class C_array:
         self.set_value_from_bytes(value)
 
     def set_value_from_bytes(self, value):
-        assert(len(value) <= self._size), "{} of size {} cannot be set to value {} of size {}".format(self, self._size, value.hex(), len(value))
+        assert len(value) <= self._size, (
+            "{} of size {} cannot be set to value {} of size {}".format(
+                self, self._size, value.hex(), len(value)))
         value_used = 0
         for m in self._members:
-            if (value_used == len(value)):
+            if value_used == len(value):
                 break
 
             m.set_value_from_bytes(value[value_used:value_used + m.get_size()])
             value_used += m.get_size()
 
     def get_field_strings(self):
-        return [self.name] + [f for m in self._members if not isinstance(m, C_variable) for f in m.get_field_strings()]
+        return [self.name] + [f for m in self._members if not isinstance(m, C_variable)
+                              for f in m.get_field_strings()]
 
     def get_field(self, field_path):
         if field_path == self.name:
@@ -525,7 +552,7 @@ class C_array:
         if self.to_bytes() != bytes(self.get_size()):
             string += "{\n"
             m_string = ""
-            for idx,m in enumerate(self._members):
+            for idx, m in enumerate(self._members):
                 tmp = m.get_value_str() + ", "
                 m_string += tmp
                 if m_string[-3:] == "}, " or idx % 8 == 7:
@@ -547,8 +574,9 @@ class C_array:
         string += ";"
         return string
 
+
 class C_variable:
-    def __init__(self, name, c_type, value = None):
+    def __init__(self, name, c_type, value=None):
         self.name = name
         self.c_type = c_type
         self._format_string = self._get_format_string()
@@ -559,8 +587,9 @@ class C_variable:
         self.value = value
 
     @staticmethod
-    def from_h_file(h_file, name, compiler, includes = [], defines = []):
-        return _c_from_h_file(h_file, name, compiler, includes, defines, C_variable, cl.CursorKind.TYPE_DECL)
+    def from_h_file(h_file, name, compiler, includes=[], defines=[]):
+        return _c_from_h_file(h_file, name, compiler, includes, defines,
+                              C_variable, cl.CursorKind.TYPE_DECL)
 
     @staticmethod
     def from_cl_cursor(cursor, name=""):
@@ -592,7 +621,7 @@ class C_variable:
         else:
             self.value = value
 
-        #Sanity check the value
+        # Sanity check the value
         self.to_bytes()
 
     def set_value_from_bytes(self, value):
@@ -622,11 +651,12 @@ class C_variable:
     def __str__(self):
         string = "{} {}".format(self.c_type, self.name)
 
-        if self.value != None:
+        if self.value is not None:
             string += " = {}".format(self.get_value_str())
 
         string += ";"
         return string
+
 
 class C_union:
     def __init__(self, name="", c_type="", fields=[], packed=False, alignment=None):
@@ -639,11 +669,12 @@ class C_union:
         self._field_packed = False
         self._size, self._alignment = self._get_layout()
         self._actual_value = bytes(self._size)
-        self.__dict__.update({f.name:f for f in _c_struct_or_union_get_direct_members(self)})
+        self.__dict__.update({f.name: f for f in _c_struct_or_union_get_direct_members(self)})
 
     @staticmethod
-    def from_h_file(h_file, name, compiler, includes = [], defines = []):
-        return _c_from_h_file(h_file, name, compiler, includes, defines, C_union, cl.CursorKind.UNION_DECL)
+    def from_h_file(h_file, name, compiler, includes=[], defines=[]):
+        return _c_from_h_file(h_file, name, compiler, includes, defines,
+                              C_union, cl.CursorKind.UNION_DECL)
 
     @staticmethod
     def from_cl_cursor(cursor, name=""):
@@ -654,7 +685,7 @@ class C_union:
         new_binaries = [b for b in binaries if b != self._actual_value[:len(b)]]
         new_binaries = list(set(new_binaries))
 
-        assert(len(new_binaries) < 2)
+        assert len(new_binaries) < 2
 
         if new_binaries:
             self._actual_value = new_binaries[0] + self._actual_value[len(new_binaries[0]):]
@@ -664,7 +695,8 @@ class C_union:
 
     def _get_layout(self):
         size = max((field.get_size() for field in self._fields), default=0)
-        alignment = max((_field_alignment(field, self._packed) for field in self._fields), default=1)
+        alignment = max((_field_alignment(field, self._packed) for field in self._fields),
+                        default=1)
         if self._explicit_alignment is not None:
             alignment = max(alignment, self._explicit_alignment)
 
@@ -712,6 +744,7 @@ class C_union:
         self._ensure_consistency()
         return _c_struct_or_union_str(self, "union")
 
+
 class C_struct:
     def __init__(self, name="", c_type="", fields=[], packed=False, alignment=None):
         self.name = name
@@ -722,11 +755,12 @@ class C_struct:
         self._field_alignment = None
         self._field_packed = False
         self._field_offsets, self._size, self._alignment = self._get_layout()
-        self.__dict__.update({f.name:f for f in _c_struct_or_union_get_direct_members(self)})
+        self.__dict__.update({f.name: f for f in _c_struct_or_union_get_direct_members(self)})
 
     @staticmethod
-    def from_h_file(h_file, name, compiler, includes = [], defines = []):
-        return _c_from_h_file(h_file, name, compiler, includes, defines, C_struct, cl.CursorKind.STRUCT_DECL)
+    def from_h_file(h_file, name, compiler, includes=[], defines=[]):
+        return _c_from_h_file(h_file, name, compiler, includes, defines,
+                              C_struct, cl.CursorKind.STRUCT_DECL)
 
     @staticmethod
     def from_cl_cursor(cursor, name=""):
@@ -790,12 +824,14 @@ class C_struct:
     def __str__(self):
         return _c_struct_or_union_str(self, "struct")
 
+
 def _parse_field_dec(cursor):
     children = [child for child in cursor.get_children() if not child.kind.is_attribute()]
     if not children:
         return None
 
     return children[0], cursor.spelling
+
 
 def _resolve_typedef_decl(cursor, kinds=None):
     candidates = []
@@ -825,10 +861,12 @@ def _resolve_typedef_decl(cursor, kinds=None):
 
     return None
 
+
 def _parse_type_ref(cursor, name):
     return cursor.get_definition(), name
 
-def _c_from_cl_cursor(cursor, name = ""):
+
+def _c_from_cl_cursor(cursor, name=""):
     if cursor.kind == cl.CursorKind.STRUCT_DECL:
         return C_struct.from_cl_cursor(cursor, name)
 
@@ -860,6 +898,7 @@ def _c_from_cl_cursor(cursor, name = ""):
 
     raise NotImplementedError
 
+
 def _c_from_h_file(h_file, name, compiler, includes, defines, f, kind):
     name = name.replace("struct ", "")
     name = name.replace("union ", "")
@@ -882,7 +921,8 @@ def _c_from_h_file(h_file, name, compiler, includes, defines, f, kind):
     idx = cl.Index.create()
     tu = idx.parse(h_file, args=args)
 
-    t = [cl.Cursor().from_location(tu, t.location) for t in tu.cursor.get_tokens() if t.spelling == name]
+    t = [cl.Cursor().from_location(tu, t.location)
+         for t in tu.cursor.get_tokens() if t.spelling == name]
     exact_matches = [x for x in t if x.kind == kind]
     if exact_matches:
         t = exact_matches
@@ -894,8 +934,12 @@ def _c_from_h_file(h_file, name, compiler, includes, defines, f, kind):
             _resolve_typedef_decl(x, {kind}) is not None
         ]
 
-    errors = ["{}: {} at {}:{}".format(d.category_name, d.spelling, d.location.file.name, d.location.line) for d in tu.diagnostics if d.severity > 2]
-    warnings = ["{}: {} at {}:{}".format(d.category_name, d.spelling, d.location.file.name, d.location.line) for d in tu.diagnostics if d.severity > 3]
+    errors = ["{}: {} at {}:{}".format(d.category_name, d.spelling,
+                                       d.location.file.name, d.location.line)
+              for d in tu.diagnostics if d.severity > 2]
+    warnings = ["{}: {} at {}:{}".format(d.category_name, d.spelling,
+                                         d.location.file.name, d.location.line)
+                for d in tu.diagnostics if d.severity > 3]
 
     for w in warnings:
         print(w)
@@ -909,7 +953,7 @@ def _c_from_h_file(h_file, name, compiler, includes, defines, f, kind):
         print("Failed to find {} in {}".format(name, h_file))
         sys.exit(1)
 
-    assert(len(t) == 1)
+    assert len(t) == 1
     t = t[0]
 
     if t.kind == cl.CursorKind.TYPEDEF_DECL:
@@ -917,22 +961,31 @@ def _c_from_h_file(h_file, name, compiler, includes, defines, f, kind):
 
     return f.from_cl_cursor(t, name)
 
+
 def main():
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("--h_file", help="header file to parse", required=True)
     parser.add_argument("--struct_name", help="struct name to evaluate", required=True)
-    parser.add_argument("--compile_commands_file", help="path to compile_commands.json", required=True)
-    parser.add_argument("--c_file_to_mirror_includes_from", help="path to c file to take compile_commands includes from", required=True)
-    parser.add_argument("--log_level", help="log level", required=False, default="ERROR", choices=logging._levelToName.values())
+    parser.add_argument("--compile_commands_file",
+                        help="path to compile_commands.json", required=True)
+    parser.add_argument("--c_file_to_mirror_includes_from",
+                        help="path to c file to take compile_commands includes from",
+                        required=True)
+    parser.add_argument("--log_level", help="log level", required=False, default="ERROR",
+                        choices=logging._levelToName.values())
     args = parser.parse_args()
     logging.getLogger("TF-M").setLevel(args.log_level)
     logger.addHandler(logging.StreamHandler())
 
-    compiler = c_include.get_compiler(args.compile_commands_file, args.c_file_to_mirror_includes_from)
-    includes = c_include.get_includes(args.compile_commands_file, args.c_file_to_mirror_includes_from)
-    defines = c_include.get_defines(args.compile_commands_file, args.c_file_to_mirror_includes_from)
+    compiler = c_include.get_compiler(args.compile_commands_file,
+                                      args.c_file_to_mirror_includes_from)
+    includes = c_include.get_includes(args.compile_commands_file,
+                                      args.c_file_to_mirror_includes_from)
+    defines = c_include.get_defines(args.compile_commands_file,
+                                    args.c_file_to_mirror_includes_from)
     s = C_struct.from_h_file(args.h_file, args.struct_name, compiler, includes, defines)
     print(s)
+
 
 if __name__ == '__main__':
     sys.exit(main())
