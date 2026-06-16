@@ -40,7 +40,7 @@ include(platform/ext/target/${TFM_PLATFORM}/post_config.cmake OPTIONAL)
 
 include(${TFM_TOOLCHAIN_FILE})
 
-project("Trusted Firmware M" VERSION ${TFM_VERSION} LANGUAGES C CXX ASM)
+project("Trusted Firmware M" VERSION ${TFM_VERSION} LANGUAGES C ASM)
 
 if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Windows")
     # Limit path length to avoid problems during build on Windows

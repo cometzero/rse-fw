@@ -97,6 +97,9 @@ print_rom_layout() {
            ""
 }
 
+# Default toolchain
+TOOLCHAIN="GNUARM"
+
 # Make sure if any build argument uses ${SOURCE_DIR} or variants it gets
 # expanded at this point. Required when trying to build_in_docker.sh
 expanded_args=()
@@ -105,7 +108,14 @@ for arg in "$@"; do
     arg="${arg//\$\{SOURCE_DIR\}/${SOURCE_DIR}}"
     arg="${arg//\\\$SOURCE_DIR/${SOURCE_DIR}}"
     arg="${arg//\$SOURCE_DIR/${SOURCE_DIR}}"
-    expanded_args+=("$arg")
+    case "$arg" in
+        TOOLCHAIN=*)
+            TOOLCHAIN="${arg#TOOLCHAIN=}"
+            ;;
+        *)
+            expanded_args+=("$arg")
+            ;;
+    esac
 done
 
 echo "#!/bin/bash
@@ -127,6 +137,7 @@ log_cmd cmake -S ${SOURCE_DIR}/lib/ext/tf-m-tests/repo/tests_reg/spe -B $(realpa
          -DCONFIG_TFM_SOURCE_PATH=${SOURCE_DIR} \
          ${CCACHE_ARGS} \
          ${CMAKE_EXTRA_ARGS} \
+         -DTFM_TOOLCHAIN_FILE=${SOURCE_DIR}/toolchain_${TOOLCHAIN}.cmake \
          -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
          "${expanded_args[@]}"
 
@@ -138,6 +149,7 @@ then
                   ${CCACHE_ARGS} \
                   ${CMAKE_EXTRA_ARGS} \
                   "${expanded_args[@]}" \
+                  -DTFM_TOOLCHAIN_FILE=${BUILD_DIR}/api_ns/cmake/toolchain_ns_${TOOLCHAIN}.cmake \
                   -DCONFIG_SPE_PATH=${BUILD_DIR}/api_ns
 
     log_cmd cmake --build ${NS_BUILD_DIR} ${PARALLEL_FLAG}

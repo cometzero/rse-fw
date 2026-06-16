@@ -18,15 +18,8 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_ASM_COMPILER clang)
 set(CMAKE_ASM_COMPILER_FORCED TRUE)
 
-set(CMAKE_CXX_COMPILER clang++)
-set(CMAKE_CXX_COMPILER_FORCED TRUE)
-set(CMAKE_CXX_STANDARD 11)
-
-if(NOT DEFINED CROSS_COMPILE)
-    set(CROSS_COMPILE    arm-none-eabi CACHE STRING "Cross-compiler prefix")
-endif()
-set(CMAKE_C_COMPILER_TARGET ${CROSS_COMPILE})
-set(CMAKE_ASM_COMPILER_TARGET ${CROSS_COMPILE})
+set(CMAKE_C_COMPILER_TARGET "arm-none-eabi")
+set(CMAKE_ASM_COMPILER_TARGET "arm-none-eabi")
 
 # This variable name is a bit of a misnomer. The file it is set to is included
 # at a particular step in the compiler initialisation. It is used here to
@@ -40,13 +33,20 @@ if (CMAKE_C_COMPILER_VERSION VERSION_LESS 20.1.0)
     message(FATAL_ERROR "Please use newer ATfE toolchain version starting from 20.1.0")
 endif()
 
-# ===================== Set toolchain CPU and Arch =============================
+# ===================== Set toolchain CPU =============================
 
-include(mcpu_features)
+if(CONFIG_TFM_ENABLE_MVE)
+    set(TFM_SYSTEM_PROCESSOR_FEATURED "cortex-m55+nofp")
+else()
+    set(TFM_SYSTEM_PROCESSOR_FEATURED "cortex-m55+nodsp+nofp+nomve")
+endif()
 
 file(REAL_PATH "${CMAKE_SOURCE_DIR}/../" TOP_LEVEL_PROJECT_DIR)
 
 add_compile_options(
+    -mcpu=${TFM_SYSTEM_PROCESSOR_FEATURED}
+    -mfpu=none
+    -mfloat-abi=soft
     -fdiagnostics-color=always
     -Wno-ignored-optimization-argument
     -Wno-unused-command-line-argument
@@ -64,6 +64,22 @@ add_compile_options(
     # Strip /workspace/trusted-firmware-m
     -fmacro-prefix-map=${CMAKE_SOURCE_DIR}/=
 )
+
+add_link_options(
+    -mcpu=${TFM_SYSTEM_PROCESSOR_FEATURED}
+    -mfpu=none
+    -mfloat-abi=soft
+    LINKER:-check-sections
+    LINKER:-fatal-warnings
+    LINKER:--gc-sections
+    LINKER:--print-memory-usage
+    LINKER:-ldummyhost
+    LINKER:--Map=bin/tfm_ns.map
+)
+
+if (CONFIG_TFM_FLOAT_ABI STREQUAL "hard" OR CONFIG_TFM_ENABLE_FP OR CONFIG_TFM_ENABLE_MVE_FP)
+    message(WARNING "Floating-point operations are not supported.")
+endif()
 
 #
 # Pointer Authentication Code and Branch Target Identification (PACBTI) Options
@@ -86,29 +102,6 @@ if(NOT ${CONFIG_TFM_BRANCH_PROTECTION_FEAT} STREQUAL BRANCH_PROTECTION_DISABLED)
     else()
         message(FATAL_ERROR "Your architecture does not support BRANCH_PROTECTION")
     endif()
-endif()
-
-add_link_options(
-    -mcpu=${TFM_SYSTEM_PROCESSOR_FEATURED}
-    LINKER:-check-sections
-    LINKER:-fatal-warnings
-    LINKER:--gc-sections
-    LINKER:--print-memory-usage
-    LINKER:-ldummyhost
-    LINKER:--Map=bin/tfm_ns.map
-)
-
-if (CONFIG_TFM_FLOAT_ABI)
-    add_compile_options(-mfloat-abi=${CONFIG_TFM_FLOAT_ABI})
-    add_link_options(-mfloat-abi=${CONFIG_TFM_FLOAT_ABI})
-endif()
-
-if (CONFIG_TFM_ENABLE_FP OR CONFIG_TFM_ENABLE_MVE_FP)
-    add_compile_options(-mfpu=${CONFIG_TFM_FP_ARCH})
-    add_link_options(-mfpu=${CONFIG_TFM_FP_ARCH})
-else()
-    add_compile_options(-mfpu=none)
-    add_link_options(-mfpu=none)
 endif()
 
 # Specify the scatter file used to link `target`.

@@ -39,9 +39,7 @@ target_compile_options(bl1_loader
         ${BL1_COMPILER_CP_FLAG}
 )
 
-target_add_scatter_file(bl1_loader
-    $<$<C_COMPILER_ID:GNU>:${CMAKE_CURRENT_SOURCE_DIR}/gcc/bl1_loader.ld>
-)
+target_add_scatter_file(bl1_loader ${CMAKE_CURRENT_SOURCE_DIR}/gcc/bl1_loader.ld)
 
 add_custom_command(
     OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/bl1_main_hash_rom.c

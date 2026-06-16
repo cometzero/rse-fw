@@ -165,8 +165,8 @@ def get_compiler_system_includes(compiler):
 
     The function probes ``compiler`` by running it in preprocess-only mode and
     parsing the ``#include <...> search starts here`` section from the verbose
-    diagnostics. Armclang requires an explicit ``--target`` flag, so that flag is
-    injected automatically when the executable name matches ``armclang``.
+    diagnostics. ATfE(Clang) requires an explicit ``--target`` flag, so that
+    flag is injected automatically when the executable name matches ``clang``.
 
     Args:
         compiler (str): Absolute path to the compiler executable to probe.
@@ -179,9 +179,9 @@ def get_compiler_system_includes(compiler):
 
     probe_cmd = [compiler]
 
-    # Armclang requires that the target type be specified
-    if os.path.basename(compiler) == "armclang":
-        probe_cmd += ["--target=arm-arm-none-eabi"]
+    # ATfE(Clang) requires that the target type be specified
+    if os.path.basename(compiler) == "clang":
+        probe_cmd += ["--target=arm-none-eabi"]
 
     probe_cmd += ["-E", "-x", "c", "-", "-v"]
 

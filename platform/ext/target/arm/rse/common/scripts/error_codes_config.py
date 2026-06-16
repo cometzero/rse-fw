@@ -54,7 +54,7 @@ def create_error_code_type_list(headers):
 
 
 def get_compiler_include_dirs(compiler):
-    if 'armclang' in compiler:
+    if 'clang' in compiler:
         compiler_args = ["-E", "-v", "-", "--target=arm-arm-none-eabi"]
     elif 'gcc' in compiler:
         compiler_args = ["-E", "-x", "c", "-", "-v"]

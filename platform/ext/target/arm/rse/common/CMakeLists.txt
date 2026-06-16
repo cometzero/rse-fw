@@ -257,9 +257,7 @@ if(TARGET bl1_main)
             ${CMAKE_CURRENT_SOURCE_DIR}/device/source/startup_rse_bl.c
     )
     target_add_scatter_file(bl1_main
-            $<$<C_COMPILER_ID:ARMClang>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/armclang/rse_bl1_main.sct>
-            $<$<C_COMPILER_ID:GNU>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/gcc/rse_bl1_main.ld>
-            $<$<C_COMPILER_ID:Clang>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/atfe/rse_bl1_main.ld>
+        ${CMAKE_CURRENT_SOURCE_DIR}/device/source/gcc/rse_bl1_main.ld
     )
 endif()
 
@@ -269,9 +267,7 @@ if(TARGET bl1_main_unpatchable)
             ${CMAKE_CURRENT_SOURCE_DIR}/device/source/startup_rse_bl.c
     )
     target_add_scatter_file(bl1_main_unpatchable
-            $<$<C_COMPILER_ID:ARMClang>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/armclang/rse_bl1_main.sct>
-            $<$<C_COMPILER_ID:GNU>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/gcc/rse_bl1_main.ld>
-            $<$<C_COMPILER_ID:Clang>:${CMAKE_CURRENT_SOURCE_DIR}/device/source/atfe/rse_bl1_main.ld>
+        ${CMAKE_CURRENT_SOURCE_DIR}/device/source/gcc/rse_bl1_main.ld
     )
 endif()
 
@@ -1453,6 +1449,7 @@ if (TFM_LOAD_NS_IMAGE)
     install(FILES       ${PLATFORM_DIR}/ext/common/gcc/tfm_common_ns.ld
                         ${PLATFORM_DIR}/ext/common/armclang/tfm_common_ns.sct
                         ${PLATFORM_DIR}/ext/common/iar/tfm_common_ns.icf
+                        ${PLATFORM_DIR}/ext/common/atfe/tfm_common_ns.ldc
             DESTINATION ${INSTALL_PLATFORM_NS_DIR}/linker_scripts)
 
     configure_file(${CMAKE_CURRENT_SOURCE_DIR}/ns/config.cmake.in

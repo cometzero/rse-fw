@@ -33,19 +33,11 @@ set_target_properties(rse_bl1_tests
 
 add_convert_to_bin_target(rse_bl1_tests)
 
-target_add_scatter_file(rse_bl1_tests
-    $<$<C_COMPILER_ID:ARMClang>:${CMAKE_CURRENT_SOURCE_DIR}/rse_tests.sct>
-    $<$<C_COMPILER_ID:GNU>:${CMAKE_CURRENT_SOURCE_DIR}/rse_tests.ld>
-    $<$<C_COMPILER_ID:IAR>:${CMAKE_CURRENT_SOURCE_DIR}/rse_tests.icf>
-    $<$<C_COMPILER_ID:Clang>:${CMAKE_CURRENT_SOURCE_DIR}/rse_tests.ldc>
-)
+target_add_scatter_file(rse_bl1_tests ${CMAKE_CURRENT_SOURCE_DIR}/rse_tests.ld)
 
 target_link_options(rse_bl1_tests
     PRIVATE
-        $<$<C_COMPILER_ID:GNU>:-Wl,-Map=${CMAKE_BINARY_DIR}/bin/rse_bl1_tests.map>
-        $<$<C_COMPILER_ID:ARMClang>:--map>
-        $<$<C_COMPILER_ID:IAR>:--map\;${CMAKE_BINARY_DIR}/bin/rse_bl1_tests.map>
-        $<$<C_COMPILER_ID:Clang>:-Wl,-Map=${CMAKE_BINARY_DIR}/bin/rse_bl1_tests.map>
+        LINKER:-Map=${CMAKE_BINARY_DIR}/bin/rse_bl1_tests.map
 )
 
 target_sources(rse_bl1_tests
@@ -82,7 +74,8 @@ if (TEST_BL1_MAIN)
             $<$<BOOL:${TEST_BL1_MAIN_CRYPTO}>:bl1_main_test_suite_crypto>
             $<$<BOOL:${TEST_BL1_MAIN_RANDOM}>:bl1_main_test_suite_random>
             $<$<BOOL:${TEST_BL1_MAIN_INTEGRATION}>:bl1_main_test_suite_integration>
-            gcc
+        INTERFACE
+           $<$<C_COMPILER_ID:GNU>:gcc>
     )
 endif()
 

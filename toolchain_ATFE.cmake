@@ -12,17 +12,12 @@ set(CMAKE_SYSTEM_NAME Generic)
 
 set(CMAKE_C_COMPILER clang)
 set(CMAKE_C_COMPILER_FORCED TRUE)
+set(CMAKE_C_COMPILER_TARGET "arm-none-eabi")
 set(CMAKE_C_STANDARD 11)
-set(CMAKE_C_COMPILER_TARGET ${CROSS_COMPILE})
 
 set(CMAKE_ASM_COMPILER clang)
 set(CMAKE_ASM_COMPILER_FORCED TRUE)
-set(CMAKE_ASM_COMPILER_TARGET ${CROSS_COMPILE})
-
-# C++ support is not quaranted. This settings is to compile with RPi Pico SDK.
-set(CMAKE_CXX_COMPILER clang++)
-set(CMAKE_CXX_COMPILER_FORCED TRUE)
-set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_ASM_COMPILER_TARGET "arm-none-eabi")
 
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 include(imported_target)
@@ -39,19 +34,29 @@ if (CMAKE_C_COMPILER_VERSION VERSION_LESS 20.1.0)
     message(FATAL_ERROR "Please use newer ATfE toolchain version starting from 20.1.0")
 endif()
 
-include(mcpu_features)
-
 # Compiler and linker optoins common to all modules
+
+if(CONFIG_TFM_ENABLE_MVE)
+    set(TFM_SYSTEM_PROCESSOR_FEATURED "cortex-m55+nofp")
+else()
+    set(TFM_SYSTEM_PROCESSOR_FEATURED "cortex-m55+nodsp+nofp+nomve")
+endif()
 
 file(REAL_PATH "${CMAKE_SOURCE_DIR}/../" TOP_LEVEL_PROJECT_DIR)
 
 add_compile_options(
+    -mcpu=${TFM_SYSTEM_PROCESSOR_FEATURED}
+    -mfpu=none
+    -mfloat-abi=soft
+    -mcmse
+    -mfix-cmse-cve-2021-35465
     -fdiagnostics-color=always
     -Wno-ignored-optimization-argument
     -Wno-unused-command-line-argument
     -Wall
     -Wimplicit-fallthrough
     -Wno-error=cpp
+    -Wno-documentation
     -fdata-sections
     -ffunction-sections
     -fno-builtin
@@ -59,6 +64,8 @@ add_compile_options(
     -fshort-wchar
     -funsigned-char
     -fno-exceptions
+    -fno-unwind-tables
+    -fno-asynchronous-unwind-tables
     -fno-rtti
     # Strip /workspace/
     -fmacro-prefix-map=${TOP_LEVEL_PROJECT_DIR}/=
@@ -69,6 +76,10 @@ add_compile_options(
 
 add_link_options(
     -mcpu=${TFM_SYSTEM_PROCESSOR_FEATURED}
+    -mfpu=none
+    -mfloat-abi=soft
+    -nostdlib
+    -lclang_rt.builtins
     LINKER:-check-sections
     LINKER:-fatal-warnings
     LINKER:--gc-sections
@@ -80,21 +91,8 @@ if(NOT CONFIG_TFM_MEMORY_USAGE_QUIET)
     add_link_options(LINKER:--print-memory-usage)
 endif()
 
-# A module (BL1, BL2, CP) specific addional compiler and linker optoins
-
-set(BL1_COMPILER_CP_FLAG -mfloat-abi=soft -mfpu=none)
-set(BL1_LINKER_CP_OPTION -mfpu=none)
-
-set(BL2_COMPILER_CP_FLAG -mfloat-abi=soft -mfpu=none)
-set(BL2_LINKER_CP_OPTION -mfpu=none)
-
-if (CONFIG_TFM_FLOAT_ABI STREQUAL "hard")
-    set(COMPILER_CP_FLAG -mfloat-abi=hard)
-    if (CONFIG_TFM_ENABLE_FP OR CONFIG_TFM_ENABLE_MVE_FP)
-        set(COMPILER_CP_FLAG -mfloat-abi=hard -mfpu=${CONFIG_TFM_FP_ARCH})
-    else()
-        set(COMPILER_CP_FLAG -mfloat-abi=soft -mfpu=none)
-    endif()
+if (CONFIG_TFM_FLOAT_ABI STREQUAL "hard" OR CONFIG_TFM_ENABLE_FP OR CONFIG_TFM_ENABLE_MVE_FP)
+    message(WARNING "Floating-point operations are not supported.")
 endif()
 
 #
@@ -129,8 +127,6 @@ add_library(bl2_build_flags INTERFACE)
 # BL1 specific compile and link options
 add_library(bl1_build_flags INTERFACE)
 
-add_link_options(-nostdlib -lclang_rt.builtins)
-
 # Macro for adding scatter files. Supports multiple files
 macro(target_add_scatter_file target)
     target_link_options(${target} PRIVATE -T $<TARGET_OBJECTS:${target}_scatter>)
@@ -162,6 +158,13 @@ macro(target_add_scatter_file target)
     )
 
     target_compile_options(${target}_scatter PRIVATE -E -P -xc)
+
+    # LLD linker in Arm Toolchain for Embedded does not support READONLY section attribute
+    target_compile_definitions(${target}_scatter
+        PRIVATE
+            READONLY=TYPE=SHT_PROGBITS
+    )
+
 endmacro()
 
 # Macro for converting the output *.axf file to finary files: bin, elf, hex
