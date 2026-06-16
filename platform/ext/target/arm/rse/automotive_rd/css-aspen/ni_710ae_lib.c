@@ -15,7 +15,7 @@ enum ni710ae_apu_err_t program_ni_710ae_apu(
     const struct ni_710ae_component_apu_config *config,
     uint16_t apu_config_count,
     uintptr_t dev_periphbase_addr,
-    uint8_t   apu_supported_region_count,
+    uint8_t apu_supported_region_count,
     const struct ni710ae_discovery_tree_t *discovery_tree)
 {
     enum ni710ae_apu_err_t status = NI710AE_APU_SUCCESS;

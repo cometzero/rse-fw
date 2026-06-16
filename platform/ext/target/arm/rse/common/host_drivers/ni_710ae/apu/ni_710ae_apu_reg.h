@@ -9,7 +9,6 @@
 #define NI_710AE_APU_REG_H
 
 #include <stdint.h>
-#include <stdbool.h>
 
 #define NI710AE_MAX_APU_REGIONS 32U
 

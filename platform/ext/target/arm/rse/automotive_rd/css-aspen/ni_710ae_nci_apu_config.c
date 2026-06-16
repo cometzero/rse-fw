@@ -187,7 +187,7 @@ static const struct ni_710ae_apu_subregion_configs sysctrl_nci_amni_gic[] = {
     /* GIC programming interface */
     {
         .base_addr = 0x0020000000ULL,
-        .end_addr =  0x0027FFFFFFULL,
+        .end_addr = 0x0027FFFFFFULL,
         .br = NCI_BACKGROUND,
         .region = 0U,
         NCI_ENTITY_CFG(
@@ -225,11 +225,11 @@ peripheral_nci_asni[] = {
      * The AP is intentionally granted full access to all peripheral regions,
      * while access permissions for other requesters are controlled through the
      * corresponding NCI_ENTITY_CFG() entries.
-    */
+     */
     /* Shared SRAM */
     {
         .base_addr = 0x0000000000ULL,
-        .end_addr =  0x0007FFFFFFULL,
+        .end_addr = 0x0007FFFFFFULL,
         .br = NCI_BACKGROUND,
         .region = 0U,
         NCI_ENTITY_CFG(
@@ -246,7 +246,7 @@ peripheral_nci_asni[] = {
     /* REFCLK and Secure/Non-secure GTimer block */
     {
         .base_addr = 0x001A800000ULL,
-        .end_addr =  0x001A86FFFFULL,
+        .end_addr = 0x001A86FFFFULL,
         .br = NCI_BACKGROUND,
         .region = 1U,
         NCI_ENTITY_CFG(
@@ -263,7 +263,7 @@ peripheral_nci_asni[] = {
     /* Secure G timer */
     {
         .base_addr = 0x001A820000ULL,
-        .end_addr  = 0x001A82FFFFULL,
+        .end_addr = 0x001A82FFFFULL,
         .br = NCI_FOREGROUND,
         .region = 2U,
         NCI_ENTITY_CFG(
@@ -280,7 +280,7 @@ peripheral_nci_asni[] = {
     /* Secure/Non-secure UART and WatchDog block */
     {
         .base_addr = 0x001A400000ULL,
-        .end_addr =  0x001A49FFFFULL,
+        .end_addr = 0x001A49FFFFULL,
         .br = NCI_BACKGROUND,
         .region = 3U,
         NCI_ENTITY_CFG(
@@ -297,7 +297,7 @@ peripheral_nci_asni[] = {
     /* Secure watchdog */
     {
         .base_addr = 0x001A460000ULL,
-        .end_addr  = 0x001A49FFFFULL,
+        .end_addr = 0x001A49FFFFULL,
         .br = NCI_FOREGROUND,
         .region = 4U,
         NCI_ENTITY_CFG(
@@ -314,7 +314,7 @@ peripheral_nci_asni[] = {
     /* Secure UART */
     {
         .base_addr = 0x001A410000ULL,
-        .end_addr  = 0x001A41FFFFULL,
+        .end_addr = 0x001A41FFFFULL,
         .br = NCI_FOREGROUND,
         .region = 5U,
         NCI_ENTITY_CFG(
@@ -331,7 +331,7 @@ peripheral_nci_asni[] = {
     /* System ID */
     {
         .base_addr = 0x001A4A0000ULL,
-        .end_addr  = 0x001A4AFFFFULL,
+        .end_addr = 0x001A4AFFFFULL,
         .br = NCI_BACKGROUND,
         .region = 6U,
         NCI_ENTITY_CFG(
@@ -377,7 +377,6 @@ static ni710ae_status_t discover_nci(
 {
     uint32_t part_number;
     uint16_t memory_index = 0U;
-
 
     if (periph_size < (NI710AE_PERIPHERAL_ID0_OFFSET + sizeof(uint32_t))) {
         return NI710AE_ERR_INVALID_ARG;

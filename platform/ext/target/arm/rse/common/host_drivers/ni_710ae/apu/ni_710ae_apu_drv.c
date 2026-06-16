@@ -7,8 +7,8 @@
 
 #include "ni_710ae_apu_drv.h"
 #include "ni_710ae_apu_reg.h"
-#include <stddef.h>
 #include <stdbool.h>
+#include <stddef.h>
 
 /* PRID Fields */
 /* ID Value Fields */
