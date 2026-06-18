@@ -79,9 +79,7 @@ target_compile_options(tfm_s
 
 target_link_options(tfm_s
     PRIVATE
-        $<$<C_COMPILER_ID:GNU,Clang>:LINKER:-Map=${CMAKE_BINARY_DIR}/bin/tfm_s.map -Wl,--undefined=_exit>
-        $<$<C_COMPILER_ID:ARMClang>:--map>
-        $<$<C_COMPILER_ID:IAR>:--map\;${CMAKE_BINARY_DIR}/bin/tfm_s.map>
+        LINKER:-Map=${CMAKE_BINARY_DIR}/bin/tfm_s.map -Wl,--undefined=_exit
     PUBLIC
         ${LINKER_CP_OPTION}
 )
@@ -95,9 +93,7 @@ set_source_files_properties(
     ${CMAKE_SOURCE_DIR}/secure_fw/spm/core/psa_interface_thread_fn_call.c
     ${CMAKE_SOURCE_DIR}/secure_fw/spm/core/psa_interface_sfn.c
     PROPERTIES
-    COMPILE_FLAGS $<$<C_COMPILER_ID:GNU>:-Wno-unused-parameter>
-    COMPILE_FLAGS $<$<C_COMPILER_ID:ARMClang>:-Wno-unused-parameter>
-    COMPILE_FLAGS $<$<C_COMPILER_ID:Clang>:-Wno-unused-parameter>
+    COMPILE_FLAGS -Wno-unused-parameter
 )
 
 target_sources(tfm_sprt
@@ -257,13 +253,8 @@ if (PLATFORM_DEFAULT_IMAGE_SIGNING)
         add_library(signing_layout_s OBJECT ${CMAKE_CURRENT_BINARY_DIR}/signing_layout_s_ns.c)
     endif()
 
-    target_compile_options(signing_layout_s
-        PRIVATE
-            $<$<C_COMPILER_ID:GNU>:-E\;-xc>
-            $<$<C_COMPILER_ID:ARMClang>:-E\;-xc>
-            $<$<C_COMPILER_ID:IAR>:--preprocess=ns\;$<TARGET_OBJECTS:signing_layout_s>>
-            $<$<C_COMPILER_ID:Clang>:-E\;-xc>
-    )
+    target_compile_options(signing_layout_s PRIVATE -E\;-xc)
+
     target_compile_definitions(signing_layout_s
         PRIVATE
             $<$<BOOL:${BL2}>:BL2>
@@ -395,13 +386,7 @@ if (PLATFORM_DEFAULT_IMAGE_SIGNING)
     configure_file(signing_layout.c.in signing_layout_ns.c @ONLY)
 
     add_library(signing_layout_ns OBJECT ${CMAKE_CURRENT_BINARY_DIR}/signing_layout_ns.c)
-    target_compile_options(signing_layout_ns
-        PRIVATE
-            $<$<C_COMPILER_ID:GNU>:-E\;-xc>
-            $<$<C_COMPILER_ID:ARMClang>:-E\;-xc>
-            $<$<C_COMPILER_ID:IAR>:--preprocess=ns\;$<TARGET_OBJECTS:signing_layout_ns>>
-            $<$<C_COMPILER_ID:Clang>:-E\;-xc>
-    )
+    target_compile_options(signing_layout_ns PRIVATE -E\;-xc)
     target_compile_definitions(signing_layout_ns
         PRIVATE
             $<$<BOOL:${BL2}>:BL2>

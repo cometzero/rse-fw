@@ -59,10 +59,7 @@ set(BL1_MAIN_COMMON_COMPILE_DEFS
 function(rse_setup_bl1_main_target target_name platform_lib map_file)
     target_link_options(${target_name}
         PRIVATE
-            $<$<C_COMPILER_ID:GNU>:-Wl,-Map=${map_file}>
-            $<$<C_COMPILER_ID:ARMClang>:--map>
-            $<$<C_COMPILER_ID:IAR>:--map\;${map_file}>
-            $<$<C_COMPILER_ID:Clang>:-Wl,-Map=${map_file}>
+            LINKER:-Map=${map_file}
         PUBLIC
             ${BL1_LINKER_CP_OPTION}
     )

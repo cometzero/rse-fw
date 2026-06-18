@@ -222,7 +222,6 @@ target_sources(tfm_s
         ${CMAKE_CURRENT_SOURCE_DIR}/device/source/startup_rse.c
 )
 target_add_scatter_file(tfm_s
-        $<$<C_COMPILER_ID:ARMClang>:${CMAKE_BINARY_DIR}/generated/platform/ext/common/armclang/tfm_isolation_s.sct>
         $<$<C_COMPILER_ID:GNU>:${CMAKE_BINARY_DIR}/generated/platform/ext/common/gcc/tfm_isolation_s.ld>
         $<$<C_COMPILER_ID:Clang>:${CMAKE_BINARY_DIR}/generated/platform/ext/common/atfe/tfm_isolation_s.ld>
 )
@@ -235,7 +234,6 @@ if (BL2)
     )
 
     target_add_scatter_file(bl2
-            $<$<C_COMPILER_ID:ARMClang>:${PLATFORM_DIR}/ext/common/armclang/tfm_common_bl2.sct>
             $<$<C_COMPILER_ID:GNU>:${PLATFORM_DIR}/ext/common/gcc/tfm_common_bl2.ld>
             $<$<C_COMPILER_ID:Clang>:${PLATFORM_DIR}/ext/common/atfe/tfm_common_bl2.ld>
     )
@@ -327,7 +325,6 @@ target_include_directories(platform_s
         device
         device/config
         device/include
-        device/source/armclang
         dpe
         native_drivers
         libraries
@@ -668,7 +665,6 @@ if (BL2)
             device
             device/config
             device/include
-            device/source/armclang
             $<$<BOOL:${PLATFORM_HAS_NOC_S3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/noc_s3>
             $<$<OR:$<BOOL:${PLATFORM_HOST_HAS_MCP}>,$<BOOL:${PLATFORM_HOST_HAS_SCP}>>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/mscp_drv>
             $<$<BOOL:${PLATFORM_HAS_SMMU_V3}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/smmu_v3>
@@ -1070,13 +1066,8 @@ if (RSE_XIP)
     configure_file(${CMAKE_CURRENT_SOURCE_DIR}/bl2/signing_layout_sic_tables.c.in signing_layout_s.c @ONLY)
     add_library(signing_layout_s OBJECT ${CMAKE_CURRENT_BINARY_DIR}/signing_layout_s.c)
 
-    target_compile_options(signing_layout_s
-        PRIVATE
-            $<$<C_COMPILER_ID:GNU>:-E\;-xc>
-            $<$<C_COMPILER_ID:ARMClang>:-E\;-xc>
-            $<$<C_COMPILER_ID:IAR>:--preprocess=ns\;$<TARGET_OBJECTS:signing_layout_s>>
-            $<$<C_COMPILER_ID:Clang>:-E\;-xc>
-    )
+    target_compile_options(signing_layout_s PRIVATE -E\;-xc)
+
     target_compile_definitions(signing_layout_s
         PRIVATE
             $<$<BOOL:${BL2}>:BL2>
@@ -1447,8 +1438,6 @@ if (TFM_LOAD_NS_IMAGE)
 
     # Install linker scripts
     install(FILES       ${PLATFORM_DIR}/ext/common/gcc/tfm_common_ns.ld
-                        ${PLATFORM_DIR}/ext/common/armclang/tfm_common_ns.sct
-                        ${PLATFORM_DIR}/ext/common/iar/tfm_common_ns.icf
                         ${PLATFORM_DIR}/ext/common/atfe/tfm_common_ns.ldc
             DESTINATION ${INSTALL_PLATFORM_NS_DIR}/linker_scripts)
 

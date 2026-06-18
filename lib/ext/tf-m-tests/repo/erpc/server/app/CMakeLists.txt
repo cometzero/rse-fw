@@ -78,9 +78,7 @@ target_add_scatter_file(tfm_ns ${CONFIG_SPE_PATH}/platform/linker_scripts)
 
 target_link_options(tfm_ns
     PRIVATE
-        $<$<C_COMPILER_ID:GNU>:-Wl,-Map=${CMAKE_BINARY_DIR}/bin/tfm_ns.map>
-        $<$<C_COMPILER_ID:ARMClang>:--map>
-        $<$<C_COMPILER_ID:IAR>:--map\;${CMAKE_BINARY_DIR}/bin/tfm_ns.map>
+        LINKER:-Map=${CMAKE_BINARY_DIR}/bin/tfm_ns.map
 )
 
 add_convert_to_bin_target(tfm_ns)

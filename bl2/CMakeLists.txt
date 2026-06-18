@@ -117,8 +117,7 @@ target_link_libraries(${CC3XX_TARGET_PREFIX}cc3xx_psa_driver_api
 )
 
 string(TOLOWER "${CMAKE_BUILD_TYPE}" BUILD_TYPE_LOWER)
-# IAR only allows 1 optimization option for the compilation unit
-if (${BUILD_TYPE_LOWER} STREQUAL "debug" AND NOT ${CMAKE_C_COMPILER_ID} STREQUAL "IAR")
+if (${BUILD_TYPE_LOWER} STREQUAL "debug")
     set_source_files_properties(${BL2_CRYPTO_SRC}
         PROPERTIES COMPILE_FLAGS -Os
     )
@@ -177,10 +176,7 @@ target_compile_options(bl2
 
 target_link_options(bl2
     PRIVATE
-        $<$<C_COMPILER_ID:GNU>:-Wl,-Map=${CMAKE_BINARY_DIR}/bin/bl2.map>
-        $<$<C_COMPILER_ID:ARMClang>:--map>
-        $<$<C_COMPILER_ID:IAR>:--map\;${CMAKE_BINARY_DIR}/bin/bl2.map>
-        $<$<C_COMPILER_ID:Clang>:LINKER:-Map=${CMAKE_BINARY_DIR}/bin/bl2.map>
+        LINKER:-Map=${CMAKE_BINARY_DIR}/bin/bl2.map
         ${BL2_LINKER_CP_OPTION}
 )
 

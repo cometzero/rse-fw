@@ -124,9 +124,7 @@ target_compile_options(tfm_spm
 set_source_files_properties(tfm_secure_api.c
     PROPERTIES
         COMPILE_FLAGS
-            $<$<C_COMPILER_ID:ARMClang>:-Wno-implicit-function-declaration>
-            $<$<C_COMPILER_ID:GNU>:-Wno-implicit-function-declaration>
-            $<$<C_COMPILER_ID:IAR>:>
+            -Wno-implicit-function-declaration
 )
 
 target_compile_definitions(tfm_config

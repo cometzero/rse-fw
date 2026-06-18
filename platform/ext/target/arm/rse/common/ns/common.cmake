@@ -96,13 +96,8 @@ if (RSE_XIP)
 
     add_library(signing_layout_ns OBJECT ../image_signing/layout_files/signing_layout_sic_tables_ns.c)
 
-    target_compile_options(signing_layout_ns
-        PRIVATE
-            $<$<C_COMPILER_ID:GNU>:-E\;-xc>
-            $<$<C_COMPILER_ID:ARMClang>:-E\;-xc>
-            $<$<C_COMPILER_ID:IAR>:--preprocess=ns\;$<TARGET_OBJECTS:signing_layout_ns>>
-            $<$<C_COMPILER_ID:Clang>:-E\;-xc>
-    )
+    target_compile_options(signing_layout_ns PRIVATE -E\;-xc)
+
     target_compile_definitions(signing_layout_ns
         PRIVATE
             $<$<BOOL:${BL2}>:BL2>

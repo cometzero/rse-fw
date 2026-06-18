@@ -27,9 +27,7 @@ add_convert_to_bin_target(bl1_loader)
 
 target_link_options(bl1_loader
     PRIVATE
-        $<$<C_COMPILER_ID:GNU,Clang>:LINKER:-Map=${CMAKE_BINARY_DIR}/bin/bl1_loader.map>
-        $<$<C_COMPILER_ID:ARMClang>:--map>
-        $<$<C_COMPILER_ID:IAR>:--map\;${CMAKE_BINARY_DIR}/bin/bl1_loader.map>
+        LINKER:-Map=${CMAKE_BINARY_DIR}/bin/bl1_loader.map
     PUBLIC
         ${BL1_LINKER_CP_OPTION}
 )

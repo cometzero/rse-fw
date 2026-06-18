@@ -50,7 +50,6 @@ tfm_invalid_config(BL2 AND (MCUBOOT_ENC_IMAGES AND NOT (MCUBOOT_UPGRADE_STRATEGY
 
 set(TFM_CODE_SHARING_PLATFORM_LISTS arm/mps2/an521 arm/musca_b1) # Without crypto hw acceleration
 tfm_invalid_config(NOT TFM_CODE_SHARING STREQUAL "OFF" AND NOT TFM_PLATFORM IN_LIST TFM_CODE_SHARING_PLATFORM_LISTS)
-tfm_invalid_config(NOT TFM_CODE_SHARING STREQUAL "OFF" AND NOT C_COMPILER_ID:IAR)
 
 ########################## Platform ############################################
 
@@ -104,11 +103,6 @@ tfm_invalid_config(TFM_TZ_REENTRANCY_CHECK AND NOT
     (CONFIG_TFM_USE_TRUSTZONE AND TFM_MULTI_CORE_TOPOLOGY))
 
 ######################## Sanitization checks ###################################
-
-tfm_invalid_config(BL1_MAIN_SANITIZE AND C_COMPILER_ID:IAR)
-tfm_invalid_config(BL2_SANITIZE   AND C_COMPILER_ID:IAR)
-tfm_invalid_config(TFM_SANITIZE   AND C_COMPILER_ID:IAR)
-
 
 get_property(BL1_MAIN_SANITIZER_ALLOWED_VALUES CACHE BL1_MAIN_SANITIZE PROPERTY STRINGS)
 tfm_invalid_config(BL1_MAIN_SANITIZE AND NOT BL1_MAIN_SANITIZE IN_LIST BL1_MAIN_SANITIZER_ALLOWED_VALUES)
