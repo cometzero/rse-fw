@@ -3,6 +3,7 @@
  * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  */
 
+#include <stdint.h>
 #include <string.h>
 #include "atu_config.h"
 #include "atu_rse_lib.h"
@@ -35,7 +36,7 @@
 #include "psa/crypto.h"
 
 #define LBIST_WAIT_DELAY 12500000
-#define MBIST_WAIT_DELAY 10000000
+
 #define SCMI_COMM_RETRY_WAIT_TIME   10000000
 #define SCMI_RETRIES_PROTOCOL_VER   3
 #define SCMI_POWER_DOMAIN_ID_AP     0
@@ -44,6 +45,8 @@
 #define RCC_DRAM_PRELOAD_HANDSHAKE_REG_ADDR  0xA0000400UL
 #define RCC_DRAM_PRELOAD_CMN_CFG_DONE_VAL    0x1UL
 #define RCC_DRAM_PRELOAD_ACK_VAL             0x11UL
+
+extern int trigger_mbist_si(uintptr_t mapped_cub_base);
 
 extern struct flash_area flash_map[];
 extern const int flash_map_entry_num;
@@ -788,12 +791,12 @@ __attribute__((naked)) static void active_delay(uint32_t delay)
     );
 }
 
-static int trigger_lbist_si(const struct ppu_dev_t *systop_ppu_dev)
+static int trigger_lbist_si(const struct ppu_dev_t *si_systop_ppu_dev)
 {
     enum ppu_error_t ppu_err;
 
-    /* Configure SYSTOP dommain PPU of SI to FULL-RET to isolate TD-SYS */
-    ppu_err = ppu_drv_cfg_power_policy(systop_ppu_dev,
+    /* Configure SYSTOP domain PPU of SI to FULL-RET to isolate TD-SYS */
+    ppu_err = ppu_drv_cfg_power_policy(si_systop_ppu_dev,
                                        PPU_PWR_POLICY_FULL_RET);
     if (ppu_err != PPU_ERR_NONE) {
         BOOT_LOG_ERR("BL2: SI TD_SYS domain Isolation failed: %d",
@@ -806,7 +809,7 @@ static int trigger_lbist_si(const struct ppu_dev_t *systop_ppu_dev)
     /* Mimic the LBIST execution with a delay. */
     active_delay(LBIST_WAIT_DELAY);
 
-    ppu_err = ppu_drv_cfg_power_policy(systop_ppu_dev,
+    ppu_err = ppu_drv_cfg_power_policy(si_systop_ppu_dev,
                                        PPU_PWR_POLICY_OFF);
     if (ppu_err != PPU_ERR_NONE) {
         BOOT_LOG_ERR("BL2: Turning off SI SYSTOP PPU failed: %d", (int)ppu_err);
@@ -816,21 +819,11 @@ static int trigger_lbist_si(const struct ppu_dev_t *systop_ppu_dev)
     return 0;
 }
 
-static int trigger_mbist_si(void)
-{
-    BOOT_LOG_INF("BL2: SI MBIST trigger");
-
-    /* Mimic the MBIST execution with a delay. */
-    active_delay(MBIST_WAIT_DELAY);
-    return 0;
-}
-
 /* Enable SI PIK is powered on */
 static int boot_platform_si_pre_load(void)
 {
     enum atu_error_t atu_err;
     enum ppu_error_t ppu_err;
-    int error;
     uint32_t si_pik_log_addr;
     uint32_t si_pik_avail_size;
 
@@ -852,8 +845,7 @@ static int boot_platform_si_pre_load(void)
     };
 
     /* Trigger LBIST for Safety Island */
-    error = trigger_lbist_si(&si_systop_ppu_dev);
-    if (error != 0) {
+    if (trigger_lbist_si(&si_systop_ppu_dev) != 0) {
         BOOT_LOG_ERR("BL2: SI LBIST failed");
         return 1;
     }
@@ -938,6 +930,7 @@ static enum atu_error_t initialize_si_atu(void)
                                      si_atu_regions, "SI");
     if (atu_err != ATU_ERR_NONE) {
         BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI ATU regions", (int)atu_err);
+        (void)atu_rse_free_addr(&ATU_LIB_S, si_atu_log_addr);
         return atu_err;
     }
 
@@ -955,7 +948,6 @@ static int boot_platform_pre_load_si_cl0(void)
 {
     enum atu_error_t atu_err;
     enum ppu_error_t ppu_err;
-    int error;
     uint32_t systop_pik_log_addr;
     uint32_t systop_pik_avail_size;
     uint32_t cl0_cub_log_addr;
@@ -1014,13 +1006,19 @@ static int boot_platform_pre_load_si_cl0(void)
                                        PPU_PWR_POLICY_ON);
     if (ppu_err != PPU_ERR_NONE) {
         BOOT_LOG_ERR("BL2: SI CL0 CLUS release failed: %d", (int)ppu_err);
+        (void)atu_rse_free_addr(&ATU_LIB_S, cl0_cub_log_addr);
         return 1;
     }
 
-    /* Trigger MBIST for SI SRAM, TCM, cache memories */
-    error = trigger_mbist_si();
-    if (error != 0) {
-        BOOT_LOG_ERR("BL2: SI MBIST failed");
+    /*
+     * Trigger MBIST for SI SRAM, TCM, and cache memories. SI ATU
+     * programming is not required before MBIST because PMC100 tests the
+     * memories through the MBIST controller and attachment path. The SI ATU
+     * is programmed later before SI CL0 is released for the normal boot flow.
+     */
+    if (trigger_mbist_si(cl0_cub_log_addr) != 0) {
+        BOOT_LOG_ERR("BL2: SI MBIST failed for CL0");
+        (void)atu_rse_free_addr(&ATU_LIB_S, cl0_cub_log_addr);
         return 1;
     }
 
@@ -1028,32 +1026,6 @@ static int boot_platform_pre_load_si_cl0(void)
     atu_err = atu_rse_free_addr(&ATU_LIB_S, cl0_cub_log_addr);
     if (atu_err != ATU_ERR_NONE) {
         BOOT_LOG_ERR("BL2: ATU uninit failed (%d) for SI CL0 CUB window",
-                     (int)atu_err);
-        return 1;
-    }
-
-    /* Dynamically map RSE ATU window to access SI System Control Registers */
-    atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S,
-                                             HOST_SI_SCR_PHYS_BASE,
-                                             HOST_SI_SCR_SIZE,
-                                             ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
-                                             &scr_log_addr,
-                                             &scr_avail_size);
-    if (atu_err != ATU_ERR_NONE) {
-        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI SCR window",
-                     (int)atu_err);
-        return 1;
-    }
-
-    /* Dynamically map RSE ATU window to access SI Shared SRAM */
-    atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S,
-                                            HOST_RSE_SI_SSRAM_ATU_PHYS_BASE,
-                                            HOST_RSE_SI_SSRAM_ATU_SIZE,
-                                            ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
-                                            &ssram_log_addr,
-                                            &ssram_avail_size);
-    if (atu_err != ATU_ERR_NONE) {
-        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI Shared SRAM window",
                      (int)atu_err);
         return 1;
     }
@@ -1078,6 +1050,32 @@ static int boot_platform_pre_load_si_cl0(void)
                                            ATU_ENCODE_ATTRIBUTES_SECURE_PAS);
     if (atu_err != ATU_ERR_NONE) {
         BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI CL0 Shared SRAM window",
+                     (int)atu_err);
+        return 1;
+    }
+
+    /* Dynamically map RSE ATU window to access SI System Control Registers */
+    atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S,
+                                            HOST_SI_SCR_PHYS_BASE,
+                                            HOST_SI_SCR_SIZE,
+                                            ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+                                            &scr_log_addr,
+                                            &scr_avail_size);
+    if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI SCR window",
+                     (int)atu_err);
+        return 1;
+    }
+
+    /* Dynamically map RSE ATU window to access SI Shared SRAM */
+    atu_err = atu_rse_map_addr_automatically(&ATU_LIB_S,
+                                            HOST_RSE_SI_SSRAM_ATU_PHYS_BASE,
+                                            HOST_RSE_SI_SSRAM_ATU_SIZE,
+                                            ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+                                            &ssram_log_addr,
+                                            &ssram_avail_size);
+    if (atu_err != ATU_ERR_NONE) {
+        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI Shared SRAM window",
                      (int)atu_err);
         return 1;
     }
@@ -1224,6 +1222,7 @@ static int boot_platform_post_load_si_cl0(void)
                                              PPU_PWR_POLICY_ON);
     if (si_cl0_err != PPU_ERR_NONE) {
         BOOT_LOG_ERR("BL2: SI CL0 CORE0 release failed: %d", (int)si_cl0_err);
+        (void)atu_rse_free_addr(&ATU_LIB_S, cl0_cub_log_addr);
         return 1;
     }
     BOOT_LOG_INF("BL2: SI CL0 is released out of reset");

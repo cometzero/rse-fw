@@ -146,6 +146,7 @@ target_sources(platform_bl2
         device/tfm_plat_boot_measurement.c
         $<$<BOOL:${PLATFORM_HOST_HAS_SI_CL}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/ppu_drv.c>
         $<$<BOOL:${PLATFORM_HOST_HAS_SI_CL}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/scr_drv.c>
+        $<$<BOOL:${PLATFORM_HOST_HAS_SI_CL}>:${CMAKE_CURRENT_SOURCE_DIR}/mbist/src/mbist_hal_bl2.c>
         scmi/scmi_comms_plat.c
         scmi/scmi_hal.c
         scmi/scmi_power_domain_ext.c
@@ -198,6 +199,45 @@ target_sources(bootutil
     PRIVATE
         $<$<NOT:$<BOOL:${PLATFORM_DEFAULT_BL2_ENC_KEY_SELECT}>>:${CMAKE_CURRENT_LIST_DIR}/bl2/rse_bl2_rotkw.c>
 )
+
+if (RSE_MBIST_SOURCE)
+    if (NOT EXISTS "${RSE_MBIST_SOURCE}")
+        message(FATAL_ERROR
+                "RSE_MBIST_SOURCE does not exist: ${RSE_MBIST_SOURCE}")
+    endif()
+
+    target_sources(bl2
+        PRIVATE
+            "${RSE_MBIST_SOURCE}"
+    )
+    target_include_directories(bl2
+        PRIVATE
+            $<TARGET_PROPERTY:platform_bl2,INCLUDE_DIRECTORIES>
+            ${RSE_MBIST_CONFIG_INCLUDE_PATH}
+            ${RSE_MBIST_API_INCLUDE_PATH}
+    )
+endif()
+
+if (RSE_MBIST_LIB)
+    if (NOT EXISTS "${RSE_MBIST_LIB}")
+        message(FATAL_ERROR
+                "RSE_MBIST_LIB does not exist: ${RSE_MBIST_LIB}")
+    endif()
+
+    target_link_libraries(bl2
+        PRIVATE
+            "${RSE_MBIST_LIB}"
+    )
+    target_link_libraries(platform_bl2
+        PRIVATE
+            "${RSE_MBIST_LIB}"
+    )
+    target_include_directories(platform_bl2
+        PRIVATE
+            ${RSE_MBIST_CONFIG_INCLUDE_PATH}
+            ${RSE_MBIST_API_INCLUDE_PATH}
+    )
+endif()
 
 #========================= Aspen runtime image loader =========================#
 
