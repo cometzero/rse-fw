@@ -28,7 +28,12 @@ psa_status_t tfm_dpe_init(void)
     dpe_error_t err;
     int context_handle;
 
-    err = initialise_context_mngr(&context_handle);
+#ifdef DPE_USE_DEFAULT_CONTEXT
+    err = initialise_context_mngr(true, &context_handle);
+#else
+    err = initialise_context_mngr(false, &context_handle);
+#endif
+
     if (err != DPE_NO_ERROR) {
         return PSA_ERROR_GENERIC_ERROR;
     }
@@ -45,9 +50,11 @@ psa_status_t tfm_dpe_init(void)
     }
 #endif
 
+#ifndef DPE_USE_DEFAULT_CONTEXT
     if (dpe_plat_share_context_with_ap(context_handle) != 0) {
         return PSA_ERROR_GENERIC_ERROR;
     }
+#endif
 
     return PSA_SUCCESS;
 }

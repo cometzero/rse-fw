@@ -358,8 +358,8 @@ dpe_error_t derive_boot_data_contexts(int rot_ctx_handle,
         /* Derive rest of platform contexts from retained BL2 context */
         err = derive_context_request(plat_ctx_handle,
                                      DPE_CERT_ID_SAME_AS_PARENT, /* cert_id */
-                                     true, /* retain parent context */
-                                     false, /* do not allow derived context to derive */
+                                     false, /* close parent context */
+                                     true, /* allow_new_context_to_derive */
                                      false, /* create_certificate */
                                      &dice_inputs,
                                      TFM_SP_DPE, /* client_id */
@@ -367,8 +367,8 @@ dpe_error_t derive_boot_data_contexts(int rot_ctx_handle,
                                      false, /* return_certificate */
                                      true, /* allow_new_context_to_export */
                                      false, /* export_cdi */
-                                     &invalid_ctx_handle, /* new_ctx_handle */
-                                     &plat_ctx_handle, /* new_parent_ctx_handle */
+                                     &plat_ctx_handle, /* new_ctx_handle */
+                                     &invalid_ctx_handle, /* new_parent_ctx_handle */
                                      NULL, /* new_certificate_buf */
                                      0, /* new_certificate_buf_size */
                                      NULL, /* new_certificate_actual_size */

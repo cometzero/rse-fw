@@ -10,11 +10,19 @@
 
 #include <stdint.h>
 
-#define LOCALITY_NONE       -1
-#define LOCALITY_RSE_S       0
-#define LOCALITY_RSE_NS      1
-#define LOCALITY_AP_S        2
-#define LOCALITY_AP_NS       3
+/*
+ * This should be the number of unique localities, i.e. all of them apart
+ * from LOCALITY_CURRENT as that will resolve to the current locality which
+ * will be one of the others that we count.
+ */
+#define MAX_NUM_OF_LOCALITIES 5
+
+#define LOCALITY_CURRENT     -1
+#define LOCALITY_NONE         0
+#define LOCALITY_RSE_S        1
+#define LOCALITY_RSE_NS       2
+#define LOCALITY_AP_S         3
+#define LOCALITY_AP_NS        4
 /* Note: Further localities can be added for platform with multiple AP worlds,
  * and communicating to RSE via different MHU.
  */

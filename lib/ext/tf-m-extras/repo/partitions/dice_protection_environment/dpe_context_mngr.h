@@ -22,6 +22,7 @@ extern "C" {
 /* Below encoded CDI size accomodate both Attest and Seal CDI */
 #define DICE_MAX_ENCODED_CDI_SIZE ((2 * DICE_CDI_SIZE) + 16)
 
+#define DEFAULT_HANDLE 0xFFFF0000
 #define INVALID_HANDLE 0xFFFFFFFF
 #define INVALID_NONCE_VALUE  0xFFFF
 
@@ -41,7 +42,7 @@ extern "C" {
 #define SET_NONCE(handle, nonce) ((handle & 0x00ffff) | (nonce << 16))
 
 /* Current locality by default */
-#define DEFAULT_TARGET_LOCALITY  LOCALITY_NONE
+#define DEFAULT_TARGET_LOCALITY  LOCALITY_CURRENT
 
 #define IF_DPE_ERROR_RETURN(err)            \
     if (err != DPE_NO_ERROR) {              \
@@ -120,11 +121,13 @@ struct cert_context_t {
 /**
  * \brief Initialise the DPE context manager.
  *
+ * \param[in]  default_context Flag to indicate if we are using the default
+ *                             context, or using context handles.
  * \param[out] rot_ctx_handle  A new context handle for the RoT context.
  *
  * \return Returns error code of type dpe_error_t
  */
-dpe_error_t initialise_context_mngr(int *rot_ctx_handle);
+dpe_error_t initialise_context_mngr(bool default_context, int *rot_ctx_handle);
 
 /**
  * \brief Derives a component context and optionally creates certificate
@@ -198,6 +201,7 @@ dpe_error_t derive_context_request(int input_ctx_handle,
  * \return Returns error code of type dpe_error_t
  */
 dpe_error_t destroy_context_request(int input_ctx_handle,
+                                    int32_t client_id,
                                     bool destroy_recursively);
 
 /**
@@ -238,6 +242,8 @@ dpe_error_t destroy_context_request(int input_ctx_handle,
  * \param[in]  retain_context                  Flag to indicate if context needs
  *                                             to be retained. TRUE only if a client
  *                                             is calling DPE commands multiple times.
+ * \param[in]  client_id                       Identifier of the client calling the
+ *                                             service.
  * \param[in]  public_key                      The public key to certify. If omitted,
  *                                             key pair is deterministically derived
  *                                             from the context and label argument.
@@ -264,6 +270,7 @@ dpe_error_t destroy_context_request(int input_ctx_handle,
  */
 dpe_error_t certify_key_request(int input_ctx_handle,
                                 bool retain_context,
+                                int32_t client_id,
                                 const uint8_t *public_key,
                                 size_t public_key_size,
                                 const uint8_t *label,
@@ -293,6 +300,8 @@ dpe_error_t certify_key_request(int input_ctx_handle,
  *                                             the certificates returned by this
  *                                             command.
  *                                             retain the context.
+ * \param[in]  client_id                       Identifier of the client calling the
+ *                                             service.
  * \param[out] certificate_chain_buf           Buffer to write the certificate
  *                                             chain output.
  * \param[in]  certificate_chain_buf_size      Size of the certificate chain
@@ -306,6 +315,7 @@ dpe_error_t certify_key_request(int input_ctx_handle,
 dpe_error_t get_certificate_chain_request(int input_ctx_handle,
                                           bool retain_context,
                                           bool clear_from_context,
+                                          int32_t client_id,
                                           uint8_t *certificate_chain_buf,
                                           size_t certificate_chain_buf_size,
                                           size_t *certificate_chain_actual_size,

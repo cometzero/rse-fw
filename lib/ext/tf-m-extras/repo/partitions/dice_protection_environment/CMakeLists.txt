@@ -52,6 +52,8 @@ target_include_directories(tfm_app_rot_partition_dpe
 target_compile_definitions(tfm_app_rot_partition_dpe
     PRIVATE
         $<$<OR:$<BOOL:${TFM_S_REG_TEST}>,$<BOOL:${TFM_NS_REG_TEST}>>:DPE_TEST_MODE>
+    PRIVATE
+        $<$<BOOL:${DPE_USE_DEFAULT_CONTEXT}>:DPE_USE_DEFAULT_CONTEXT>
 )
 
 target_link_libraries(tfm_app_rot_partition_dpe

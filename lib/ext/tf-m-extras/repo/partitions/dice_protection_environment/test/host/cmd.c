@@ -411,7 +411,7 @@ void dpe_lib_init(int *context_handle)
         exit(1);
     }
 
-    err = initialise_context_mngr(context_handle);
+    err = initialise_context_mngr(false, context_handle);
     if (err != DPE_NO_ERROR) {
         printf("ERROR: Context manager init failed (%d)\n", err);
         exit(1);

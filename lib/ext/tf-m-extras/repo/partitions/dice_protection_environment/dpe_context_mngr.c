@@ -25,6 +25,7 @@
 
 static struct component_context_t component_ctx_array[MAX_NUM_OF_COMPONENTS];
 static struct cert_context_t cert_ctx_array[MAX_NUM_OF_CERTIFICATES];
+static int default_ctx_index_array[MAX_NUM_OF_LOCALITIES];
 
 static dpe_error_t store_linked_component(struct cert_context_t *cert_ctx,
                                           struct component_context_t *comp_ctx)
@@ -218,6 +219,10 @@ static bool is_dice_input_valid(const DiceInputValues *dice_inputs)
 
 static bool is_input_handle_valid(int input_context_handle)
 {
+    if (input_context_handle == DEFAULT_HANDLE) {
+        return true;
+    }
+
     uint16_t idx = GET_IDX(input_context_handle);
     uint16_t nonce = GET_NONCE(input_context_handle);
 
@@ -231,6 +236,56 @@ static bool is_input_handle_valid(int input_context_handle)
     }
 
     return false;
+}
+
+static dpe_error_t set_default_ctx_index(int locality, int index)
+{
+    /* We use locality values to index an array size MAX_NUM_OF_LOCALITIES, so check bounds */
+    if (locality < 0 || locality >= MAX_NUM_OF_LOCALITIES) {
+        return DPE_INVALID_ARGUMENT;
+    }
+    /* The index value will be an index of an array size MAX_NUM_COMPONENTS, so check bounds */
+    if (index < 0 || index >= MAX_NUM_OF_COMPONENTS) {
+        return DPE_INVALID_ARGUMENT;
+    }
+    default_ctx_index_array[locality] = index;
+
+    return DPE_NO_ERROR;
+}
+
+static dpe_error_t get_default_ctx_index(int locality, uint16_t *index)
+{
+    int default_index;
+
+    /* We use locality values to index an array size MAX_NUM_OF_LOCALITIES, so check bounds */
+    if (locality < 0 || locality >= MAX_NUM_OF_LOCALITIES) {
+        return DPE_INVALID_ARGUMENT;
+    }
+    default_index = default_ctx_index_array[locality];
+
+    /* A locality without an active default context will have an index of -1, so check for this */
+    if (default_index < 0 || default_index >= MAX_NUM_OF_COMPONENTS) {
+        return DPE_INVALID_ARGUMENT;
+    }
+    *index = default_index;
+
+    return DPE_NO_ERROR;
+}
+
+static dpe_error_t clear_default_ctx_index(int locality)
+{
+    /* We use locality values to index an array size MAX_NUM_OF_LOCALITIES, so check bounds */
+    if (locality < 0 || locality >= MAX_NUM_OF_LOCALITIES) {
+        return DPE_INVALID_ARGUMENT;
+    }
+
+    /*
+     * This locality no longer has a default context (it has been closed), so set the index to -1
+     * to reflect this
+     */
+    default_ctx_index_array[locality] = -1;
+
+    return DPE_NO_ERROR;
 }
 
 /* Attest_CDI Input requires {measurement_value, config, authority, mode, hidden} in
@@ -627,13 +682,16 @@ assign_components_to_certificate(struct component_context_t *comp_ctx,
 /**
  * \brief Create a root of trust component context.
  *
- * \param[out] rot_ctx_handle  A new context handle for the RoT context.
+ * \param[in]  is_default_context Flag to indicate if we are using the default
+ *                                context, or using context handles.
+ * \param[out] rot_ctx_handle     A new context handle for the RoT context.
  *
  * \return Returns error code of type dpe_error_t
  */
-static dpe_error_t create_rot_context(int *rot_ctx_handle)
+static dpe_error_t create_rot_context(bool is_default_context, int *rot_ctx_handle)
 {
     psa_key_id_t rot_cdi_key_id;
+    dpe_error_t err;
     struct component_context_t *rot_comp_ctx = &component_ctx_array[0];
     struct cert_context_t *rot_cert_ctx = &cert_ctx_array[0];
 
@@ -656,11 +714,18 @@ static dpe_error_t create_rot_context(int *rot_ctx_handle)
     rot_comp_ctx->linked_cert_ctx = rot_cert_ctx;
     rot_comp_ctx->expected_mhu_id = 0;
     *rot_ctx_handle = 0; /* index = 0, nonce = 0 */
+    if (is_default_context) {
+        /* Set the first context we just created as LOCALITY_RSE_S' default context */
+        err = set_default_ctx_index(LOCALITY_RSE_S, 0);
+        IF_DPE_ERROR_RETURN(err);
+        rot_comp_ctx->nonce = INVALID_NONCE_VALUE;
+        *rot_ctx_handle = DEFAULT_HANDLE;
+    }
 
     return DPE_NO_ERROR;
 }
 
-dpe_error_t initialise_context_mngr(int *rot_ctx_handle)
+dpe_error_t initialise_context_mngr(bool default_context, int *rot_ctx_handle)
 {
     int i;
 
@@ -672,7 +737,12 @@ dpe_error_t initialise_context_mngr(int *rot_ctx_handle)
         initialise_certificate_context(&cert_ctx_array[i]);
     }
 
-    return create_rot_context(rot_ctx_handle);
+    /* None of the localities have a default context on initialization */
+    for (i = 0; i < MAX_NUM_OF_LOCALITIES; i++) {
+        default_ctx_index_array[i] = -1;
+    }
+
+    return create_rot_context(default_context, rot_ctx_handle);
 }
 
 static void free_certificate_context_if_empty(struct cert_context_t *cert_ctx)
@@ -708,11 +778,14 @@ validate_derive_context_inputs(int input_ctx_handle,
                                bool create_certificate,
                                const DiceInputValues *dice_inputs,
                                int32_t client_id,
+                               int32_t target_locality,
                                bool allow_new_context_to_export,
                                bool export_cdi)
 {
     const struct component_context_t *parent_ctx;
     uint16_t parent_ctx_idx;
+    dpe_error_t err;
+    int32_t current_locality = LOCALITY_NONE;
 
     if (export_cdi && !create_certificate) {
         return DPE_INVALID_ARGUMENT;
@@ -727,8 +800,21 @@ validate_derive_context_inputs(int input_ctx_handle,
     if (!is_input_handle_valid(input_ctx_handle)) {
         return DPE_INVALID_ARGUMENT;
     }
-    /* Get parent component index from the input handle */
-    parent_ctx_idx = GET_IDX(input_ctx_handle);
+
+    /* Validate target locality */
+    if (target_locality < LOCALITY_CURRENT || target_locality > MAX_NUM_OF_LOCALITIES - 1) {
+        return DPE_INVALID_ARGUMENT;
+    }
+
+    if (input_ctx_handle == DEFAULT_HANDLE) {
+        /* Get parent component index that is the current locality's default context */
+        current_locality = dpe_plat_get_client_locality(client_id);
+        err = get_default_ctx_index(current_locality, &parent_ctx_idx);
+        IF_DPE_ERROR_RETURN(err);
+    } else {
+        /* Get parent component index from the input handle */
+        parent_ctx_idx = GET_IDX(input_ctx_handle);
+    }
 
     /* Below check is for safety only; It should not happen
      * parent_ctx_idx is already checked above in is_input_handle_valid()
@@ -972,6 +1058,7 @@ dpe_error_t derive_context_request(int input_ctx_handle,
     struct component_context_t *parent_ctx, *derived_ctx;
     uint16_t parent_ctx_idx;
     int free_component_idx;
+    int32_t current_locality;
 
     log_derive_context(input_ctx_handle, cert_id, retain_parent_context,
                        allow_new_context_to_derive, create_certificate, dice_inputs,
@@ -981,12 +1068,29 @@ dpe_error_t derive_context_request(int input_ctx_handle,
                                          create_certificate,
                                          dice_inputs,
                                          client_id,
+                                         target_locality,
                                          allow_new_context_to_export,
                                          export_cdi);
     IF_DPE_ERROR_RETURN(err);
 
-    /* Get parent component index from the input handle */
-    parent_ctx_idx = GET_IDX(input_ctx_handle);
+    current_locality = dpe_plat_get_client_locality(client_id);
+    target_locality = (target_locality == LOCALITY_CURRENT) ? current_locality : target_locality;
+
+    if (input_ctx_handle == DEFAULT_HANDLE) {
+        /*
+         * According to the DPE spec, if the default context is used and 'retain_parent_context' is
+         * true, 'target_locality' must indicate a locality other than the current locality.
+         */
+        if (retain_parent_context && (target_locality == current_locality)) {
+            return DPE_INVALID_ARGUMENT;
+        }
+        /* Get parent component index that is the current locality's default context */
+        err = get_default_ctx_index(current_locality, &parent_ctx_idx);
+        IF_DPE_ERROR_RETURN(err);
+    } else {
+        /* Get parent component index from the input handle */
+        parent_ctx_idx = GET_IDX(input_ctx_handle);
+    }
     parent_ctx = &component_ctx_array[parent_ctx_idx];
 
     err = check_if_mixing_custom_params(cert_id, parent_ctx);
@@ -1040,25 +1144,46 @@ dpe_error_t derive_context_request(int input_ctx_handle,
     }
 
     if (retain_parent_context) {
-        /* Retain and return parent handle with renewed nonce */
-        *new_parent_context_handle = input_ctx_handle;
-        err = renew_nonce(new_parent_context_handle);
-        IF_DPE_ERROR_GO_TO_CLEAN_UP_AND_EXIT(err);
-        parent_ctx->nonce = GET_NONCE(*new_parent_context_handle);
+        if (input_ctx_handle == DEFAULT_HANDLE) {
+            *new_parent_context_handle = DEFAULT_HANDLE;
+            parent_ctx->nonce = INVALID_NONCE_VALUE;
+        } else {
+            /* Retain and return parent handle with renewed nonce */
+            *new_parent_context_handle = input_ctx_handle;
+            err = renew_nonce(new_parent_context_handle);
+            IF_DPE_ERROR_GO_TO_CLEAN_UP_AND_EXIT(err);
+            parent_ctx->nonce = GET_NONCE(*new_parent_context_handle);
+        }
 
     } else {
         /* Return invalid handle */
         *new_parent_context_handle = INVALID_HANDLE;
         parent_ctx->nonce = INVALID_NONCE_VALUE;
+        if (input_ctx_handle == DEFAULT_HANDLE) {
+            /* This context is closed, so this locality no longer has a default context */
+            err = clear_default_ctx_index(current_locality);
+            IF_DPE_ERROR_RETURN(err);
+        }
     }
 
     if (!export_cdi) {
-        /* Return handle to derived context */
-        *new_context_handle = SET_IDX(*new_context_handle, free_component_idx);
-        err = renew_nonce(new_context_handle);
-        IF_DPE_ERROR_GO_TO_CLEAN_UP_AND_EXIT(err);
-        /* Update nonce in new derived component context */
-        derived_ctx->nonce = GET_NONCE(*new_context_handle);
+        if (input_ctx_handle == DEFAULT_HANDLE) {
+            /*
+             * Return the default context and set the target locality's new default context to the
+             * newly derived context. The target locality may be the current locality.
+             */
+            *new_context_handle = DEFAULT_HANDLE;
+            err = set_default_ctx_index(target_locality, free_component_idx);
+            IF_DPE_ERROR_GO_TO_CLEAN_UP_AND_EXIT(err);
+            derived_ctx->nonce = INVALID_NONCE_VALUE;
+        } else {
+            /* Return handle to derived context */
+            *new_context_handle = SET_IDX(*new_context_handle, free_component_idx);
+            err = renew_nonce(new_context_handle);
+            IF_DPE_ERROR_GO_TO_CLEAN_UP_AND_EXIT(err);
+            /* Update nonce in new derived component context */
+            derived_ctx->nonce = GET_NONCE(*new_context_handle);
+        }
 
     } else {
         /* Return invalid handle if cdi is exported */
@@ -1170,10 +1295,13 @@ destroy_context(struct component_context_t *comp_ctx,
 }
 
 dpe_error_t destroy_context_request(int input_ctx_handle,
+                                    int32_t client_id,
                                     bool destroy_recursively)
 {
+    dpe_error_t err;
     uint16_t comp_ctx_idx;
     struct component_context_t *comp_ctx;
+    int32_t current_locality = LOCALITY_NONE;
 
     log_destroy_context(input_ctx_handle, destroy_recursively);
 
@@ -1182,24 +1310,45 @@ dpe_error_t destroy_context_request(int input_ctx_handle,
         return DPE_INVALID_ARGUMENT;
     }
 
-    /* Get component index from the input handle */
-    comp_ctx_idx = GET_IDX(input_ctx_handle);
+    current_locality = dpe_plat_get_client_locality(client_id);
+
+    if (input_ctx_handle == DEFAULT_HANDLE) {
+        /* Get component index that is the current locality's default context */
+        err = get_default_ctx_index(current_locality, &comp_ctx_idx);
+        IF_DPE_ERROR_RETURN(err);
+    } else {
+        /* Get component index from the input handle */
+        comp_ctx_idx = GET_IDX(input_ctx_handle);
+    }
     comp_ctx = &component_ctx_array[comp_ctx_idx];
+
+    if (!is_client_authorised(client_id, comp_ctx->target_locality)) {
+        return DPE_INVALID_ARGUMENT;
+    }
 
     //TODO: Do NOT allow parent context to be destroyed if it has children and
     // destroy_recursively is not requested
 
     if (comp_ctx->is_cert_id_supplied) {
-        return destroy_context_with_cert_id(comp_ctx,
-                                            destroy_recursively);
+        err = destroy_context_with_cert_id(comp_ctx, destroy_recursively);
     } else {
-        return destroy_context(comp_ctx,
-                               destroy_recursively);
+        err = destroy_context(comp_ctx, destroy_recursively);
     }
+    if (err != DPE_NO_ERROR) {
+        return err;
+    }
+
+    if (input_ctx_handle == DEFAULT_HANDLE) {
+        /* This context is closed, so this locality no longer has a default context */
+        return clear_default_ctx_index(current_locality);
+    }
+
+    return DPE_NO_ERROR;
 }
 
 dpe_error_t certify_key_request(int input_ctx_handle,
                                 bool retain_context,
+                                int32_t client_id,
                                 const uint8_t *public_key,
                                 size_t public_key_size,
                                 const uint8_t *label,
@@ -1218,6 +1367,7 @@ dpe_error_t certify_key_request(int input_ctx_handle,
     struct component_context_t *comp_ctx;
     struct cert_context_t *parent_cert_ctx, *cert_ctx;
     struct cert_context_t leaf_cert_ctx = {0};
+    int32_t current_locality;
 
     log_certify_key(input_ctx_handle, retain_context, public_key, public_key_size,
                     label, label_size);
@@ -1231,9 +1381,21 @@ dpe_error_t certify_key_request(int input_ctx_handle,
         return DPE_INVALID_ARGUMENT;
     }
 
-    /* Get component index from the input handle */
-    comp_ctx_idx = GET_IDX(input_ctx_handle);
+    current_locality = dpe_plat_get_client_locality(client_id);
+
+    if (input_ctx_handle == DEFAULT_HANDLE) {
+        /* Get component index that is the current locality's default context */
+        err = get_default_ctx_index(current_locality, &comp_ctx_idx);
+        IF_DPE_ERROR_RETURN(err);
+    } else {
+        /* Get component index from the input handle */
+        comp_ctx_idx = GET_IDX(input_ctx_handle);
+    }
     comp_ctx = &component_ctx_array[comp_ctx_idx];
+
+    if (!is_client_authorised(client_id, comp_ctx->target_locality)) {
+        return DPE_INVALID_ARGUMENT;
+    }
 
     if (comp_ctx->is_cert_id_supplied) {
         /* Get current linked certificate context */
@@ -1338,18 +1500,28 @@ dpe_error_t certify_key_request(int input_ctx_handle,
            parent_cert_ctx->data.attest_pub_key_len);
     *derived_public_key_actual_size = parent_cert_ctx->data.attest_pub_key_len;
 
-    /* Renew handle for the same context, if requested */
     if (retain_context) {
-        *new_context_handle = input_ctx_handle;
-        status = renew_nonce(new_context_handle);
-        if (status != PSA_SUCCESS) {
-            return DPE_INTERNAL_ERROR;
+        if (input_ctx_handle == DEFAULT_HANDLE) {
+            *new_context_handle = DEFAULT_HANDLE;
+            comp_ctx->nonce = INVALID_NONCE_VALUE;
+        } else {
+            /* Renew handle for the same context, if requested */
+            *new_context_handle = input_ctx_handle;
+            status = renew_nonce(new_context_handle);
+            if (status != PSA_SUCCESS) {
+                return DPE_INTERNAL_ERROR;
+            }
+            comp_ctx->nonce = GET_NONCE(*new_context_handle);
         }
-        comp_ctx->nonce = GET_NONCE(*new_context_handle);
 
     } else {
         *new_context_handle = INVALID_HANDLE;
         comp_ctx->nonce = INVALID_NONCE_VALUE;
+        if (input_ctx_handle == DEFAULT_HANDLE) {
+            /* This context is closed, so this locality no longer has a default context */
+            err = clear_default_ctx_index(current_locality);
+            IF_DPE_ERROR_RETURN(err);
+        }
     }
 
     log_certify_key_output_handle(*new_context_handle);
@@ -1364,6 +1536,7 @@ dpe_error_t certify_key_request(int input_ctx_handle,
 dpe_error_t get_certificate_chain_request(int input_ctx_handle,
                                           bool retain_context,
                                           bool clear_from_context,
+                                          int32_t client_id,
                                           uint8_t *certificate_chain_buf,
                                           size_t certificate_chain_buf_size,
                                           size_t *certificate_chain_actual_size,
@@ -1374,6 +1547,7 @@ dpe_error_t get_certificate_chain_request(int input_ctx_handle,
     psa_status_t status;
     const struct cert_context_t *cert_ctx;
     struct component_context_t *comp_ctx;
+    int32_t current_locality;
 
     log_get_certificate_chain(input_ctx_handle, retain_context,
                               clear_from_context, certificate_chain_buf_size);
@@ -1383,9 +1557,21 @@ dpe_error_t get_certificate_chain_request(int input_ctx_handle,
         return DPE_INVALID_ARGUMENT;
     }
 
-    /* Get component index from the input handle */
-    comp_ctx_idx = GET_IDX(input_ctx_handle);
+    current_locality = dpe_plat_get_client_locality(client_id);
+
+    if (input_ctx_handle == DEFAULT_HANDLE) {
+        /* Get component index that is the current locality's default context */
+        err = get_default_ctx_index(current_locality, &comp_ctx_idx);
+        IF_DPE_ERROR_RETURN(err);
+    } else {
+        /* Get component index from the input handle */
+        comp_ctx_idx = GET_IDX(input_ctx_handle);
+    }
     comp_ctx = &component_ctx_array[comp_ctx_idx];
+
+    if (!is_client_authorised(client_id, comp_ctx->target_locality)) {
+        return DPE_INVALID_ARGUMENT;
+    }
 
     if (comp_ctx->is_cert_id_supplied) {
         /* Get current linked certificate context idx */
@@ -1422,12 +1608,17 @@ dpe_error_t get_certificate_chain_request(int input_ctx_handle,
 
     /* Renew handle for the same context, if requested */
     if (retain_context) {
-        *new_context_handle = input_ctx_handle;
-        status = renew_nonce(new_context_handle);
-        if (status != PSA_SUCCESS) {
-            return DPE_INTERNAL_ERROR;
+        if (input_ctx_handle == DEFAULT_HANDLE) {
+            *new_context_handle = DEFAULT_HANDLE;
+            comp_ctx->nonce = INVALID_NONCE_VALUE;
+        } else {
+            *new_context_handle = input_ctx_handle;
+            status = renew_nonce(new_context_handle);
+            if (status != PSA_SUCCESS) {
+                return DPE_INTERNAL_ERROR;
+            }
+            comp_ctx->nonce = GET_NONCE(*new_context_handle);
         }
-        comp_ctx->nonce = GET_NONCE(*new_context_handle);
 
         if (clear_from_context) {
         //TODO: Reimplement the clear_from_context functionality after memory
@@ -1439,6 +1630,11 @@ dpe_error_t get_certificate_chain_request(int input_ctx_handle,
     } else {
         *new_context_handle = INVALID_HANDLE;
         comp_ctx->nonce = INVALID_NONCE_VALUE;
+        if (input_ctx_handle == DEFAULT_HANDLE) {
+            /* This context is closed, so this locality no longer has a default context */
+            err = clear_default_ctx_index(current_locality);
+            IF_DPE_ERROR_RETURN(err);
+        }
     }
     log_get_certificate_chain_output_handle(*new_context_handle);
 

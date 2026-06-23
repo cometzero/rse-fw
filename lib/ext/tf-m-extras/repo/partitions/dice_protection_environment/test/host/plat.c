@@ -32,5 +32,5 @@ int dpe_plat_share_context_with_ap(int ctx_handle)
 
 int32_t dpe_plat_get_client_locality(int32_t client_id)
 {
-    return 0;
+    return LOCALITY_RSE_S;
 }
