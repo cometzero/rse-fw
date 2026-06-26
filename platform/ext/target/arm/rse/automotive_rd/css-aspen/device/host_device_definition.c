@@ -95,13 +95,19 @@ struct atu_map si_atu_regions[SI_ATU_REGION_COUNT] = {
         .size = 0x100000UL,
         .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
     },
-    [SI_ATU_REGION_IDX_NI710AE_SYS_CTRL] = {
+    [SI_ATU_REGION_IDX_NI710AE_SYS_CTRL_FMU] = {
         .log_addr = 0xD0470000UL,
         .phy_addr = 0x20000D2400000ULL,
         .size = 0x100000UL,
         .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
     },
-    [SI_ATU_REGION_IDX_NI710AE_SMD] = {
+    [SI_ATU_REGION_IDX_AP_GIC_FMU] = {
+        .log_addr = 0xD0570000UL,
+        .phy_addr = 0x20000D2500000ULL,
+        .size = 0x100000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [SI_ATU_REGION_IDX_NI710AE_SMD_FMU] = {
         .log_addr = 0xD0670000UL,
         .phy_addr = 0x20000D2600000ULL,
         .size = 0x100000UL,
