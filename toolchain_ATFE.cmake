@@ -83,6 +83,7 @@ add_link_options(
     LINKER:-check-sections
     LINKER:-fatal-warnings
     LINKER:--gc-sections
+    LINKER:--allow-multiple-definition
 )
 
 set(LINKER_VENEER_OUTPUT_FLAG -Wl,--cmse-implib,--out-implib=)
