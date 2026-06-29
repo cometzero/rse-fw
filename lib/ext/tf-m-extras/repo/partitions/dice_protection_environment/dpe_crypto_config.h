@@ -22,7 +22,8 @@ extern "C" {
 #define DPE_CDI_KEY_TYPE  PSA_KEY_TYPE_DERIVE
 #define DPE_CDI_KEY_ALG   PSA_ALG_HKDF(PSA_ALG_SHA_256)
 #define DPE_CDI_KEY_BITS  256
-#define DPE_CDI_KEY_USAGE PSA_KEY_USAGE_DERIVE | PSA_KEY_USAGE_EXPORT
+#define DPE_CDI_KEY_USAGE \
+    (PSA_KEY_USAGE_DERIVE | PSA_KEY_USAGE_EXPORT | PSA_KEY_USAGE_SIGN_MESSAGE)
 
 /* Below labels as per
  * https://pigweed.googlesource.com/open-dice/+/refs/heads/main/docs/specification.md#attestation-cdi

@@ -520,7 +520,8 @@ static const tfm_plat_builtin_key_per_user_policy_t g_iak_per_user_policy[] = {
  *
  */
 static const tfm_plat_builtin_key_per_user_policy_t g_dak_seed_per_user_policy[] = {
-    {.user = TFM_SP_DELEGATED_ATTESTATION, .usage = PSA_KEY_USAGE_DERIVE},
+    {.user = TFM_SP_DELEGATED_ATTESTATION,
+     .usage = PSA_KEY_USAGE_DERIVE | PSA_KEY_USAGE_SIGN_MESSAGE},
 };
 #endif /* TFM_PARTITION_DELEGATED_ATTESTATION */
 
@@ -531,7 +532,8 @@ static const tfm_plat_builtin_key_per_user_policy_t g_dak_seed_per_user_policy[]
  */
 static const tfm_plat_builtin_key_per_user_policy_t g_rot_cdi_per_user_policy[] = {
     {.user = TFM_SP_DPE,
-     .usage = PSA_KEY_USAGE_DERIVE | PSA_KEY_USAGE_EXPORT},
+     .usage = PSA_KEY_USAGE_DERIVE | PSA_KEY_USAGE_EXPORT |
+              PSA_KEY_USAGE_SIGN_MESSAGE},
 };
 #endif /* TFM_PARTITION_DPE */
 
@@ -702,6 +704,7 @@ static const tfm_plat_builtin_key_descriptor_t g_builtin_keys_desc[] = {
 size_t tfm_plat_builtin_key_get_policy_table_ptr(const tfm_plat_builtin_key_policy_t *policy_ptr[])
 {
     static bool dynamic_table_set_up = false;
+    static size_t dynamic_policy_table_size;
     static tfm_plat_builtin_key_policy_t dynamic_policy_table[NUMBER_OF_ELEMENTS_OF(g_builtin_keys_policy) +
                                                                 RSE_ROTPK_CM_HOST_AMOUNT +
                                                                 RSE_ROTPK_DM_HOST_AMOUNT];
@@ -710,9 +713,14 @@ size_t tfm_plat_builtin_key_get_policy_table_ptr(const tfm_plat_builtin_key_poli
         tfm_plat_builtin_key_policy_t *dynamic_table_fill_ptr =
             &dynamic_policy_table[NUMBER_OF_ELEMENTS_OF(g_builtin_keys_policy)];
         memcpy(dynamic_policy_table, g_builtin_keys_policy, sizeof(g_builtin_keys_policy));
+        dynamic_policy_table_size = NUMBER_OF_ELEMENTS_OF(g_builtin_keys_policy);
 
         for (uint32_t idx = 0; idx < RSE_ROTPK_CM_HOST_AMOUNT; idx++) {
-             tfm_plat_builtin_key_policy_t policy = {
+            if (rse_cm_get_host_rotpk(idx) == CM_ROTPK_INVALID) {
+                continue;
+            }
+
+            tfm_plat_builtin_key_policy_t policy = {
                 .key_id = TFM_BUILTIN_KEY_HOST_CM_MIN + idx,
                 .per_user_policy = NUMBER_OF_ELEMENTS_OF(g_cm_host_rotpk_per_user_policy),
                 .policy_ptr = g_cm_host_rotpk_per_user_policy,
@@ -720,10 +728,15 @@ size_t tfm_plat_builtin_key_get_policy_table_ptr(const tfm_plat_builtin_key_poli
 
             *dynamic_table_fill_ptr = policy;
             dynamic_table_fill_ptr++;
+            dynamic_policy_table_size++;
         }
 
         for (uint32_t idx = 0; idx < RSE_ROTPK_DM_HOST_AMOUNT; idx++) {
-             tfm_plat_builtin_key_policy_t policy = {
+            if (rse_dm_get_host_rotpk(idx) == DM_ROTPK_INVALID) {
+                continue;
+            }
+
+            tfm_plat_builtin_key_policy_t policy = {
                 .key_id = TFM_BUILTIN_KEY_HOST_DM_MIN + idx,
                 .per_user_policy = NUMBER_OF_ELEMENTS_OF(g_dm_host_rotpk_per_user_policy),
                 .policy_ptr = g_dm_host_rotpk_per_user_policy,
@@ -731,18 +744,20 @@ size_t tfm_plat_builtin_key_get_policy_table_ptr(const tfm_plat_builtin_key_poli
 
             *dynamic_table_fill_ptr = policy;
             dynamic_table_fill_ptr++;
+            dynamic_policy_table_size++;
         }
 
         dynamic_table_set_up = true;
     }
 
     *policy_ptr = &dynamic_policy_table[0];
-    return NUMBER_OF_ELEMENTS_OF(dynamic_policy_table);
+    return dynamic_policy_table_size;
 }
 
 size_t tfm_plat_builtin_key_get_desc_table_ptr(const tfm_plat_builtin_key_descriptor_t *desc_ptr[])
 {
     static bool dynamic_table_set_up = false;
+    static size_t dynamic_desc_table_size;
     static tfm_plat_builtin_key_descriptor_t dynamic_desc_table[NUMBER_OF_ELEMENTS_OF(g_builtin_keys_desc) +
                                                                 RSE_ROTPK_CM_HOST_AMOUNT +
                                                                 RSE_ROTPK_DM_HOST_AMOUNT];
@@ -751,9 +766,14 @@ size_t tfm_plat_builtin_key_get_desc_table_ptr(const tfm_plat_builtin_key_descri
         tfm_plat_builtin_key_descriptor_t *dynamic_table_fill_ptr =
             &dynamic_desc_table[NUMBER_OF_ELEMENTS_OF(g_builtin_keys_desc)];
         memcpy(dynamic_desc_table, g_builtin_keys_desc, sizeof(g_builtin_keys_desc));
+        dynamic_desc_table_size = NUMBER_OF_ELEMENTS_OF(g_builtin_keys_desc);
 
         for (uint32_t idx = 0; idx < RSE_ROTPK_CM_HOST_AMOUNT; idx++) {
-             tfm_plat_builtin_key_descriptor_t desc = {
+            if (rse_cm_get_host_rotpk(idx) == CM_ROTPK_INVALID) {
+                continue;
+            }
+
+            tfm_plat_builtin_key_descriptor_t desc = {
                 .key_id = TFM_BUILTIN_KEY_HOST_CM_MIN + idx,
                 .slot_number = TFM_BUILTIN_KEY_SLOT_HOST_CM_MIN + idx,
                 .lifetime = TFM_BUILTIN_KEY_LOADER_LIFETIME,
@@ -763,10 +783,15 @@ size_t tfm_plat_builtin_key_get_desc_table_ptr(const tfm_plat_builtin_key_descri
 
             *dynamic_table_fill_ptr = desc;
             dynamic_table_fill_ptr++;
+            dynamic_desc_table_size++;
         }
 
         for (uint32_t idx = 0; idx < RSE_ROTPK_DM_HOST_AMOUNT; idx++) {
-             tfm_plat_builtin_key_descriptor_t desc = {
+            if (rse_dm_get_host_rotpk(idx) == DM_ROTPK_INVALID) {
+                continue;
+            }
+
+            tfm_plat_builtin_key_descriptor_t desc = {
                 .key_id = TFM_BUILTIN_KEY_HOST_DM_MIN + idx,
                 .slot_number = TFM_BUILTIN_KEY_SLOT_HOST_DM_MIN + idx,
                 .lifetime = TFM_BUILTIN_KEY_LOADER_LIFETIME,
@@ -776,11 +801,12 @@ size_t tfm_plat_builtin_key_get_desc_table_ptr(const tfm_plat_builtin_key_descri
 
             *dynamic_table_fill_ptr = desc;
             dynamic_table_fill_ptr++;
+            dynamic_desc_table_size++;
         }
 
         dynamic_table_set_up = true;
     }
 
     *desc_ptr = &dynamic_desc_table[0];
-    return NUMBER_OF_ELEMENTS_OF(dynamic_desc_table);
+    return dynamic_desc_table_size;
 }
