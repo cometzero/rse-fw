@@ -97,8 +97,7 @@ print_rom_layout() {
            ""
 }
 
-# Default toolchain
-TOOLCHAIN="GNUARM"
+set_default TOOLCHAIN GNUARM
 
 # Make sure if any build argument uses ${SOURCE_DIR} or variants it gets
 # expanded at this point. Required when trying to build_in_docker.sh
@@ -108,14 +107,7 @@ for arg in "$@"; do
     arg="${arg//\$\{SOURCE_DIR\}/${SOURCE_DIR}}"
     arg="${arg//\\\$SOURCE_DIR/${SOURCE_DIR}}"
     arg="${arg//\$SOURCE_DIR/${SOURCE_DIR}}"
-    case "$arg" in
-        TOOLCHAIN=*)
-            TOOLCHAIN="${arg#TOOLCHAIN=}"
-            ;;
-        *)
-            expanded_args+=("$arg")
-            ;;
-    esac
+    expanded_args+=("$arg")
 done
 
 echo "#!/bin/bash
