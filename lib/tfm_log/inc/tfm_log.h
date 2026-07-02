@@ -69,12 +69,7 @@
 # define VERBOSE_RAW(...)   no_tfm_log(LOG_MARKER_RAW __VA_ARGS__)
 #endif
 
-#if defined(__ICCARM__)
-#pragma __printf_args
-void tfm_log(const char *fmt, ...);
-#else
 __attribute__((format(printf, 1, 2)))
 void tfm_log(const char *fmt, ...);
-#endif
 
 #endif /* __TF_M_LOG_H__ */

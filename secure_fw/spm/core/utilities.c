@@ -25,13 +25,6 @@ void tfm_core_panic(void)
     tfm_dump_backtrace(__func__, tfm_log);
 #endif
 
-/* Suppress Pe111 (statement is unreachable) and Pe128 (loop is unreachable) for
- * IAR as redundant code is needed for FIH
- */
-#if defined(__ICCARM__)
-#pragma diag_suppress = Pe111
-#pragma diag_suppress = Pe128
-#endif
 #ifdef CONFIG_TFM_HALT_ON_CORE_PANIC
     /*
      * Halt instead of reboot to retain the backtrace that triggered
@@ -60,13 +53,5 @@ void tfm_core_panic(void)
 #endif /* TFM_FIH_PROFILE_ON */
 #endif /* CONFIG_TFM_HALT_ON_CORE_PANIC */
 
-#if defined(__ICCARM__)
-    while (1) {
-        __NOP();
-    }
-#pragma diag_default = Pe111
-#pragma diag_default = Pe128
-#else
     __builtin_unreachable();
-#endif
 }

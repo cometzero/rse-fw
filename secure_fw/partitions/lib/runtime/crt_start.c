@@ -3,9 +3,6 @@
  * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  */
 
-#if !defined(__GNUC__) || defined(__ARMCC_VERSION) || defined(__ICCARM__)
-#error This startup file is compatible with GNUArm and ATfE toolchains only.
-#endif
 
 #include <stddef.h>
 #include "cmsis_compiler.h"

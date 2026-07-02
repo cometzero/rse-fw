@@ -5,17 +5,6 @@
 
 #include "psa/service.h"
 
-#if defined(__ARMCC_VERSION)
-
-void __rt_exit(int code)
-{
-    (void)code;
-
-    psa_panic();
-}
-
-#else
-
 __attribute__((noreturn)) void _exit(int code)
 {
     (void)code;
@@ -27,5 +16,3 @@ __attribute__((noreturn)) void exit(int code)
 {
     _exit(code);
 }
-
-#endif

@@ -30,12 +30,7 @@ __naked void ns_agent_tz_main(uint32_t ns_VTOR)
 /* IAR throws an error if the S0-S31 syntax is used.
  * Splitting the command into two parts solved the issue.
  */
-#if defined(__ICCARM__)
-        "   vscclrm  {S0-S30, VPR}                  \n"
-        "   vscclrm  {S31, VPR}                     \n"
-#else
         "   vscclrm  {S0-S31, VPR}                  \n"
-#endif
         "   mov      r1, #0                         \n"
         "   vmsr     fpscr_nzcvqc, r1               \n"
         "   mrs      r1, control                    \n"

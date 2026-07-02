@@ -59,11 +59,6 @@ enum boot_measurement_slot_t {
 #include "bl1_main_suites.h"
 #endif /* defined(TEST_BL1_MAIN) && defined(PLATFORM_DEFAULT_BL1_TEST_EXECUTION) */
 
-/* Disable both semihosting code and argv usage for main */
-#if defined(__ARMCC_VERSION) && (__ARMCC_VERSION >= 6010050)
-__asm("  .global __ARM_use_no_argv\n");
-#endif
-
 uint8_t computed_bl1_main_hash[32];
 
 static int bl1_main_validate_image(uint32_t image_id, struct bl1_main_image_t *image);

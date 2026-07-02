@@ -400,10 +400,6 @@ void tfm_spm_partition_psa_panic(void)
 /* Suppress Pe111 (statement is unreachable) and Pe128 (loop is unreachable) for
  * IAR as redundant code is needed for FIH
  */
-#if defined(__ICCARM__)
-#pragma diag_suppress = Pe111
-#pragma diag_suppress = Pe128
-#endif
 #ifdef CONFIG_TFM_HALT_ON_CORE_PANIC
     tfm_hal_system_halt();
 #else
@@ -413,14 +409,5 @@ void tfm_spm_partition_psa_panic(void)
      */
     tfm_hal_system_reset(TFM_PLAT_SWSYN_DEFAULT);
 #endif
-
-#if defined(__ICCARM__)
-    while (1) {
-        __NOP();
-    }
-#pragma diag_default = Pe111
-#pragma diag_default = Pe128
-#else
     __builtin_unreachable();
-#endif
 }

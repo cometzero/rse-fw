@@ -27,22 +27,6 @@
 /* Delcaraction flag to control the scheduling logic in PendSV. */
 uint32_t scheduler_lock = SCHEDULER_UNLOCKED;
 
-/* IAR Specific */
-#if defined(__ICCARM__)
-
-#pragma required = scheduler_lock
-#pragma required = spm_svc_handler
-
-#if CONFIG_TFM_SPM_BACKEND_IPC == 1
-
-#pragma required = ipc_schedule
-#pragma required = backend_abi_entering_spm
-#pragma required = backend_abi_leaving_spm
-
-#endif /* CONFIG_TFM_SPM_BACKEND_IPC == 1 */
-
-#endif
-
 #if CONFIG_TFM_SPM_BACKEND_IPC == 1
 
 __naked

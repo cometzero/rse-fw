@@ -30,22 +30,6 @@
 /* Delcaraction flag to control the scheduling logic in PendSV. */
 uint32_t scheduler_lock = SCHEDULER_UNLOCKED;
 
-/* IAR Specific */
-#if defined(__ICCARM__)
-
-#pragma required = scheduler_lock
-#pragma required = spm_svc_handler
-
-#if CONFIG_TFM_SPM_BACKEND_IPC == 1
-
-#pragma required = ipc_schedule
-#pragma required = backend_abi_entering_spm
-#pragma required = backend_abi_leaving_spm
-
-#endif /* CONFIG_TFM_SPM_BACKEND_IPC == 1*/
-
-#endif
-
 #if CONFIG_TFM_SPM_BACKEND_IPC == 1
 
 __naked
@@ -387,12 +371,7 @@ __attribute__((naked, noinline, used)) void tfm_arch_clear_fp_data(void)
 /* IAR throws an error if the S0-S31 syntax is used.
  * Splitting the command into two parts solved the issue.
  */
-#if defined(__ICCARM__)
-                    "vscclrm {s0-s30,vpr}    \n"
-                    "vscclrm {s31,vpr}       \n"
-#else
                     "vscclrm {s0-s31,vpr}    \n"
-#endif
 #else
                     "vmov s0, r0             \n"
                     "vmov s1, r0             \n"

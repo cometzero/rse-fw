@@ -21,7 +21,6 @@
 #define TFM_ASSERT_PANIC() do { while (1) {} } while (0)
 #endif
 
-#ifndef __ARMCC_VERSION
 void __assert_func(const char *file, int line, const char *func, const char *reason)
 {
 #ifdef TFM_ASSERT_LOGGING_ENABLED
@@ -33,16 +32,3 @@ void __assert_func(const char *file, int line, const char *func, const char *rea
     TFM_ASSERT_PANIC();
     __builtin_unreachable();
 }
-#else /* __ARMCC_VERSION */
-void __assert_puts(const char *msg)
-{
-#ifdef TFM_ASSERT_LOGGING_ENABLED
-    if (stdio_is_initialized()) {
-        ERROR("%s\n", msg);
-    }
-#endif
-
-    TFM_ASSERT_PANIC();
-    __builtin_unreachable();
-}
-#endif /* __ARMCC_VERSION */

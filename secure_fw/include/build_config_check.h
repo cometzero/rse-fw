@@ -13,21 +13,6 @@
  * Also sets necessary toolchain-specific configurations.
  */
 
-/*
- * The default semihosting underlying triggers exceptions (Usually by a 'BKPT'
- * instruction) to request semihosting handling, while secure firmware does
- * not provide corresponded handler for this instruction.
- *
- * Besides semihosting, a few extra symbols need to be re-targeted if 'main'
- * has 'argv'. The following symbol can disable both semihosting underlying
- * and 'argv' usage for 'main'. (The entry symbol name must be 'main', as
- * Armclang takes 'main' as the default application entry.)
- */
-#if defined(__ARMCC_VERSION) && (__ARMCC_VERSION >= 6010050)
-__asm("  .global __ARM_use_no_argv\n");
-__asm("  .global __use_no_semihosting\n");
-#endif
-
 /* Check isolation levels. */
 #ifndef TFM_ISOLATION_LEVEL
 #error TFM_ISOLATION_LEVEL is not defined.

@@ -67,82 +67,11 @@ bool stdio_is_initialized(void)
     return is_initialized;
 }
 
-/* Redirects printf to STDIO_DRIVER in case of ARMCLANG*/
-#if defined(__ARMCC_VERSION)
-#include <rt_misc.h>
-#include <rt_sys.h>
-/* __ARMCC_VERSION is only defined starting from Arm compiler version 6 */
-int fputc(int ch, FILE *f)
-{
-    (void)f;
-
-    /* Send byte to USART */
-    (void)stdio_output_string((const char *)&ch, 1);
-
-    /* Return character written */
-    return ch;
-}
-
-#define DEFAULT_HANDLE 0x100;
-
-FILEHANDLE _sys_open(const char * name, int openmode)
-{
-    return DEFAULT_HANDLE;
-}
-
-int _sys_close(FILEHANDLE fh)
-{
-    return 0;
-}
-
-int _sys_write(FILEHANDLE fh, const unsigned char * buf,
-               unsigned len, int mode)
-{
-
-    return 0;
-}
-
-int _sys_read(FILEHANDLE fh, unsigned char * buf,
-              unsigned len, int mode)
-{
-     return 0;
-}
-
-void _ttywrch(int ch)
-{
- for (;;);
-}
-
-int _sys_istty(FILEHANDLE fh)
-{
-    return 1;
-}
-
-int _sys_seek(FILEHANDLE fh, long pos)
-{
-    return -1;
-}
-
-int _sys_ensure(FILEHANDLE fh)
-{
-    return 0;
-}
-
-long _sys_flen(FILEHANDLE fh)
-{
-    return 0;
-}
-
-void _sys_exit(int returncode)
-{
-    while(1) {};
-}
-
 /* Redirect sdtio for PicoLib in ATfE toolchain
  *  as per https://github.com/picolibc/picolibc/blob/main/doc/os.md
  *  'fputch()' named intentionally different from 'fputc()' from picolib
  */
-#elif defined(__clang_major__)
+#if defined(__clang_major__)
 
 int fputch(char ch, struct __file *f)
 {
@@ -168,15 +97,6 @@ int _write(int fd, char *str, int len)
 
     /* Send string and return the number of characters written */
     return stdio_output_string(str, (uint32_t)len);
-}
-#elif defined(__ICCARM__)
-int putchar(int ch)
-{
-    /* Send byte to USART */
-    (void)stdio_output_string((const char *)&ch, 1);
-
-    /* Return character written */
-    return ch;
 }
 #endif
 

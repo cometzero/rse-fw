@@ -74,9 +74,7 @@
 __WEAK __attribute__((naked)) void boot_jump_to_next_image(uint32_t reset_handler_addr)
 {
     __ASM volatile(
-#if !defined(__ICCARM__)
         ".syntax unified                 \n"
-#endif
         "mov     r7, r0                  \n"
         "movs    r0, #0                  \n" /* Clear registers: R0-R12, */
         "mov     r1, r0                  \n" /* except R7 */

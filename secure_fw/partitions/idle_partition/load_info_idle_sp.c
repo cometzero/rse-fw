@@ -42,11 +42,6 @@ extern void tfm_idle_thread(void);
 uint8_t idle_sp_stack[IDLE_SP_STACK_SIZE] __attribute__((aligned(TFM_LINKER_IDLE_PARTITION_STACK_ALIGNMENT)));
 
 /* Partition load, deps, service load data. Put to a dedicated section. */
-#if defined(__ICCARM__)
-/* Section priority: lowest */
-#pragma location = ".part_load"
-__root
-#endif
 const struct partition_tfm_sp_idle_load_info_t
     tfm_sp_idle_load __attribute__((used, section(".part_load"))) = {
     .load_info = {
@@ -81,10 +76,5 @@ const struct partition_tfm_sp_idle_load_info_t
 };
 
 /* Placeholder for partition runtime space. Do not reference it. */
-#if defined(__ICCARM__)
-/* Section priority: lowest */
-#pragma location = ".bss.part_runtime"
-__root
-#endif
 static struct partition_t tfm_idle_partition_runtime_item
     __attribute__((used, section(".bss.part_runtime")));

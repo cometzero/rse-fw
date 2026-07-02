@@ -36,20 +36,6 @@
  *   explicitly clean up the context.
  */
 
-#if defined(__ICCARM__)
-
-#pragma required = psa_framework_version
-#pragma required = psa_panic
-#pragma required = psa_version
-#pragma required = tfm_psa_call_pack
-/* Following PSA APIs are only needed by connection-based services */
-#if CONFIG_TFM_CONNECTION_BASED_SERVICE_API == 1
-#pragma required = psa_connect
-#pragma required = psa_close
-#endif
-
-#endif
-
 __attribute__((naked, used))
 static void clear_caller_context(void)
 {
@@ -297,9 +283,6 @@ void tfm_psa_close_veneer(psa_handle_t handle)
  * during a call to "tfm_psa_connect_veneer()".
  */
 __used const int32_t ret_err = (int32_t)PSA_ERROR_NOT_SUPPORTED;
-#if defined(__ICCARM__)
-#pragma required = ret_err
-#endif
 
 __tz_naked_veneer
 psa_handle_t tfm_psa_connect_veneer(uint32_t sid, uint32_t version)

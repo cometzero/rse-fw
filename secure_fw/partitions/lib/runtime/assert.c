@@ -12,7 +12,6 @@
 #include "uart_stdout.h"
 #include "tfm_arch.h"
 
-#ifndef __ARMCC_VERSION
 void __assert_func(const char *file, int line, const char *func, const char *reason)
 {
     if (!tfm_arch_is_priv()) {
@@ -25,17 +24,3 @@ void __assert_func(const char *file, int line, const char *func, const char *rea
         ;
     }
 }
-#else /* __ARMCC_VERSION */
-void __assert_puts(const char *msg)
-{
-    if (!tfm_arch_is_priv()) {
-        ERROR_UNPRIV("%s\n", msg);
-    } else if (stdio_is_initialized()) {
-        ERROR("%s\n", msg);
-    }
-
-    while (1) {
-        ;
-    }
-}
-#endif /* __ARMCC_VERSION*/

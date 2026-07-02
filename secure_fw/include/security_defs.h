@@ -19,7 +19,6 @@
 #if (defined(__ARM_FEATURE_CMSE) && (__ARM_FEATURE_CMSE == 3))
 
 /* Attributes for psa api secure gateway functions */
-#if defined(__GNUC__) && !defined(__ARMCC_VERSION)
 /*
  * ATfE offers 'noduplicate' attribute as 'noclone' equivalent in GNUARM
  */
@@ -41,8 +40,6 @@
         __attribute__((cmse_nonsecure_entry))
 #define __tz_naked_veneer \
         __attribute__((cmse_nonsecure_entry, naked))
-
-#endif /* __GNUC__ && !__ARMCC_VERSION */
 
 #endif /* __ARM_FEATURE_CMSE */
 

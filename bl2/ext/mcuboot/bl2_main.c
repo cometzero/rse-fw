@@ -49,12 +49,6 @@ static const char *key_type_str = "";
 #endif
 #endif /* defined(MCUBOOT_USE_PSA_CRYPTO) && !defined(TFM_BL2_MINIMAL) */
 
-/* Avoids the semihosting issue */
-#if defined (__ARMCC_VERSION) && (__ARMCC_VERSION >= 6010050)
-__asm("  .global __ARM_use_no_argv\n");
-__asm("  .global __use_no_semihosting\n");
-#endif
-
 #if !defined(TFM_BL2_MINIMAL)
 #ifdef MCUBOOT_ENCRYPT_RSA
 #define BL2_MBEDTLS_MEM_BUF_LEN 0x3000
