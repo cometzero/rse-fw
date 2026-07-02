@@ -312,7 +312,7 @@ psa_status_t esrt_update_last_attempt(struct fwu_private_metadata *mdata,
     }
 
     mdata->esrt_entries[component].last_attempt_status =
-        LAST_ATTEMPT_STATUS_SUCCESS;
+        LAST_ATTEMPT_STATUS_TRIAL;
 
     return PSA_SUCCESS;
 }
@@ -321,6 +321,7 @@ psa_status_t esrt_update_last_attempt(struct fwu_private_metadata *mdata,
 psa_status_t esrt_init_boot_data(struct fwu_private_metadata *mdata)
 {
     psa_status_t status;
+    uint32_t last_status;
     bool updated = false;
 
     status = tfm_core_get_boot_data(TLV_MAJOR_FWU,
@@ -334,15 +335,16 @@ psa_status_t esrt_init_boot_data(struct fwu_private_metadata *mdata)
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
-    if (mdata->last_trial_index != mdata->boot_index) {
-        for (psa_fwu_component_t component = 0;
-             component < FWU_COMPONENT_NUMBER; component++) {
-            if (mdata->esrt_entries[component].last_attempt_status ==
-                LAST_ATTEMPT_STATUS_SUCCESS) {
-                mdata->esrt_entries[component].last_attempt_status =
-                    LAST_ATTEMPT_STATUS_ERROR_UNSUCCESSFUL;
-                updated = true;
-            }
+    if (mdata->last_trial_index == mdata->boot_index) {
+        last_status = LAST_ATTEMPT_STATUS_SUCCESS;
+    } else {
+        last_status = LAST_ATTEMPT_STATUS_ERROR_UNSUCCESSFUL;
+    }
+
+    for (psa_fwu_component_t component = 0; component < FWU_COMPONENT_NUMBER; component++) {
+        if (mdata->esrt_entries[component].last_attempt_status == LAST_ATTEMPT_STATUS_TRIAL) {
+            mdata->esrt_entries[component].last_attempt_status = last_status;
+            updated = true;
         }
     }
 

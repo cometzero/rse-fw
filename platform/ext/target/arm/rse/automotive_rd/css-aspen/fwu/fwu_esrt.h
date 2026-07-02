@@ -33,6 +33,11 @@ extern "C" {
 #define LAST_ATTEMPT_STATUS_ERROR_PWR_EVT_BATT              0x00000007
 #define LAST_ATTEMPT_STATUS_ERROR_UNSATISFIED_DEPENDENCIES  0x00000008
 
+/* The LastAttemptStatus values of 0x1000 - 0x4000 are reserved for vendor usage. */
+#define LAST_ATTEMPT_STATUS_ERROR_UNSUCCESSFUL_VENDOR_RANGE_MIN 0x00001000
+#define LAST_ATTEMPT_STATUS_ERROR_UNSUCCESSFUL_VENDOR_RANGE_MAX 0x00004000
+#define LAST_ATTEMPT_STATUS_TRIAL   LAST_ATTEMPT_STATUS_ERROR_UNSUCCESSFUL_VENDOR_RANGE_MIN
+
 /* Convert the image version into uint32_t type. */
 #define CONVERT_FWU_VERSION(major, minor, revision)    \
                             ((uint32_t)((((uint32_t)(major) & 0xFF) << 24) | \

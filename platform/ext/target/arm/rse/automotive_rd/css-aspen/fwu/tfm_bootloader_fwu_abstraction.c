@@ -27,8 +27,71 @@
 
 #define LOG_TAG "FWU_SHIM: "
 
+#define FWU_NON_UPDATED_IMAGE_COPY_MAX_BUF_SIZE 512U
+
+#if (PSA_FWU_MAX_WRITE_SIZE < FWU_NON_UPDATED_IMAGE_COPY_MAX_BUF_SIZE)
+#define FWU_NON_UPDATED_IMAGE_COPY_BUF_SIZE     PSA_FWU_MAX_WRITE_SIZE
+#else
+#define FWU_NON_UPDATED_IMAGE_COPY_BUF_SIZE     FWU_NON_UPDATED_IMAGE_COPY_MAX_BUF_SIZE
+#endif
+
 static struct fwu_private_metadata private_mdata = { 0 };
 static struct fwu_metadata_v2 fwu_mdata = {0};
+
+static psa_status_t copy_non_updated_component(psa_fwu_component_t component,
+                                               uint8_t active_bank,
+                                               uint8_t update_bank)
+{
+    const struct fwu_image_location *image_bank;
+    uint8_t copy_buffer[FWU_NON_UPDATED_IMAGE_COPY_BUF_SIZE];
+    uint32_t active_offset;
+    uint32_t update_offset;
+    uint32_t offset = 0;
+    uint32_t remaining;
+    uint32_t copy_size;
+    psa_status_t status;
+
+    image_bank = fwu_get_image_location(component);
+    if (image_bank == NULL) {
+        return PSA_ERROR_INVALID_ARGUMENT;
+    }
+
+    active_offset = image_bank->partition_offset[active_bank];
+    update_offset = image_bank->partition_offset[update_bank];
+    remaining = image_bank->partition_size;
+
+    status = fwu_flash_erase(image_bank->flash, update_offset,
+                             image_bank->partition_size);
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+
+    while (remaining > 0) {
+        copy_size = (remaining < sizeof(copy_buffer)) ?
+                    remaining : sizeof(copy_buffer);
+
+        status = fwu_flash_read(image_bank->flash, active_offset + offset,
+                                copy_buffer, copy_size);
+        if (status != PSA_SUCCESS) {
+            return status;
+        }
+
+        status = fwu_flash_write(image_bank->flash, update_offset + offset,
+                                 copy_buffer, copy_size);
+        if (status != PSA_SUCCESS) {
+            return status;
+        }
+
+        offset += copy_size;
+        remaining -= copy_size;
+    }
+
+    private_mdata.fwu_image_state[component] = PSA_FWU_STAGED;
+    private_mdata.esrt_entries[component].lowest_supported_fw_version[update_bank] =
+        private_mdata.esrt_entries[component].lowest_supported_fw_version[active_bank];
+
+    return PSA_SUCCESS;
+}
 
 /* Read and update the component state */
 static psa_status_t fwu_update_component_state(psa_fwu_component_t component,
@@ -157,49 +220,79 @@ psa_status_t fwu_bootloader_load_image(psa_fwu_component_t component,
 psa_status_t fwu_bootloader_install_image(const psa_fwu_component_t *candidates,
                                           uint8_t number)
 {
-    uint8_t update_bank, idx;
-    psa_status_t status, write_status;
+    uint8_t active_bank, update_bank, idx;
+    bool candidate_mask[FWU_COMPONENT_NUMBER] = { false };
+    psa_status_t status;
+
+    /* To backup private_mdata entries before modifying for rollback */
+    struct fwu_private_metadata bkp_private_mdata;
 
     if (candidates == NULL) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
+    /* Backup private_mdata and fwu_mdata for restore in case of failure */
+    bkp_private_mdata = private_mdata;
+
     for (idx = 0; idx < number; idx++) {
+        if (candidates[idx] >= FWU_COMPONENT_NUMBER) {
+            return PSA_ERROR_INVALID_ARGUMENT;
+        }
+
         status = esrt_update_last_attempt(&private_mdata, candidates[idx]);
         if (status != PSA_SUCCESS) {
-            goto write_private_mdata;
+            return status;
         }
+
+        candidate_mask[candidates[idx]] = true;
     }
+
+    active_bank = private_mdata.boot_index;
+    update_bank = active_bank ^ 1;
 
     status = fwu_update_components_state(candidates, number, PSA_FWU_STAGED);
     if (status != PSA_SUCCESS) {
         return status;
     }
 
-    update_bank = (fwu_mdata.active_index == FWU_BANK_0) ? FWU_BANK_1 : FWU_BANK_0;
+    for (idx = 0; idx < FWU_COMPONENT_NUMBER; idx++) {
+        if (candidate_mask[idx]) {
+            continue;
+        }
+
+        status = copy_non_updated_component(idx, active_bank, update_bank);
+        if (status != PSA_SUCCESS) {
+            return status;
+        }
+    }
 
     /* Update active index, previous index and bank state in Metadata v2 */
-    fwu_mdata.previous_active_index = fwu_mdata.active_index;
+    fwu_mdata.previous_active_index = active_bank;
     fwu_mdata.active_index = update_bank;
     fwu_mdata.bank_state[update_bank] = FWU_BANK_STATE_VALID;
 
     status = fwu_metadata_write(&fwu_mdata);
     if (status != PSA_SUCCESS) {
-        goto write_private_mdata;
+        goto revert_fwu_mdata;
     }
 
     /* switch boot_index in private metadata */
     private_mdata.boot_index ^= 1;
     private_mdata.last_trial_index = private_mdata.boot_index;
 
-    status = PSA_SUCCESS_REBOOT;
-
-write_private_mdata:
-    write_status = fwu_private_metadata_write(&private_mdata);
-    if (write_status != PSA_SUCCESS) {
-        return write_status;
+    status = fwu_private_metadata_write(&private_mdata);
+    if (status == PSA_SUCCESS) {
+        return PSA_SUCCESS_REBOOT;
     }
 
+    /* Restore private_mdata */
+    private_mdata = bkp_private_mdata;
+
+revert_fwu_mdata:
+    /* Restore fwu_mdata */
+    fwu_mdata.previous_active_index = update_bank;
+    fwu_mdata.active_index = active_bank;
+    fwu_mdata.bank_state[update_bank] = FWU_BANK_STATE_INVALID;
     return status;
 }
 
