@@ -378,6 +378,7 @@ static enum atu_error_t atu_mem_alloc_init(struct atu_lib_t *atu)
             window_amount += scheme[idx].window_amount;
         }
         assert(window_amount < ATU_MAX_WINDOW_AMOUNT);
+        (void)window_amount;
 
         /* Populate banks contiguously */
         uint32_t cur_bank_start = las->mem_start;
