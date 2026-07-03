@@ -557,7 +557,7 @@ enum tfm_plat_err_t make_debug_request_and_reset(uint32_t *request)
 
 enum tfm_plat_err_t handle_debug_request_no_reset(uint32_t *request)
 {
-    enum tfm_plat_err_t err = LCM_ERROR_NONE;
+    enum tfm_plat_err_t err = TFM_PLAT_ERR_SUCCESS;
     uint32_t debug_vector[LCM_DCU_WIDTH_IN_WORDS] = {0};
     bool skip_handling;
 

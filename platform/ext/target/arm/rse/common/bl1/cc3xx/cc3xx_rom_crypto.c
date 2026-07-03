@@ -55,13 +55,13 @@ static int bl1_key_to_kmu_key(enum tfm_bl1_key_id_t key_id,
         *key_buf = NULL;
         break;
     case TFM_BL1_KEY_IAK_SEED:
-        *cc3xx_key_type = RSE_KMU_SLOT_IAK_SEED;
+        *cc3xx_key_type = (enum kmu_hardware_keyslot_t)RSE_KMU_SLOT_IAK_SEED;
         *key_buf = NULL;
         break;
     case TFM_BL1_KEY_USER:
         return -1;
 
-    default:
+    default: {
         int rc = bl1_otp_read_key(key_id, *key_buf, key_buf_size, NULL);
         *cc3xx_key_type = 0;
         if (rc != 0) {
@@ -69,6 +69,7 @@ static int bl1_key_to_kmu_key(enum tfm_bl1_key_id_t key_id,
             return rc;
         }
         break;
+    }
     }
 
     return 0;
@@ -207,7 +208,7 @@ enum tfm_plat_err_t bl1_ecc_derive_key(
 
     /* All the relevant secret keys for input are 256-bit */
     cc_err = cc3xx_lowlevel_ecdsa_derive_key(
-                 cc_curve, kmu_key_slot, (uint32_t *)input_key,
+                 cc_curve, (cc3xx_aes_key_id_t)kmu_key_slot, (uint32_t *)input_key,
                  CC3XX_AES_KEYSIZE_256, label, label_length, context,
                  context_length, output_key, output_size, NULL);
 
