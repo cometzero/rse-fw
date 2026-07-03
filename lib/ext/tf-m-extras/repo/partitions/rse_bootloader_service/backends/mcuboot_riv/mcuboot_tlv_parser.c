@@ -26,8 +26,10 @@
 #include "mcuboot_tlv_parser.h"
 
 #define BOOT_TLV_OFF(hdr) ((hdr)->ih_hdr_size + (hdr)->ih_img_size)
+#define TLV_ADDR(hdr, start) \
+    (void *)(0 + (hdr)->ih_load_addr + (start))
 #define LOAD_IMAGE_DATA(hdr, start, output, size) \
-    (memcpy((output), (void *)(0 + (hdr)->ih_load_addr + (start)), (size)), 0)
+    (memcpy((output), TLV_ADDR(hdr, start), (size)), 0)
 
 static inline bool u32_safe_add(uint32_t a, uint32_t b, uint32_t *sum)
 {
@@ -169,7 +171,7 @@ int mcuboot_riv_backend_tlv_iter_next(struct image_tlv_iter *it, uint32_t *off, 
         if (rc) {
             VERBOSE("mcuboot_riv_backend_tlv_iter_next: load failed with %d for %p "
                     "%" PRIu32 "\n",
-                    rc, it->tlv_off);
+                    rc, TLV_ADDR(it->hdr, it->tlv_off), it->tlv_off);
             return -1;
         }
 

@@ -104,7 +104,7 @@ void rse_bl1_random_set_noise_source_config(void)
 void rse_bl1_random_set_sp800_90b_continuous_health_tests_thresholds(void)
 {
 #ifndef RSE_OTP_HAS_SP800_90B_ENTROPY_PARAMS
-    INFO("SP800-90B: high_threshold: %u, repetition_count: %u\r\n",
+    INFO("SP800-90B: high_threshold: %lu, repetition_count: %lu\r\n",
          CC3XX_CONFIG_ENTROPY_HIGH_THRESHOLD,
          CC3XX_CONFIG_ENTROPY_REPETITION_COUNT);
     return;

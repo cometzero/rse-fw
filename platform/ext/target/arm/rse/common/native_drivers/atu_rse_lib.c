@@ -609,7 +609,11 @@ static enum atu_error_t check_if_region_usable(struct atu_dev_t *dev,
 
     offset = (int32_t)(region_log_start - addr_req->log_addr);
 
-    if (region_out_bus_attr == addr_req->out_bus_attr) {
+    if (region_out_bus_attr == addr_req->out_bus_attr
+#ifdef RSE_ATU_V2
+        && region_atumecid == addr_req->atumecid
+#endif /* RSE_ATU_V2 */
+       ) {
 
         if ((region_phy_start <= request_phy_start) && (request_phy_start < region_phy_end)) {
 
