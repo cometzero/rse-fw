@@ -57,6 +57,8 @@ add_compile_options(
     -Wimplicit-fallthrough
     -Wno-error=cpp
     -Wno-documentation
+    -Wno-unused-function
+    -Wno-unknown-attributes
     -fdata-sections
     -ffunction-sections
     -fno-builtin

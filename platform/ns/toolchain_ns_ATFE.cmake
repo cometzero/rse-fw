@@ -53,6 +53,7 @@ add_compile_options(
     -Wall
     -Wimplicit-fallthrough
     -Wno-error=cpp
+    -Wno-unused-function
     -fdata-sections
     -ffunction-sections
     -fno-builtin
