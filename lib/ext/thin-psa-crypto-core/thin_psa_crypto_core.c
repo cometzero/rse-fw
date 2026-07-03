@@ -713,7 +713,7 @@ static psa_status_t psa_sp800_108_counter_cmac_input(psa_sp800_108_cmac_key_deri
     switch (step) {
     case PSA_KEY_DERIVATION_INPUT_LABEL:
         assert(kdf->state == SP800_108_COUNTER_CMAC_STATE_KEYED);
-        /* fall through */
+        __attribute__((fallthrough));
     case PSA_KEY_DERIVATION_INPUT_CONTEXT: {
         const size_t ctx_input_offset = (step == PSA_KEY_DERIVATION_INPUT_LABEL) ?
                                             SP800_108_INPUT_LABEL_OFFSET(kdf) :

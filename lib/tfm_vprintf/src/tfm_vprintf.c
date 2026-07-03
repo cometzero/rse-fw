@@ -203,7 +203,7 @@ static void tfm_vprintf_internal(tfm_log_output_str output_func,
                 zero_padding = true;
                 continue;
             }
-            /* fallthrough */
+            __attribute__((fallthrough));
         case '1':
         case '2':
         case '3':
