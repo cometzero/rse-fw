@@ -227,7 +227,6 @@ target_link_libraries(runtime_image_loader
     PRIVATE
         bootutil
         bl2_crypto_config
-        tfm_sprt
 )
 
 target_compile_definitions(runtime_image_loader
