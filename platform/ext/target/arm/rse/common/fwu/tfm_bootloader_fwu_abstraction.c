@@ -31,15 +31,9 @@ static struct fwu_metadata_t fwu_mdata = {0};
 
 /* Read and update the component state */
 static psa_status_t fwu_update_component_state(psa_fwu_component_t component,
-                                               uint8_t next_state,
-                                               bool switch_bank_index)
+                                               uint8_t next_state)
 {
     private_mdata.fwu_image_state[component] = next_state;
-
-    /* Handle boot_index update for FWU PSA_FWU_REJECTED state */
-    if (switch_bank_index) {
-        private_mdata.boot_index ^= 1;
-    }
 
     return fwu_private_metadata_write(&private_mdata);
 }
@@ -112,8 +106,7 @@ psa_status_t fwu_bootloader_staging_area_init(psa_fwu_component_t component,
     (void)manifest;
     (void)manifest_size;
 
-    return fwu_update_component_state(component, PSA_FWU_WRITING,
-                                      false);
+    return fwu_update_component_state(component, PSA_FWU_WRITING);
 }
 
 psa_status_t fwu_bootloader_load_image(psa_fwu_component_t component,
@@ -246,7 +239,7 @@ psa_status_t fwu_bootloader_reject_staged_image(psa_fwu_component_t component)
     /* Set the component state to PSA_FWU_FAILED. So not rollback the boot_index
      * yet. It will be done in fwu_bootloader_reject_complete()
      */
-    status = fwu_update_component_state(component, PSA_FWU_FAILED, false);
+    status = fwu_update_component_state(component, PSA_FWU_FAILED);
     if (status != PSA_SUCCESS) {
         return status;
     }
@@ -288,7 +281,7 @@ psa_status_t fwu_bootloader_reject_trial_image(psa_fwu_component_t component)
     /* Set the component state to PSA_FWU_REJECTED and rollback the boot_index
      * in private metadata
      */
-    status = fwu_update_component_state(component, PSA_FWU_REJECTED, false);
+    status = fwu_update_component_state(component, PSA_FWU_REJECTED);
     if (status != PSA_SUCCESS)
         return status;
 
@@ -377,7 +370,7 @@ psa_status_t fwu_bootloader_clean_component(psa_fwu_component_t component)
 {
     psa_status_t status;
 
-    status = fwu_update_component_state(component, PSA_FWU_READY, false);
+    status = fwu_update_component_state(component, PSA_FWU_READY);
     /* TODO: try and find */
     return status;
 }

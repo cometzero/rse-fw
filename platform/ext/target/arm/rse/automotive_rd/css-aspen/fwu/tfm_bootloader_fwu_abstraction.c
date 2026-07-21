@@ -33,15 +33,9 @@ static struct fwu_metadata_v2 fwu_mdata = {0};
 /* Read and update the component state */
 static psa_status_t fwu_update_component_state(psa_fwu_component_t component,
                                                uint8_t next_state,
-                                               bool switch_bank_index,
                                                bool write_to_flash)
 {
     private_mdata.fwu_image_state[component] = next_state;
-
-    /* Handle boot_index update for FWU PSA_FWU_REJECTED state */
-    if (switch_bank_index) {
-        private_mdata.boot_index ^= 1;
-    }
 
     if (!write_to_flash) {
         return PSA_SUCCESS;
@@ -122,7 +116,7 @@ psa_status_t fwu_bootloader_staging_area_init(psa_fwu_component_t component,
         return status;
     }
 
-    return fwu_update_component_state(component, PSA_FWU_WRITING, false, false);
+    return fwu_update_component_state(component, PSA_FWU_WRITING, false);
 }
 
 psa_status_t fwu_bootloader_load_image(psa_fwu_component_t component,
@@ -270,7 +264,7 @@ psa_status_t fwu_bootloader_reject_staged_image(psa_fwu_component_t component)
     private_mdata.esrt_entries[component].last_attempt_status =
                                         LAST_ATTEMPT_STATUS_ERROR_UNSUCCESSFUL;
 
-    return fwu_update_component_state(component, PSA_FWU_FAILED, false, false);
+    return fwu_update_component_state(component, PSA_FWU_FAILED, false);
 }
 
 /* Reject the running image in trial state.
@@ -283,7 +277,7 @@ psa_status_t fwu_bootloader_reject_trial_image(psa_fwu_component_t component)
     private_mdata.esrt_entries[component].last_attempt_status =
                                         LAST_ATTEMPT_STATUS_ERROR_UNSUCCESSFUL;
 
-    status = fwu_update_component_state(component, PSA_FWU_REJECTED, false, false);
+    status = fwu_update_component_state(component, PSA_FWU_REJECTED, false);
     if (status != PSA_SUCCESS)
         return status;
 
@@ -367,7 +361,7 @@ psa_status_t fwu_bootloader_clean_component(psa_fwu_component_t component)
 {
     psa_status_t status;
 
-    status = fwu_update_component_state(component, PSA_FWU_READY, false, true);
+    status = fwu_update_component_state(component, PSA_FWU_READY, true);
 
     return status;
 }
