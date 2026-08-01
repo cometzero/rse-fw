@@ -427,11 +427,13 @@ static int rse_image_post_load_ap_bl2(void)
     return 0;
 }
 
-static psa_status_t ctr_decrypt_chunk(psa_key_id_t aes_key,
-                                      uint32_t payload_off_bytes,
-                                      const uint8_t *in,
-                                      size_t len,
-                                      uint8_t *out)
+/* Keep the large PSA cipher context out of the caller's frame under LTO. */
+static __attribute__((noinline)) psa_status_t
+ctr_decrypt_chunk(psa_key_id_t aes_key,
+                  uint32_t payload_off_bytes,
+                  const uint8_t *in,
+                  size_t len,
+                  uint8_t *out)
 {
     psa_cipher_operation_t op = psa_cipher_operation_init();
     uint8_t iv[16] = {0};
@@ -976,7 +978,9 @@ static int rse_ap_bl2_verify_signature(const uint8_t *pubkey,
     return 0;
 }
 
-static int rse_ap_bl2_validate_loaded_image(const struct image_header *hdr)
+/* Keep validation buffers out of the image loader's frame under LTO. */
+static __attribute__((noinline)) int
+rse_ap_bl2_validate_loaded_image(const struct image_header *hdr)
 {
     uint8_t computed_hash[RSE_AP_BL2_HASH_LEN];
     size_t computed_hash_len = 0;
