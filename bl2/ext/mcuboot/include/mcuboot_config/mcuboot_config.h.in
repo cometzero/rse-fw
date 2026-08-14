@@ -50,6 +50,9 @@ extern "C" {
 #cmakedefine MCUBOOT_MEASURED_BOOT
 #cmakedefine MCUBOOT_DATA_SHARING
 
+/* The TF-M platform layer provides the shared data writer. */
+#define MCUBOOT_CUSTOM_DATA_SHARING_FUNCTION
+
 #cmakedefine MCUBOOT_BOOTSTRAP
 /*
  * Maximum size of the measured boot record.

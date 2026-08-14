@@ -199,6 +199,7 @@ if(BL2)
 
     target_sources(platform_bl2
         PRIVATE
+            ext/common/boot_shared_data.c
             ext/common/boot_hal_bl2.c
             $<$<BOOL:${PLATFORM_DEFAULT_UART_STDOUT}>:${CMAKE_CURRENT_SOURCE_DIR}/ext/common/uart_stdout.c>
             $<$<BOOL:${PLATFORM_DEFAULT_NV_COUNTERS}>:ext/common/template/nv_counters.c>
@@ -343,6 +344,7 @@ if(BL1 AND PLATFORM_DEFAULT_BL1)
 
         target_sources(${bl1_main_target}
             PRIVATE
+                $<$<AND:$<BOOL:${CONFIG_TFM_BOOT_STORE_MEASUREMENTS}>,$<NOT:$<BOOL:${CONFIG_TFM_BOOT_STORE_ENCODED_MEASUREMENTS}>>>:ext/common/boot_shared_data.c>
                 ext/target/arm/rse/common/bl1/boot_hal_bl1_main.c
                 $<$<BOOL:${RSE_ROM_BL1_LOGGING}>:ext/common/uart_stdout.c>
                 $<$<BOOL:${RSE_ROM_BL1_LOGGING}>:ext/common/tfm_fatal_error.c>
