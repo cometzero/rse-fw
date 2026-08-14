@@ -122,6 +122,9 @@ void tfm_core_validate_boot_data(void)
 {
 #ifdef BOOT_DATA_AVAILABLE
     struct tfm_boot_data *boot_data;
+    struct shared_data_tlv_entry tlv_entry;
+    uintptr_t offset, tlv_end;
+    size_t entry_size, remaining;
     const uintptr_t data_base = tfm_plat_get_shared_measurement_data_base();
     const size_t data_size = tfm_plat_get_shared_measurement_data_size();
 
@@ -144,9 +147,32 @@ void tfm_core_validate_boot_data(void)
 
     boot_data = (struct tfm_boot_data *)data_base;
 
-    if (boot_data->header.tlv_magic == SHARED_DATA_TLV_INFO_MAGIC) {
-        is_boot_data_valid = BOOT_DATA_VALID;
+    if ((boot_data->header.tlv_magic != SHARED_DATA_TLV_INFO_MAGIC) ||
+        (boot_data->header.tlv_tot_len < SHARED_DATA_HEADER_SIZE) ||
+        (boot_data->header.tlv_tot_len > data_size)) {
+        return;
     }
+
+    tlv_end = data_base + boot_data->header.tlv_tot_len;
+    offset = data_base + SHARED_DATA_HEADER_SIZE;
+
+    while (offset < tlv_end) {
+        remaining = tlv_end - offset;
+        if (remaining < SHARED_DATA_ENTRY_HEADER_SIZE) {
+            return;
+        }
+
+        (void)spm_memcpy(&tlv_entry, (const void *)offset, SHARED_DATA_ENTRY_HEADER_SIZE);
+
+        entry_size = SHARED_DATA_ENTRY_SIZE(tlv_entry.tlv_len);
+        if (entry_size > remaining) {
+            return;
+        }
+
+        offset += entry_size;
+    }
+
+    is_boot_data_valid = BOOT_DATA_VALID;
 #else
     is_boot_data_valid = BOOT_DATA_VALID;
 #endif /* BOOT_DATA_AVAILABLE */
@@ -162,7 +188,7 @@ void tfm_core_get_boot_data_handler(uint32_t args[])
     uint8_t *ptr;
     struct shared_data_tlv_entry tlv_entry;
     uintptr_t tlv_end, offset;
-    size_t next_tlv_offset = 0;
+    size_t next_tlv_offset = 0, remaining;
 #endif /* BOOT_DATA_AVAILABLE */
     const struct partition_t *curr_partition = GET_CURRENT_COMPONENT();
     FIH_DECLARE(fih_rc, FIH_FAILURE);
@@ -190,15 +216,15 @@ void tfm_core_get_boot_data_handler(uint32_t args[])
     const uintptr_t data_base = tfm_plat_get_shared_measurement_data_base();
     const size_t boot_data_size = tfm_plat_get_shared_measurement_data_size();
 
-    /* Get the boundaries of TLV section */
     boot_data = (struct tfm_boot_data *)data_base;
-    tlv_end = data_base + boot_data->header.tlv_tot_len;
-
-    if ((size_t)boot_data->header.tlv_tot_len > boot_data_size) {
+    if ((boot_data->header.tlv_tot_len < SHARED_DATA_HEADER_SIZE) ||
+        ((size_t)boot_data->header.tlv_tot_len > boot_data_size)) {
         args[0] = (uint32_t)PSA_ERROR_INVALID_ARGUMENT;
         return;
     }
 
+    /* Get the boundaries of TLV section */
+    tlv_end = data_base + boot_data->header.tlv_tot_len;
     offset = data_base + SHARED_DATA_HEADER_SIZE;
 #endif /* BOOT_DATA_AVAILABLE */
 
@@ -218,13 +244,18 @@ void tfm_core_get_boot_data_handler(uint32_t args[])
      * type to the provided buffer.
      */
     for (; offset < tlv_end; offset += next_tlv_offset) {
+        remaining = tlv_end - offset;
+        if (remaining < SHARED_DATA_ENTRY_HEADER_SIZE) {
+            args[0] = (uint32_t)PSA_ERROR_INVALID_ARGUMENT;
+            return;
+        }
+
         /* Create local copy to avoid unaligned access */
         (void)spm_memcpy(&tlv_entry, (const void *)offset,
                          SHARED_DATA_ENTRY_HEADER_SIZE);
 
-        next_tlv_offset = SHARED_DATA_ENTRY_HEADER_SIZE + tlv_entry.tlv_len;
-        if (next_tlv_offset < SHARED_DATA_ENTRY_HEADER_SIZE) {
-            /* overflow */
+        next_tlv_offset = SHARED_DATA_ENTRY_SIZE(tlv_entry.tlv_len);
+        if (next_tlv_offset > remaining) {
             args[0] = (uint32_t)PSA_ERROR_INVALID_ARGUMENT;
             return;
         }

@@ -19,18 +19,19 @@ int runtime_add_data_to_shared_area(uint8_t        major_type,
     struct runtime_shared_data_tlv_entry tlv_entry = {0};
     struct tfm_runtime_data *runtime_data;
     uintptr_t tlv_end, offset, base_addr;
-    size_t region_size;
+    size_t entry_size, region_size, remaining;
 
     base_addr = (uintptr_t)RSE_PERSISTENT_DATA->shared_data.runtime_to_boot_data;
     region_size = sizeof(RSE_PERSISTENT_DATA->shared_data.runtime_to_boot_data);
 
-    if (data == NULL) {
+    if ((data == NULL) || (region_size < RUNTIME_SHARED_DATA_HEADER_SIZE)) {
         return -1;
     }
 
     runtime_data = (struct tfm_runtime_data *)base_addr;
     /* Check whether the shared area needs to be initialized. */
     if ((runtime_data->header.tlv_magic != RUNTIME_SHARED_DATA_TLV_INFO_MAGIC) ||
+        (runtime_data->header.tlv_tot_len < RUNTIME_SHARED_DATA_HEADER_SIZE) ||
         (runtime_data->header.tlv_tot_len > region_size)) {
 
         memset((void *)base_addr, 0, region_size);
@@ -46,15 +47,36 @@ int runtime_add_data_to_shared_area(uint8_t        major_type,
      * looks for the same entry if found then returns with error.
      */
     while (offset < tlv_end) {
+        remaining = tlv_end - offset;
+        if (remaining < RUNTIME_SHARED_DATA_ENTRY_HEADER_SIZE) {
+            return -1;
+        }
+
         /* Create local copy to avoid unaligned access */
         memcpy(&tlv_entry, (const void *)offset,
                RUNTIME_SHARED_DATA_ENTRY_HEADER_SIZE);
+
+        entry_size = RUNTIME_SHARED_DATA_ENTRY_SIZE(tlv_entry.tlv_len);
+        if (entry_size > remaining) {
+            return -1;
+        }
+
         if (GET_MAJOR(tlv_entry.tlv_type) == major_type &&
             GET_MINOR(tlv_entry.tlv_type) == minor_type) {
             return -1;
         }
 
-        offset += RUNTIME_SHARED_DATA_ENTRY_SIZE(tlv_entry.tlv_len);
+        offset += entry_size;
+    }
+
+    if (size > (UINT16_MAX - RUNTIME_SHARED_DATA_ENTRY_HEADER_SIZE)) {
+        return -1;
+    }
+
+    entry_size = RUNTIME_SHARED_DATA_ENTRY_SIZE(size);
+    if ((entry_size > (UINT16_MAX - runtime_data->header.tlv_tot_len)) ||
+        (entry_size > (region_size - runtime_data->header.tlv_tot_len))) {
+        return -1;
     }
 
     /* Add TLV entry. */
@@ -62,22 +84,13 @@ int runtime_add_data_to_shared_area(uint8_t        major_type,
     tlv_entry.tlv_len  = size;
     tlv_entry.calc_crc = crc32(data, size);
 
-    /* Check integer overflow and overflow of shared data area. */
-    if (RUNTIME_SHARED_DATA_ENTRY_SIZE(size) >
-        (UINT16_MAX - runtime_data->header.tlv_tot_len)) {
-        return -1;
-    } else if ((RUNTIME_SHARED_DATA_ENTRY_SIZE(size) + runtime_data->header.tlv_tot_len) >
-                region_size) {
-        return -1;
-    }
-
     offset = tlv_end;
     memcpy((void *)offset, &tlv_entry, RUNTIME_SHARED_DATA_ENTRY_HEADER_SIZE);
 
     offset += RUNTIME_SHARED_DATA_ENTRY_HEADER_SIZE;
 
     memcpy((void *)offset, data, size);
-    runtime_data->header.tlv_tot_len += RUNTIME_SHARED_DATA_ENTRY_SIZE(size);
+    runtime_data->header.tlv_tot_len += entry_size;
 
     return 0;
 }
@@ -87,10 +100,12 @@ int get_runtime_shared_data(uint8_t  major_type,
                             uint8_t  *data,
                             size_t   data_len)
 {
-    uint8_t *tlv_end, *tlv_curr;
+    const uint8_t *tlv_end, *tlv_curr;
     uint32_t calc_crc;
     struct tfm_runtime_data *runtime_data;
     struct runtime_shared_data_tlv_entry tlv_entry;
+    size_t entry_size, remaining;
+    const size_t region_size = sizeof(RSE_PERSISTENT_DATA->shared_data.runtime_to_boot_data);
 
     if (data == NULL) {
         return -1;
@@ -101,7 +116,9 @@ int get_runtime_shared_data(uint8_t  major_type,
     /* The ADAC runtime service writes the permission mask bits into the memory
      * which is shared between TF-M ADAC runtime service and BL1
      */
-    if (runtime_data->header.tlv_magic != RUNTIME_SHARED_DATA_TLV_INFO_MAGIC) {
+    if ((runtime_data->header.tlv_magic != RUNTIME_SHARED_DATA_TLV_INFO_MAGIC) ||
+        (runtime_data->header.tlv_tot_len < RUNTIME_SHARED_DATA_HEADER_SIZE) ||
+        (runtime_data->header.tlv_tot_len > region_size)) {
         return -1;
     }
 
@@ -112,7 +129,17 @@ int get_runtime_shared_data(uint8_t  major_type,
      * type to the provided buffer.
      */
     while (tlv_curr < tlv_end) {
+        remaining = tlv_end - tlv_curr;
+        if (remaining < RUNTIME_SHARED_DATA_ENTRY_HEADER_SIZE) {
+            return -1;
+        }
+
         memcpy(&tlv_entry, tlv_curr, RUNTIME_SHARED_DATA_ENTRY_HEADER_SIZE);
+
+        entry_size = RUNTIME_SHARED_DATA_ENTRY_SIZE(tlv_entry.tlv_len);
+        if (entry_size > remaining) {
+            return -1;
+        }
 
         if (GET_MAJOR(tlv_entry.tlv_type) == major_type &&
             GET_MINOR(tlv_entry.tlv_type) == minor_type) {
@@ -135,7 +162,7 @@ int get_runtime_shared_data(uint8_t  major_type,
 
             return 0;
         }
-        tlv_curr += RUNTIME_SHARED_DATA_ENTRY_HEADER_SIZE + tlv_entry.tlv_len;
+        tlv_curr += entry_size;
     }
 
     return -1;

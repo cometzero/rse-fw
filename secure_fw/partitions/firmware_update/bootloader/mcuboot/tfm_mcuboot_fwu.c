@@ -55,11 +55,14 @@ static psa_status_t get_active_image_version(psa_fwu_component_t component,
     struct shared_data_tlv_entry tlv_entry;
     uint8_t *tlv_end;
     uint8_t *tlv_curr;
+    size_t entry_size, remaining;
 
     /* The bootloader writes the image version information into the memory which
      * is shared between MCUboot and TF-M. Read the shared memory.
      */
-    if (boot_shared_data.header.tlv_magic != SHARED_DATA_TLV_INFO_MAGIC) {
+    if ((boot_shared_data.header.tlv_magic != SHARED_DATA_TLV_INFO_MAGIC) ||
+        (boot_shared_data.header.tlv_tot_len < SHARED_DATA_HEADER_SIZE) ||
+        (boot_shared_data.header.tlv_tot_len > sizeof(boot_shared_data))) {
         return PSA_ERROR_DATA_CORRUPT;
     }
 
@@ -68,7 +71,18 @@ static psa_status_t get_active_image_version(psa_fwu_component_t component,
     tlv_curr = boot_shared_data.data;
 
     while (tlv_curr < tlv_end) {
+        remaining = tlv_end - tlv_curr;
+        if (remaining < SHARED_DATA_ENTRY_HEADER_SIZE) {
+            return PSA_ERROR_DATA_CORRUPT;
+        }
+
         (void)memcpy(&tlv_entry, tlv_curr, SHARED_DATA_ENTRY_HEADER_SIZE);
+
+        entry_size = SHARED_DATA_ENTRY_SIZE(tlv_entry.tlv_len);
+        if (entry_size > remaining) {
+            return PSA_ERROR_DATA_CORRUPT;
+        }
+
         if ((GET_FWU_CLAIM(tlv_entry.tlv_type) == SW_VERSION) &&
             (GET_FWU_MODULE(tlv_entry.tlv_type) == component)) {
             if (tlv_entry.tlv_len != sizeof(struct image_version)) {
@@ -79,7 +93,7 @@ static psa_status_t get_active_image_version(psa_fwu_component_t component,
                 tlv_entry.tlv_len);
             return PSA_SUCCESS;
         }
-        tlv_curr += SHARED_DATA_ENTRY_HEADER_SIZE + tlv_entry.tlv_len;
+        tlv_curr += entry_size;
     }
 
     return PSA_ERROR_DATA_CORRUPT;

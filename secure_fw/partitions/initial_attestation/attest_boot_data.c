@@ -307,8 +307,11 @@ static int32_t attest_get_tlv_by_module(uint8_t    module,
     struct shared_data_tlv_entry tlv_entry;
     uint8_t *tlv_end;
     uint8_t *tlv_curr;
+    size_t entry_size, remaining;
 
-    if (boot_data.header.tlv_magic != SHARED_DATA_TLV_INFO_MAGIC) {
+    if ((boot_data.header.tlv_magic != SHARED_DATA_TLV_INFO_MAGIC) ||
+        (boot_data.header.tlv_tot_len < SHARED_DATA_HEADER_SIZE) ||
+        (boot_data.header.tlv_tot_len > sizeof(boot_data))) {
         return -1;
     }
 
@@ -319,18 +322,42 @@ static int32_t attest_get_tlv_by_module(uint8_t    module,
         tlv_curr = boot_data.data;
     } else {
         /* Any subsequent call set to the next TLV entry */
+        if ((*tlv_ptr < boot_data.data) || (*tlv_ptr >= tlv_end)) {
+            return -1;
+        }
+
+        remaining = tlv_end - *tlv_ptr;
+        if (remaining < SHARED_DATA_ENTRY_HEADER_SIZE) {
+            return -1;
+        }
+
         (void)memcpy(&tlv_entry, *tlv_ptr, SHARED_DATA_ENTRY_HEADER_SIZE);
 
-        tlv_curr  = (*tlv_ptr) + SHARED_DATA_ENTRY_HEADER_SIZE
-                    + tlv_entry.tlv_len;
+        entry_size = SHARED_DATA_ENTRY_SIZE(tlv_entry.tlv_len);
+        if (entry_size > remaining) {
+            return -1;
+        }
+
+        tlv_curr = *tlv_ptr + entry_size;
     }
 
     /* Iterates over the TLV section and returns the address and size of TLVs
      * with requested module identifier
      */
     while (tlv_curr < tlv_end) {
+        remaining = tlv_end - tlv_curr;
+        if (remaining < SHARED_DATA_ENTRY_HEADER_SIZE) {
+            return -1;
+        }
+
         /* Create local copy to avoid unaligned access */
         (void)memcpy(&tlv_entry, tlv_curr, SHARED_DATA_ENTRY_HEADER_SIZE);
+
+        entry_size = SHARED_DATA_ENTRY_SIZE(tlv_entry.tlv_len);
+        if (entry_size > remaining) {
+            return -1;
+        }
+
         if (GET_IAS_MODULE(tlv_entry.tlv_type) == module) {
             *claim   = GET_IAS_CLAIM(tlv_entry.tlv_type);
             *tlv_ptr = tlv_curr;
@@ -338,7 +365,7 @@ static int32_t attest_get_tlv_by_module(uint8_t    module,
             return 1;
         }
 
-        tlv_curr += (SHARED_DATA_ENTRY_HEADER_SIZE + tlv_entry.tlv_len);
+        tlv_curr += entry_size;
     }
 
     return 0;
