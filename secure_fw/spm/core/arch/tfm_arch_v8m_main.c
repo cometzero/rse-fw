@@ -79,7 +79,11 @@ void tfm_arch_thread_fn_call(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
         "   ldmia   r6!, {r0-r4, r12}       \n" /* Load PSA interface input args
                                                  * and target function
                                                  */
+#if defined(__ARM_ARCH_8_1M_MAIN__)
+        "   blx     r4                      \n"
+#else
         "   blx     r12                     \n"
+#endif
         "   cpsid   i                       \n"
         "   isb                             \n"
         "   bl      backend_abi_leaving_spm \n"

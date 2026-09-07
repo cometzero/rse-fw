@@ -21,8 +21,25 @@
 #pragma required = tfm_arch_thread_fn_call
 #endif
 
+#if defined(__ARM_ARCH_8_1M_MAIN__)
+
 /*
- * Restore target psa api to R12 and step to tfm_arch_thread_fn_call.
+ * Linker veneers may clobber r12. Preserve the target PSA API in
+ * callee-saved r4 for Armv8.1-M Mainline.
+ */
+#define TFM_THREAD_FN_CALL_ENTRY(target_psa_api)      \
+    __asm volatile(                                   \
+        SYNTAX_UNIFIED                                \
+        "push   {r4, lr}                   \n"        \
+        "ldr    r4, ="M2S(target_psa_api)" \n"        \
+        "bl     tfm_arch_thread_fn_call    \n"        \
+        "pop    {r4, pc}                   \n"        \
+    )
+
+#else
+
+/*
+ * Restore target PSA API to r12 and step to tfm_arch_thread_fn_call.
  */
 #define TFM_THREAD_FN_CALL_ENTRY(target_psa_api)      \
     __asm volatile(                                   \
@@ -33,6 +50,8 @@
         "bl     tfm_arch_thread_fn_call    \n"        \
         "pop    {r4, pc}                   \n"        \
     )
+
+#endif /* __ARM_ARCH_8_1M_MAIN__ */
 
 __naked
 uint32_t psa_framework_version_thread_fn_call(void)
