@@ -64,6 +64,7 @@ target_link_libraries(rse_bl1_tests
         $<$<TARGET_EXISTS:platform_bl1_main_interface>:platform_bl1_main_interface>
         $<$<TARGET_EXISTS:bl1_main_shared_lib_interface>:bl1_main_shared_lib_interface>
         tfm_log
+        bl1_build_flags
 )
 
 if (TEST_BL1_MAIN)
@@ -74,8 +75,6 @@ if (TEST_BL1_MAIN)
             $<$<BOOL:${TEST_BL1_MAIN_CRYPTO}>:bl1_main_test_suite_crypto>
             $<$<BOOL:${TEST_BL1_MAIN_RANDOM}>:bl1_main_test_suite_random>
             $<$<BOOL:${TEST_BL1_MAIN_INTEGRATION}>:bl1_main_test_suite_integration>
-        INTERFACE
-           $<$<C_COMPILER_ID:GNU>:gcc>
     )
 endif()
 
