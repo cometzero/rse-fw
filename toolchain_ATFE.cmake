@@ -28,10 +28,44 @@ include(imported_target)
 # with the Ninja generator.
 set(CMAKE_USER_MAKE_RULES_OVERRIDE ${CMAKE_CURRENT_LIST_DIR}/cmake/set_extensions.cmake)
 
-# CMAKE_C_COMPILER_VERSION is not initialised at this moment so do it manually
-EXECUTE_PROCESS( COMMAND ${CMAKE_C_COMPILER} -dumpversion OUTPUT_VARIABLE CMAKE_C_COMPILER_VERSION )
-if (CMAKE_C_COMPILER_VERSION VERSION_LESS 20.1.0)
-    message(FATAL_ERROR "Please use newer ATfE toolchain version starting from 20.1.0")
+# CMAKE_C_COMPILER_VERSION is not initialised at this moment so do it manually.
+execute_process(
+    COMMAND ${CMAKE_C_COMPILER} -dumpversion
+    RESULT_VARIABLE ATFE_VERSION_RESULT
+    OUTPUT_VARIABLE CMAKE_C_COMPILER_VERSION
+    ERROR_VARIABLE ATFE_VERSION_ERROR
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_STRIP_TRAILING_WHITESPACE
+)
+if(NOT ATFE_VERSION_RESULT EQUAL 0)
+    message(FATAL_ERROR
+        "Failed to query the ATfE version: ${ATFE_VERSION_ERROR}")
+endif()
+if(CMAKE_C_COMPILER_VERSION VERSION_LESS 22.1.0)
+    message(FATAL_ERROR
+        "Please use ATfE version 22.1.0 or later")
+endif()
+
+set(ATFE_LLVMLIBC_CONFIG_FLAG "--config=llvmlibc.cfg")
+execute_process(
+    COMMAND ${CMAKE_C_COMPILER}
+            ${ATFE_LLVMLIBC_CONFIG_FLAG}
+            --target=${CMAKE_C_COMPILER_TARGET}
+            --print-file-name=libc.a
+    RESULT_VARIABLE ATFE_LLVMLIBC_RESULT
+    OUTPUT_VARIABLE ATFE_LLVMLIBC_ARCHIVE
+    ERROR_VARIABLE ATFE_LLVMLIBC_ERROR
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_STRIP_TRAILING_WHITESPACE
+)
+if(NOT ATFE_LLVMLIBC_RESULT EQUAL 0
+   OR NOT IS_ABSOLUTE "${ATFE_LLVMLIBC_ARCHIVE}"
+   OR NOT EXISTS "${ATFE_LLVMLIBC_ARCHIVE}"
+   OR NOT ATFE_LLVMLIBC_ARCHIVE MATCHES "llvmlibc")
+    message(FATAL_ERROR
+        "ATfE must provide llvmlibc.cfg and the LLVM libc archive. "
+        "Compiler output: '${ATFE_LLVMLIBC_ARCHIVE}'. "
+        "Compiler error: '${ATFE_LLVMLIBC_ERROR}'")
 endif()
 
 # Compiler and linker optoins common to all modules
@@ -42,28 +76,34 @@ else()
     set(TFM_SYSTEM_PROCESSOR_FEATURED "cortex-m55+nodsp+nofp+nomve")
 endif()
 
+set(COMPILER_CMSE_FLAG
+    -mcmse
+    -mfix-cmse-cve-2021-35465
+)
+
 file(REAL_PATH "${CMAKE_SOURCE_DIR}/../" TOP_LEVEL_PROJECT_DIR)
 
 add_compile_options(
+    $<$<COMPILE_LANGUAGE:C>:${ATFE_LLVMLIBC_CONFIG_FLAG}>
     -mcpu=${TFM_SYSTEM_PROCESSOR_FEATURED}
     -mfpu=none
     -mfloat-abi=soft
-    -mcmse
-    -mfix-cmse-cve-2021-35465
     -fdiagnostics-color=always
     -Wno-ignored-optimization-argument
     -Wno-unused-command-line-argument
     -Wall
     -Wimplicit-fallthrough
+    $<$<AND:$<COMPILE_LANGUAGE:C>,$<BOOL:${CONFIG_TFM_WARNINGS_ARE_ERRORS}>>:-Werror>
+    -Wno-error=documentation
+    -Wno-error=implicit-fallthrough
     -Wno-error=cpp
-    -Wno-documentation
     -Wno-unused-function
     -Wno-unknown-attributes
     -fdata-sections
     -ffunction-sections
     -fno-builtin
     -fshort-enums
-    -fshort-wchar
+    -fno-short-wchar
     -funsigned-char
     -fno-exceptions
     -fno-unwind-tables
@@ -77,6 +117,7 @@ add_compile_options(
 )
 
 add_link_options(
+    ${ATFE_LLVMLIBC_CONFIG_FLAG}
     -mcpu=${TFM_SYSTEM_PROCESSOR_FEATURED}
     -mfpu=none
     -mfloat-abi=soft
@@ -85,7 +126,6 @@ add_link_options(
     LINKER:-check-sections
     LINKER:-fatal-warnings
     LINKER:--gc-sections
-    LINKER:--allow-multiple-definition
 )
 
 set(LINKER_VENEER_OUTPUT_FLAG -Wl,--cmse-implib,--out-implib=)

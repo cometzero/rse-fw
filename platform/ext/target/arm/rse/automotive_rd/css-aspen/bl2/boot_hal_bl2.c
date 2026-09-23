@@ -584,7 +584,7 @@ static int boot_platform_pre_load_ap_bl2(void)
     BOOT_LOG_INF("BL2: Init SCMI comm to SCP ...");
     scmi_err = scmi_comm_init();
     BOOT_LOG_DBG("BL2: SCMI to SCP share ram address = 0x%x",
-                 HOST_RSE_SI_SSRAM_ATU_BASE_S);
+                 (uint32_t) HOST_RSE_SI_SSRAM_ATU_BASE_S);
     if (scmi_err == SCMI_COMMS_SUCCESS) {
         BOOT_LOG_INF("BL2: Init SCMI comm to SCP succeeded");
     } else {

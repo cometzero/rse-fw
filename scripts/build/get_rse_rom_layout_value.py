@@ -123,7 +123,11 @@ def strip_output_and_dependency_args(args, source_file):
     """Remove compile-only flags before reusing args with libclang."""
     filtered = []
     skip_next = False
-    skip_next_for = {"-o", "-MF", "-MT", "-MQ", "-MJ", "-x"}
+    # Compiler-driver configuration files are not supported by libclang's
+    # parsing API. They are not needed to evaluate the platform layout macros.
+    skip_next_for = {
+        "-o", "-MF", "-MT", "-MQ", "-MJ", "-x", "--config"
+    }
     drop_flags = {"-c", "-S", "-MMD", "-MD", "-MP", "-MM", "-M", "-MG"}
 
     for arg in args:
@@ -143,7 +147,9 @@ def strip_output_and_dependency_args(args, source_file):
 
         if any(
             arg.startswith(prefix)
-            for prefix in ("-o", "-MF", "-MT", "-MQ", "-MJ")
+            for prefix in (
+                "-o", "-MF", "-MT", "-MQ", "-MJ", "--config="
+            )
         ):
             continue
 

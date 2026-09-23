@@ -67,11 +67,11 @@ bool stdio_is_initialized(void)
     return is_initialized;
 }
 
-/* Redirect sdtio for PicoLib in ATfE toolchain
+/* Redirect stdio for Picolibc in the default ATfE configuration
  *  as per https://github.com/picolibc/picolibc/blob/main/doc/os.md
  *  'fputch()' named intentionally different from 'fputc()' from picolib
  */
-#if defined(__clang_major__)
+#if defined(__PICOLIBC__)
 
 int fputch(char ch, struct __file *f)
 {
@@ -89,7 +89,7 @@ FILE *const stdin = &__stdio;
 __strong_reference(stdin, stdout);
 __strong_reference(stdin, stderr);
 
-#elif defined(__GNUC__)
+#elif defined(__GNUC__) && !defined(__clang__)
 /* Redirects printf to STDIO_DRIVER in case of GNUARM */
 int _write(int fd, char *str, int len)
 {

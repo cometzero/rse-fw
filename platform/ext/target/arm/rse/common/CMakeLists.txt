@@ -1357,6 +1357,8 @@ if (TFM_LOAD_NS_IMAGE)
     )
 
     install(FILES       ${PLATFORM_DIR}/ext/common/uart_stdout.c
+                        ${PLATFORM_DIR}/ext/common/atfe/llvm_libc_start.c
+                        ${PLATFORM_DIR}/ext/common/atfe/llvm_libc_hooks.c
                         $<$<BOOL:${RSE_DEBUG_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/cmsdk/uart_cmsdk_drv.c>
                         $<$<BOOL:${RSE_DEBUG_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_cmsdk.c>
             DESTINATION ${INSTALL_PLATFORM_NS_DIR}

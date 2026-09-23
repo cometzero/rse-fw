@@ -22,6 +22,8 @@ target_sources(platform_ns
         device/source/rse_clocks.c
         device/source/system_core_init.c
         uart_stdout.c
+        $<$<C_COMPILER_ID:Clang>:llvm_libc_start.c>
+        $<$<C_COMPILER_ID:Clang>:llvm_libc_hooks.c>
 )
 
 target_include_directories(platform_ns

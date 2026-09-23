@@ -131,4 +131,8 @@ SECTIONS
     __heap_start = ADDR(.heap);
     __heap_end = ADDR(.heap) + SIZEOF(.heap);
     __heap_size = SIZEOF(.heap);
+
+    /* LLVM libc uses these symbols to delimit its allocator arena. */
+    PROVIDE(_end = __heap_start);
+    PROVIDE(__llvm_libc_heap_limit = __heap_end);
 }

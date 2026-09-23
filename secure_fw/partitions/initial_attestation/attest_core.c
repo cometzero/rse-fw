@@ -345,7 +345,7 @@ static enum psa_attest_err_t attest_add_boot_seed_claim(struct attest_token_enco
     struct q_useful_buf_c claim_value = {0};
 
     if (token_ctx == NULL) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+        return PSA_ATTEST_ERR_INVALID_INPUT;
     }
 
     /* Use callback function to get it from runtime SW */
@@ -374,7 +374,7 @@ static enum psa_attest_err_t attest_add_caller_id_claim(struct attest_token_enco
     int32_t caller_id;
 
     if (token_ctx == NULL) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+        return PSA_ATTEST_ERR_INVALID_INPUT;
     }
 
     res = attest_get_caller_client_id(&caller_id);
@@ -404,7 +404,7 @@ static enum psa_attest_err_t attest_add_cert_ref_claim(struct attest_token_encod
     struct q_useful_buf_c claim_value = {0};
 
     if (token_ctx == NULL) {
-        return TFM_PLAT_ERR_INVALID_INPUT;
+        return PSA_ATTEST_ERR_INVALID_INPUT;
     }
 
     /* Use callback function to get it from runtime SW */

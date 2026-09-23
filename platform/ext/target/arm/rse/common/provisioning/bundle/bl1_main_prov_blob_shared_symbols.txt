@@ -29,3 +29,4 @@ rse_zc_region_write_zero_count
 rse_blob_encrypt_area
 rse_zc_caliptra_set_all_zero_counts
 __assert_func
+__assert_fail

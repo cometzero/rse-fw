@@ -32,3 +32,10 @@ void __assert_func(const char *file, int line, const char *func, const char *rea
     TFM_ASSERT_PANIC();
     __builtin_unreachable();
 }
+
+_Noreturn void __assert_fail(const char *reason, const char *file,
+                             unsigned int line, const char *func)
+{
+    __assert_func(file, (int)line, func, reason);
+    __builtin_unreachable();
+}

@@ -129,6 +129,7 @@ KMU_DEV_S
 LCM_DEV_S
 stdio_output_string
 __assert_func
+__assert_fail
 default_authenticated_plain_data_handler
 ATU_DEV_S
 ATU_LIB_S
