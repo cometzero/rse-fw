@@ -45,4 +45,40 @@ Official reference material is available in the
 .. _git.trustedfirmware.org: https://git.trustedfirmware.org/TF-M/trusted-firmware-m.git
 .. _GitHub: https://github.com/TrustedFirmware-M
 
+##########
+Toolchains
+##########
+
+GNU Arm Embedded (GNUARM) is the default toolchain.
+
+`Arm Toolchain for Embedded (ATfE)`_ version 22.1.0 or later, including
+the ``llvmlibc.cfg`` configuration, is supported for Cortex-M55 targets.
+The ATfE ``bin`` directory must be available through ``PATH`` when
+building directly in a prepared build environment.
+
+Select ATfE by setting the ``TOOLCHAIN`` environment variable. This
+selects ``toolchain_ATFE.cmake``:
+
+.. code-block:: bash
+
+   TOOLCHAIN=ATFE scripts/build.sh \
+       -DTFM_PLATFORM=tc4 \
+       -DTEST_BL1_MAIN=ON \
+       -DBL2=ON
+
+For builds launched from the host, use:
+
+.. code-block:: bash
+
+   TOOLCHAIN=ATFE scripts/build_in_docker.sh \
+       -DTFM_PLATFORM=tc4 \
+       -DTEST_BL1_MAIN=ON \
+       -DBL2=ON
+
+ATfE builds use the LLVM libc configuration provided by
+``llvmlibc.cfg``.
+
+.. _Arm Toolchain for Embedded (ATfE):
+   https://github.com/arm/arm-toolchain/releases
+
 *Copyright (c) 2017-2026, Arm Limited. All rights reserved.*
