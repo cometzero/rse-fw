@@ -266,7 +266,7 @@ static enum tfm_plat_err_t otp_read_encrypted(uint32_t offset, uint32_t len,
      */
     plat_err = otp_read(offset, len, sizeof(tmp), tmp);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        return TFM_PLAT_ERR_SUCCESS;
+        return plat_err;
     }
 
     status = otp_encrypt_decrypt(key, tmp, len, (const uint8_t *)iv, sizeof(iv), buf, buf_len);
@@ -320,7 +320,7 @@ static enum tfm_plat_err_t otp_write_encrypted(uint32_t offset, uint32_t len,
      */
     plat_err = otp_write(offset, len, sizeof(tmp), tmp);
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        return TFM_PLAT_ERR_SUCCESS;
+        return plat_err;
     }
 
     return TFM_PLAT_ERR_SUCCESS;
