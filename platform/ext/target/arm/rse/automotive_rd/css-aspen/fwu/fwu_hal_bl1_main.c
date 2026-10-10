@@ -33,6 +33,11 @@ static fih_ret bl1_main_get_bl2_security_cnt(uint8_t bank_index,
         FIH_RET(FIH_FAILURE);
     }
 
+    if (FIH_COND_CHECK_SAFE_ENTER((bank_index != FWU_BANK_0) &&
+                                  (bank_index != FWU_BANK_1))) {
+        FIH_RET(FIH_FAILURE);
+    }
+
     image_offset = (bank_index == FWU_BANK_0) ?
                    FLASH_AREA_0_OFFSET : FLASH_AREA_1_OFFSET;
 
@@ -40,6 +45,8 @@ static fih_ret bl1_main_get_bl2_security_cnt(uint8_t bank_index,
                      offsetof(struct bl1_main_image_t,
                               protected_values.security_counter);
 
+    /* Retain the fail-safe initialization if a fault skips this assignment. */
+    /* cppcheck-suppress redundantAssignment */
     fih_rc = fih_ret_encode_zero_equality(
             FLASH_DEV_NAME.ReadData(sec_cnt_offset, &security_cnt_soft,
                                     sizeof(security_cnt_soft)) -
