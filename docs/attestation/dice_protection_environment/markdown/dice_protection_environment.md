@@ -186,7 +186,7 @@ mkdir build
 cmake \
 -S $TFM_PATH \
 -B $TFM_PATH/build \
--DTFM_PLATFORM=arm/rse/tc/tc2 \
+-DTFM_PLATFORM=arm/rse/automotive_rd/css-aspen \
 -DTFM_TOOLCHAIN_FILE=$TF_M/toolchain_GNUARM.cmake \
 -DCMAKE_BUILD_TYPE=Debug \
 -DMCUBOOT_IMAGE_NUMBER=4 \
