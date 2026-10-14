@@ -694,7 +694,7 @@
 
       const TEST_PLAN_URL = "./test_plan.json";
       const SCHEMA_URL = "./test_plan.schema.json";
-      const RUN_TEST_SCRIPT = "scripts/run_in_docker.sh";
+      const RUN_TEST_SCRIPT = "python3";
       const RUN_TEST_TARGET = "tests/all.py";
       const TEST_ID_ARG = "--test_id";
       const GITLAB_PIPELINE_VALUE = "python_framework";
@@ -1863,7 +1863,7 @@
           runTestPanel.hidden = false;
           const { wrapper, hint } = createRunTestField(
             "Run test command",
-            "Run from the repository root. This runs tests/all.py in Docker and passes the selected test ID."
+            "Run from the repository root with the build virtual environment activated and FVP configured. This runs tests/all.py and passes the selected test ID."
           );
 
           const rowContainer = document.createElement("div");

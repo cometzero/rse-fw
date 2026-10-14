@@ -62,16 +62,7 @@ selects ``toolchain_ATFE.cmake``:
 .. code-block:: bash
 
    TOOLCHAIN=ATFE scripts/build.sh \
-       -DTFM_PLATFORM=tc4 \
-       -DTEST_BL1_MAIN=ON \
-       -DBL2=ON
-
-For builds launched from the host, use:
-
-.. code-block:: bash
-
-   TOOLCHAIN=ATFE scripts/build_in_docker.sh \
-       -DTFM_PLATFORM=tc4 \
+       -DTFM_PLATFORM=arm/rse/automotive_rd/css-aspen \
        -DTEST_BL1_MAIN=ON \
        -DBL2=ON
 

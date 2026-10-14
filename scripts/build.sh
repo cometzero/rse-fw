@@ -99,8 +99,7 @@ print_rom_layout() {
 
 set_default TOOLCHAIN GNUARM
 
-# Make sure if any build argument uses ${SOURCE_DIR} or variants it gets
-# expanded at this point. Required when trying to build_in_docker.sh
+# Expand ${SOURCE_DIR} references before passing build arguments to CMake.
 expanded_args=()
 for arg in "$@"; do
     arg="${arg//\\\$\{SOURCE_DIR\}/${SOURCE_DIR}}"
