@@ -41,6 +41,14 @@ endif()
 
 #========================= Platform Region Defs ===============================#
 
+if(RSE_FPGA_CPU_HOST_COPY)
+    if(NOT (TFM_PLATFORM_VARIANT STREQUAL "rtl" AND
+            TFM_RTL_VARIANT STREQUAL "fpga"))
+        message(FATAL_ERROR "RSE_FPGA_CPU_HOST_COPY is only supported on RTL FPGA")
+    endif()
+    target_compile_definitions(platform_s PRIVATE RSE_FPGA_CPU_HOST_COPY)
+endif()
+
 target_include_directories(platform_region_defs
     INTERFACE
         .

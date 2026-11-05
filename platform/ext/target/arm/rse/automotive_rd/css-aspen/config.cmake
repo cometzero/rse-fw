@@ -32,6 +32,7 @@ set(RSE_SUBPLATFORM_BOOT_MEASUREMENTS   ON       CACHE BOOL    "Use RSE subplatf
 set(RSE_USE_HOST_FLASH                  OFF      CACHE BOOL    "Enable RSE using the host flash.")
 set(RSE_USE_HOST_UART                   ON       CACHE BOOL    "Whether RSE should use the UART from the host system (opposed to dedicated UART private to RSE)")
 set(RSE_USE_LOCAL_UART                  OFF      CACHE BOOL    "Whether RSE should use the local UART dedicated to RSE")
+set(RSE_FPGA_CPU_HOST_COPY              OFF      CACHE BOOL    "Use CPU copies for SPM host buffers on RTL FPGA")
 set(TFM_ATTESTATION_SCHEME              "DPE"    CACHE STRING  "Attestation scheme to use [OFF, PSA, CCA, DPE, AP_NS]")
 set(DPE_USE_DEFAULT_CONTEXT             ON       CACHE BOOL    "Initialize the root context as the default context")
 set(TFM_BL1_MEMORY_MAPPED_FLASH         OFF      CACHE BOOL    "Whether BL1 can directly access flash content")
