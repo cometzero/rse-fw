@@ -10,6 +10,9 @@
 #include "bl2_image_id.h"
 #include "boot_shared_data.h"
 #include "boot_hal.h"
+#ifdef PLATFORM_HAS_BOOT_DMA
+#include "boot_dma.h"
+#endif
 #include "rse_boot_measurement.h"
 #include "tfm_plat_boot_measurement.h"
 #include "bootutil/bootutil_log.h"
@@ -223,6 +226,13 @@ int32_t boot_platform_post_init(void)
     if (atu_err != ATU_ERR_NONE) {
         return (int32_t)atu_err;
     }
+
+#ifdef PLATFORM_HAS_BOOT_DMA
+    result = boot_dma_init_cfg();
+    if (result != TFM_PLAT_ERR_SUCCESS) {
+        return result;
+    }
+#endif
 
     result = AP_FLASH_DEV_NAME.Initialize(NULL);
     if (result != 0) {
