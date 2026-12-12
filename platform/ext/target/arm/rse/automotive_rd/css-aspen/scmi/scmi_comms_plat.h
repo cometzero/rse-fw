@@ -7,6 +7,7 @@
 #ifndef __SCMI_COMMS_PLAT_H__
 #define __SCMI_COMMS_PLAT_H__
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stddef.h>
 
@@ -63,7 +64,8 @@ scmi_comms_err_t transport_receive(struct scmi_message_t *msg);
  */
 scmi_comms_err_t transport_wait(void);
 #ifdef SCMI_COMMS_FOR_BL2_POLLING_MODE
-scmi_comms_err_t transport_exchange(struct scmi_message_t *msg, uint32_t timeout_s);
+scmi_comms_err_t transport_exchange(struct scmi_message_t *msg, uint32_t timeout_s,
+                                   bool startup_probe);
 #endif
 
 #ifdef __cplusplus
