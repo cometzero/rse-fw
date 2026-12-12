@@ -49,6 +49,7 @@ extern "C" {
 #define NOR_CMD_BLOCK_ERASE_ACK		0xD0
 
 /* Second bus cycle */
+#define NOR_BUFFER_CONFIRM		0xD0
 #define NOR_LOCK_BLOCK			0x01
 #define NOR_UNLOCK_BLOCK		0xD0
 
@@ -90,6 +91,8 @@ struct cfi_dev_t {
 /* Public API */
 void nor_send_cmd(uintptr_t base_addr, unsigned long cmd);
 void nor_send_cmd_byte(uintptr_t base_addr, unsigned long cmd);
+enum cfi_error_t nor_buffer_program(uintptr_t base_addr, const uint8_t *data,
+                                    uint32_t len);
 enum cfi_error_t nor_word_program(uintptr_t base_addr, unsigned long data);
 enum cfi_error_t nor_byte_program(uintptr_t base_addr, uint8_t data);
 enum cfi_error_t nor_lock(uintptr_t base_addr);
