@@ -43,6 +43,7 @@ scmi_comms_err_t scmi_hal_doorbell_read(uint32_t *value);
  * \param[in] cycles Number of cycles to wait.
  */
 void scmi_hal_wait(uint32_t cycles);
+uint64_t scmi_hal_counter_ticks(void);
 #endif /* SCMI_COMMS_FOR_BL2_POLLING_MODE */
 
 #ifdef SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS

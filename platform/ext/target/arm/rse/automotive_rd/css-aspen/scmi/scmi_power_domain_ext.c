@@ -57,21 +57,22 @@ scmi_comms_err_t scmi_comm_get_power_domain_version(uint32_t *version)
         return SCMI_COMMS_GENERIC_ERROR;
     }
 
+#ifdef SCMI_COMMS_FOR_BL2_POLLING_MODE
+    /* QVP CMN discovery and peripheral SRAM clearing take over 10 seconds. */
+    err = transport_exchange(&msg, 30);
+#else
     err = transport_send(&msg);
     if (err != SCMI_COMMS_SUCCESS) {
         return err;
     }
 
-#ifdef SCMI_COMMS_FOR_BL2_POLLING_MODE
-    /* Wait a while then check the mhu mbx flag */
-    scmi_hal_wait(SCMI_HAL_RESPONSE_WAIT_TIME);
-#endif
     err = transport_wait();
     if (err != SCMI_COMMS_SUCCESS) {
         return err;
     }
 
     err = transport_receive(&msg);
+#endif
     if (err != SCMI_COMMS_SUCCESS) {
         return err;
     }

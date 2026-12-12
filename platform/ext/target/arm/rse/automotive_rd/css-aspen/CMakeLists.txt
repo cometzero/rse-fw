@@ -156,6 +156,7 @@ target_sources(platform_bl2
         $<$<BOOL:${PLATFORM_HOST_HAS_SI_CL}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/scr_drv.c>
         $<$<BOOL:${PLATFORM_HOST_HAS_SI_CL}>:${CMAKE_CURRENT_SOURCE_DIR}/mbist/src/mbist_hal_bl2.c>
         scmi/scmi_comms_plat.c
+        ${PLATFORM_DIR}/ext/target/arm/drivers/timer/armv8m/systimer_armv8-m_drv.c
         scmi/scmi_hal.c
         scmi/scmi_power_domain_ext.c
         ${PLATFORM_DIR}/ext/common/scmi/scmi_common.c
