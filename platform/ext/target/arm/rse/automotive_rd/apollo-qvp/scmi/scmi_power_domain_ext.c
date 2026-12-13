@@ -14,6 +14,28 @@
 #include "scmi_hal_ext.h"
 #include "scmi_power_domain_ext.h"
 
+/* Initial SCP discovery can observe a mailbox discarded during SCP startup.
+ * For later power commands, submit once and wait for the matching response.
+ */
+static scmi_comms_err_t power_domain_exchange(struct scmi_message_t *msg,
+                                              bool startup_probe)
+{
+#ifdef SCMI_COMMS_FOR_BL2_POLLING_MODE
+    return transport_exchange(msg, 30, startup_probe);
+#else
+    (void)startup_probe;
+    scmi_comms_err_t err = transport_send(msg);
+
+    if (err == SCMI_COMMS_SUCCESS) {
+        err = transport_wait();
+    }
+    if (err == SCMI_COMMS_SUCCESS) {
+        err = transport_receive(msg);
+    }
+    return err;
+#endif
+}
+
 /**
  * \brief Handle a SCMI power domain protocol version response message.
  *
@@ -57,22 +79,7 @@ scmi_comms_err_t scmi_comm_get_power_domain_version(uint32_t *version)
         return SCMI_COMMS_GENERIC_ERROR;
     }
 
-#ifdef SCMI_COMMS_FOR_BL2_POLLING_MODE
-    /* QVP CMN discovery and peripheral SRAM clearing take over 10 seconds. */
-    err = transport_exchange(&msg, 30);
-#else
-    err = transport_send(&msg);
-    if (err != SCMI_COMMS_SUCCESS) {
-        return err;
-    }
-
-    err = transport_wait();
-    if (err != SCMI_COMMS_SUCCESS) {
-        return err;
-    }
-
-    err = transport_receive(&msg);
-#endif
+    err = power_domain_exchange(&msg, true);
     if (err != SCMI_COMMS_SUCCESS) {
         return err;
     }
@@ -119,21 +126,7 @@ scmi_comms_err_t scmi_comm_power_domain_state_set(uint32_t domain_id,
         return SCMI_COMMS_GENERIC_ERROR;
     }
 
-    err = transport_send(&msg);
-    if (err != SCMI_COMMS_SUCCESS) {
-        return err;
-    }
-
-#ifdef SCMI_COMMS_FOR_BL2_POLLING_MODE
-    /* Wait a while then check the mhu mbx flag */
-    scmi_hal_wait(SCMI_HAL_RESPONSE_WAIT_TIME);
-#endif
-    err = transport_wait();
-    if (err != SCMI_COMMS_SUCCESS) {
-        return err;
-    }
-
-    err = transport_receive(&msg);
+    err = power_domain_exchange(&msg, false);
     if (err != SCMI_COMMS_SUCCESS) {
         return err;
     }
@@ -221,21 +214,7 @@ scmi_comms_err_t scmi_comm_power_domain_attributes(uint32_t domain_id,
         return SCMI_COMMS_GENERIC_ERROR;
     }
 
-    err = transport_send(&msg);
-    if (err != SCMI_COMMS_SUCCESS) {
-        return err;
-    }
-
-#ifdef SCMI_COMMS_FOR_BL2_POLLING_MODE
-    /* Wait a while then check the mhu mbx flag */
-    scmi_hal_wait(SCMI_HAL_RESPONSE_WAIT_TIME);
-#endif
-    err = transport_wait();
-    if (err != SCMI_COMMS_SUCCESS) {
-        return err;
-    }
-
-    err = transport_receive(&msg);
+    err = power_domain_exchange(&msg, false);
     if (err != SCMI_COMMS_SUCCESS) {
         return err;
     }
@@ -266,21 +245,7 @@ scmi_comms_err_t scmi_comm_power_domain_state_get(uint32_t domain_id,
         return SCMI_COMMS_GENERIC_ERROR;
     }
 
-    err = transport_send(&msg);
-    if (err != SCMI_COMMS_SUCCESS) {
-        return err;
-    }
-
-#ifdef SCMI_COMMS_FOR_BL2_POLLING_MODE
-    /* Wait a while then check the mhu mbx flag */
-    scmi_hal_wait(SCMI_HAL_RESPONSE_WAIT_TIME);
-#endif
-    err = transport_wait();
-    if (err != SCMI_COMMS_SUCCESS) {
-        return err;
-    }
-
-    err = transport_receive(&msg);
+    err = power_domain_exchange(&msg, false);
     if (err != SCMI_COMMS_SUCCESS) {
         return err;
     }

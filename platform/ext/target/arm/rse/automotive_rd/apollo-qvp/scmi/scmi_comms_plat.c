@@ -149,7 +149,7 @@ scmi_comms_err_t transport_wait(void)
 
 #ifdef SCMI_COMMS_FOR_BL2_POLLING_MODE
 scmi_comms_err_t transport_exchange(struct scmi_message_t *msg,
-                                   uint32_t timeout_s)
+                                   uint32_t timeout_s, bool startup_probe)
 {
     /* The QVP timer runs at 125 MHz before CNTFRQ is programmed. */
     const uint32_t frequency = 125000000U;
@@ -199,7 +199,7 @@ scmi_comms_err_t transport_exchange(struct scmi_message_t *msg,
             continue;
         }
         __sync_synchronize();
-        if (!sent || shared_memory->length == 0) {
+        if (!sent || (startup_probe && shared_memory->length == 0)) {
             bool submitted;
 
             if (scmi_hal_counter_ticks() - start >= budget) {

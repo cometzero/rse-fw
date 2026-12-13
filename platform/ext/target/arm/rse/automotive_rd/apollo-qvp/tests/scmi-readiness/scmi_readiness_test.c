@@ -33,7 +33,12 @@ scmi_comms_err_t scmi_hal_doorbell_clear(void)
 scmi_comms_err_t scmi_hal_doorbell_ring(void)
 {
     assert(!(shared_memory->status & TRANSPORT_BUFFER_STATUS_FREE_MASK));
-    assert(shared_memory->length == sizeof(shared_memory->message_header));
+    if (scenario < 12) {
+        assert(shared_memory->length == sizeof(shared_memory->message_header));
+    } else {
+        assert(shared_memory->message_payload[0] == 0); /* AP domain or SET flags */
+        assert(shared_memory->length == (scenario == 13 || scenario == 16 ? 16 : 8));
+    }
     assert(shared_memory->flags & TRANSPORT_BUFFER_FLAGS_INTERRUPT_MASK);
     ++sends;
     return SCMI_COMMS_SUCCESS;
@@ -53,6 +58,32 @@ static void response(void)
 scmi_comms_err_t scmi_hal_doorbell_read(uint32_t *value)
 {
     ++polls;
+    if (scenario >= 12) {
+        if (scenario == 16 && polls == 4) {
+            shared_memory->length = 0;
+            shared_memory->status = TRANSPORT_BUFFER_STATUS_FREE_MASK;
+        } else if (scenario != 16 && polls == 20) {
+            shared_memory->status = TRANSPORT_BUFFER_STATUS_FREE_MASK;
+            shared_memory->message_payload[0] = scenario == 15 ? SCMI_STATUS_DENIED : 0;
+            if (scenario == 12) {
+                shared_memory->message_payload[1] = 0x20000000;
+                shared_memory->length = 12;
+            } else if (scenario == 13) {
+                shared_memory->length = 8;
+            } else if (scenario == 14) {
+                shared_memory->message_payload[1] = 0x1234;
+                memcpy(&shared_memory->message_payload[2], "ap-core0", 9);
+                shared_memory->length = 4 + sizeof(struct scmi_pd_power_domain_attributes_response_t);
+            } else {
+                /* Reject a well-formed reply reporting DENIED as well. */
+                shared_memory->length = 12;
+                shared_memory->message_payload[1] = 0xbad;
+            }
+            doorbell = SI_MHU_COMMAND_MBX_FLAG;
+        }
+        *value = doorbell;
+        return SCMI_COMMS_SUCCESS;
+    }
     if (scenario == 10 && polls == 3) {
         assert(sends == 0 && shared_memory->length == 0);
         shared_memory->status = TRANSPORT_BUFFER_STATUS_FREE_MASK;
@@ -126,8 +157,8 @@ int main(void)
     assert(scmi_comm_get_power_domain_version(&version) != SCMI_COMMS_SUCCESS);
     assert(polls <= 29 && sends == 1);
     reset(0);
-    assert(transport_exchange(&msg, 0) == SCMI_COMMS_INVALID_ARGUMENT);
-    assert(transport_exchange(NULL, 10) == SCMI_COMMS_INVALID_ARGUMENT);
+    assert(transport_exchange(&msg, 0, true) == SCMI_COMMS_INVALID_ARGUMENT);
+    assert(transport_exchange(NULL, 10, true) == SCMI_COMMS_INVALID_ARGUMENT);
     reset(0);
     clock_ticks = UINT64_MAX - 3;
     assert(scmi_comm_get_power_domain_version(&version) == SCMI_COMMS_SUCCESS);
@@ -151,6 +182,24 @@ int main(void)
     reset(0);
     assert(transport_send(&msg) == SCMI_COMMS_SUCCESS);
     assert(waits == 1 && sends == 1);
+    uint32_t state = 0xdeadbeef, attributes = 0;
+    uint8_t name[SCMI_POWER_DOMAIN_NAME_LEN];
+    reset(12);
+    assert(scmi_comm_power_domain_state_get(0, &state) == SCMI_COMMS_SUCCESS);
+    assert(state == 0x20000000 && sends == 1 && polls == 20 && waits == 0);
+    reset(13);
+    assert(scmi_comm_power_domain_state_set(0, state) == SCMI_COMMS_SUCCESS);
+    assert(sends == 1 && polls == 20 && waits == 0);
+    reset(14);
+    assert(scmi_comm_power_domain_attributes(0, &attributes, name) == SCMI_COMMS_SUCCESS);
+    assert(attributes == 0x1234 && strcmp((const char *)name,"ap-core0") == 0);
+    assert(sends == 1 && polls == 20);
+    reset(15);
+    assert(scmi_comm_power_domain_state_get(0, &state) != SCMI_COMMS_SUCCESS);
+    assert(state == 0x20000000);
+    reset(16);
+    assert(scmi_comm_power_domain_state_set(0, state) != SCMI_COMMS_SUCCESS);
+    assert(sends == 1 && polls > 20 && polls <= 299);
     puts("PASS: late and missing responses, invalid replies, retries, wrap and transport compatibility");
     return 0;
 }
