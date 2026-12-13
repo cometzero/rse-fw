@@ -38,8 +38,6 @@
 
 #define LBIST_WAIT_DELAY 12500000
 
-#define SCMI_COMM_RETRY_WAIT_TIME   10000000
-#define SCMI_RETRIES_PROTOCOL_VER   3
 #define SCMI_POWER_DOMAIN_ID_AP     0
 
 #define CL1_BOOT_WAIT_DELAY        10000000
@@ -592,21 +590,12 @@ static int boot_platform_pre_load_ap_bl2(void)
         return 1;
     }
 
-    /* Check if SCP SCMI service is live? */
-    for (uint8_t retries = 0; retries < SCMI_RETRIES_PROTOCOL_VER; retries++) {
-        uint32_t scmi_protocol_version;
-
-        BOOT_LOG_DBG("BL2: Getting SCMI power domain protocol version...");
-        scmi_err = scmi_comm_get_power_domain_version(&scmi_protocol_version);
-
-        if (scmi_err == SCMI_COMMS_SUCCESS) {
-            BOOT_LOG_INF("BL2: SCP ready. Power domain protocol version = 0x%x.",
-                         scmi_protocol_version);
-            break;
-        }
-        BOOT_LOG_INF("BL2: Failed to get protocol version, retrying...");
-        BOOT_LOG_INF("BL2: Busy wait...");
-        scmi_hal_wait(SCMI_COMM_RETRY_WAIT_TIME);
+    /* The QVP startup deadline is measured by the RSE system timer. */
+    uint32_t scmi_protocol_version;
+    scmi_err = scmi_comm_get_power_domain_version(&scmi_protocol_version);
+    if (scmi_err == SCMI_COMMS_SUCCESS) {
+        BOOT_LOG_INF("BL2: SCP ready. Power domain protocol version = 0x%x.",
+                     scmi_protocol_version);
     }
 
     if (scmi_err != SCMI_COMMS_SUCCESS) {

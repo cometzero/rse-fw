@@ -62,6 +62,9 @@ scmi_comms_err_t transport_receive(struct scmi_message_t *msg);
  * \return Error value as defined by scmi_comms_err_t.
  */
 scmi_comms_err_t transport_wait(void);
+#ifdef SCMI_COMMS_FOR_BL2_POLLING_MODE
+scmi_comms_err_t transport_exchange(struct scmi_message_t *msg, uint32_t timeout_s);
+#endif
 
 #ifdef __cplusplus
 }
