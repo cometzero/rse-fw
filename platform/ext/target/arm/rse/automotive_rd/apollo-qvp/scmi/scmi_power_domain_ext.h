@@ -111,7 +111,7 @@ scmi_comms_err_t scmi_comm_power_domain_state_set(uint32_t domain_id, uint32_t p
  *             length describing the power domain name
  * \return scmi_comms_err_t
  */
-scmi_comms_err_t scmi_comm_power_domain_attributes(uint32_t domain_id, uint32_t *domain_attributes, 
+scmi_comms_err_t scmi_comm_power_domain_attributes(uint32_t domain_id, uint32_t *domain_attributes,
     uint8_t *domain_name);
 
 /**
