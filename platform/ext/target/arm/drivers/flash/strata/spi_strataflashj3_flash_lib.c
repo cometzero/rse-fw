@@ -8,23 +8,13 @@
 
 #include "spi_strataflashj3_flash_lib.h"
 #include "cfi_drv.h"
+#include <string.h>
 
 
-#define MAX_PROGRAM_SIZE                128 /* should be less than page size */
-#define MAX_READ_SIZE                   MAX_PROGRAM_SIZE /* should be less than
-                                                          * page size
-                                                          */
 #define MANUFACTURER_ID                 0x89
 #define DEVICE_CODE                     0x18
-#define ERASE_BLOCK_SIZE                256
 #define FLASH_END_ADDRESS_8MB           0x00800000
 #define FLASH_SECTOR_ERASE_SIZE         0x4000
-
-#define BUFFER_SIZE (MAX_PROGRAM_SIZE + 8) /* Need a bit overhead for
-                                            * the commands
-                                            */
-
-uint8_t send_buf_strata[BUFFER_SIZE];
 
 enum strataflashj3_error_t cfi_strataflashj3_erase_chip(
                                         struct cfi_strataflashj3_dev_t* dev)
@@ -51,67 +41,19 @@ enum strataflashj3_error_t cfi_strataflashj3_erase_chip(
     return STRATAFLASHJ3_ERR_NONE;
 }
 
-enum strataflashj3_error_t erase_block(struct cfi_strataflashj3_dev_t* dev,
-                                       uint32_t addr)
-{
-    uint32_t base_addr = dev->controller->cfg->base;
-    enum cfi_error_t cfi_ret;
-
-    for(int counter = 0; counter < ERASE_BLOCK_SIZE; counter++) {
-        cfi_ret = nor_byte_program(base_addr + addr + counter, 0xFF);
-        if (cfi_ret != CFI_ERR_NONE) {
-            return (enum strataflashj3_error_t)cfi_ret;
-        }
-    }
-
-    return STRATAFLASHJ3_ERR_NONE;
-}
-
 enum strataflashj3_error_t cfi_strataflashj3_erase(
                                         struct cfi_strataflashj3_dev_t* dev,
                                         uint32_t addr)
 {
-    enum strataflashj3_error_t ret;
-
     if (!dev->is_initialized) {
-        CFI_FLASH_LOG_MSG("%s: not initialized\n\r", __func__);
         return STRATAFLASHJ3_ERR_NOT_INITIALIZED;
     }
-    CFI_FLASH_LOG_MSG("%s: addr=0x%x\n\r", __func__, addr);
-    ret = erase_block(dev,addr);
-    if (ret != STRATAFLASHJ3_ERR_NONE) {
-        return ret;
+    if (!dev->sector_size || addr % dev->sector_size ||
+        addr / dev->sector_size >= dev->total_sector_cnt) {
+        return STRATAFLASHJ3_ERR_WRONG_ARGUMENT;
     }
 
-    return STRATAFLASHJ3_ERR_NONE;
-}
-
-static void cfi_strataflashj3_program_data_byte(struct cfi_strataflashj3_dev_t *dev, uint32_t addr, const uint8_t *data, uint32_t cnt)
-{
-    uint32_t remaining_bytes = cnt;
-    uint32_t current_data_index = 0;
-    uint32_t current_addr = addr;
-    uint32_t write_size;
-    uint32_t base_addr = dev->controller->cfg->base;
-
-    while (remaining_bytes) {
-
-        if (remaining_bytes < MAX_PROGRAM_SIZE) {
-            write_size = remaining_bytes;
-        } else {
-            write_size = MAX_PROGRAM_SIZE;
-        }
-        for (int i = 0; i < write_size; i++) {
-            send_buf_strata[i] = data[current_data_index++];
-        }
-        for(int counter = 0; counter < write_size; counter++){
-          nor_byte_program(base_addr + current_addr + (counter),
-                           send_buf_strata[counter]);
-        }
-
-        remaining_bytes -= write_size;
-        current_addr += write_size;
-    }
+    return (enum strataflashj3_error_t)nor_erase(dev->controller->cfg->base + addr);
 }
 
 enum strataflashj3_error_t cfi_strataflashj3_program(
@@ -120,41 +62,38 @@ enum strataflashj3_error_t cfi_strataflashj3_program(
                                         const uint8_t *data,
                                         uint32_t cnt)
 {
-    uint32_t remaining_space;
-    uint32_t current_addr = addr;
-    uint8_t *current_data_ptr = (uint8_t*)data;
-    uint32_t current_cnt = cnt;
-
     if (!dev->is_initialized) {
-        CFI_FLASH_LOG_MSG("%s: not initialized\n\r", __func__);
         return STRATAFLASHJ3_ERR_NOT_INITIALIZED;
     }
-    CFI_FLASH_LOG_MSG("%s: addr=0x%x, cnt=%u\n\r", __func__, addr, cnt);
+    const uintptr_t base = dev->controller->cfg->base;
+    const uint32_t size = dev->total_sector_cnt * dev->sector_size;
 
-    /* Is write alligned? */
-    if ((addr % dev->program_unit) != 0) {
+    if (!dev->program_unit || addr % dev->program_unit ||
+        addr > size || cnt > size - addr) {
         return STRATAFLASHJ3_ERR_WRONG_ARGUMENT;
     }
 
-    /* Check the limits */
-    if ((addr + cnt) > (dev->total_sector_cnt * dev->sector_size)) {
-        return STRATAFLASHJ3_ERR_WRONG_ARGUMENT;
-    }
+    while (cnt) {
+        enum cfi_error_t ret;
+        uint32_t word;
+        uint32_t len;
 
-    if ((addr % MAX_PROGRAM_SIZE) != 0) {
-        /* unaligned addr */
-        remaining_space = MAX_PROGRAM_SIZE - (addr % MAX_PROGRAM_SIZE);
-        if (cnt > remaining_space) {
-            /* crossing the page boundary */
-            /* first write the unaligned data to make addr aligned*/
-            cfi_strataflashj3_program_data_byte(dev, current_addr, current_data_ptr, remaining_space);
-            current_addr += remaining_space;
-            current_data_ptr += remaining_space;
-            current_cnt -= remaining_space;
+        if ((base + addr) % sizeof(word) == 0 && cnt >= sizeof(word)) {
+            /* The caller's buffer need not be word aligned. */
+            memcpy(&word, data, sizeof(word));
+            ret = nor_word_program(base + addr, word);
+            len = sizeof(word);
+        } else {
+            ret = nor_byte_program(base + addr, *data);
+            len = 1;
         }
+        if (ret != CFI_ERR_NONE) {
+            return (enum strataflashj3_error_t)ret;
+        }
+        addr += len;
+        data += len;
+        cnt -= len;
     }
-
-    cfi_strataflashj3_program_data_byte(dev, current_addr, current_data_ptr, current_cnt);
 
     return STRATAFLASHJ3_ERR_NONE;
 }
@@ -164,44 +103,28 @@ enum strataflashj3_error_t cfi_strataflashj3_read(
                                         uint32_t addr,
                                         uint8_t *data, uint32_t cnt)
 {
-    uint32_t remaining_bytes = cnt;
-    uint32_t current_data_index = 0;
-    uint32_t current_addr = addr;
-    uint32_t read_size;
-    uint32_t base_addr = dev->controller->cfg->base ;
-
     if (!dev->is_initialized) {
-        CFI_FLASH_LOG_MSG("%s: not initialized\n\r", __func__);
         return STRATAFLASHJ3_ERR_NOT_INITIALIZED;
     }
-    CFI_FLASH_LOG_MSG("%s: addr=0x%x, cnt=%u\n\r", __func__, addr, cnt);
+    const uintptr_t base = dev->controller->cfg->base;
+    const uint32_t size = dev->total_sector_cnt * dev->sector_size;
 
-    /* Check the limits */
-    if(addr == 0xFFFFFFFF){
-	return STRATAFLASHJ3_ERR_WRONG_ARGUMENT;
-    }
-    if ((addr + cnt) > (dev->total_sector_cnt * dev->sector_size)) {
+    if (addr > size || cnt > size - addr) {
         return STRATAFLASHJ3_ERR_WRONG_ARGUMENT;
     }
 
-    while (remaining_bytes) {
-
-        /* prepare send buffer */
-        if (remaining_bytes < MAX_READ_SIZE) {
-            read_size = remaining_bytes;
+    while (cnt) {
+        uint32_t word;
+        if ((base + addr) % sizeof(word) == 0 && cnt >= sizeof(word)) {
+            word = *(const volatile uint32_t *)(base + addr);
+            memcpy(data, &word, sizeof(word));
+            addr += sizeof(word);
+            data += sizeof(word);
+            cnt -= sizeof(word);
         } else {
-            read_size = MAX_READ_SIZE;
+            *data++ = nor_cfi_reg_read(base + addr++);
+            --cnt;
         }
-
-        /* copy data to user location */
-        for (int counter = 0; counter < read_size; counter++) {
-            data[current_data_index] =
-                    nor_cfi_reg_read(base_addr + current_addr + (counter));
-            current_data_index++;
-        }
-
-        remaining_bytes -= read_size;
-        current_addr += read_size;
     }
 
     return STRATAFLASHJ3_ERR_NONE;
