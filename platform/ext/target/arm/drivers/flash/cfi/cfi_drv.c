@@ -5,6 +5,7 @@
  */
 
 #include <errno.h>
+#include <string.h>
 
 #include "cfi_drv.h"
 #include "fatal_error.h"
@@ -143,6 +144,43 @@ static enum cfi_error_t nor_full_status_check(uintptr_t base_addr)
 		return CFI_ERR_GENERAL_IO;
     }
 	return CFI_ERR_NONE;
+}
+
+/* QVP uses a byte count and accepts word transfers into the buffer. */
+enum cfi_error_t nor_buffer_program(uintptr_t base_addr, const uint8_t *data,
+                                    uint32_t len)
+{
+    enum cfi_error_t ret;
+    uint32_t retries = DWS_WORD_PROGRAM_RETRIES;
+    uint32_t word;
+
+    if (!len || len > UINT8_MAX + 1U || len % sizeof(word) ||
+        base_addr % sizeof(word)) {
+        return CFI_ERR_WRONG_ARGUMENT;
+    }
+
+    nor_send_cmd_byte(base_addr, NOR_CMD_CLEAR_STATUS_REG);
+    nor_send_cmd_byte(base_addr, NOR_CMD_WRITE_TO_BUFFER);
+    /* The next write is the count, so poll availability without a command. */
+    while (!(nor_cfi_reg_read(base_addr) & NOR_DWS)) {
+        if (--retries == 0) {
+            nor_send_cmd_byte(base_addr, NOR_CMD_READ_ARRAY);
+            return CFI_ERR_DEV_BUSY;
+        }
+    }
+
+    nor_send_cmd_byte(base_addr, len - 1);
+    for (uint32_t i = 0; i < len; i += sizeof(word)) {
+        memcpy(&word, data + i, sizeof(word));
+        mmio_write_32(base_addr + i, word);
+    }
+    nor_send_cmd_byte(base_addr, NOR_BUFFER_CONFIRM);
+    ret = nor_poll_dws_byte(base_addr, DWS_WORD_PROGRAM_RETRIES);
+    if (ret == CFI_ERR_NONE) {
+        ret = nor_full_status_check(base_addr);
+    }
+    nor_send_cmd_byte(base_addr, NOR_CMD_READ_ARRAY);
+    return ret;
 }
 
 /*

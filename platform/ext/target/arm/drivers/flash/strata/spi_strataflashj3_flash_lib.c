@@ -79,10 +79,21 @@ enum strataflashj3_error_t cfi_strataflashj3_program(
         uint32_t len;
 
         if ((base + addr) % sizeof(word) == 0 && cnt >= sizeof(word)) {
-            /* The caller's buffer need not be word aligned. */
-            memcpy(&word, data, sizeof(word));
-            ret = nor_word_program(base + addr, word);
+            /* Keep each buffered transfer within one 256-byte QVP page. */
             len = sizeof(word);
+            if (dev->page_size == 256U) {
+                len = dev->page_size - addr % dev->page_size;
+            }
+            if (len > cnt) {
+                len = cnt;
+            }
+            len -= len % sizeof(word);
+            if (len > sizeof(word)) {
+                ret = nor_buffer_program(base + addr, data, len);
+            } else {
+                memcpy(&word, data, sizeof(word));
+                ret = nor_word_program(base + addr, word);
+            }
         } else {
             ret = nor_byte_program(base + addr, *data);
             len = 1;
