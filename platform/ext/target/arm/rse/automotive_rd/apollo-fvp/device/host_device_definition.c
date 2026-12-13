@@ -1,0 +1,217 @@
+/*
+ * SPDX-License-Identifier: BSD-3-Clause
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+ */
+
+/**
+ * \file host_device_definition.c
+ * \brief This file defines exports the structures based on the peripheral
+ * definitions from device_cfg.h.
+ */
+
+#include "platform_base_address.h"
+
+#include "host_base_address.h"
+#include "host_device_definition.h"
+
+#ifdef RSE_USE_HOST_UART
+static const struct uart_pl011_dev_cfg_t UART0_PL011_DEV_CFG_NS = {
+    .base = HOST_UART0_BASE_NS,
+    .def_baudrate = DEFAULT_UART_BAUDRATE,
+    .def_wlen = UART_PL011_WLEN_8,
+    .def_parity = UART_PL011_PARITY_DISABLED,
+    .def_stopbit = UART_PL011_STOPBIT_1
+};
+static struct uart_pl011_dev_data_t UART0_PL011_DEV_DATA_NS = {
+    .state = 0,
+    .uart_clk = 0,
+    .baudrate = 0
+};
+struct uart_pl011_dev_t UART0_PL011_DEV_NS = {
+    &(UART0_PL011_DEV_CFG_NS),
+    &(UART0_PL011_DEV_DATA_NS)
+};
+#endif /* RSE_USE_HOST_UART */
+
+#ifdef PLATFORM_RSE_HAS_ATU_OWNERSHIP
+struct atu_map si_atu_regions[SI_ATU_REGION_COUNT] = {
+    [SI_ATU_REGION_IDX_CMN] = {
+        .log_addr = 0x80000000UL,
+        .phy_addr = 0x100000000ULL,
+        .size = 0x40000000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [SI_ATU_REGION_IDX_CLUSTER_UTILITY] = {
+        .log_addr = 0xC0000000UL,
+        .phy_addr = 0x140000000ULL,
+        .size = 0x10000000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [SI_ATU_REGION_IDX_SMD_EXPANSION] = {
+        .log_addr = 0xD0000000UL,
+        .phy_addr = 0x20000D8000000ULL,
+        .size = 0x20000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [SI_ATU_REGION_IDX_SYSTOP_PIK] = {
+        .log_addr = 0xD0020000UL,
+        .phy_addr = 0x20000D0200000ULL,
+        .size = 0x10000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [SI_ATU_REGION_IDX_SYSTEM_ID] = {
+        .log_addr = 0xD0030000UL,
+        .phy_addr = 0x20000D0400000ULL,
+        .size = 0x10000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [SI_ATU_REGION_IDX_CSS_COUNTERS_TIMERS] = {
+        .log_addr = 0xD0040000UL,
+        .phy_addr = 0x20000D0100000ULL,
+        .size = 0x30000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [SI_ATU_REGION_IDX_NI710AE_CLUSTER0_FMU] = {
+        .log_addr = 0xD0070000UL,
+        .phy_addr = 0x20000D2000000ULL,
+        .size = 0x100000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [SI_ATU_REGION_IDX_NI710AE_CLUSTER1_FMU] = {
+        .log_addr = 0xD0170000UL,
+        .phy_addr = 0x20000D2100000ULL,
+        .size = 0x100000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [SI_ATU_REGION_IDX_NI710AE_CLUSTER2_FMU] = {
+        .log_addr = 0xD0270000UL,
+        .phy_addr = 0x20000D2200000ULL,
+        .size = 0x100000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [SI_ATU_REGION_IDX_NI710AE_CLUSTER3_FMU] = {
+        .log_addr = 0xD0370000UL,
+        .phy_addr = 0x20000D2300000ULL,
+        .size = 0x100000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [SI_ATU_REGION_IDX_NI710AE_SYS_CTRL_FMU] = {
+        .log_addr = 0xD0470000UL,
+        .phy_addr = 0x20000D2400000ULL,
+        .size = 0x100000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [SI_ATU_REGION_IDX_AP_GIC_FMU] = {
+        .log_addr = 0xD0570000UL,
+        .phy_addr = 0x20000D2500000ULL,
+        .size = 0x100000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [SI_ATU_REGION_IDX_NI710AE_SMD_FMU] = {
+        .log_addr = 0xD0670000UL,
+        .phy_addr = 0x20000D2600000ULL,
+        .size = 0x100000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [SI_ATU_REGION_IDX_AP_GIC] = {
+        .log_addr = 0xD0770000UL,
+        .phy_addr = 0x20000000ULL,
+        .size = 0x8000000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [SI_ATU_REGION_IDX_SHARED_SRAM] = {
+        .log_addr = 0xE0030000UL,
+        .phy_addr = 0x0ULL,
+        .size = 0x100000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [SI_ATU_REGION_IDX_SHARED_SRAM_NS] = {
+        .log_addr = 0xE0130000UL,
+        .phy_addr = 0x100000ULL,
+        .size = 0x100000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [SI_ATU_REGION_IDX_SMD_SMCF_MGI] = {
+        .log_addr = 0xE0230000UL,
+        .phy_addr = 0x20000D8100000ULL,
+        .size = 0x10000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [SI_ATU_REGION_IDX_SMD_SRAM] = {
+        .log_addr = 0xE0240000UL,
+        .phy_addr = 0x2000060000000ULL,
+        .size = 0x100000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    /*
+     * Do not use 0xE0340000 to 0xE0342000 since it is occupied for
+     * SMDExpansion-to-SMD region (SMCF)
+     */
+};
+
+const struct atu_map smdexp2smd_atu_regions[SMDEXP2SMD_ATU_REGION_COUNT] = {
+    [SMDEXP2SMD_ATU_REGION_IDX_SMCF_SRAM] = {
+        .log_addr = 0xE0340000UL,
+        .phy_addr = 0x2000060002000ULL,
+        .size = 0x2000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+};
+
+const struct atu_map ap_atu_regions[AP_ATU_REGION_COUNT] = {
+    [AP_ATU_REGION_IDX_GENERIC_TIMER] = {
+        .log_addr = 0x40000000UL,
+        .phy_addr = 0x20000D0100000ULL,
+        .size = 0x20000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [AP_ATU_REGION_IDX_PC_SI_MHU_PC2SI0_DOM0_NS] = {
+        .log_addr = 0x40020000UL,
+        .phy_addr = 0x400003B000000ULL,
+        .size = 0x30000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_NON_SECURE_PAS,
+    },
+    [AP_ATU_REGION_IDX_PC_SI_MHU_SI02PC_DOM0_NS] = {
+        .log_addr = 0x40050000UL,
+        .phy_addr = 0x400003B040000ULL,
+        .size = 0x30000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_NON_SECURE_PAS,
+    },
+    [AP_ATU_REGION_IDX_PC_SI_MHU_PC2SI0_DOM1_S] = {
+        .log_addr = 0x40080000UL,
+        .phy_addr = 0x400003B080000ULL,
+        .size = 0x30000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [AP_ATU_REGION_IDX_PC_SI_MHU_PC2SI1_DOM0_NS] = {
+        .log_addr = 0x400B0000UL,
+        .phy_addr = 0x400003B100000ULL,
+        .size = 0x30000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_NON_SECURE_PAS,
+    },
+    [AP_ATU_REGION_IDX_PC_SI_MHU_SI12PC_DOM0_NS] = {
+        .log_addr = 0x400E0000UL,
+        .phy_addr = 0x400003B140000ULL,
+        .size = 0x30000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_NON_SECURE_PAS,
+    },
+    [AP_ATU_REGION_IDX_PC_SI_MHU_PC2SI0_DOM3_S] = {
+        .log_addr = 0x40110000UL,
+        .phy_addr = 0x400003B380000ULL,
+        .size = 0x30000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [AP_ATU_REGION_IDX_PC_RSE_MHU_S] = {
+        .log_addr = 0x40680000UL,
+        .phy_addr = 0x0300001B600000ULL,
+        .size = 0x60000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+    [AP_ATU_REGION_IDX_SMCF_SRAM] = {
+        .log_addr = 0x40740000UL,
+        .phy_addr = 0x2000060000000ULL,
+        .size = 0x2000UL,
+        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+    },
+};
+#endif /* PLATFORM_RSE_HAS_ATU_OWNERSHIP */
