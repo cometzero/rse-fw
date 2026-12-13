@@ -15,6 +15,8 @@
 #include "Driver_Flash.h"
 #ifdef PLATFORM_HAS_BOOT_DMA
 #include "boot_dma.h"
+#include "host_atu_base_address.h"
+extern ARM_DRIVER_FLASH AP_FLASH_DEV_NAME;
 #endif /* PLATFORM_HAS_BOOT_DMA */
 
 #define FLASH_PROGRAM_UNIT    TFM_HAL_FLASH_PROGRAM_UNIT
@@ -146,8 +148,10 @@ int flash_area_read(const struct flash_area *area, uint32_t off, void *dst,
 
 #ifdef PLATFORM_HAS_BOOT_DMA
     if (len >= BOOT_DMA_MIN_SIZE_REQ) {
-        dma_src_addr = FLASH_BASE_ADDRESS + area->fa_off + off;
-        BOOT_LOG_DBG("dma memcpy call:src_addr=%#x, dest_addr=%#x, len=%#x",
+        uint32_t base = DRV_FLASH_AREA(area) == &AP_FLASH_DEV_NAME ?
+                        HOST_AP_FLASH_BASE : FLASH_BASE_ADDRESS;
+        dma_src_addr = base + area->fa_off + off;
+        BOOT_LOG_DBG("dma memcpy call:src_addr=%#x, dest_addr=%p, len=%#x",
                       dma_src_addr, dst, len);
 
         ret = boot_dma_memcpy(dma_src_addr, (uint32_t)dst, len, 0);

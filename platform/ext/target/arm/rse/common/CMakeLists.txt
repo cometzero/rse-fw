@@ -227,6 +227,10 @@ target_add_scatter_file(tfm_s
 )
 
 if (BL2)
+    if (PLATFORM_HAS_BOOT_DMA)
+        target_compile_definitions(bl2 PRIVATE PLATFORM_HAS_BOOT_DMA)
+        target_compile_definitions(platform_bl2 PRIVATE PLATFORM_HAS_BOOT_DMA)
+    endif()
     target_sources(bl2
         PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/device/source/startup_rse_bl.c
@@ -701,7 +705,6 @@ if (BL2)
 
     target_compile_definitions(platform_bl2
         PUBLIC
-            $<$<BOOL:${PLATFORM_HAS_BOOT_DMA}>:PLATFORM_HAS_BOOT_DMA>
             $<$<BOOL:${PLATFORM_BOOT_DMA_MIN_SIZE_REQ}>:BOOT_DMA_MIN_SIZE_REQ=${PLATFORM_BOOT_DMA_MIN_SIZE_REQ}>
         PRIVATE
             $<$<BOOL:${TFM_PARTITION_DELEGATED_ATTESTATION}>:RSE_BOOT_KEYS_CCA>
